@@ -169,10 +169,12 @@ export async function exerciseStarter(p: Page) {
     await file.saveAs(process.env.DATTAM_OUTPUT + "/starter.xlsx");
   await fileAction(p, "New blank workbook");
   assert.equal(await cell("A1").innerText(), "");
+  // Verify the table download before formula entry leaves a multiline
+  // expression in B4, outside the subset supported by the XLSX writer.
+  await exerciseBlankTables(p);
   await exerciseFormulaEntry(p);
   await exerciseBlankTrace(p);
   await exerciseBlankList(p);
-  await exerciseBlankTables(p);
   await cell("A1").click();
   await p.keyboard.type("List");
   await p.keyboard.press("Enter");
