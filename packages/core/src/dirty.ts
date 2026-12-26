@@ -1,0 +1,197 @@
+import type {
+  ChangeSource,
+  ChangeSet,
+  ChangeTarget,
+  ValueChange,
+} from "./changes.js";
+
+/** Stable record ID or worksheet row, with the sheet omitted for a standalone grid. */
+export type DirtyRow = Readonly<
+  { id: string } | { sheetId?: string; row: number }
+>;
+/** Opaque by identity. Only the latest outstanding checkpoint can be acknowledged. */
+export type SaveCheckpoint = Readonly<{ revision: number }>;
+
+function rowKey(t: DirtyRow) {
+  return JSON.stringify("id" in t ? [t.id] : [t.sheetId, t.row]);
+}
+function cellKey(t: ChangeTarget) {
+  return JSON.stringify(
+    "id" in t ? [t.id, t.field] : [t.sheetId, t.row, t.column],
+  );
+}
+function count<K>(map: Map<K, number>, key: K, delta: number) {
+  const n = (map.get(key) ?? 0) + delta;
+  if (n) map.set(key, n);
+  else map.delete(key);
+}
+function target(c: ValueChange): ChangeTarget {
+  if ("id" in c) return Object.freeze({ id: c.id, field: c.field });
+  const { row, column, sheetId } = c;
+  return Object.freeze(
+    sheetId === undefined ? { row, column } : { row, column, sheetId },
+  );
+}
+function index() {
+  const cells = new Map<
+    string,
+    { target: ChangeTarget; original: ValueChange["previous"] }
+  >();
+  const sheets = new Map<string | undefined, number>();
+  const rows = new Map<string, number>();
+  let schema: string | undefined;
+  function apply(batch: ChangeSet) {
+    for (const change of batch.changes) {
+      const key = cellKey(change);
+      const entry = cells.get(key);
+      if (entry) {
+        if (entry.original !== change.value) continue;
+        cells.delete(key);
+      } else {
+        if (change.previous === change.value) continue;
+        cells.set(key, { target: target(change), original: change.previous });
+      }
+      const delta = entry ? -1 : 1;
+      count(rows, rowKey(change), delta);
+      if (!("id" in change)) count(sheets, change.sheetId, delta);
+    }
+    if (batch.schema) {
+      schema ??= JSON.stringify(batch.schema.previous);
+      if (schema === JSON.stringify(batch.schema.value)) schema = undefined;
+    }
+  }
+  return {
+    cells,
+    rows,
+    sheets,
+    apply,
+    get schema() {
+      return schema !== undefined;
+    },
+  };
+}
+
+/**
+ * Establish a clean baseline at registration. Track only touched identities.
+ * Undoing to the original value removes a marker. Saving starts a second
+ * incremental index so later edits survive an acknowledgement, even if they
+ * revert to the old baseline. Dispose before replacing the editor.
+ * @example
+ * ```ts
+ * const tracker = createDirtyTracker(editor);
+ * const captured = editor.getWorkbook();
+ * const token = tracker.checkpoint();
+ * try {
+ *   await save(captured);
+ *   tracker.acknowledge(token);
+ * } catch {
+ *   tracker.fail(token);
+ * }
+ * tracker.dispose();
+ * ```
+ */
+export function createDirtyTracker(editor: ChangeSource) {
+  let revision = editor.getChangeRevision();
+  let current = index();
+  let pending:
+    { token: SaveCheckpoint; changes: ReturnType<typeof index> } | undefined;
+  let disposed = false;
+  const listeners = new Set<() => void>();
+  function snapshot() {
+    const count = current.cells.size,
+      schema = current.schema;
+    return Object.freeze({
+      revision,
+      count,
+      schema,
+      dirty: !!count || schema,
+      saving: !!pending,
+    });
+  }
+  let state = snapshot();
+  function refresh() {
+    state = snapshot();
+    for (const listener of [...listeners]) {
+      try {
+        listener();
+      } catch {
+        console.error("Dirty subscriber failed");
+      }
+    }
+  }
+  const stop = editor.subscribeChanges((batch) => {
+    revision = batch.revision;
+    current.apply(batch);
+    pending?.changes.apply(batch);
+    refresh();
+  });
+  function active() {
+    if (disposed) throw Error("Tracker disposed");
+  }
+  return {
+    /** Stable snapshot for external-store subscriptions, including data revision and saving state. */
+    getSnapshot: () => state,
+    /** Observe revisions and checkpoint changes. Returns cleanup. */
+    subscribe(listener: () => void) {
+      active();
+      const notify = () => listener();
+      listeners.add(notify);
+      return () => {
+        listeners.delete(notify);
+      };
+    },
+    /** Whether a worksheet has dirty cells. Omit the ID for a standalone sheet. */
+    hasSheet: (sheetId?: string) => current.sheets.has(sheetId),
+    /** Test a stable record or source row without scanning changed cells. */
+    hasRow: (row: DirtyRow) => current.rows.has(rowKey(row)),
+    /** Test a cell or field without exposing its contents. */
+    hasCell: (cell: ChangeTarget) => current.cells.has(cellKey(cell)),
+    /** List up to 100 changed identities by default. The maximum is 10,000. */
+    list(limit = 100) {
+      if (!Number.isInteger(limit) || limit < 0 || limit > 10000)
+        throw RangeError("Invalid change limit");
+      const result: ChangeTarget[] = [];
+      for (const entry of current.cells.values()) {
+        if (result.length === limit) break;
+        result.push(entry.target);
+      }
+      return Object.freeze(result);
+    },
+    /** Capture the document first, then call this synchronously to start or supersede a save. */
+    checkpoint() {
+      active();
+      if (revision !== editor.getChangeRevision())
+        throw Error("Wait for pending change notifications");
+      const token = Object.freeze({ revision });
+      pending = { token, changes: index() };
+      refresh();
+      return token;
+    },
+    /** Accept this checkpoint only if still outstanding. Later edits remain dirty. */
+    acknowledge(token: SaveCheckpoint) {
+      if (!pending || pending.token !== token) return false;
+      current = pending.changes;
+      pending = undefined;
+      refresh();
+      return true;
+    },
+    /** Release the outstanding checkpoint after failure without changing the baseline. */
+    fail(token: SaveCheckpoint) {
+      if (!pending || pending.token !== token) return false;
+      pending = undefined;
+      refresh();
+      return true;
+    },
+    /** Stop tracking and detach observers. Already delivered snapshots remain valid. */
+    dispose() {
+      if (disposed) return;
+      stop();
+      disposed = true;
+      pending = undefined;
+      listeners.clear();
+      state = snapshot();
+    },
+  };
+}
+/** An optional incremental view of changes since the last acknowledged save. */
+export type DirtyTracker = ReturnType<typeof createDirtyTracker>;

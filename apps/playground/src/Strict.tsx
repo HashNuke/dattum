@@ -1,3 +1,4 @@
+import { DirtyPanel } from "./DirtyPanel";
 import { CopyPanel } from "./CopyPanel";
 import { Conversion, Rename } from "./Conversion";
 import { useRef, useLayoutEffect, useState, useSyncExternalStore } from "react";
@@ -141,6 +142,7 @@ function Editors({ grid }: { grid: RecordSession }) {
   );
 }
 export function Strict() {
+  const host = useRef<HTMLDivElement>(null);
   const [grid] = useState(() => createSchemaSession(config));
   const state = useSyncExternalStore(grid.subscribe, grid.getState);
   const [typed, choose] = useState(true);
@@ -164,7 +166,7 @@ export function Strict() {
     }
   }
   return (
-    <div className="presentation">
+    <div className="presentation" ref={host}>
       <div className="controls">
         <h1>Record types</h1>
         <button aria-pressed={typed} onClick={() => choose(true)}>
@@ -173,6 +175,9 @@ export function Strict() {
         <button aria-pressed={!typed} onClick={() => choose(false)}>
           Flexible
         </button>
+      </div>
+      <div hidden={!typed}>
+        <DirtyPanel editor={grid} host={host} />
       </div>
       {typed ? (
         <>

@@ -72,6 +72,7 @@ it("revalidates every edit path, protects the pending batch and preserves histor
 it("prevents reentrant changes and rule removal, releasing only the given registration", () => {
   const editor = setup();
   const release = editor.subscribe(() => {});
+  const releaseChanges = editor.subscribeChanges(() => {});
   const callback = vi.fn<WorkbookValidator>((changes, book) => {
     expect(
       Object.isFrozen(changes) &&
@@ -82,6 +83,8 @@ it("prevents reentrant changes and rule removal, releasing only the given regist
     expect(() => editor.undo()).toThrow(/during/);
     expect(() => stop()).toThrow(/during/);
     expect(() => editor.subscribe(() => {})).toThrow(/during/);
+    expect(() => editor.subscribeChanges(() => {})).toThrow(/during/);
+    expect(releaseChanges).toThrow(/during/);
     expect(release).toThrow(/during/);
     return [];
   });

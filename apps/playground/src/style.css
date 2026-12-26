@@ -411,3 +411,29 @@ aside p {
   font-size: 13px;
   color: #495569;
 }
+.dirty-panel {
+  padding: 10px 20px;
+  font-size: 13px;
+  border-top: 1px solid #e2e6eb;
+}
+.dirty-panel > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 4px 0;
+}
+.dirty-panel p {
+  overflow-wrap: anywhere;
+}
+.dattam td[data-dirty]::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  background: #b4500a;
+  border-radius: 50%;
+  pointer-events: none;
+}

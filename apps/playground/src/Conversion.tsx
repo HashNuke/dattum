@@ -8,7 +8,7 @@ import {
   type StrictRecord,
 } from "@dattam/core";
 import { browserEnvironment, downloadJson } from "./bench/browser";
-import { schemaWorkload, sortWorkload } from "./bench/schema";
+import { schemaWorkload, sortWorkload, dirtyWorkload } from "./bench/schema";
 
 const number = { field: "stock", title: "Stock", type: "number" } as const;
 function conversion() {
@@ -258,7 +258,11 @@ function Import() {
 function Validation() {
   const [rows, change] = useState<50000 | 100000>(50000);
   const [report, set] = useState<
-    (ReturnType<typeof schemaWorkload> | ReturnType<typeof sortWorkload>) & {
+    (
+      | ReturnType<typeof schemaWorkload>
+      | ReturnType<typeof sortWorkload>
+      | ReturnType<typeof dirtyWorkload>
+    ) & {
       environment: ReturnType<typeof browserEnvironment>;
     }
   >();
@@ -281,40 +285,37 @@ function Validation() {
             <option value="100000">100,000</option>
           </select>
         </label>
-        <button
-          onClick={() => {
-            show("");
-            set(undefined);
-            try {
-              set({
-                environment: browserEnvironment(),
-                ...schemaWorkload(rows),
-              });
-            } catch (e) {
-              show(String(e));
-            }
-          }}
-        >
-          Run validation
-        </button>
-        <button
-          onClick={() => {
-            show("");
-            set(undefined);
-            try {
-              set({ ...sortWorkload(rows), environment: browserEnvironment() });
-            } catch (e) {
-              show(String(e));
-            }
-          }}
-        >
-          Run sorting
-        </button>
+        {(
+          [
+            ["Run validation", schemaWorkload],
+            ["Run sorting", sortWorkload],
+            ["Run dirty tracking", dirtyWorkload],
+          ] as const
+        ).map(([label, run]) => (
+          <button
+            key={label}
+            onClick={() => {
+              show("");
+              set(undefined);
+              try {
+                set({ ...run(rows), environment: browserEnvironment() });
+              } catch (e) {
+                show(String(e));
+              }
+            }}
+          >
+            {label}
+          </button>
+        ))}
         {report && (
           <button
             onClick={() => downloadJson(report, report.scenario + "-" + rows)}
           >
-            {"perRowUs" in report ? "Download validation" : "Download sorting"}
+            {"perRowUs" in report
+              ? "Download validation"
+              : "remaining" in report
+                ? "Download dirty tracking"
+                : "Download sorting"}
           </button>
         )}
       </div>
@@ -322,11 +323,16 @@ function Validation() {
       {report && (
         <>
           <p>
-            {report.checked} records checked ·{" "}
+            {"remaining" in report
+              ? report.rows + " worksheet rows"
+              : report.checked + " records checked"}{" "}
+            ·{" "}
             {"perRowUs" in report
               ? report.perRowUs.toFixed(2) +
                 " µs per row · first and last errors located · peak memory unavailable"
-              : "ascending, descending and original order verified"}
+              : "remaining" in report
+                ? "100 changed cells, 1 later edit preserved, undo to clean"
+                : "ascending, descending and original order verified"}
           </p>
           <dl>
             {Object.entries(report.timings).map(([stage, time]) => (
