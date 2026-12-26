@@ -7,6 +7,7 @@ type Session = {
   entry: FormulaEntry;
   calculation: Calculation;
   current: () => MenuContext["snapshot"];
+  closed: () => boolean;
   toggle: () => void;
   protect: <T>(fn: () => T) => T | undefined;
 };

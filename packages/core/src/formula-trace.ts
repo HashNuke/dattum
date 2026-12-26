@@ -10,7 +10,8 @@ import { parseFormula } from "./expression.js";
 import { formulaSession } from "./formula-session.js";
 import { expandRange, mergeAt } from "./layout.js";
 import { tableAt } from "./tables.js";
-import { readStoredCell, type Workbook } from "./workbook.js";
+import type { ReferencePreview } from "./structural.js";
+import { parseAddress, readStoredCell, type Workbook } from "./workbook.js";
 import type { WorkbookPresenter } from "./workbook-presenter.js";
 
 type State = ReturnType<WorkbookPresenter["getSnapshot"]>;
@@ -35,6 +36,17 @@ export type FormulaTracePage = Readonly<{
   cycle?: boolean;
   message?: string;
 }>;
+/** Immutable before and after sources. Excluded counts other direct static overlaps. */
+export type FormulaTraceReview = Pick<
+  ReferencePreview,
+  "formulas" | "excluded"
+> &
+  Readonly<{
+    /** Revalidate the selected occurrences and publish one history entry. */
+    apply: () => number;
+    /** Abandon this review. A newer review stays active. */
+    cancel: () => void;
+  }>;
 /** By default inspect 50 occurrences at a time. A policy always makes the trace read-only. */
 export type FormulaTraceOptions = Readonly<{
   limit?: number;
@@ -122,10 +134,21 @@ export function createFormulaTrace(
     throw RangeError("Choose a page size from 1 to 1000");
   const session = formulaSession(p, p.getSnapshot());
   const inspector = session.calculation.dependencies(access);
+  const { editor } = session.entry;
+  let pending: symbol | undefined;
+  function cancelPreview() {
+    // A different view can close us from its validator. Expire this review
+    // immediately and release only our own editor token after validation.
+    const token = pending;
+    pending = undefined;
+    if (token !== undefined)
+      queueMicrotask(() => editor.cancelReferences(token));
+  }
   let current: { page: FormulaTracePage; request: Request } | undefined;
   let disposed = false;
   let updates = 0;
   function invalidate() {
+    cancelPreview();
     current = undefined;
     return ++updates;
   }
@@ -218,7 +241,104 @@ export function createFormulaTrace(
     };
     return page;
   }
+  // Only an unrestricted, explicitly authored presenter can rewrite
+  // occurrences. Filtered inspections never expose this capability.
+  function preview(
+    page: FormulaTracePage,
+    matches: readonly TraceMatch[],
+    destination: string,
+  ): FormulaTraceReview {
+    const req = assertPage(page);
+    if (!Array.isArray(matches) || !matches.length || matches.length > limit)
+      throw Error("Choose one or more occurrences on this page.");
+    const selected = Array.from(
+      { length: matches.length },
+      (_, i) => matches[i],
+    );
+    if (new Set(selected).size !== selected.length)
+      throw Error("Choose each occurrence only once.");
+    for (const match of selected) {
+      if (!page.matches.includes(match)) throw Error(expired);
+      if (!match.editable)
+        throw Error("Choose direct references to a single local cell.");
+    }
+    const { state } = req;
+    const { sheetId, selection, revision, book } = state;
+    if (
+      typeof destination !== "string" ||
+      !/^[a-zA-Z]{1,3}[1-9]\d{0,6}$/.test(destination)
+    )
+      throw Error("Enter a local address such as B2.");
+    const to = { sheetId, ...parseAddress(destination.toUpperCase()) };
+    if (protectedCell(state, to) || mergeAt(book, to))
+      throw Error("Choose an editable, unmerged cell.");
+    assertPage(page);
+    cancelPreview();
+    const proposal = session.protect(() =>
+      editor.previewReferences({
+        kind: "retarget",
+        revision,
+        from: { sheetId, ...selection },
+        to,
+        ids: selected.map((m) => m.id),
+      }),
+    );
+    if (!proposal) throw Error(expired);
+    const { token, formulas, excluded } = proposal;
+    if (current?.page !== page || disposed) {
+      editor.cancelReferences(token);
+      throw Error(expired);
+    }
+    pending = token;
+    let canceled = false;
+    return Object.freeze({
+      formulas,
+      excluded,
+      cancel() {
+        canceled = true;
+        if (pending === token) cancelPreview();
+      },
+      apply() {
+        if (pending !== token) throw Error(expired);
+        assertPage(page);
+        pending = undefined;
+        // A host validator can close the inspector. Check last, before
+        // publication, and never keep this view alive in undo history.
+        const release = editor.registerValidator((_, book) => {
+          if (
+            book === state.book &&
+            (canceled || disposed || session.closed() || current?.page !== page)
+          )
+            throw Error(expired);
+          return [];
+        });
+        try {
+          let revision: number | undefined;
+          session.protect(() => {
+            revision = editor.commitReferences(token);
+          });
+          return revision!;
+        } catch (error) {
+          editor.cancelReferences(token);
+          if (
+            error instanceof Error &&
+            error.message === "Expired reference preview"
+          )
+            throw Error(
+              "This review was superseded. Review your changes again.",
+            );
+          throw error;
+        } finally {
+          release();
+        }
+      },
+    });
+  }
   return Object.freeze({
+    /** Propose a local address for the selected direct matches. Only offered
+     * on an unrestricted presenter. Applying after a selection change, any
+     * newer preview or disposal throws without writing. */
+    preview: access ? undefined : preview,
     /** Inspect the active selection. Precedents require exactly one cell. */
     read(direction: TraceDirection, downstream = false) {
       if (disposed) throw Error("Formula trace disposed");

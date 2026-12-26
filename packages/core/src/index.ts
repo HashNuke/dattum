@@ -604,6 +604,7 @@ export {
   type FormulaTrace,
   type FormulaTraceOptions,
   type FormulaTracePage,
+  type FormulaTraceReview,
   type TraceDirection,
   type TraceMatch,
 } from "./formula-trace.js";

@@ -371,3 +371,232 @@ it("halts a range jump immediately when the policy callback disposes the trace",
   expect(p.getSnapshot().range.rows).toBe(1);
   p.dispose();
 });
+it("rewrites one chosen occurrence, preserves anchors and reports other static overlaps", () => {
+  const { p, editor, stored } = setup(),
+    trace = createFormulaTrace(p);
+  const page = trace.read("dependents");
+  const hit = page.matches.find((m) => m.token === "$A$1")!;
+  const review = trace.preview!(page, [hit], "a2");
+  expect(review.formulas).toEqual([
+    { from: at("B1"), to: at("B1"), before: "$A$1+A1", after: "$A$2+A1" },
+  ]);
+  expect(review.excluded).toBe(5);
+  expect(Object.isFrozen(review.formulas[0])).toBe(true);
+  expect(stored("B1")).toEqual({ formula: "$A$1+A1" });
+  expect(editor.canUndo()).toBe(false);
+  expect(review.apply()).toBe(1);
+  expect(() => review.apply()).toThrow(/expired/i);
+  expect(stored("B1")).toEqual({ formula: "$A$2+A1" });
+  expect(stored("B2")).toEqual({ formula: "SUM(A1:A3)" });
+  expect(p.getSnapshot().calculated!(at("C1"))).toBe(6);
+  expect(p.getSnapshot().selection).toEqual({ row: 0, column: 0 });
+  expect(
+    trace.read("dependents").matches.filter((m) => m.editable),
+  ).toHaveLength(1);
+  p.undo();
+  expect(stored("B1")).toEqual({ formula: "$A$1+A1" });
+  p.redo();
+  expect(stored("B1")).toEqual({ formula: "$A$2+A1" });
+  trace.dispose();
+  p.dispose();
+});
+it("offers no replacement to restricted reads and refuses ambiguous, indirect and forged occurrences", () => {
+  const { p, editor } = setup(),
+    trace = createFormulaTrace(p);
+  const restricted = createFormulaTrace(p, {
+    access: { allow: () => true, version: () => 0 },
+  });
+  expect(restricted.preview).toBeUndefined();
+  const page = trace.read("dependents", true);
+  const hit = page.matches.find((m) => m.editable)!;
+  for (const m of page.matches.filter((m) => !m.editable)) {
+    expect(() => trace.preview!(page, [m], "A2")).toThrow();
+  }
+  for (const ids of [
+    [{ ...hit }],
+    [],
+    [hit, hit],
+    new Array(10001).fill(hit),
+  ]) {
+    expect(() => trace.preview!(page, ids, "A2")).toThrow();
+  }
+  for (const at of [
+    "A1",
+    "A2:A3",
+    "Other!A2",
+    "A0",
+    "XFE1",
+    "D2",
+    "$A$2",
+    "=A2",
+  ]) {
+    expect(() => trace.preview!(page, [hit], at)).toThrow();
+  }
+  const other = restricted.read("dependents");
+  expect(() => trace.preview!(other, [hit], "A2")).toThrow();
+  const stale = trace.read("dependents");
+  expect(() => trace.preview!(stale, [hit], "A2")).toThrow();
+  expect(editor.getChangeRevision()).toBe(0);
+  restricted.dispose();
+  trace.dispose();
+  p.dispose();
+});
+it("expires a preview on navigation, requery, pending draft or disposal", () => {
+  for (const why of [
+    "select",
+    "read",
+    "draft",
+    "switch",
+    "dispose",
+    "revision",
+    "cancel",
+  ]) {
+    const { p, editor, stored } = setup(),
+      trace = createFormulaTrace(p);
+    const page = trace.read("dependents");
+    const review = trace.preview!(
+      page,
+      page.matches.filter((m) => m.editable),
+      "A2",
+    );
+    expect(review.formulas[0].after).toBe("$A$2+A2");
+    if (why === "select") p.select(at("A2"));
+    if (why === "read") trace.read("dependents");
+    if (why === "draft") p.draft("pending");
+    if (why === "switch") p.activate("t");
+    if (why === "dispose") trace.dispose();
+    if (why === "revision") editor.apply(0, [{ ...at("A2"), value: 100 }]);
+    if (why === "cancel") {
+      review.cancel();
+      review.cancel();
+    }
+    expect(() => review.apply()).toThrow(/expired|disposed/i);
+    expect(stored("B1")).toEqual({ formula: "$A$1+A1" });
+    if (why === "draft") expect(p.getSnapshot().draft).toBe("pending");
+    trace.dispose();
+    p.dispose();
+  }
+});
+it("rechecks validators and protects newer previews owned by another view", () => {
+  const { p, editor, entry, stored } = setup(),
+    trace = createFormulaTrace(p);
+  const second = createWorkbookPresenter(editor, { entry }),
+    other = createFormulaTrace(second);
+  function preview(t: typeof trace) {
+    const page = t.read("dependents");
+    return t.preview!(
+      page,
+      page.matches.filter((m) => m.editable),
+      "A2",
+    );
+  }
+  const old = preview(trace),
+    fresh = preview(other);
+  expect(() => old.apply()).toThrow(/superseded/i);
+  old.cancel();
+  expect(fresh.apply()).toBe(1);
+  p.undo();
+  const rejected = preview(trace);
+  const stop = editor.registerValidator(() => [
+    { code: "policy", field: "value", message: "blocked" },
+  ]);
+  expect(() => rejected.apply()).toThrow(/blocked/i);
+  expect(stored("B1")).toEqual({ formula: "$A$1+A1" });
+  stop();
+  const clear = editor.registerValidator(() => {
+    p.select(at("C2"));
+    return [];
+  });
+  expect(() => preview(trace)).toThrow();
+  expect(p.getSnapshot().selection).toEqual({ row: 0, column: 0 });
+  clear();
+  trace.dispose();
+  other.dispose();
+  p.dispose();
+  second.dispose();
+});
+it("checks teardown up to validation and keeps a committed revision when notifications close the view", () => {
+  for (const phase of ["trace", "presenter", "notify"]) {
+    const { p, editor, stored } = setup(),
+      trace = createFormulaTrace(p);
+    const page = trace.read("dependents");
+    const plan = trace.preview!(
+      page,
+      page.matches.filter((m) => m.editable),
+      "A2",
+    );
+    const stop =
+      phase === "notify"
+        ? editor.subscribe(() => {
+            trace.dispose();
+            p.dispose();
+          })
+        : editor.registerValidator(() => {
+            if (phase === "trace") trace.dispose();
+            else p.dispose();
+            return [];
+          });
+    if (phase === "notify") {
+      expect(plan.apply()).toBe(1);
+      expect(stored("B1")).toEqual({ formula: "$A$2+A2" });
+    } else {
+      expect(() => plan.apply()).toThrow();
+      expect(editor.getChangeRevision()).toBe(0);
+    }
+    stop();
+    trace.dispose();
+    p.dispose();
+    editor.apply(editor.getChangeRevision(), [{ ...at("A2"), value: 20 }]);
+  }
+});
+it("rejects non-ASCII address spellings and respects cancellation from validation", () => {
+  const { p, editor } = setup(),
+    trace = createFormulaTrace(p);
+  const page = trace.read("dependents");
+  const edits = page.matches.filter((m) => m.editable);
+  for (const target of ["ß1", "ﬀ1", "ı1"])
+    expect(() => trace.preview!(page, edits, target)).toThrow();
+  const plan = trace.preview!(page, edits, "A3");
+  const release = editor.registerValidator(() => {
+    plan.cancel();
+    return [];
+  });
+  expect(() => plan.apply()).toThrow();
+  expect(editor.getChangeRevision()).toBe(0);
+  expect(editor.canUndo()).toBe(false);
+  release();
+  trace.dispose();
+  p.dispose();
+});
+it("closing another inspector during validation cannot cancel this preview", async () => {
+  for (const method of ["cancel", "dispose"]) {
+    const { p, entry, editor, stored } = setup(),
+      second = createWorkbookPresenter(editor, { entry });
+    const first = createFormulaTrace(p),
+      other = createFormulaTrace(second);
+    function propose(controller: typeof first) {
+      const page = controller.read("dependents");
+      return controller.preview!(
+        page,
+        page.matches.filter((m) => m.editable),
+        "A3",
+      );
+    }
+    const plan = propose(first);
+    const release = editor.registerValidator(() => {
+      if (method === "dispose") first.dispose();
+      else plan.cancel();
+      return [];
+    });
+    const result = propose(other);
+    release();
+    await Promise.resolve();
+    expect(() => plan.apply()).toThrow();
+    expect(result.apply()).toBe(1);
+    expect(stored("B1")).toEqual({ formula: "$A$3+A3" });
+    first.dispose();
+    other.dispose();
+    p.dispose();
+    second.dispose();
+  }
+});
