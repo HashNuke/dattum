@@ -203,6 +203,7 @@ function replace(sheet: Worksheet, writes: Replacement[]): Worksheet {
 // No editor, agent request, import or collaboration host receives it.
 export type EntryActions = Transactions &
   Pick<WorkbookEditor, "apply"> & {
+    references: () => ReferenceActions;
     replace(base: number, writes: readonly Replacement[]): number;
   };
 type WriteMode = "scalar" | "entry" | "formula" | "formula-entry" | "history";
@@ -278,6 +279,7 @@ export function workbookEditor(
     const maxWrites = mode === "history" ? structuralWriteLimit : 100000;
     if (writes.length > maxWrites)
       throw RangeError("At most " + maxWrites + " writes");
+    const geometryBook = layout ? { ...current, layout } : current;
     const changes: CellChange[] = [];
     const seen = new Set<string>();
     for (const write of writes) {
@@ -324,7 +326,7 @@ export function workbookEditor(
             );
         }
       }
-      const merged = mergeAt(layout ? { ...current, layout } : current, {
+      const merged = mergeAt(geometryBook, {
         sheetId,
         row,
         column,
@@ -457,20 +459,28 @@ export function workbookEditor(
       }
     return changes;
   }
-  function changeTable(
+  // Check freshness before reading host-owned metadata. Table changes can
+  // also include a value batch and use the same validation and history path.
+  function changeMetadata(
     revision: number,
-    plan: () => { tables: Tables; writes: readonly Replacement[] },
+    plan: () => {
+      tables?: Tables;
+      writes?: readonly Replacement[];
+      formats?: Formats;
+      layout?: Layout;
+      conditions?: Conditions;
+    },
   ) {
     const batch = protectedRead(() => {
       if (revision !== current.revision) throw Error("Stale workbook revision");
-      const { tables, writes } = plan();
+      const { tables, writes = [], formats, layout, conditions } = plan();
       return validate(
         revision,
         writes,
         "history",
-        undefined,
-        undefined,
-        undefined,
+        formats,
+        layout,
+        conditions,
         tables,
       );
     });
@@ -564,36 +574,17 @@ export function workbookEditor(
   }
   // Keep entry and version-one proposal IDs and receipts in separate caches.
   function proposals(origin: "apply" | "entry"): Transactions {
-    const local = localTransactions(
+    return localTransactions(
+      guard,
       (base, writes) =>
         prepare(base, writes, origin === "entry" ? "entry" : "scalar"),
       (batch, accept, id) => publish(batch, origin, accept, id),
     );
-    return {
-      preview(request) {
-        guard();
-        return local.preview(request);
-      },
-      commit(id) {
-        guard();
-        return local.commit(id);
-      },
-      cancelPreview(id) {
-        guard();
-        local.cancelPreview(id);
-      },
-    };
   }
-  attach?.({
-    ...proposals("entry"),
-    replace: (base, writes) =>
-      publish(prepare(base, writes, "formula-entry"), "formula-entry"),
-    apply: (base, writes) => publish(prepare(base, writes, "entry"), "entry"),
-  });
-  return {
-    ...proposals("apply"),
-    ...commands(guard),
-    ...referenceActions(
+  // Private worksheet commands get an isolated review slot so they cannot
+  // consume the application's pending public preview.
+  function references() {
+    return referenceActions(
       () => current,
       guard,
       protectedRead,
@@ -603,7 +594,19 @@ export function workbookEditor(
         protections.set(changes, { insertion, coordinates, check });
         return publish(changes, "apply");
       },
-    ),
+    );
+  }
+  attach?.({
+    references,
+    ...proposals("entry"),
+    replace: (base, writes) =>
+      publish(prepare(base, writes, "formula-entry"), "formula-entry"),
+    apply: (base, writes) => publish(prepare(base, writes, "entry"), "entry"),
+  });
+  return {
+    ...proposals("apply"),
+    ...commands(guard),
+    ...references(),
     subscribeChanges(listener) {
       guard();
       const off = feed.subscribeChanges(listener);
@@ -643,47 +646,19 @@ export function workbookEditor(
     undo: () => replay("undo"),
     redo: () => replay("redo"),
     defineTable: (revision, input) =>
-      changeTable(revision, () => define(current, input)),
+      changeMetadata(revision, () => define(current, input)),
     appendTable: (revision, name, values) =>
-      changeTable(revision, () => append(current, name, values)),
-    setConditions(baseRevision, input) {
-      const batch = protectedRead(() =>
-        validate(
-          baseRevision,
-          [],
-          "history",
-          undefined,
-          undefined,
-          checkConditions(current, input),
-        ),
-      );
-      return publish(batch, "apply");
-    },
-    applyLayout(baseRevision, edits) {
-      const batch = protectedRead(() =>
-        validate(
-          baseRevision,
-          [],
-          "history",
-          undefined,
-          patchLayout(current, edits),
-        ),
-      );
-      return publish(batch, "apply");
-    },
-    applyFormats(baseRevision, ranges) {
-      const batch = protectedRead(() => {
-        if (baseRevision !== current.revision)
-          throw Error("Stale workbook revision");
-        return validate(
-          baseRevision,
-          [],
-          "history",
-          patchFormats(current, ranges),
-        );
-      });
-      return publish(batch, "apply");
-    },
+      changeMetadata(revision, () => append(current, name, values)),
+    setConditions: (revision, input) =>
+      changeMetadata(revision, () => ({
+        conditions: checkConditions(current, input),
+      })),
+    applyLayout: (revision, edits) =>
+      changeMetadata(revision, () => ({ layout: patchLayout(current, edits) })),
+    applyFormats: (revision, ranges) =>
+      changeMetadata(revision, () => ({
+        formats: patchFormats(current, ranges),
+      })),
     applyFormulas(baseRevision, writes) {
       const batch = protectedRead(() => {
         const replacements: Replacement[] = [];

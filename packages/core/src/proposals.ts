@@ -146,6 +146,7 @@ function remember<T extends { intent: string }>(
   }
 }
 export function localTransactions(
+  guard: () => void,
   prepare: (
     revision: number,
     writes: readonly CellWrite[],
@@ -160,6 +161,7 @@ export function localTransactions(
   const accepted = new Map<string, Accepted>();
   return {
     preview(request) {
+      guard();
       try {
         const input = capture(request);
         const { transactionId, baseRevision, writes, intent } = input;
@@ -199,10 +201,12 @@ export function localTransactions(
       }
     },
     cancelPreview(token) {
+      guard();
       for (const [id, p] of pending)
         if (p.previewId === token) pending.delete(id);
     },
     commit(previewId) {
+      guard();
       for (const p of accepted.values())
         if (p.previewId === previewId) return p.receipt;
       const plan = [...pending.values()].find((p) => p.previewId === previewId);
