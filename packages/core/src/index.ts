@@ -452,3 +452,9 @@ export {
   type CopyOptions,
   type CopyTarget,
 } from "./copy.js";
+export {
+  createDirtyTracker,
+  type DirtyRow,
+  type DirtyTracker,
+  type SaveCheckpoint,
+} from "./dirty.js";
