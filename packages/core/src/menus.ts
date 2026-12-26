@@ -1,9 +1,10 @@
+import { homeRibbon, ribbonActions } from "./ribbon.js";
 import { copySelection } from "./copy.js";
 import type { WorkbookPresenter } from "./workbook-presenter.js";
 
 /** Invocation state for a trusted worksheet command. */
 export type MenuContext = Readonly<{
-  origin: "bar" | "context";
+  origin: "bar" | "context" | "ribbon";
   snapshot: ReturnType<WorkbookPresenter["getSnapshot"]>;
 }>;
 /** A trusted host extension. Use namespaced IDs such as app:export. For target-dependent availability read context.snapshot, which reflects a new right-click before host rerenders. */
@@ -12,6 +13,8 @@ export type MenuCommand = Readonly<{
   label: string;
   /** Return true synchronously when the command is available for this target. */
   enabled?: (context: MenuContext) => boolean;
+  /** Reflect the selection state of a toggle. */
+  pressed?: (context: MenuContext) => boolean | "mixed";
   /** Execute the command with the current selection and originating surface. */
   run: (context: MenuContext) => void | Promise<void>;
 }>;
@@ -23,6 +26,7 @@ export type MenuGroup = Readonly<{
 /** Omit a surface to use defaults. An empty array hides that surface. */
 export type WorksheetMenuConfig = Readonly<{
   bar?: readonly MenuGroup[];
+  ribbon?: true | readonly MenuGroup[];
   context?: MenuGroup["items"];
   commands?: readonly MenuCommand[];
 }>;
@@ -62,7 +66,7 @@ export function createWorksheetMenus(
     busy = false;
   const registry = new Map<string, MenuCommand>();
   function register(command: MenuCommand) {
-    const { id, label, enabled, run } = command;
+    const { id, label, enabled, run, pressed } = command;
     if (
       !id.trim() ||
       !label.trim() ||
@@ -70,7 +74,7 @@ export function createWorksheetMenus(
       typeof run !== "function"
     )
       throw Error("Invalid or duplicate menu command");
-    registry.set(id, { id, label, enabled, run });
+    registry.set(id, { id, label, enabled, run, pressed });
   }
   function copy(format: "tsv" | "csv") {
     return async () => {
@@ -130,6 +134,7 @@ export function createWorksheetMenus(
     label: "Top of column",
     run: ({ snapshot }) => p.select({ ...snapshot.selection, row: 0 }),
   });
+  if (config.ribbon) for (const cmd of ribbonActions(p)) register(cmd);
   for (const cmd of config.commands ?? []) register(cmd);
   function validate(ids: MenuGroup["items"]) {
     const list = Array.from(ids);
@@ -143,11 +148,16 @@ export function createWorksheetMenus(
       throw Error("Invalid menu layout");
     return Object.freeze(list);
   }
-  const bar = Object.freeze(
-      (config.bar ?? worksheetMenus.bar).map(({ label, items }) => {
-        if (!label.trim() || !items.length) throw Error("Empty menu");
-        return Object.freeze({ label, items: validate(items) });
-      }),
+  const groups = (layout: readonly MenuGroup[]) =>
+      Object.freeze(
+        layout.map(({ label, items }) => {
+          if (!label.trim() || !items.length) throw Error("Empty menu");
+          return Object.freeze({ label, items: validate(items) });
+        }),
+      ),
+    bar = groups(config.bar ?? worksheetMenus.bar),
+    ribbon = groups(
+      config.ribbon === true ? homeRibbon : (config.ribbon ?? []),
     ),
     context = validate(config.context ?? worksheetMenus.context);
   function available(c: MenuCommand, ctx: MenuContext) {
@@ -174,15 +184,38 @@ export function createWorksheetMenus(
   }
   return {
     bar,
+    ribbon,
     context,
     /** Resolve labels and disabled states when a popup opens. */
     items(origin: MenuContext["origin"], index = 0) {
-      const list = origin === "bar" ? (bar[index]?.items ?? []) : context;
+      const list =
+        origin === "context"
+          ? context
+          : ((origin === "bar" ? bar : ribbon)[index]?.items ?? []);
       const ctx = Object.freeze({ origin, snapshot: p.getSnapshot() });
       return list.map((id) => {
         if (id === null) return { id: null, label: "", disabled: true };
         const command = registry.get(id)!;
-        return { id, label: command.label, disabled: !available(command, ctx) };
+        let pressed;
+        if (!busy && !disposed && command.pressed) {
+          busy = true;
+          try {
+            const value = command.pressed(ctx);
+            if (value === "mixed" || typeof value === "boolean")
+              pressed = value;
+            else void Promise.resolve(value).catch(() => {});
+          } catch {
+            pressed = undefined;
+          } finally {
+            busy = false;
+          }
+        }
+        return {
+          id,
+          label: command.label,
+          pressed,
+          disabled: !available(command, ctx),
+        };
       });
     },
     /** Recheck availability and execute once. A paste requires presenter confirmation. */
@@ -191,7 +224,9 @@ export function createWorksheetMenus(
       const linked =
         origin === "context"
           ? context.includes(id)
-          : bar.some((group) => group.items.includes(id));
+          : (origin === "bar" ? bar : ribbon).some((group) =>
+              group.items.includes(id),
+            );
       const ctx = Object.freeze({ origin, snapshot: p.getSnapshot() });
       if (
         !linked ||

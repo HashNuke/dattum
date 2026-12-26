@@ -124,6 +124,8 @@ it("writes combined shared XF records, styled blanks, stored widths and merges",
       columns: 1,
       appearance: {
         bold: true,
+        italic: true,
+        underline: true,
         color: "#123456",
         fill: "#FAFAFA",
         border: "#CCCCCC",
@@ -148,6 +150,8 @@ it("writes combined shared XF records, styled blanks, stored widths and merges",
   expect(sheet).toContain('width="30"');
   for (const item of [
     "<b/>",
+    "<i/>",
+    "<u/>",
     'rgb="FF123456"',
     'rgb="FFFAFAFA"',
     'rgb="FFCCCCCC"',

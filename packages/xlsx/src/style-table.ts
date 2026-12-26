@@ -66,11 +66,13 @@ function components() {
   }
   function xf(num: number, s?: CellAppearance) {
     const font =
-      s?.bold || s?.color
+      s?.bold || s?.italic || s?.underline || s?.color
         ? intern(
             fonts,
             "<font>" +
               (s.bold ? "<b/>" : "") +
+              (s.italic ? "<i/>" : "") +
+              (s.underline ? "<u/>" : "") +
               (s.color ? "<color " + rgb(s.color) + "/>" : "") +
               sizes +
               "</font>",

@@ -1,0 +1,141 @@
+import { appearanceAt, type CellAppearance } from "./appearance.js";
+import type { MenuContext, MenuCommand, MenuGroup } from "./menus.js";
+import type { WorkbookPresenter } from "./workbook-presenter.js";
+import { intersects, mergeAt } from "./layout.js";
+type Snapshot = MenuContext["snapshot"];
+const group = (label: string, ...items: string[]) =>
+  Object.freeze({ label, items: Object.freeze(items) });
+/** Built-in Home groups. Choose a subset or compose custom groups with registered command IDs. */
+export const homeRibbon: readonly MenuGroup[] = Object.freeze([
+  group("Clipboard", "paste", "copy", "copyCsv"),
+  group("Font", "bold", "italic", "underline", "border", "fill", "fontColor"),
+  group("Alignment", "left", "center", "right", "wrap"),
+  group("Editing", "undo", "redo", "clearStyle"),
+]);
+// Partition at existing style boundaries, independent of the number of selected cells.
+// A partial overlap must not overwrite colors or other attributes outside the patch.
+function blocks({ book, sheetId, formatRange: r }: Snapshot) {
+  const end = r.row + r.rows,
+    right = r.column + r.columns;
+  const ys = new Set([r.row, end]),
+    xs = new Set([r.column, right]);
+  for (const s of book.formats ?? []) {
+    if (
+      s.sheetId !== sheetId ||
+      s.appearance === undefined ||
+      !intersects(r, s)
+    )
+      continue;
+    ys.add(Math.max(s.row, r.row));
+    ys.add(Math.min(s.row + s.rows, end));
+    xs.add(Math.max(s.column, r.column));
+    xs.add(Math.min(s.column + s.columns, right));
+    if ((ys.size - 1) * (xs.size - 1) > 1024) return;
+  }
+  for (const merge of book.layout ?? []) {
+    if (
+      merge.kind !== "merge" ||
+      merge.sheetId !== sheetId ||
+      !intersects(r, merge)
+    )
+      continue;
+    ys.add(merge.row);
+    ys.add(merge.row + merge.rows);
+    xs.add(merge.column);
+    xs.add(merge.column + merge.columns);
+    if ((ys.size - 1) * (xs.size - 1) > 1024) return;
+  }
+  const y = [...ys].sort((a, b) => a - b),
+    x = [...xs].sort((a, b) => a - b);
+  let hiddenStyles = false;
+  const result = y.slice(0, -1).flatMap((row, i) =>
+    x.slice(0, -1).flatMap((column, j) => {
+      const merge = mergeAt(book, { sheetId, row, column });
+      if (merge && (merge.row !== row || merge.column !== column)) {
+        // A whole-merge write would destroy hidden formatting on unmerge.
+        if (
+          appearanceAt(book, { sheetId, row, column }) !==
+          appearanceAt(book, merge)
+        )
+          hiddenStyles = true;
+        return [];
+      }
+      return [
+        {
+          sheetId,
+          row,
+          column,
+          rows: merge?.rows ?? y[i + 1] - row,
+          columns: merge?.columns ?? x[j + 1] - column,
+          appearance: appearanceAt(book, { sheetId, row, column }),
+        },
+      ];
+    }),
+  );
+  return hiddenStyles ? undefined : result;
+}
+export function ribbonActions(p: WorkbookPresenter) {
+  const cache = new WeakMap<Snapshot, ReturnType<typeof blocks>>();
+  function areas(s: Snapshot) {
+    if (!cache.has(s)) cache.set(s, blocks(s));
+    return cache.get(s);
+  }
+  const actions: MenuCommand[] = [];
+  function toggle<K extends keyof CellAppearance>(
+    id: string,
+    label: string,
+    key: K,
+    value: CellAppearance[K],
+  ) {
+    function pressed({ snapshot }: MenuContext) {
+      const parts = areas(snapshot);
+      if (!parts) return false;
+      const matches = parts.filter((b) => b.appearance?.[key] === value).length;
+      return matches === parts.length
+        ? true
+        : matches
+          ? ("mixed" as const)
+          : false;
+    }
+    actions.push({
+      id,
+      label,
+      pressed,
+      enabled: (ctx) => !!areas(ctx.snapshot),
+      run(ctx) {
+        const remove = pressed(ctx) === true;
+        const patches = areas(ctx.snapshot)!.map(({ appearance, ...at }) => {
+          const next = { ...appearance };
+          if (remove) delete next[key];
+          else next[key] = value;
+          return { ...at, appearance: Object.keys(next).length ? next : null };
+        });
+        p.formatSelection(ctx.snapshot, patches);
+      },
+    });
+  }
+  toggle("bold", "Bold", "bold", true);
+  toggle("italic", "Italic", "italic", true);
+  toggle("underline", "Underline", "underline", true);
+  toggle("border", "All borders", "border", "#536173");
+  toggle("fill", "Yellow fill", "fill", "#FFF2A8");
+  toggle("fontColor", "Red text", "color", "#BB2633");
+  toggle("left", "Align left", "align", "left");
+  toggle("center", "Center", "align", "center");
+  toggle("right", "Align right", "align", "right");
+  toggle("wrap", "Wrap text", "wrap", true);
+  actions.push({
+    id: "clearStyle",
+    label: "Clear styles",
+    run({ snapshot }) {
+      p.formatSelection(snapshot, [
+        {
+          sheetId: snapshot.sheetId,
+          ...snapshot.formatRange,
+          appearance: null,
+        },
+      ]);
+    },
+  });
+  return actions;
+}
