@@ -1,3 +1,7 @@
+export const guestActor = (session: string) => ({
+  participant: "Guest",
+  session,
+});
 import {
   connectPresence,
   createReplica,
@@ -27,10 +31,14 @@ export function salesBook() {
 export const amount = (book: Workbook, row: number) =>
   Number(readStoredCell(book.sheets[0], units(row)));
 export function sharedRoom() {
+  let blocked = false,
+    guest: Window | null = null,
+    session = "";
   const authority = createWorkbookAuthority(
     room,
     salesBook(),
-    (_, edit) =>
+    (actor, edit) =>
+      !(blocked && actor.participant === "Guest") &&
       edit.cell.sheetId === "sales" &&
       edit.cell.column === 2 &&
       edit.cell.row >= 1 &&
@@ -94,7 +102,43 @@ export function sharedRoom() {
       });
     }
   }
+  function endGuest() {
+    if (guest && !guest.closed)
+      guest.postMessage({ session, ended: true }, location.origin);
+  }
+  function respond(receipt?: EditReceipt) {
+    if (guest && !guest.closed)
+      guest.postMessage(
+        { session, checkpoint: authority.snapshot(), receipt },
+        location.origin,
+      );
+  }
+  function request(
+    e: MessageEvent<{ kind: string; session: string; edit?: SharedEdit }>,
+  ) {
+    if (
+      !guest ||
+      e.source !== guest ||
+      e.origin !== location.origin ||
+      e.data?.kind !== "dattam-sales" ||
+      e.data.session !== session
+    )
+      return;
+    if (!e.data.edit) {
+      respond();
+      return;
+    }
+    try {
+      queue.push(authority.submit(guestActor(session), e.data.edit));
+      if (!paused) flush();
+      else refresh();
+    } catch {
+      respond();
+    }
+  }
   function deliver(receipt: EditReceipt) {
+    if (receipt.status === "accepted" || receipt.edit.actor.session === session)
+      respond(receipt);
     for (const client of clients) {
       const own = client.actor.session === receipt.edit.actor.session;
       if (receipt.status !== "accepted" && !own) continue;
@@ -110,6 +154,7 @@ export function sharedRoom() {
   }
   function snapshot() {
     return {
+      blocked,
       paused,
       count: queue.length,
       dirty: authority.dirty(),
@@ -150,6 +195,22 @@ export function sharedRoom() {
       return () => {
         listeners.delete(fn);
       };
+    },
+    openGuest() {
+      if (guest && !guest.closed) {
+        guest.focus();
+        return;
+      }
+      session = Array.from(crypto.getRandomValues(new Uint32Array(4))).join(
+        "-",
+      );
+      guest = window.open(location.pathname + "?guest=" + session, "_blank");
+      window.addEventListener("message", request);
+      window.addEventListener("pagehide", endGuest);
+    },
+    block() {
+      blocked = !blocked;
+      refresh();
     },
     toggle() {
       paused = !paused;
@@ -217,6 +278,11 @@ export function sharedRoom() {
       submit(i, c.replica.resolve(choice));
     },
     dispose() {
+      if (guest) {
+        endGuest();
+        window.removeEventListener("message", request);
+        window.removeEventListener("pagehide", endGuest);
+      }
       listeners.clear();
       for (const c of clients) c.presence.dispose();
     },
