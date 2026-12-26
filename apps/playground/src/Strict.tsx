@@ -1,11 +1,15 @@
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import {
   createDataGrid,
+  createRecordPresenter,
+  type RecordPresenter,
+  type RecordSession,
   formatField,
   validateRecords,
   type StrictSnapshot,
 } from "@dattam/core";
-import { DataGrid } from "@dattam/react";
+import { mountRecords } from "@dattam/dom";
+import { RecordGrid, DataGrid } from "@dattam/react";
 
 const config = {
   strict: true,
@@ -81,6 +85,58 @@ function Records({ state }: { state: StrictSnapshot }) {
     </div>
   );
 }
+function PlainRecords({ p }: { p: RecordPresenter }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => mountRecords(ref.current!, p), [p]);
+  return <div ref={ref} />;
+}
+function Paste({ p, text }: { p: RecordPresenter; text: string }) {
+  const { draft } = useSyncExternalStore(p.subscribe, p.getSnapshot);
+  return (
+    <button disabled={draft !== undefined} onClick={() => p.paste(text)}>
+      Paste records
+    </button>
+  );
+}
+function Editors({ grid }: { grid: RecordSession }) {
+  const [presenter, set] = useState<RecordPresenter>();
+  const [host, select] = useState("react");
+  const [text, change] = useState("8\tTRUE\n9\tbad");
+  useLayoutEffect(() => {
+    const p = createRecordPresenter(grid);
+    p.select({ id: grid.getState().rows[0].id, field: "stock" });
+    set(p);
+    return () => p.dispose();
+  }, [grid]);
+  if (!presenter) return null;
+  return (
+    <>
+      <div className="controls">
+        <label>
+          Record host{" "}
+          <select value={host} onChange={(e) => select(e.target.value)}>
+            <option value="react">React</option>
+            <option value="js">Plain JS</option>
+          </select>
+        </label>
+        <label>
+          Record paste{" "}
+          <textarea
+            rows={2}
+            value={text}
+            onChange={(e) => change(e.target.value)}
+          />
+        </label>
+        <Paste p={presenter} text={text} />
+      </div>
+      {host === "react" ? (
+        <RecordGrid presenter={presenter} />
+      ) : (
+        <PlainRecords p={presenter} />
+      )}
+    </>
+  );
+}
 export function Strict() {
   const [grid] = useState(() => createDataGrid(config));
   const state = useSyncExternalStore(grid.subscribe, grid.getState);
@@ -132,6 +188,12 @@ export function Strict() {
             <button onClick={check}>Check invalid row</button>
             <span role="status">{error}</span>
           </div>
+          <p>
+            Start at Stock on the first row. Try the sample paste, then replace
+            “bad” with “FALSE”.
+          </p>
+          <Editors grid={grid} />
+          <h2>Stored values · revision {state.revision}</h2>
           <Records state={state} />
         </>
       ) : (

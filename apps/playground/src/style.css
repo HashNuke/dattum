@@ -355,3 +355,17 @@ aside p {
   font-weight: 400;
   font-family: monospace;
 }
+.presentation .dattam-records .dattam-viewport {
+  height: auto;
+  max-height: 42dvh;
+}
+.presentation .controls :is(select, textarea) {
+  font: inherit;
+  vertical-align: middle;
+  border: 1px solid #b6c1d1;
+  border-radius: 6px;
+  max-width: 100%;
+  padding: 6px;
+  box-sizing: border-box;
+  tab-size: 4;
+}
