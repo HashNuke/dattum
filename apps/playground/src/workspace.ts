@@ -1,6 +1,6 @@
 import {
   createCalculation,
-  createSpreadsheet,
+  createAuthoredWorkbook,
   createWorkbook,
   createWorkbookPresenter,
   registerCopyPolicy,
@@ -36,10 +36,20 @@ function starter() {
         id: "sales",
         name: "Sales",
         cells: cells([
-          ["Region", "Product", "Units", "Unit price", "Amount"],
+          [
+            "Region",
+            "Product",
+            "Units",
+            "Unit price",
+            "Amount",
+            "Tax rate",
+            "With tax",
+          ],
           ...orders.map((order, i) => [
             ...order,
             { formula: "C" + (i + 2) + "*D" + (i + 2) },
+            [0.125, 0.1, 0.075, 0.05][i % 4],
+            { formula: "E" + (i + 2) + "+E" + (i + 2) + "*F" + (i + 2) },
           ]),
           [
             "Total",
@@ -47,6 +57,8 @@ function starter() {
             undefined,
             undefined,
             { formula: orders.map((_, i) => "E" + (i + 2)).join("+") },
+            undefined,
+            { formula: orders.map((_, i) => "G" + (i + 2)).join("+") },
           ],
         ]),
       },
@@ -77,7 +89,7 @@ function starter() {
         row: 0,
         column: 0,
         rows: 1,
-        columns: 5,
+        columns: sheetId === "sales" ? 7 : 5,
         appearance: headings,
       })),
       {
@@ -86,6 +98,22 @@ function starter() {
         column: 3,
         rows: 9,
         columns: 2,
+        code: '"$"#,##0.00',
+      },
+      {
+        sheetId: "sales",
+        row: 1,
+        column: 5,
+        rows: 8,
+        columns: 1,
+        code: "0.0%",
+      },
+      {
+        sheetId: "sales",
+        row: 1,
+        column: 6,
+        rows: 9,
+        columns: 1,
         code: '"$"#,##0.00',
       },
       {
@@ -101,7 +129,7 @@ function starter() {
         row: 9,
         column: 4,
         rows: 1,
-        columns: 1,
+        columns: 3,
         appearance: {
           bold: true,
           fill: "#E4EEFF",
@@ -114,7 +142,7 @@ function starter() {
         row: 1,
         column: 2,
         rows: 8,
-        columns: 3,
+        columns: 5,
         appearance: { align: "right" },
       },
       {
@@ -130,9 +158,13 @@ function starter() {
 }
 
 function authored(id: number, name: string, book: Workbook) {
-  const editor = createSpreadsheet({ workbook: book });
+  const { editor, entry } = createAuthoredWorkbook({
+    source: "new",
+    workbook: book,
+  });
   const presenter = createWorkbookPresenter(editor, {
     calculate: createCalculation,
+    entry,
   });
   const release = registerCopyPolicy(presenter, () => true);
   return {

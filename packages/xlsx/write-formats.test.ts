@@ -204,3 +204,31 @@ it("blocks saving unverified conditional rules", () => {
   ]);
   expect(() => encodeXlsx(e.getWorkbook(), "formatted")).toThrow(/conditional/);
 });
+it("writes typed TSV fields as scalars and a pasted equals expression as literal text", async () => {
+  const { createAuthoredWorkbook } = await import("@dattam/core");
+  const { editor, entry } = createAuthoredWorkbook({
+    source: "new",
+    workbook: createWorkbook([{ id: "s", name: "Sheet" }]),
+  });
+  const at = { row: 0, column: 0 };
+  const preview = entry.previewPaste({
+    sheetId: "s",
+    anchor: at,
+    extent: at,
+    transactionId: "input",
+    text: "0.125\tFALSE\t007\t=1+2",
+  });
+  if (!preview.ok) throw Error(preview.error.message);
+  entry.commit(preview.previewId);
+  const bytes = encodeXlsx(editor.getWorkbook(), "formatted");
+  const sheet = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]);
+  expect(sheet).not.toContain("<f>");
+  expect(sheet).toContain('<c r="D1" t="inlineStr"><is><t>=1+2</t>');
+  const { workbook } = await decodeXlsx(bytes);
+  expect([...storedCells(workbook.sheets[0])].map((c) => c.value)).toEqual([
+    0.125,
+    false,
+    "007",
+    "=1+2",
+  ]);
+});

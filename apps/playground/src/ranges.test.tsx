@@ -6,6 +6,7 @@ import { mountWorksheet } from "@dattam/dom";
 import { WorksheetGrid } from "@dattam/react";
 import {
   createWorkbookPresenter,
+  createAuthoredWorkbook,
   createSpreadsheet,
   createWorkbook,
 } from "@dattam/core";
@@ -270,4 +271,23 @@ it("reveals the anchor instead of losing replacement text outside a projection",
     p.dispose();
     host.remove();
   }
+});
+it("labels inferred paste types before one confirm or cancellation", () => {
+  const host = document.createElement("div");
+  const { editor, entry } = createAuthoredWorkbook({
+    source: "new",
+    workbook: createWorkbook([{ id: "s", name: "Inventory" }]),
+  });
+  const presenter = createWorkbookPresenter(editor, { entry });
+  const release = mountWorksheet(host, { presenter, rows: 2, columns: 4 });
+  presenter.previewPaste("0.125\tTRUE\t007\t=1+2");
+  const review = host.querySelector('[role="status"]')!;
+  expect(review.textContent).toContain("number 0.125");
+  expect(review.textContent).toContain("boolean true");
+  expect(review.textContent).toContain('text "007"');
+  expect(review.textContent).toContain('text "=1+2"');
+  presenter.cancel();
+  expect(review.textContent).toBe("");
+  release();
+  presenter.dispose();
 });

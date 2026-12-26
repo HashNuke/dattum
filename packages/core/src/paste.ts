@@ -63,7 +63,19 @@ export function measure(source: string) {
  */
 export function previewPaste(
   editor: WorkbookEditor,
+  request: PasteRequest,
+): TransactionPreview {
+  return previewFields(editor, request, parseCellEdit, (req) =>
+    editor.preview(req),
+  );
+}
+
+/** Shared TSV bounds and literal-field loop. Only the authored host can supply its private writer. */
+export function previewFields(
+  editor: WorkbookEditor,
   { sheetId, anchor, extent, text, transactionId }: PasteRequest,
+  parse: typeof parseCellEdit,
+  preview: WorkbookEditor["preview"],
 ): TransactionPreview {
   let operationIndex: number | undefined;
   try {
@@ -107,11 +119,11 @@ export function previewPaste(
           column,
           sheetId,
           expected,
-          value: parseCellEdit(expected, field),
+          value: parse(expected, field),
         });
       }
     }
-    return editor.preview({
+    return preview({
       version: 1,
       transactionId,
       baseRevision: book.revision,

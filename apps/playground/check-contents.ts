@@ -1,3 +1,4 @@
+import { phoneNumbers } from "./number-scenario.js";
 import { phoneFonts } from "./font-scenario.js";
 import { exerciseStarter, fileAction } from "./starter-scenario.js";
 import { exerciseTasks } from "./task-scenario.js";
@@ -329,6 +330,7 @@ try {
             "Initial quantity must be visible on a phone",
           );
           await phoneFonts(p);
+          await phoneNumbers(p);
         }
         const editableRow = p.locator("tbody tr:visible").nth(1);
         await editableRow.waitFor();

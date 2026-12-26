@@ -14,17 +14,17 @@ export const homeRibbon: readonly MenuGroup[] = Object.freeze([
 ]);
 // Partition at existing style boundaries, independent of the number of selected cells.
 // A partial overlap must not overwrite colors or other attributes outside the patch.
-function blocks({ book, sheetId, formatRange: r }: Snapshot) {
+export function styleBlocks<T>(
+  { book, sheetId, formatRange: r }: Snapshot,
+  layer: "appearance" | "code",
+  read: (...args: Parameters<typeof appearanceAt>) => T,
+) {
   const end = r.row + r.rows,
     right = r.column + r.columns;
   const ys = new Set([r.row, end]),
     xs = new Set([r.column, right]);
   for (const s of book.formats ?? []) {
-    if (
-      s.sheetId !== sheetId ||
-      s.appearance === undefined ||
-      !intersects(r, s)
-    )
+    if (s.sheetId !== sheetId || s[layer] === undefined || !intersects(r, s))
       continue;
     ys.add(Math.max(s.row, r.row));
     ys.add(Math.min(s.row + s.rows, end));
@@ -53,10 +53,7 @@ function blocks({ book, sheetId, formatRange: r }: Snapshot) {
       const merge = mergeAt(book, { sheetId, row, column });
       if (merge && (merge.row !== row || merge.column !== column)) {
         // A whole-merge write would destroy hidden formatting on unmerge.
-        if (
-          appearanceAt(book, { sheetId, row, column }) !==
-          appearanceAt(book, merge)
-        )
+        if (read(book, { sheetId, row, column }) !== read(book, merge))
           hiddenStyles = true;
         return [];
       }
@@ -67,16 +64,19 @@ function blocks({ book, sheetId, formatRange: r }: Snapshot) {
           column,
           rows: merge?.rows ?? y[i + 1] - row,
           columns: merge?.columns ?? x[j + 1] - column,
-          appearance: appearanceAt(book, { sheetId, row, column }),
+          value: read(book, { sheetId, row, column }),
         },
       ];
     }),
   );
   return hiddenStyles ? undefined : result;
 }
-const cache = new WeakMap<Snapshot, ReturnType<typeof blocks>>();
+const cache = new WeakMap<
+  Snapshot,
+  ReturnType<typeof styleBlocks<CellAppearance | undefined>>
+>();
 export function areas(s: Snapshot) {
-  if (!cache.has(s)) cache.set(s, blocks(s));
+  if (!cache.has(s)) cache.set(s, styleBlocks(s, "appearance", appearanceAt));
   return cache.get(s);
 }
 /** Apply a single attribute to each homogeneous block as one history entry. */
@@ -89,7 +89,7 @@ export function applyAttribute<K extends keyof CellAppearance>(
   const parts = areas(snapshot);
   if (!parts)
     throw Error("Selection contains protected styles or too many regions");
-  const patches = parts.map(({ appearance, ...at }) => {
+  const patches = parts.map(({ value: appearance, ...at }) => {
     const next = { ...appearance };
     if (value === undefined) delete next[key];
     else next[key] = value;
@@ -109,7 +109,7 @@ export function ribbonActions(p: WorkbookPresenter) {
       const parts = areas(snapshot);
       if (!parts) return false;
       const matches = parts.filter((b) => {
-        const actual = b.appearance?.[key];
+        const actual = b.value?.[key];
         return typeof actual === "string" && actual.startsWith("#")
           ? actual.toUpperCase() === value
           : actual === value;

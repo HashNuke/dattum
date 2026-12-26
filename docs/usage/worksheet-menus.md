@@ -181,3 +181,70 @@ receives the presenter, opening snapshot and selected key as `choice`.
 For a custom renderer, call `model.run(id, "ribbon", { key, snapshot })`
 with the same snapshot used to open the list. The model rejects a stale
 selection, an unknown option and choices placed in the bar or context menu.
+
+## Enter and format numbers
+
+In the Sales workbook, select F2. It shows **12.5%**. The formula bar shows
+**0.125**. Switch to **General** under Home → Number and the cell shows
+**0.125**. G2 still uses that same number to calculate the amount with tax.
+You can also select a range and choose currency, comma grouping, a decimal
+format, percentage precision, a date or a time. Dates and times use numeric
+serials. For example, 0.5 with Time displays as 12:00:00.
+
+| Action                                     | Stored number | Display |
+| ------------------------------------------ | ------------: | ------: |
+| Type 0.125 in General                      |         0.125 |   0.125 |
+| Apply Percentage (0.0%)                    |         0.125 |   12.5% |
+| Format an existing 10 as Percentage (0%)   |            10 |   1000% |
+| Type 10 into a blank Percentage (0%) cell  |           0.1 |     10% |
+| Type 0.1 into a blank Percentage (0%) cell |           0.1 |     10% |
+
+The empty-cell examples follow [Microsoft’s guide to percentages](https://support.microsoft.com/en-us/excel/format-numbers-as-percentages-in-excel).
+Dattam divides a directly entered magnitude of at least one by 100 in an empty
+percentage cell. Editing a populated number starts from the raw value. In a
+percentage cell you can also type a numeric value ending in `%` to divide it
+by 100 explicitly. A format change, undo or reviewed paste never performs
+this automatic division. Number formats leave text alone.
+
+The main spreadsheet infers finite decimal and scientific notation using a
+period and accepts TRUE and FALSE without regard to case. Leading zeros in
+identifiers, surrounding spaces, more than 15 significant digits, overflow
+and very small subnormal input stay text. Currency and date strings stay
+text. Clear a cell with empty input. Begin with an apostrophe to keep literal
+text such as `'123` or `'=1+2`. A single apostrophe stores an empty string.
+On edit the bar adds an escape when necessary to preserve literal text.
+Pasting tab-separated text previews the inferred scalar values before commit.
+Pasted expressions stay literal. Confirm the whole batch or cancel it.
+
+### Embed with typed entry
+
+```ts
+import {
+  createAuthoredWorkbook,
+  createWorkbook,
+  createWorkbookPresenter,
+  fontTools,
+  numberTools,
+} from "@dattam/core";
+
+const { editor, entry } = createAuthoredWorkbook({
+  source: "new",
+  workbook: createWorkbook([{ id: "s", name: "Sales" }]),
+});
+const presenter = createWorkbookPresenter(editor, { entry });
+const fonts = fontTools();
+const numbers = numberTools();
+const menus = {
+  ribbon: [...fonts.ribbon, numbers.group],
+  commands: [...fonts.commands, ...numbers.commands],
+};
+```
+
+Pass `presenter` and `menus` to `WorksheetGrid` or `mountWorksheet`.
+Unmount, then call `presenter.dispose()`. Reserve the entry handle for
+trusted local views of that new workbook. An entry can change a free-form
+cell’s scalar type. Validators still run and named table fields keep their
+type checks. The change feed labels these edits `entry`. Ordinary writes,
+version-one transaction proposals and presenters without the capability
+retain their original type checks. Imported workbooks and collaboration
+replicas keep their existing editing policies.

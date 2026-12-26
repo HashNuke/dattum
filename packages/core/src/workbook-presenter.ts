@@ -1,3 +1,4 @@
+import { ownsEntry, type WorkbookEntry } from "./authored.js";
 import type { Calculation } from "./calculation.js";
 import type { Formats } from "./styles.js";
 import { expandRange, mergeAt, columnWidthAt } from "./layout.js";
@@ -14,6 +15,8 @@ import { projectWorksheet } from "./worksheet.js";
 let nextPaste = 0;
 /** Optional capabilities for one worksheet view. Ordinary presenters keep imported caches and literal entry. */
 export type WorkbookPresenterOptions = Readonly<{
+  /** Opt into the local typed entry capability belonging to this authored editor. */
+  entry?: WorkbookEntry;
   /** For trusted workbooks only. Pass createCalculation to display live results and copy calculated scalars.
    * The presenter creates and disposes its own calculation. Formula source remains protected on copy. */
   calculate?: (editor: WorkbookEditor) => Calculation;
@@ -27,6 +30,10 @@ export function createWorkbookPresenter(
   editor: WorkbookEditor,
   options: WorkbookPresenterOptions = {},
 ) {
+  const { entry } = options;
+  if (entry && !ownsEntry(editor, entry))
+    throw Error("Entry belongs to a different editor");
+  const paste = entry ?? editor;
   const calculation = options.calculate?.(editor);
   let disposed = false;
   const formats = localFormats(editor, refresh);
@@ -42,7 +49,7 @@ export function createWorkbookPresenter(
   const extents = new Map<string, Cell>();
   let proposal: Extract<TransactionPreview, { ok: true }> | undefined;
   function discard() {
-    if (proposal) editor.cancelPreview(proposal.previewId);
+    if (proposal) paste.cancelPreview(proposal.previewId);
     proposal = undefined;
   }
   function snapshot() {
@@ -99,7 +106,9 @@ export function createWorkbookPresenter(
       revision: book.revision,
       canUndo: editor.canUndo(),
       readOnly,
-      multiline: value === undefined || typeof value === "string",
+      multiline: entry
+        ? !readOnly
+        : value === undefined || typeof value === "string",
       cacheStatus: cached
         ? book.revision
           ? "stale"
@@ -111,7 +120,9 @@ export function createWorkbookPresenter(
           ? "=" + value.formula
           : readOnly
             ? ""
-            : String(value ?? "")),
+            : entry
+              ? entry.serialize(value)
+              : String(value ?? "")),
       dirty: !!draft,
       error,
     });
@@ -343,13 +354,16 @@ export function createWorkbookPresenter(
     previewPaste(text: string) {
       active();
       if (draft || proposal) return false;
-      const result = previewPaste(editor, {
+      const request = {
         sheetId,
         anchor: state.selection,
         extent: state.extent,
         text,
         transactionId: "dattam:paste:" + ++nextPaste,
-      });
+      };
+      const result = entry
+        ? entry.previewPaste(request)
+        : previewPaste(editor, request);
       proposal = result.ok ? result : undefined;
       error = result.ok ? "" : result.error.message;
       refresh();
@@ -363,11 +377,11 @@ export function createWorkbookPresenter(
       proposal = undefined;
       const revision = state.revision;
       try {
-        const receipt = editor.commit(token);
+        const receipt = paste.commit(token);
         if (revision === receipt.revision) refresh();
         return true;
       } catch (e) {
-        editor.cancelPreview(token);
+        paste.cancelPreview(token);
         error = e instanceof Error ? e.message : "Paste failed";
         refresh();
         return false;
@@ -388,16 +402,20 @@ export function createWorkbookPresenter(
       if (!draft) return !state.readOnly;
       const pending = draft;
       try {
-        const sheet = state.book.sheets.find((s) => s.id === sheetId)!;
-        const value = parseCellEdit(
-          readStoredCell(sheet, state.selection),
-          pending.text,
-        );
+        const at = {
+          sheetId,
+          row: state.selection.row,
+          column: state.selection.column,
+        };
         draft = undefined;
         error = "";
-        const revision = editor.apply(pending.base, [
-          { sheetId, ...state.selection, value },
-        ]);
+        let revision: number;
+        if (entry) revision = entry.apply(pending.base, at, pending.text);
+        else {
+          const sheet = state.book.sheets.find((s) => s.id === sheetId)!;
+          const value = parseCellEdit(readStoredCell(sheet, at), pending.text);
+          revision = editor.apply(pending.base, [{ ...at, value }]);
+        }
         if (revision === pending.base) refresh();
         return true;
       } catch (reason) {

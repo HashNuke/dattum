@@ -94,7 +94,7 @@ export async function exerciseFonts(p: Page) {
     ]),
     ["14pt", "rgb(37, 84, 159)", "rgb(216, 243, 222)"],
   );
-  const blank = cell(1, 5);
+  const blank = cell(1, 7);
   await blank.click();
   await pick("Size", "72");
   await checkFontEditor(blank, true);

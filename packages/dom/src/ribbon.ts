@@ -19,6 +19,9 @@ const paths: Record<string, string> = {
   clearStyle: "M3 14 14 3l7 7-11 11H9z M7 10l7 7 M10 21h11",
 };
 const captions: Record<string, string> = {
+  currency: "$",
+  percent: "%",
+  groupDigits: ",",
   paste: "Paste",
   copy: "Copy",
   copyCsv: "Copy as CSV",
@@ -81,7 +84,7 @@ export function mountRibbon(
         svg.append(path);
         b.append(svg);
         if (Object.hasOwn(captions, id)) b.append(captions[id]);
-      } else b.textContent = label;
+      } else b.textContent = Object.hasOwn(captions, id) ? captions[id] : label;
       b.onmousedown = (e) => e.preventDefault();
       b.onclick = () => {
         if (signal.aborted) return;

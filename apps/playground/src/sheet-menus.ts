@@ -1,6 +1,7 @@
 import type { Workspace, WorkspaceDocument } from "./workspace";
 import {
   fontTools,
+  numberTools,
   worksheetMenus,
   type WorksheetMenuConfig,
 } from "@dattam/core";
@@ -12,9 +13,10 @@ export function sheetMenus(
   store: Workspace,
   doc: WorkspaceDocument,
 ): WorksheetMenuConfig {
-  const fonts = fontTools();
+  const fonts = fontTools(),
+    numbers = numberTools();
   return {
-    ribbon: fonts.ribbon,
+    ribbon: [...fonts.ribbon.slice(0, 3), numbers.group, fonts.ribbon[3]],
     bar: [
       {
         label: "File",
@@ -30,6 +32,7 @@ export function sheetMenus(
     context: worksheetMenus.context,
     commands: [
       ...fonts.commands,
+      ...numbers.commands,
       { id: "sheet:new", label: "New blank workbook", run: store.newBlank },
       {
         id: "sheet:close",
