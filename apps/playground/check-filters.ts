@@ -17,6 +17,7 @@ try {
     await p.goto(server.resolvedUrls!.local[0] + "demos/filters/");
     const click = (name: string) =>
       p.getByRole("button", { name, exact: true }).click();
+    await p.getByText("Developer details", { exact: true }).click();
     for (const mode of ["Worksheet", "Strict records", "Text records"]) {
       await p.getByLabel("Source type").selectOption(mode);
       await click("Filter Item");

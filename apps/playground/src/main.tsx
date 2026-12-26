@@ -1,3 +1,4 @@
+import { DeveloperDetails } from "./DeveloperDetails";
 import { Embedding } from "./Embedding";
 import { Collaboration } from "./Collaboration";
 import { Filters } from "./Filters";
@@ -186,7 +187,11 @@ function App() {
           ) : (
             <>
               <DattamProvider editor={editors[mode]}>
-                <section>
+                <section
+                  className={
+                    mode === "spreadsheet" ? "sample-workbook" : undefined
+                  }
+                >
                   <div className="work">
                     <div className="bar">
                       <h1>Studio inventory</h1>
@@ -194,8 +199,13 @@ function App() {
                     </div>
                     <GridWithCopy />
                   </div>
-                  <Inspector />
+                  {mode === "table" && <Inspector />}
                 </section>
+                {mode === "spreadsheet" && (
+                  <DeveloperDetails>
+                    <Inspector />
+                  </DeveloperDetails>
+                )}
               </DattamProvider>
               <footer>
                 <span>

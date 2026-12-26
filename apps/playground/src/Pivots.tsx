@@ -1,3 +1,4 @@
+import { DeveloperDetails } from "./DeveloperDetails";
 import example from "../../../packages/xlsx/fixtures/calc-pivot.xlsx?url&inline";
 import { readStoredCell } from "@dattam/core";
 import { PivotBenchmark } from "./bench/PivotBenchmark";
@@ -65,6 +66,7 @@ function Session({ reset }: { reset: () => void }) {
   }
   return model ? (
     <>
+      <Source key={sequence} model={model} reset={reset} />
       <div className="agent-actions">
         <button disabled={loading} onClick={openExample}>
           Open Calc example
@@ -74,7 +76,6 @@ function Session({ reset }: { reset: () => void }) {
         </span>
         <span role="status">{message}</span>
       </div>
-      <Source key={sequence} model={model} reset={reset} />
     </>
   ) : null;
 }
@@ -102,11 +103,6 @@ function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
         <button onClick={reset}>Reset Sales</button>
       </div>
       <div className="agent-actions">
-        <SalesDownload
-          key={JSON.stringify([state.revision, state.pivot.definition])}
-          book={model.editor.getWorkbook()}
-          pivot={state.pivot}
-        />
         <button onClick={model.sort}>Sort units</button>
         <button
           onClick={(e) => {
@@ -128,9 +124,6 @@ function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
         </button>
         <button disabled={!state.redo} onClick={() => attempt(model.redo)}>
           Redo source
-        </button>
-        <button onClick={() => attempt(() => salesTable(true).dispose())}>
-          Try duplicate headers
         </button>
       </div>
       <p role="status">{error}</p>
@@ -245,14 +238,29 @@ function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
       <div className="agent-actions">
         <strong>Table {money(state.total)}</strong>
         <span>Fixed {money(state.fixed)}</span>
-        <span>Revision {state.revision}</span>
       </div>
       <p>
         Source filters only change this view. The table total includes appended
         rows. The fixed total always uses E2:E5.
       </p>
       <PivotReport model={model} />
-      <PivotBenchmark />
+      <div className="agent-actions">
+        {" "}
+        <SalesDownload
+          key={JSON.stringify([state.revision, state.pivot.definition])}
+          book={model.editor.getWorkbook()}
+          pivot={state.pivot}
+        />
+      </div>
+      <DeveloperDetails>
+        <div className="agent-actions">
+          <span>Revision {state.revision}</span>
+          <button onClick={() => attempt(() => salesTable(true).dispose())}>
+            Try duplicate headers
+          </button>
+        </div>
+        <PivotBenchmark />
+      </DeveloperDetails>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { DeveloperDetails } from "./DeveloperDetails";
 import { save } from "./save";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
 import { inspectExpression, readStoredCell } from "@dattam/core";
@@ -587,7 +588,7 @@ export function WorkbookView({
       </div>
       {inspector && (
         <aside>
-          <h2>Cell inspector</h2>
+          <h2>Selected cell · {view.inspector.address}</h2>
           <p>
             Drag a header edge to resize. Use arrows to adjust or Home to reset.{" "}
             {axes.heights.overrideCount} custom rows ·{" "}
@@ -613,12 +614,26 @@ export function WorkbookView({
             <>
               <h3>Workbook</h3>
               <Downloads key={session.name} session={session} />
-              <FixtureEvidence />
+              <ExpressionInfo
+                info={inspectExpression(
+                  readStoredCell(sheet, state.selection),
+                  state.revision,
+                )}
+              />
             </>
-          )}{" "}
+          )}
+          {state.cacheStatus && <p>Formula cache is {state.cacheStatus}.</p>}
+          <p>
+            Double-click to edit in place. Press Enter to save or Escape to
+            cancel. Formulas and errors are read-only.
+          </p>
+          {"original" in session &&
+            [...session.blocked, ...session.warnings].map((w) => (
+              <p key={w}>{w}</p>
+            ))}
           {"original" in session && (
-            <>
-              {" "}
+            <DeveloperDetails>
+              <FixtureEvidence />
               <p>
                 Mounted {address(layout.window)}:
                 {address({
@@ -638,28 +653,11 @@ export function WorkbookView({
                 {session.deliveryMs.toFixed(1)} ms delivery ·{" "}
                 {firstGridMs?.toFixed(1)} ms to first grid
               </p>
-            </>
+              <p>
+                Revision {state.revision} · {view.name}
+              </p>
+            </DeveloperDetails>
           )}
-          <p>
-            Revision {state.revision} · {view.name}
-          </p>
-          {"original" in session && (
-            <ExpressionInfo
-              info={inspectExpression(
-                readStoredCell(sheet, state.selection),
-                state.revision,
-              )}
-            />
-          )}
-          {state.cacheStatus && <p>Formula cache is {state.cacheStatus}.</p>}
-          <p>
-            Select a cell and press Enter to edit in the value bar. Apply with
-            Enter or discard with Escape. Formulas and errors are read-only.
-          </p>
-          {"original" in session &&
-            [...session.blocked, ...session.warnings].map((w) => (
-              <p key={w}>{w}</p>
-            ))}
         </aside>
       )}
     </section>

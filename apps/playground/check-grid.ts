@@ -104,6 +104,7 @@ try {
     assert.equal(await table.locator("td[data-dirty]").count(), 0);
 
     await openDemo("Paste a range");
+    await p.getByText("Developer details", { exact: true }).click();
     const host = p.getByLabel("Host", { exact: true });
     const marks = () => table.locator("td[data-dirty]").count();
     await td(1, 1).click();

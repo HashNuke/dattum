@@ -40,6 +40,7 @@ try {
     await button("Return to sample").click();
     await open(fixture);
     await button("Orders").waitFor();
+    await page.getByText("Developer details", { exact: true }).click();
     await page.getByText("Fixture verification", { exact: true }).click();
     await page
       .getByText("Seven XML parts passed for edited-output.xlsx only.", {
