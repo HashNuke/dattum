@@ -126,3 +126,17 @@ whole of A in one step. The worker checks the empty sheet bounds and every
 value after undo. Setup, the two clears, column undo and verification are
 timed separately. These times cover worksheet commands and calculation.
 They exclude rendering, worker startup and download.
+
+### Insert two rows and recalculate
+
+In the formulas demo open **Developer details**, choose **Insert two rows and
+recalculate**, then run the calculation and download the JSON. Compare
+`worksheet.insert` at 50,000 and 100,000 rows on the same browser.
+
+The worker inserts two rows before row 2 inside a SUM, shifting the formula
+itself and updating a second sheet's reference to it. Preview, commit, undo,
+redo and editing the new A2 each have a separate time in milliseconds. Commit
+and edit include synchronous recalculation. The worker checks that one undo
+restores the original source and total, then checks that entering 7 after redo
+increases the second sheet's total by 7. Fixture creation, initial calculation,
+correctness checks, rendering and download are outside those timings.

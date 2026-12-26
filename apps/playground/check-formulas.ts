@@ -166,6 +166,29 @@ try {
         await report.waitFor({ timeout: 30000 });
         console.log(await report.innerText());
       }
+    for (const rows of [50000, 100000]) {
+      await p.getByLabel("Formula rows").selectOption(String(rows));
+      await p.getByLabel("Formula workload").selectOption("insertPair");
+      await b("Run calculation").click();
+      const panel = p.locator(
+        '[data-scenario="worksheet.insert"][data-size="' + rows + '"]',
+      );
+      await panel.waitFor({ timeout: 40000 });
+      assert.match(await panel.innerText(), new RegExp(rows + " moved cells"));
+      const download = p.waitForEvent("download");
+      await b("Download calculation").click();
+      const file = await download;
+      const fs = await import("node:fs/promises");
+      const data = JSON.parse(await fs.readFile(await file.path(), "utf8"));
+      assert.equal(data.scenario, "worksheet.insert");
+      assert.equal(data.moved, rows);
+      assert.equal(data.formulas, 2);
+      assert.equal(data.restored, (rows * (rows + 1)) / 2);
+      assert.equal(data.recalculated, data.restored + 7);
+      assert.equal(data.steps, 1);
+      assert.equal(data.environment.target, "browser");
+      console.log(JSON.stringify(data));
+    }
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
