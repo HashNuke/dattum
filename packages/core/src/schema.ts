@@ -31,7 +31,9 @@ export type ColumnValue<C extends StrictColumn> = C extends StrictColumn
 export type StrictRecord<
   C extends readonly StrictColumn[] = readonly StrictColumn[],
 > = Readonly<
-  { id: string } & { [K in C[number] as K["field"]]: ColumnValue<K> }
+  { id: string } & (string extends C[number]["field"]
+    ? Record<string, FieldValue>
+    : { [K in C[number] as K["field"]]: ColumnValue<K> })
 >;
 /** Validation failure. Indices are zero-based, and no rejected cell value is included. */
 export type FieldIssue = Readonly<{

@@ -1,3 +1,15 @@
+import { records, type StrictGrid, type StrictConfig } from "./strict-grid.js";
+import type { StrictColumn } from "./schema.js";
+export {
+  SET_TYPED_FIELD_COMMAND,
+  SchemaError,
+  type StrictGrid,
+  type StrictConfig,
+  type StrictSnapshot,
+  type RecordSession,
+  type FieldWrite,
+  type FieldResult,
+} from "./strict-grid.js";
 import { commands } from "./commands.js";
 import { workbookEditor, type WorkbookEditor } from "./transactions.js";
 import type { Workbook } from "./workbook.js";
@@ -36,6 +48,7 @@ export type Column = Readonly<{ field: string; title: string }>;
 export type TableRow = Readonly<{ id: string; [key: string]: string }>;
 /** Nonempty columns and records. The id field is reserved for record identity. */
 export interface DataGridConfig {
+  strict?: false;
   columns: readonly Column[];
   rows: readonly TableRow[];
 }
@@ -156,6 +169,10 @@ export function createSpreadsheet(
   );
 }
 
+/** Create a fixed-schema grid. Throws SchemaError for an invalid schema or row. */
+export function createDataGrid<const C extends readonly StrictColumn[]>(
+  config: StrictConfig<C>,
+): StrictGrid<C>;
 /**
  * Create a record grid with stable identities across sorts.
  * @throws Error for invalid IDs, columns or missing string fields.
@@ -167,7 +184,18 @@ export function createSpreadsheet(
  * });
  * ```
  */
-export function createDataGrid({ rows, columns }: DataGridConfig): Editor {
+export function createDataGrid(config: DataGridConfig): Editor;
+export function createDataGrid(
+  config:
+    | DataGridConfig
+    | {
+        strict: true;
+        columns: readonly StrictColumn[];
+        rows: readonly unknown[];
+      },
+): Editor | StrictGrid {
+  if (config.strict === true) return records(config);
+  const { rows, columns } = config;
   const ids = new Set(rows.map((row) => row.id));
   const fields = new Set(columns.map((column) => column.field));
   if (
