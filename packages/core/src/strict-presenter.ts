@@ -1,3 +1,4 @@
+import { localFormats, writable } from "./formatters.js";
 import { selectionBand, reorder, type SelectionBand } from "./selection.js";
 import { RESET_SORT_COMMAND, type Field } from "./index.js";
 import { measure } from "./paste.js";
@@ -19,7 +20,9 @@ export function createRecordPresenter(grid: RecordSession) {
   let error: FieldIssue | undefined;
   let disposed = false;
   const listeners = new Set<() => void>();
+  const formats = localFormats(grid, refresh);
   function active() {
+    writable(grid);
     if (disposed) throw Error("Presenter disposed");
   }
   function snapshot() {
@@ -44,13 +47,17 @@ export function createRecordPresenter(grid: RecordSession) {
     const value = target ? state.rows[index][column.field] : undefined;
     return Object.freeze({
       state,
+      format: formats.format,
       band,
       target,
       index,
       columnIndex,
       column,
       value,
-      display: value === undefined ? "" : formatField(column, value),
+      display:
+        value === undefined || !target
+          ? ""
+          : formats.format(target, value, formatField(column, value)),
       error,
       draft: pending?.text,
       canUndo: !pending && state.canUndo,
@@ -120,6 +127,7 @@ export function createRecordPresenter(grid: RecordSession) {
     return !!target && write([{ ...target, value }], pending?.revision);
   }
   return {
+    formatters: formats.api,
     /** Get the immutable control state, display value and current typed record. */
     getSnapshot: () => view,
     /** Project up to 20 records and 12 columns, retaining the current origin while the target is visible. */
@@ -138,7 +146,11 @@ export function createRecordPresenter(grid: RecordSession) {
         id: record.id,
         cells: columns.map((c, j) => ({
           field: c.field,
-          text: formatField(c, record[c.field]),
+          text: view.format(
+            { id: record.id, field: c.field },
+            record[c.field],
+            formatField(c, record[c.field]),
+          ),
           selected:
             band.edges({ row: row + i, column: column + j }) !== undefined,
           active: index === row + i && columnIndex === column + j,
@@ -294,6 +306,7 @@ export function createRecordPresenter(grid: RecordSession) {
     },
     /** Detach all listeners. */
     dispose() {
+      formats.dispose();
       disposed = true;
       release();
       listeners.clear();

@@ -1,3 +1,4 @@
+import { localFormats, writable } from "./formatters.js";
 import { selectionBand } from "./selection.js";
 import { address, type Cell } from "./index.js";
 import { readStoredCell } from "./workbook.js";
@@ -15,7 +16,9 @@ let nextPaste = 0;
  */
 export function createWorkbookPresenter(editor: WorkbookEditor) {
   let disposed = false;
+  const formats = localFormats(editor, refresh);
   function active() {
+    writable(editor);
     if (disposed) throw Error("Presenter disposed");
   }
   let sheetId = editor.getWorkbook().sheets[0].id;
@@ -43,6 +46,7 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     const readOnly = typeof value === "object";
     return Object.freeze({
       sheetId,
+      format: formats.format,
       selection,
       extent: extent ?? selection,
       band: selectionBand(selection, extent),
@@ -95,6 +99,7 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     refresh();
   }
   return {
+    formatters: formats.api,
     /** Project a bounded worksheet following the moving end of the range. */
     project(
       rows: number,
@@ -126,7 +131,13 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
         rows,
         columns,
       };
-      const sheet = projectWorksheet(book, sheetId, selection, window);
+      const sheet = projectWorksheet(
+        book,
+        sheetId,
+        selection,
+        window,
+        state.format,
+      );
       const single = range.rows === 1 && range.columns === 1;
       const label = single
         ? address(selection)
@@ -305,6 +316,7 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     },
     /** Detach the editor subscription and clear listeners. */
     dispose() {
+      formats.dispose();
       discard();
       disposed = true;
       stop();

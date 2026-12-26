@@ -51,6 +51,7 @@ export function projectWorksheet(
   sheetId: string,
   selection: Cell,
   window: WorksheetWindow,
+  format?: import("./formatters.js").FormatText,
 ) {
   const sheet = book.sheets.find((s) => s.id === sheetId);
   if (!sheet) throw new RangeError("Unknown worksheet");
@@ -76,11 +77,21 @@ export function projectWorksheet(
         row,
         cells: headers.map((_, j) => {
           const column = window.column + j;
+          const value = readStoredCell(sheet, { row, column });
+          const fallback = describe(value).text;
           return {
             row,
             column,
             selected: row === selection.row && column === selection.column,
-            text: describe(readStoredCell(sheet, { row, column })).text,
+            text: format
+              ? format(
+                  { sheetId, row, column },
+                  typeof value === "object" && "formula" in value
+                    ? value.cached
+                    : value,
+                  fallback,
+                )
+              : fallback,
           };
         }),
       };
@@ -129,6 +140,7 @@ export function projectWorksheetOrder(
     state.sheetId,
     state.selection,
     area,
+    state.format,
   );
   const sheet = state.book.sheets.find((s) => s.id === state.sheetId)!;
   const body = view.rows.slice(Number(area.header));
