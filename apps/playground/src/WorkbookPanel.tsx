@@ -1,3 +1,5 @@
+import { CopyPanel } from "./CopyPanel";
+import { bindGridCopy } from "@dattam/dom";
 import { dimensions, useResizeHandles } from "./sizing";
 import { bindRangeDrag, handleLineBreak } from "@dattam/dom";
 import { matchesEvidence, xmlCheck } from "./compatibility";
@@ -190,6 +192,10 @@ export function WorkbookView({
   const { book, sheetId, extent: selection } = state;
   const sheet = book.sheets.find((sheet) => sheet.id === sheetId)!;
   const viewport = useRef<HTMLDivElement>(null);
+  useLayoutEffect(
+    () => bindGridCopy(viewport.current!, presenter),
+    [presenter],
+  );
   useLayoutEffect(
     () =>
       bindRangeDrag(
@@ -527,6 +533,7 @@ export function WorkbookView({
             </table>
           </div>
         </div>
+        <CopyPanel view={presenter} />
         {!("original" in session) && (
           <p>
             Mounted {address(layout.window)}:

@@ -1,10 +1,13 @@
+import { CopyPanel } from "./CopyPanel";
 import { Strict } from "./Strict";
 import { Ranges } from "./Ranges";
 import { WorkbookPanel } from "./WorkbookPanel";
-import { StrictMode, useState, lazy, Suspense } from "react";
+import { StrictMode, useLayoutEffect, useState, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
   address,
+  createGridPresenter,
+  type GridPresenter,
   createDataGrid,
   createSpreadsheet,
   fieldAt,
@@ -181,7 +184,7 @@ function App() {
                       <h1>Studio inventory</h1>
                       {mode === "table" && <Sort />}
                     </div>
-                    <Grid />
+                    <GridWithCopy />
                   </div>
                   <Inspector />
                 </section>
@@ -210,3 +213,19 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+function GridWithCopy() {
+  const editor = useEditor();
+  const [view, setView] = useState<GridPresenter>();
+  useLayoutEffect(() => {
+    const p = createGridPresenter(editor);
+    setView(p);
+    return () => p.dispose();
+  }, [editor]);
+  return view?.editor === editor ? (
+    <>
+      <Grid presenter={view} />
+      <CopyPanel view={view} />
+    </>
+  ) : null;
+}
