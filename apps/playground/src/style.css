@@ -215,3 +215,29 @@ nav {
 .presentation dd {
   text-align: right;
 }
+.file-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  color: #465670;
+}
+.file-bar button:first-of-type {
+  background: #2358c5;
+  color: #fff;
+  border-color: #2358c5;
+}
+.file-bar button:disabled {
+  opacity: 0.6;
+}
+.bar h1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+aside p {
+  color: #495569;
+  margin: 10px 20px;
+  overflow-wrap: anywhere;
+}

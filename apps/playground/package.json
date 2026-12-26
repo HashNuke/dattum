@@ -10,9 +10,10 @@
   },
   "dependencies": {
     "@dattam/core": "0.0.0",
+    "@dattam/dom": "0.0.0",
     "@dattam/react": "0.0.0",
+    "@dattam/xlsx": "0.0.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "@dattam/dom": "0.0.0"
+    "react-dom": "^19.0.0"
   }
 }
