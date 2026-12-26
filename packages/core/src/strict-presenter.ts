@@ -110,16 +110,14 @@ export function createRecordPresenter(grid: RecordSession) {
         columnIndex - 11,
       );
       const columns = state.columns.slice(column, column + 12);
-      const rows = state.rows
-        .slice(row, row + 20)
-        .map((record) => ({
-          id: record.id,
-          cells: columns.map((c) => ({
-            field: c.field,
-            text: formatField(c, record[c.field]),
-            selected: target?.id === record.id && target.field === c.field,
-          })),
-        }));
+      const rows = state.rows.slice(row, row + 20).map((record) => ({
+        id: record.id,
+        cells: columns.map((c) => ({
+          field: c.field,
+          text: formatField(c, record[c.field]),
+          selected: target?.id === record.id && target.field === c.field,
+        })),
+      }));
       return { origin: { row, column }, columns, rows };
     },
     /** Listen for changes until cleanup. */
