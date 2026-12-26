@@ -1,5 +1,82 @@
 # Track changed cells
 
+## Review changes in Spreadsheet
+
+1. On Sales change C2 from 2 to 4. E2 recalculates to $18.00.
+2. Open **Edit → Review changes**. The list shows C2 changing from 2 to 4. Turn on **Mark changed cells** to see a corner flag on C2. Close
+   the pane and the flag stays visible.
+3. On Inventory change C2 from 4 to 7. Reopen **Edit → Review changes**.
+   Choose Sales and select C2 to jump back. Choose Inventory in the pane
+   to review its change.
+4. Choose **Set new baseline** and **Confirm baseline**. This starts a new
+   comparison across the whole workbook. Undo restores 4 on Inventory
+   and now reports a change from 7 to 4. Redo clears the change.
+
+This is a local comparison. Accepting a baseline keeps the undo history
+and leaves files on disk alone. Downloading a file leaves the comparison
+unchanged. Each new workbook and each imported file has an independent
+baseline. Reloading the page discards all open workbooks.
+
+The pane compares stored values and formula text by address. It omits
+recalculated results. Inserting a row can change many addresses. A merged
+cell jump selects the current anchor. Formatting, stored layout, conditional
+rules and named tables appear as workbook flags. Temporary zoom, manual
+resizing, filtering and sorting are view settings. The pane lists the
+first 100 changed cells per sheet. Long values are shortened.
+
+## Add a change review to your host
+
+Create one review with the document. Reuse it across view mounts and
+dispose it before disposing the presenter.
+
+```ts
+import { createWorksheetChanges } from "@dattam/core";
+
+const changes = createWorksheetChanges(editor, presenter);
+function refresh() {
+  const snapshot = changes.getSnapshot();
+  const { sheetId } = presenter.getSnapshot();
+  renderReview(snapshot, changes.sheetCount(sheetId), changes.list(sheetId));
+}
+const stop = changes.subscribe(refresh);
+// Worksheet navigation changes the view independently of edits.
+const stopView = presenter.subscribe(refresh);
+refresh();
+
+// Capture this when opening a confirmation.
+const expected = changes.getSnapshot();
+if (await confirmNewBaseline()) {
+  if (!changes.accept(expected)) showReviewAgain();
+}
+
+// When closing the workbook
+stopView();
+stop();
+changes.dispose();
+```
+
+Pass a row returned by `changes.list(sheetId)` directly to
+`changes.jump(row)`. It returns false for a stale or copied row, a pending
+edit or a paste review. Check that the host still shows the same document
+before accepting or jumping. Use `changes.setMarked(true)` to request
+markers and test mounted positions with `changes.hasCell(position)`.
+
+Comparison values require raw JSON copy access. Formula text also requires
+trusted formula editing and explicit permission to copy source. Cached
+formulas show a protected label and, when allowed, a potentially stale
+result. A change subscriber can run before the presenter refreshes.
+During that interval, comparison values are hidden. Subscribe to the
+review for a consistent view. Only give the editor or its change source
+to trusted code with full read access.
+
+In **Format percentages → Developer details**, run **Measure changes**
+with 50,000 or 100,000 rows. Download the report to compare one edit per row
+in column A, 20 style changes with 512 existing format ranges, 20 bounded reads,
+a jump to a different sheet and a baseline reset. The worker excludes
+rendering. Repeat under the same conditions before comparing results.
+
+## Try different host integrations
+
 In **Paste a range**, choose **Restock +10**. A dot marks B2. Open **Developer details** and choose **Start save**,
 restock again and choose **Finish save**. The second edit remains unsaved.
 Undo it to return to the simulated saved state. **Fail save** leaves the
