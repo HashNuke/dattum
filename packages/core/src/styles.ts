@@ -1,3 +1,4 @@
+import { coversCell, validArea } from "./geometry.js";
 import { intersects } from "./layout.js";
 import { internAppearance, type CellAppearance } from "./appearance.js";
 import { checkCode, formatNumber, type NumberFormatCode } from "./numbers.js";
@@ -30,10 +31,13 @@ export function numberFormatAt(
   book: Workbook,
   at: Cell & { sheetId: string },
 ): NumberFormatCode {
-  const point = { ...at, rows: 1, columns: 1 };
+  const { sheetId, row, column } = at;
   const ranges = book.formats ?? emptyFormats;
   for (let i = ranges.length - 1; i >= 0; i--)
-    if (ranges[i].code !== undefined && contains(ranges[i], point))
+    if (
+      ranges[i].code !== undefined &&
+      coversCell(ranges[i], sheetId, row, column)
+    )
       return ranges[i].code!;
   return "General";
 }
@@ -59,20 +63,11 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
     if (r.appearance) pool.set(JSON.stringify(r.appearance), r.appearance);
   for (let i = 0, length = patch.length; i < length; i++) {
     const { sheetId, row, column, rows, columns, code, appearance } = patch[i];
+    const base = { sheetId, row, column, rows, columns };
     if (appearance === undefined) checkCode(code);
     else if (code !== undefined) throw Error("Ambiguous format");
-    if (
-      !book.sheets.some((s) => s.id === sheetId) ||
-      ![row, column, rows, columns].every(Number.isInteger) ||
-      row < 0 ||
-      column < 0 ||
-      rows < 1 ||
-      columns < 1 ||
-      row + rows > 1048576 ||
-      column + columns > 16384
-    )
+    if (!book.sheets.some((s) => s.id === sheetId) || !validArea(base))
       throw RangeError("Invalid format area");
-    const base = { sheetId, row, column, rows, columns };
     const range: FormatRange = Object.freeze(
       appearance === undefined
         ? { ...base, code }
@@ -91,12 +86,7 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
     const layer = (r: FormatRange) =>
       (r.code === undefined) === (code === undefined);
     const overlaps = (r: FormatRange) =>
-      layer(r) &&
-      r.sheetId === sheetId &&
-      r.row < row + rows &&
-      row < r.row + r.rows &&
-      r.column < column + columns &&
-      column < r.column + r.columns;
+      layer(r) && r.sheetId === sheetId && intersects(r, base);
     let last = result.length - 1;
     while (last >= 0 && !overlaps(result[last])) last--;
     if (

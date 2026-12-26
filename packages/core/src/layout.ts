@@ -1,3 +1,4 @@
+import { coversCell } from "./geometry.js";
 import { readStoredCell, type Workbook } from "./workbook.js";
 import type { Cell } from "./index.js";
 import type { WorksheetWindow } from "./worksheet.js";
@@ -25,12 +26,7 @@ export const emptyLayout: Layout = Object.freeze([]);
 export function mergeAt(book: Workbook, at: Position): Merge | undefined {
   return book.layout?.find(
     (r): r is Merge =>
-      r.kind === "merge" &&
-      r.sheetId === at.sheetId &&
-      at.row >= r.row &&
-      at.row < r.row + r.rows &&
-      at.column >= r.column &&
-      at.column < r.column + r.columns,
+      r.kind === "merge" && coversCell(r, at.sheetId, at.row, at.column),
   );
 }
 /** Resolve the stored width. A host may override it for one view. */

@@ -1,3 +1,4 @@
+import { coversCell, validArea } from "./geometry.js";
 import {
   appearanceAt,
   internAppearance,
@@ -77,13 +78,7 @@ export function checkConditions(book: Workbook, input: Conditions) {
     }: ConditionalRule = input[i];
     if (
       !book.sheets.some((s) => s.id === sheetId) ||
-      ![row, column, rows, columns].every(Number.isInteger) ||
-      row < 0 ||
-      column < 0 ||
-      rows < 1 ||
-      columns < 1 ||
-      row + rows > 1048576 ||
-      column + columns > 16384 ||
+      !validArea({ row, column, rows, columns }) ||
       typeof expression !== "string" ||
       expression.length > 256 ||
       !appearance ||
@@ -118,14 +113,7 @@ export function conditionalStyle(book: Workbook, at: FormulaCell) {
   if (!sheet) throw Error("Unknown sheet");
   readStoredCell(sheet, at);
   for (const [index, r] of (book.conditions ?? emptyConditions).entries()) {
-    if (
-      r.sheetId !== at.sheetId ||
-      at.row < r.row ||
-      at.row >= r.row + r.rows ||
-      at.column < r.column ||
-      at.column >= r.column + r.columns
-    )
-      continue;
+    if (!coversCell(r, at.sheetId, at.row, at.column)) continue;
     const tree = comparison(r);
     const operand = (node: Expression) => {
       if (node.kind === "literal") return node.value;

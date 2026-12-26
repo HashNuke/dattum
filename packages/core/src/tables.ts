@@ -1,3 +1,4 @@
+import { coversCell, validArea } from "./geometry.js";
 import { address } from "./index.js";
 import { intersects } from "./layout.js";
 import { readStoredCell, type Workbook, type StoredCell } from "./workbook.js";
@@ -20,14 +21,7 @@ export function tableAt(
   sheetId: string,
   { row, column }: import("./index.js").Cell,
 ) {
-  return book.tables?.find(
-    (t) =>
-      t.sheetId === sheetId &&
-      row >= t.row &&
-      row < t.row + t.rows &&
-      column >= t.column &&
-      column < t.column + t.columns,
-  );
+  return book.tables?.find((t) => coversCell(t, sheetId, row, column));
 }
 
 export function tableByName(book: Workbook, name: string) {
@@ -44,15 +38,10 @@ function sheet(book: Workbook, id: string) {
 }
 function bounds(book: Workbook, d: TableDefinition) {
   if (
-    ![d.row, d.column, d.rows, d.columns].every(Number.isInteger) ||
-    d.row < 0 ||
-    d.column < 0 ||
+    !validArea(d) ||
     d.rows < 2 ||
-    d.columns < 1 ||
     d.columns > 256 ||
     d.rows > 100001 ||
-    d.row + d.rows > 1048576 ||
-    d.column + d.columns > 16384 ||
     d.rows * d.columns > 1000000
   )
     throw Error("Invalid table dimensions");
