@@ -90,13 +90,20 @@ it("keeps a whole band and refuses a perpendicular insert", async () => {
   const { p, label, run, read, menu } = setup({ A2: 1, D4: 2 });
   p.selectRow(3);
   p.selectRow(1, true);
-  await expect(run("insertColumnsRight")).rejects.toThrow(/Select columns/i);
+  const available = () =>
+    menu
+      .items("context")
+      .filter((item) => !item.disabled)
+      .map((item) => item.id);
+  expect(available()).toEqual(["insertRowsAbove", "insertRowsBelow"]);
+  await expect(run("insertColumnsRight")).rejects.toThrow(/unavailable/i);
   await menu.run("insertRowsAbove", "context");
   expect(label()).toBe("2:4");
   expect(read("A5")).toBe(1);
   p.selectColumn(1);
   p.selectColumn(2, true);
-  await expect(run("insertRowsAbove")).rejects.toThrow(/Select rows/i);
+  expect(available()).toEqual(["insertColumnsLeft", "insertColumnsRight"]);
+  await expect(run("insertRowsAbove")).rejects.toThrow(/unavailable/i);
   await run("insertColumnsLeft");
   expect(label()).toBe("B:C");
   expect(read("F7")).toBe(2);

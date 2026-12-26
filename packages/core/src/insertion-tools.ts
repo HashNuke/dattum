@@ -117,7 +117,9 @@ export function insertionTools({ policy }: { policy?: ReferencePolicy } = {}): {
     return {
       id,
       label,
-      enabled: ({ snapshot }) => snapshot.canEditCells,
+      enabled: ({ snapshot }) =>
+        snapshot.canEditCells &&
+        !(axis === "row" ? snapshot.wholeColumns : snapshot.wholeRows),
       run: (ctx) => insert(ctx, axis, after, policy),
     };
   }
