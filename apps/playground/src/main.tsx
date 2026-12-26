@@ -1,3 +1,4 @@
+import { FormulaPanel } from "./FormulaPanel";
 import { AgentTools } from "./AgentTools";
 import { Presence } from "./Presence";
 import { CopyPanel } from "./CopyPanel";
@@ -116,6 +117,7 @@ function App() {
     | keyof typeof editors
     | "presence"
     | "agents"
+    | "formulas"
     | "strict"
     | "ranges"
     | "bench"
@@ -183,9 +185,17 @@ function App() {
           >
             Agent tools
           </button>
+          <button
+            aria-pressed={mode === "formulas"}
+            onClick={() => setMode("formulas")}
+          >
+            Formulas
+          </button>
         </nav>
         <WorkbookPanel active={mode === "spreadsheet"}>
-          {mode === "agents" ? (
+          {mode === "formulas" ? (
+            <FormulaPanel />
+          ) : mode === "agents" ? (
             <AgentTools />
           ) : mode === "presence" ? (
             <Presence />
