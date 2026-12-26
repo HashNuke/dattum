@@ -194,7 +194,7 @@ export function createDataGrid(
         rows: readonly unknown[];
       },
 ): Editor | StrictGrid {
-  if (config.strict === true) return records(config);
+  if (config.strict === true) return records(config).grid;
   const { rows, columns } = config;
   const ids = new Set(rows.map((row) => row.id));
   const fields = new Set(columns.map((column) => column.field));
@@ -378,3 +378,12 @@ export {
   createRecordPresenter,
   type RecordPresenter,
 } from "./strict-presenter.js";
+export {
+  createSchemaSession,
+  previewImport,
+  type Conversion,
+  type ConversionError,
+  type ConversionSample,
+  type SchemaSession,
+  type RecordMapping,
+} from "./migration.js";

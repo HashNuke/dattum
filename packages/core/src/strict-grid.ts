@@ -123,6 +123,7 @@ export function records(config: { columns: unknown; rows: unknown }) {
     future: Data[] = [];
   const listeners = new Set<() => void>();
   let revision = 0,
+    schemaRevision = 0,
     sort: StrictSnapshot["sort"];
   function snapshot(): StrictSnapshot {
     const key = sort;
@@ -140,7 +141,7 @@ export function records(config: { columns: unknown; rows: unknown }) {
       columns: data.columns,
       rows,
       revision,
-      schemaRevision: 0,
+      schemaRevision,
       sort,
       canUndo: !!past.length,
       canRedo: !!future.length,
@@ -160,6 +161,7 @@ export function records(config: { columns: unknown; rows: unknown }) {
     const next = from.pop();
     if (!next) return false;
     to.push(data);
+    if (next.columns !== data.columns) schemaRevision++;
     data = next;
     revision++;
     publish();
@@ -266,5 +268,31 @@ export function records(config: { columns: unknown; rows: unknown }) {
   );
   grid.registerCommand(SET_FIELD_COMMAND, (w) => grid.setField(w).ok);
   grid.registerCommand(SET_TYPED_FIELD_COMMAND, (w) => grid.setField(w).ok);
-  return grid;
+  return {
+    grid,
+    source: () => data,
+    replace(base: StrictSnapshot, next: Data) {
+      if (base.revision !== revision || base.schemaRevision !== schemaRevision)
+        throw Error("Stale conversion");
+      if (
+        next.rows.every((r, i) => r === data.rows[i]) &&
+        JSON.stringify(data.columns) === JSON.stringify(next.columns)
+      )
+        return revision;
+      // A replacement may change field types, never the source ordering or identities.
+      if (
+        next.rows.length !== data.rows.length ||
+        next.rows.some((r, i) => r.id !== data.rows[i].id)
+      )
+        throw Error("Record identity changed");
+      past.push(data);
+      if (past.length > 50) past.shift();
+      future.length = 0;
+      data = next;
+      schemaRevision++;
+      const committed = ++revision;
+      publish();
+      return committed;
+    },
+  };
 }
