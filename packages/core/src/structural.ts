@@ -71,12 +71,12 @@ export interface ReferenceActions {
 }
 export const structuralWriteLimit = 500000;
 type Request = Required<Insertion> | Retarget;
-type Write = FormulaCell & { value: StoredValue | undefined };
+export type Write = FormulaCell & { value: StoredValue | undefined };
 function id(c: FormulaCell) {
   return JSON.stringify([c.sheetId, c.row, c.column]);
 }
 // A retained policy coordinate must never include a write's stored value.
-function coordinate({ sheetId, row, column }: FormulaCell) {
+export function coordinate({ sheetId, row, column }: FormulaCell) {
   return Object.freeze({ sheetId, row, column });
 }
 function point(book: Workbook, at: FormulaCell) {
@@ -86,7 +86,7 @@ function point(book: Workbook, at: FormulaCell) {
   readStoredCell(sheet, pos);
   return pos;
 }
-function permit(
+export function permit(
   policy: ReferencePolicy | undefined,
   at: FormulaCell,
   action: "read" | "write",
@@ -98,7 +98,7 @@ function permit(
     throw Error("Protected reference");
   }
 }
-function scope(p?: ReferencePolicy) {
+export function scope(p?: ReferencePolicy) {
   if (p === undefined) return 0;
   if (!p || typeof p.allow !== "function" || p.unsupportedMetadata)
     throw Error("Unsupported reference policy or metadata");
@@ -144,6 +144,21 @@ function capture(book: Workbook, input: Insertion | Retarget) {
     ids: list,
   } as const;
 }
+// One coordinate can be both a vacated source and a destination. A
+// destination always wins. Bound unique positions during the scan, before
+// allocating the validation batch or processing another formula.
+export function structuralWrite(
+  changes: Map<string, Write>,
+  at: FormulaCell,
+  value?: StoredValue,
+) {
+  const key = id(at);
+  if (value !== undefined || !changes.has(key))
+    changes.set(key, { ...at, value });
+  if (changes.size > structuralWriteLimit)
+    throw RangeError("At most " + structuralWriteLimit + " writes");
+}
+
 function transform(book: Workbook, request: Request, policy?: ReferencePolicy) {
   const inserting = request.kind === "insert";
   if (inserting && book.conditions?.some((r) => r.sheetId === request.sheetId))
@@ -151,16 +166,6 @@ function transform(book: Workbook, request: Request, policy?: ReferencePolicy) {
   if (inserting && book.tables?.some((t) => t.sheetId === request.sheetId))
     throw Error("Cannot insert on a table sheet");
   const changes = new Map<string, Write>();
-  // One coordinate can be both a vacated source and a destination. A
-  // destination always wins. Bound unique positions during the scan, before
-  // allocating the validation batch or processing another formula.
-  function write(at: FormulaCell, value?: StoredValue) {
-    const key = id(at);
-    if (value !== undefined || !changes.has(key))
-      changes.set(key, { ...at, value });
-    if (changes.size > structuralWriteLimit)
-      throw RangeError("At most " + structuralWriteLimit + " writes");
-  }
   const formulas: FormulaDiff[] = [];
   const selected = new Set(!inserting ? request.ids : []);
   let moved = 0,
@@ -191,7 +196,7 @@ function transform(book: Workbook, request: Request, policy?: ReferencePolicy) {
       if (moving) {
         to[request.axis] += request.count;
         readStoredCell(sheet, to);
-        write(from);
+        structuralWrite(changes, from);
         moved++;
       }
       if (typeof value === "object" && "formula" in value) {
@@ -278,7 +283,7 @@ function transform(book: Workbook, request: Request, policy?: ReferencePolicy) {
         permit(policy, from, "read");
         permit(policy, from, "write");
         permit(policy, to, "write");
-        write(to, replacement);
+        structuralWrite(changes, to, replacement);
       }
     }
   if (selected.size) throw Error("Stale or non-static occurrence");

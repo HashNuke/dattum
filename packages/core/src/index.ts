@@ -526,7 +526,14 @@ export {
   type AgentPage,
 } from "./agent-reader.js";
 export * from "./agent-writes.js";
-export * from "./expression.js";
+export {
+  parseFormula,
+  inspectExpression,
+  type ReferencePoint,
+  type FormulaReference,
+  type Expression,
+  type ParsedFormula,
+} from "./expression.js";
 export {
   highlightFormula,
   type FormulaHighlight,
@@ -598,6 +605,15 @@ export {
 export { numberTools } from "./number-tools.js";
 
 export type { FormulaInput } from "./formula-input.js";
+export {
+  reviewDeletion,
+  type DeletionReview,
+  type DeletionSummary,
+} from "./deletion.js";
+export type { DeletionExample, DeletionImpact } from "./delete-plan.js";
+export type { LineDeletion } from "./delete-references.js";
+export type { DeletionGeometry } from "./delete-geometry.js";
+export { deletionTools, type DeletionOptions } from "./deletion-tools.js";
 export { insertionTools } from "./insertion-tools.js";
 export { cellTools } from "./cell-tools.js";
 export { formulaTools } from "./formula-tools.js";

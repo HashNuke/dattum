@@ -2,7 +2,11 @@ import { entryPermission } from "./authored.js";
 import { cellTarget } from "./cell-tools.js";
 import { commitWorksheet, entrySession } from "./formula-session.js";
 import type { MenuCommand, MenuGroup } from "./menus.js";
-import type { Insertion, ReferencePolicy } from "./structural.js";
+import {
+  referenceActions,
+  type Insertion,
+  type ReferencePolicy,
+} from "./structural.js";
 
 type Axis = Insertion["axis"];
 type Context = Parameters<MenuCommand["run"]>[0];
@@ -71,7 +75,9 @@ function insert(
     throw Error("Insertion would extend outside the worksheet.");
   // Use a separate review slot. An unavailable or no-op command must not
   // consume a pending reference proposal in another host surface.
-  const review = entryPermission(entry.editor, entry).references();
+  const review = entryPermission(entry.editor, entry).references(
+    referenceActions,
+  );
   insertAndSelect({ presenter, snapshot }, session, axis, before, count, () => {
     const preview = review.previewReferences(
       {

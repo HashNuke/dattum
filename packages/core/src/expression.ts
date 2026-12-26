@@ -175,3 +175,20 @@ export function inspectExpression(
           : ("unverified" as const),
   });
 }
+
+// Count actual dynamic calls, including unobserved IF branches. A text token
+// that happens to spell INDIRECT must not affect coverage or edit warnings.
+export function dynamicCalls(parsed: ParsedFormula) {
+  const stack = parsed.tree ? [parsed.tree] : [];
+  let dynamic = 0;
+  while (stack.length) {
+    const node = stack.pop()!;
+    if (node.kind === "binary") stack.push(node.left, node.right);
+    if (node.kind === "unary") stack.push(node.operand);
+    if (node.kind === "call") {
+      if (node.name === "INDIRECT") dynamic++;
+      stack.push(...node.args);
+    }
+  }
+  return dynamic;
+}

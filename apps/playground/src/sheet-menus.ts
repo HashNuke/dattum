@@ -3,6 +3,8 @@ import { navigate } from "./Contents";
 import type { Workspace, WorkspaceDocument } from "./workspace";
 import {
   cellTools,
+  deletionTools,
+  type DeletionOptions,
   insertionTools,
   fontTools,
   formulaTools,
@@ -22,11 +24,13 @@ export function sheetMenus(
   store: Workspace,
   doc: WorkspaceDocument,
   documents: readonly WorkspaceDocument[],
+  confirm: DeletionOptions["confirm"],
   showSteps: () => void,
   tool: (kind: WorksheetTool) => void,
 ): WorksheetMenuOptions {
   const cells = cellTools(),
     inserts = insertionTools(),
+    deletions = deletionTools({ confirm }),
     fonts = fontTools({ repeatColors: true }),
     numbers = numberTools(),
     formulas = formulaTools();
@@ -66,7 +70,13 @@ export function sheetMenus(
       },
       {
         ...worksheetMenus.bar[0],
-        items: [...worksheetMenus.bar[0].items, null, ...cells.group.items],
+        items: [
+          ...worksheetMenus.bar[0].items,
+          null,
+          ...cells.group.items,
+          null,
+          ...deletions.group.items,
+        ],
       },
       toolbar.group,
       inserts.group,
@@ -100,11 +110,14 @@ export function sheetMenus(
       "clearContents",
       null,
       ...inserts.group.items,
+      null,
+      ...deletions.group.items,
     ],
     commands: [
       ...books,
       ...cells.commands,
       ...inserts.commands,
+      ...deletions.commands,
       ...toolbar.commands,
       {
         id: "data:createTable",
