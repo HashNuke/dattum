@@ -1,3 +1,8 @@
+import {
+  confirmDeletion,
+  DeletionDialog,
+  type DeletionRequest,
+} from "./DeletionDialog";
 import { PivotPane } from "./PivotPane";
 import { TablePane } from "./TablePane";
 import { bindFormulaHighlights, createWorksheetToolbar } from "@dattam/dom";
@@ -50,6 +55,7 @@ export function Spreadsheet({
   const host = useRef<HTMLDivElement>(null);
   const lastField = useRef<HTMLTextAreaElement | null>(null);
   const guide = useRef<HTMLDialogElement>(null);
+  const [deletion, setDeletion] = useState<DeletionRequest>();
   const [menus, setMenus] = useState<ReturnType<typeof sheetMenus>>();
   const { presenter } = doc;
   const [list, setList] = useState<ListSession>();
@@ -66,6 +72,7 @@ export function Spreadsheet({
         store,
         doc,
         documents,
+        confirmDeletion(controller.signal, setDeletion),
         () => guide.current?.showModal(),
         (kind) =>
           setTool((current) => ({
@@ -138,6 +145,7 @@ export function Spreadsheet({
           />
         )}
         <SheetStatus document={doc} />
+        {deletion && <DeletionDialog {...deletion} />}
         <dialog
           ref={guide}
           aria-label="Spreadsheet steps"
