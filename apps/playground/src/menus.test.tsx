@@ -169,3 +169,101 @@ it("keeps the active grid and draft when React supplies a fresh layout", () => {
     presenter.dispose();
   }
 });
+it.each(["dom", "react"])(
+  "renders custom Home groups and returns focus to the worksheet in %s",
+  async (mode) => {
+    const host = document.body.appendChild(document.createElement("div")),
+      presenter = createWorkbookPresenter(
+        createSpreadsheet({
+          workbook: createWorkbook([{ name: "Sheet", id: "s" }]),
+        }),
+      );
+    const props = {
+      presenter,
+      rows: 2,
+      columns: 2,
+      menus: {
+        ribbon: [{ label: "Font", items: ["bold", "italic", "first"] }],
+      },
+    };
+    const root = mode === "react" ? createRoot(host) : undefined;
+    const off = root ? () => root.unmount() : mountWorksheet(host, props);
+    if (root) flushSync(() => root.render(<WorksheetGrid {...props} />));
+    try {
+      const buttons = host.querySelectorAll<HTMLButtonElement>(
+        '[role="toolbar"] button',
+      );
+      expect(buttons).toHaveLength(3);
+      const cell = host.querySelector("td")!;
+      cell.focus();
+      buttons[0].click();
+      await vi.waitFor(() =>
+        expect(buttons[0].getAttribute("aria-pressed")).toBe("true"),
+      );
+      expect(document.activeElement).toBe(cell);
+      expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
+      expect(cell.style.fontWeight).toBe("700");
+      buttons[0].focus();
+      buttons[0].dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+      );
+      expect(document.activeElement).toBe(buttons[1]);
+      presenter.undo();
+      expect(buttons[0].getAttribute("aria-pressed")).toBe("false");
+      presenter.move(1, 1, false);
+      buttons[2].click();
+      await vi.waitFor(() => expect(document.activeElement).toBe(cell));
+    } finally {
+      off();
+      presenter.dispose();
+      host.remove();
+    }
+  },
+);
+it("refreshes host command state without replacing the ribbon", () => {
+  const host = document.body.appendChild(document.createElement("div")),
+    root = createRoot(host);
+  const presenter = createWorkbookPresenter(
+    createSpreadsheet({
+      workbook: createWorkbook([{ name: "Sheet", id: "s" }]),
+    }),
+  );
+  const run = vi.fn();
+  function render(active: boolean) {
+    flushSync(() =>
+      root.render(
+        <WorksheetGrid
+          presenter={presenter}
+          rows={2}
+          columns={2}
+          menus={{
+            ribbon: [{ label: "Custom", items: ["host"] }],
+            commands: [
+              {
+                id: "host",
+                label: "Host",
+                pressed: () => active,
+                enabled: () => active,
+                run,
+              },
+            ],
+          }}
+        />,
+      ),
+    );
+  }
+  try {
+    render(false);
+    const b = host.querySelector<HTMLButtonElement>('[role="toolbar"] button')!;
+    expect(b.getAttribute("aria-disabled")).toBe("true");
+    render(true);
+    expect(b.getAttribute("aria-disabled")).toBe("false");
+    expect(b.getAttribute("aria-pressed")).toBe("true");
+    b.click();
+    expect(run).toHaveBeenCalledOnce();
+  } finally {
+    root.unmount();
+    host.remove();
+    presenter.dispose();
+  }
+});
