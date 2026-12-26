@@ -222,3 +222,50 @@ it("reports current, mixed and unset and fails closed on invalid host results", 
   m.dispose();
   p.dispose();
 });
+it("opts only named bar navigation into retained draft and paste review sessions", async () => {
+  const p = setup(),
+    run = vi.fn();
+  const navigation = {
+    id: "app:index",
+    label: "All playgrounds",
+    run,
+    whileEditing: true,
+  };
+  const bar = [{ label: "File", items: ["app:index", "app:new", "copy"] }];
+  const model = createWorksheetMenus(
+    p,
+    {},
+    {
+      bar,
+      ribbon: bar,
+      context: bar[0].items,
+      commands: [navigation, { id: "app:new", label: "New", run }],
+    },
+  );
+  for (const mode of ["edit", "review"]) {
+    if (mode === "edit") p.draft("pending");
+    else p.previewPaste("Review");
+    const before = p.getSnapshot();
+    expect(model.items("bar").map((item) => item.disabled)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    await model.run("app:index", "bar");
+    await expect(model.run("app:index", "ribbon")).rejects.toThrow();
+    await expect(model.run("app:index", "context")).rejects.toThrow();
+    await expect(model.run("app:new", "bar")).rejects.toThrow();
+    expect(p.getSnapshot()).toBe(before);
+    p.cancel();
+  }
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(() =>
+    createWorksheetMenus(
+      p,
+      {},
+      { commands: [{ ...navigation, whileEditing: "yes" as unknown as true }] },
+    ),
+  ).toThrow();
+  model.dispose();
+  p.dispose();
+});

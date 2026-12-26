@@ -148,7 +148,7 @@ function WorksheetSurface({
     commands?.map((cmd) => [
       cmd.id,
       cmd.label,
-      "choices" in cmd ? cmd.choices : null,
+      "choices" in cmd ? cmd.choices : cmd.whileEditing,
     ]),
   ]);
   // Hosts often supply an inline configuration. Rebinding menus must never
@@ -184,6 +184,7 @@ function WorksheetSurface({
           id,
           label,
           enabled,
+          whileEditing: command.whileEditing,
           pressed: (ctx) =>
             currentCommand().pressed?.(ctx) as "mixed" | boolean,
           run: (ctx) => currentCommand().run(ctx),
