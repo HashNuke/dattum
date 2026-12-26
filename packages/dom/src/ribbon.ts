@@ -1,3 +1,4 @@
+import { actionButton } from "./button.js";
 import { arrowDelta } from "./keys.js";
 import { artwork } from "./artwork.js";
 import type { createWorksheetMenus } from "@dattam/core";
@@ -90,9 +91,8 @@ export function mountRibbon(
         row.append(doc.createElement("hr"));
         return;
       }
-      const b = doc.createElement("button");
+      const b = actionButton(doc);
       buttons.push(b);
-      b.type = "button";
       b.dataset.command = id;
       b.title = label;
       b.ariaLabel = label;

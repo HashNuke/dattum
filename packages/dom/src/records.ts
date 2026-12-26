@@ -1,3 +1,4 @@
+import { actionButton } from "./button.js";
 import { bindGridCopy } from "./copy.js";
 import { sortHeader } from "./sort.js";
 import { sizeTable } from "./resize.js";
@@ -20,9 +21,7 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
   const events = new (doc.defaultView?.AbortController ?? AbortController)();
   const { signal } = events;
   function button(text: string, click: () => void) {
-    const node = doc.createElement("button");
-    node.type = "button";
-    node.textContent = text;
+    const node = actionButton(doc, text);
     node.addEventListener("click", click, { signal });
     bar.append(node);
     return node;
