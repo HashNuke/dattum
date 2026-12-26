@@ -1,3 +1,4 @@
+import { focusTarget } from "./grid-focus.js";
 import { arrowDelta } from "./keys.js";
 import { mountRibbon } from "./ribbon.js";
 import {
@@ -48,12 +49,7 @@ export function bindWorksheetMenus(
   if (model.bar.length || model.ribbon.length) host.append(tabs);
   host.append(status);
   function focusCell(preserve = false) {
-    const cell = activeCell();
-    const state = p.getSnapshot();
-    cell?.focus({
-      preventScroll: preserve || state.wholeColumns || state.wholeRows,
-    });
-    return cell;
+    return focusTarget(p, activeCell(), preserve);
   }
   // All surfaces move focus before running a command. A host focus handler
   // can change the target, so compare against the pre-focus selection.

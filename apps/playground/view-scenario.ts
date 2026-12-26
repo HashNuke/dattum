@@ -129,6 +129,17 @@ export async function exerciseViews(browser: Browser, base: string) {
           "Go to must reveal an already selected A1",
         );
       }
+      await viewport.evaluate((el) => {
+        el.scrollTop = 30;
+        el.scrollLeft = 120;
+      });
+      await click(menu("Go to"));
+      await click(menu("Cell A1"));
+      assert.deepEqual(
+        await viewport.evaluate((el) => [el.scrollTop, el.scrollLeft]),
+        [0, 0],
+        "A1 must clear sticky headings",
+      );
       assert.deepEqual(errors, []);
     } finally {
       await page.close();

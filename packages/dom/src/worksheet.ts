@@ -1,3 +1,4 @@
+import { focusTarget, reveal } from "./grid-focus.js";
 import { arrowDelta } from "./keys.js";
 import { bindCellEditing, bindDraft } from "./cell-edit.js";
 import { bindWorksheetMenus, type WorksheetMenuOptions } from "./menus.js";
@@ -86,32 +87,8 @@ export function mountWorksheet(
   const head = grid.createTHead().insertRow();
   head.append(doc.createElement("th"));
   const body = grid.createTBody();
-  // Keep the moving edge visible without pulling a scrolled header back to
-  // the row that happened to have keyboard focus.
-  function reveal(target: Element, axis?: "row" | "column") {
-    if (!viewport.clientWidth) return;
-    const cell = target.getBoundingClientRect();
-    const bounds = viewport.getBoundingClientRect();
-    const corner = head.cells[0].getBoundingClientRect();
-    if (axis !== "row")
-      viewport.scrollLeft += Math.min(
-        Math.floor(cell.left - corner.right),
-        Math.max(0, Math.ceil(cell.right - bounds.left - viewport.clientWidth)),
-      );
-    if (axis !== "column")
-      viewport.scrollTop += Math.min(
-        Math.floor(cell.top - corner.bottom),
-        Math.max(
-          0,
-          Math.ceil(cell.bottom - bounds.top - viewport.clientHeight),
-        ),
-      );
-  }
   function focusCell() {
-    const { wholeColumns, wholeRows } = p.getSnapshot();
-    const active = body.querySelector<HTMLElement>('td[tabindex="0"]');
-    active?.focus({ preventScroll: wholeColumns || wholeRows });
-    if (!wholeColumns && !wholeRows && active) reveal(active);
+    focusTarget(p, body.querySelector<HTMLElement>('td[tabindex="0"]'));
   }
   let previousBand: ReturnType<typeof p.getSnapshot>["band"] | undefined;
   let origin = { row: 0, column: 0 };
