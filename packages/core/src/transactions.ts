@@ -1,4 +1,9 @@
 import {
+  localTransactions,
+  Rejection,
+  type Transactions,
+} from "./proposals.js";
+import {
   blockIndex,
   ownWorkbook,
   sealWorkbook,
@@ -17,7 +22,7 @@ export type CellWrite = Cell &
 export type CellChange = CellWrite & Readonly<{ previous: CellWrite["value"] }>;
 
 /** A local workbook session. Selection and draft text belong to the presenter. */
-export interface WorkbookEditor {
+export interface WorkbookEditor extends Transactions {
   /** Return the current immutable revision. */
   getWorkbook(): Workbook;
   /** Commit a batch atomically. Returns the resulting revision, unchanged for a no-op.
@@ -131,20 +136,37 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
   }
   function prepare(baseRevision: number, writes: readonly CellWrite[]): Batch {
     if (baseRevision !== current.revision)
-      throw Error("Stale workbook revision");
+      throw new Rejection({
+        code: "stale",
+        field: "baseRevision",
+        message: "Stale workbook revision",
+      });
     if (writes.length > 100000) throw RangeError("At most 100000 writes");
     const changes: CellChange[] = [];
     const seen = new Set<string>();
     for (const write of writes) {
       if (seen.size === 100000) throw RangeError("At most 100000 writes");
+      const operationIndex = seen.size;
+      function reject(code: string, field: string, message: string): never {
+        throw new Rejection({ code, field, message, operationIndex });
+      }
       const { sheetId, row, column, value } = write;
       const sheet = current.sheets.find((s) => s.id === sheetId);
-      if (!sheet) throw Error("Unknown sheet");
-      const previous = readStoredCell(sheet, { row, column });
+      if (!sheet) return reject("bounds", "sheetId", "Unknown sheet");
+      let previous;
+      try {
+        previous = readStoredCell(sheet, { row, column });
+      } catch {
+        return reject("bounds", "position", "Invalid worksheet position");
+      }
       const id = JSON.stringify([sheetId, row, column]);
-      if (seen.has(id)) throw Error("Duplicate write");
+      if (seen.has(id))
+        return reject("duplicate", "position", "Duplicate write");
       seen.add(id);
-      if (typeof previous === "object") throw Error("Read-only cell");
+      if (typeof previous === "object")
+        return reject("readOnly", "value", "Read-only cell");
+      if ("expected" in write && write.expected !== previous)
+        return reject("expected", "expected", "Unexpected existing value");
       if (
         !Object.hasOwn(write, "value") ||
         (value !== undefined &&
@@ -152,7 +174,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
             (typeof value === "number" && !Number.isFinite(value)) ||
             (previous !== undefined && typeof previous !== typeof value)))
       )
-        throw Error("Invalid cell type");
+        return reject("type", "value", "Invalid cell type");
       if (value === previous) continue;
 
       changes.push(
@@ -169,8 +191,15 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       throw new RangeError("Revision exhausted");
     return Object.freeze(changes);
   }
-  function publish(changes: Batch, kind: "apply" | "undo" | "redo") {
-    if (!changes.length) return current.revision;
+  function publish(
+    changes: Batch,
+    kind: "apply" | "undo" | "redo",
+    accept?: (revision: number) => void,
+  ) {
+    if (!changes.length) {
+      accept?.(current.revision);
+      return current.revision;
+    }
     const grouped = new Map<string, CellWrite[]>();
     for (const change of changes) {
       if (!grouped.has(change.sheetId)) grouped.set(change.sheetId, []);
@@ -192,10 +221,21 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       while (past.length > 100 || retained() > 100000) past.shift();
     } else if (kind === "undo") future.push(past.pop()!);
     else past.push(future.pop()!);
-    for (const notify of [...listeners]) notify();
+    accept?.(revision);
+    // A listener cannot roll back an accepted write or starve later subscribers.
+    for (const notify of [...listeners]) {
+      try {
+        notify();
+      } catch (error) {
+        console.error("Workbook subscription failed", error);
+      }
+    }
     return revision;
   }
   return {
+    ...localTransactions(prepare, (batch, accept) =>
+      publish(batch, "apply", accept),
+    ),
     getWorkbook: () => current,
     subscribe(listener) {
       listeners.add(listener);

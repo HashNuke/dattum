@@ -339,3 +339,10 @@ export {
   createWorkbookPresenter,
   type WorkbookPresenter,
 } from "./workbook-presenter.js";
+export type {
+  TransactionRequest,
+  TransactionReceipt,
+  TransactionPreview,
+  Diagnostic,
+  Transactions,
+} from "./proposals.js";
