@@ -56,6 +56,10 @@ try {
     await see("Grand total $49.50");
     await p.getByLabel("Report filter").selectOption("Tea");
     await see("Grand total $31.50");
+    assert(await b("Download PivotTable").isDisabled());
+    await see(
+      "Choose Sum of Amount by Region and Product with no report filter.",
+    );
     await b("Grand total $31.50").click();
     await see("Source rows 2, 4");
     await p.getByLabel("Report filter").selectOption("");
@@ -65,6 +69,15 @@ try {
     await see("C6*D6");
     await b("Refresh pivot").click();
     await see("Grand total $54.00");
+    const report = p.waitForEvent("download");
+    await b("Download PivotTable").click();
+    const out = await report;
+    const parsed = await decodeXlsx(
+      new Uint8Array(await readFile(await out.path())),
+    );
+    assert.equal(parsed.pivot?.range, "A1:E6");
+    if (process.env.DATTAM_OUTPUT)
+      await out.saveAs(process.env.DATTAM_OUTPUT + "/pivot.xlsx");
     await p.getByLabel("Summarize by").selectOption("count");
     await see("Grand total 5");
     await p
@@ -103,6 +116,22 @@ try {
     await see("Table $54.00");
     await b("Reset Sales").click();
     await see("Table $40.50");
+    await b("Open Calc example").click();
+    await see("Editable copy of the Calc example · Sales A1:E5");
+    await p
+      .getByRole("combobox", { name: "Rows", exact: true })
+      .selectOption("Product");
+    await p.getByLabel("Units in C2").fill("4");
+    await b("Save C2").click();
+    assert(await b("Download PivotTable").isDisabled());
+    await b("Refresh pivot").click();
+    await see("Grand total $49.50");
+    const moved = p.waitForEvent("download");
+    await b("Download PivotTable").click();
+    const movedResult = await decodeXlsx(
+      new Uint8Array(await readFile(await (await moved).path())),
+    );
+    assert.equal(movedResult.pivot?.definition.row, "Product");
     // Worker source loads separately. Exercise offline editing first.
     await p.context().setOffline(false);
     await p.getByText("Measure pivot refresh", { exact: true }).click();

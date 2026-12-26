@@ -1,3 +1,5 @@
+import example from "../../../packages/xlsx/fixtures/calc-pivot.xlsx?url&inline";
+import { readStoredCell } from "@dattam/core";
 import { PivotBenchmark } from "./bench/PivotBenchmark";
 import { PivotReport } from "./PivotReport";
 import { SalesFilters } from "./SalesFilters";
@@ -14,9 +16,67 @@ function Session({ reset }: { reset: () => void }) {
   useLayoutEffect(() => {
     const m = salesTable();
     set(m);
-    return m.dispose;
   }, []);
-  return model ? <Source model={model} reset={reset} /> : null;
+  const [message, notify] = useState(""),
+    [loading, load] = useState(false);
+  const [sequence, bump] = useState(0);
+  const task = useRef<AbortController | null>(null);
+  useLayoutEffect(
+    () => () => {
+      task.current?.abort();
+    },
+    [],
+  );
+  useLayoutEffect(() => () => model?.dispose(), [model]);
+  async function openExample() {
+    load(true);
+    notify("");
+    const controller = new AbortController();
+    task.current = controller;
+    try {
+      const { importXlsx } = await import("@dattam/xlsx");
+      const { signal } = controller;
+      const { pivot, workbook } = await importXlsx(
+        await (await fetch(example, { signal })).arrayBuffer(),
+        { signal },
+      );
+      if (!pivot || pivot.range !== "A1:E5") throw Error("Unsupported example");
+      const sheet = workbook.sheets.find((s) => s.id === pivot.sourceSheetId)!;
+      // Make an editable copy of this known example. Recreate Amount as a
+      // product so editing Units can recalculate the originally literal totals.
+      const inputs = Array.from({ length: 4 }, (_, i) =>
+        Array.from(
+          { length: 4 },
+          (_, column) =>
+            readStoredCell(sheet, { row: i + 1, column }) as string | number,
+        ),
+      );
+      const next = salesTable(false, inputs);
+      next.refreshPivot(pivot.definition);
+      set(next);
+      bump((n) => n + 1);
+      notify("Editable copy of the Calc example · Sales A1:E5");
+    } catch {
+      if (!controller.signal.aborted)
+        notify("Could not open the Calc example.");
+    } finally {
+      load(false);
+    }
+  }
+  return model ? (
+    <>
+      <div className="agent-actions">
+        <button disabled={loading} onClick={openExample}>
+          Open Calc example
+        </button>
+        <span>
+          Replaces this demo and calculates Amount from Units and Unit price.
+        </span>
+        <span role="status">{message}</span>
+      </div>
+      <Source key={sequence} model={model} reset={reset} />
+    </>
+  ) : null;
 }
 function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot),
@@ -42,7 +102,11 @@ function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
         <button onClick={reset}>Reset Sales</button>
       </div>
       <div className="agent-actions">
-        <SalesDownload key={state.revision} book={model.editor.getWorkbook()} />
+        <SalesDownload
+          key={JSON.stringify([state.revision, state.pivot.definition])}
+          book={model.editor.getWorkbook()}
+          pivot={state.pivot}
+        />
         <button onClick={model.sort}>Sort units</button>
         <button
           onClick={(e) => {

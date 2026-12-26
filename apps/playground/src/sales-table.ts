@@ -18,7 +18,7 @@ const records = [
   ["West", "Tea", 3, 4.5],
   ["West", "Coffee", 2, 6],
 ];
-export function salesTable(duplicate = false) {
+export function salesTable(duplicate = false, inputs = records) {
   const headers = [
     "Region",
     duplicate ? "Region" : "Product",
@@ -26,7 +26,7 @@ export function salesTable(duplicate = false) {
     "Unit price",
     "Amount",
   ];
-  const cells = [headers, ...records].flatMap((values, row) =>
+  const cells = [headers, ...inputs].flatMap((values, row) =>
     values.map((value, column) => ({ row, column, value })),
   );
   const draft = createSpreadsheet({
@@ -41,7 +41,7 @@ export function salesTable(duplicate = false) {
           sheetId,
           row: 1,
           column: 3,
-          rows: 4,
+          rows: inputs.length,
           columns: 2,
           code: '"$"#,##0.00',
         },
@@ -54,7 +54,7 @@ export function salesTable(duplicate = false) {
     row: 0,
     column: 0,
     columns: 5,
-    rows: 5,
+    rows: inputs.length + 1,
     product: { field: "Amount", left: "Units", right: "Unit price" },
   });
   const editor = createSpreadsheet({ workbook: draft.getWorkbook() }),

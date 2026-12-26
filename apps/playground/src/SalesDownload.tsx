@@ -3,14 +3,27 @@ import {
   createSpreadsheet,
   createTableSource,
   type Workbook,
+  type PivotReport,
 } from "@dattam/core";
 import { save } from "./save";
 import { money } from "./sales-table";
-export function SalesDownload({ book }: { book: Workbook }) {
+export function SalesDownload({
+  book,
+  pivot,
+}: {
+  book: Workbook;
+  pivot: PivotReport;
+}) {
   const [job, start] = useState<AbortController>(),
     [status, report] = useState("");
   useLayoutEffect(() => () => job?.abort(), [job]);
-  async function download() {
+  const d = pivot.definition;
+  const supported =
+    !d.filter &&
+    d.aggregate === "sum" &&
+    d.value === "Amount" &&
+    [d.column, d.row].every((f) => ["Region", "Product"].includes(f));
+  async function download(withReport = false) {
     const task = new AbortController(),
       signal = task.signal;
     start(task);
@@ -28,10 +41,18 @@ export function SalesDownload({ book }: { book: Workbook }) {
           mode: "formatted",
           source: "new",
           blocked: [],
+          pivot: withReport
+            ? {
+                source: pivot.source,
+                revision: pivot.revision,
+                definition: d,
+                sheetId: "summary",
+              }
+            : undefined,
           signal,
         },
       );
-      const { workbook } = await importXlsx(bytes, { signal });
+      const { workbook, pivot: reopened } = await importXlsx(bytes, { signal });
       if (signal.aborted) return;
       const source = createTableSource(
         createSpreadsheet({ workbook }),
@@ -40,6 +61,17 @@ export function SalesDownload({ book }: { book: Workbook }) {
       try {
         const rows = source.binding().rows,
           total = source.sum("SalesData[Amount]");
+        if (withReport) {
+          if (
+            !reopened ||
+            reopened.definition.row !== d.row ||
+            total !== pivot.total.value
+          )
+            throw Error("Could not verify PivotTable");
+          save(bytes, "sales-pivot.xlsx");
+          report("Reopened PivotTable · " + money(total));
+          return;
+        }
         save(bytes, "sales-table.xlsx");
         report("Reopened SalesData · " + rows + " records · " + money(total));
       } finally {
@@ -54,9 +86,20 @@ export function SalesDownload({ book }: { book: Workbook }) {
   }
   return (
     <>
-      <button disabled={!!job} onClick={download}>
+      <button disabled={!!job} onClick={() => download()}>
         Download Sales table
       </button>
+      <button
+        disabled={!!job || !supported || pivot.revision !== book.revision}
+        onClick={() => download(true)}
+      >
+        Download PivotTable
+      </button>
+      {!supported && (
+        <span>
+          Choose Sum of Amount by Region and Product with no report filter.
+        </span>
+      )}
       {job && (
         <button
           onClick={() => {

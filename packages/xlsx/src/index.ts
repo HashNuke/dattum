@@ -1,3 +1,7 @@
+import type { ImportedPivot } from "./pivot-read.js";
+export type { ImportedPivot } from "./pivot-read.js";
+export type { PivotExport } from "./pivot-parts.js";
+import type { PivotExport } from "./pivot-parts.js";
 import {
   createSpreadsheet,
   createWorkbook,
@@ -24,6 +28,8 @@ export type XlsxOptions = { signal?: AbortSignal; timeoutMs?: number };
 /** Import result. Retain the loss report with the document for subsequent downloads. */
 export type XlsxImport = Readonly<{
   workbook: Workbook;
+  /** Verified local sum report, if available. */
+  pivot?: ImportedPivot;
   warnings: readonly string[];
   blocked: readonly string[];
   decodeMs: number;
@@ -65,6 +71,12 @@ export async function importXlsx(
   const { workbook } = result;
   return Object.freeze({
     ...result,
+    pivot:
+      result.pivot &&
+      Object.freeze({
+        ...result.pivot,
+        definition: Object.freeze(result.pivot.definition),
+      }),
     warnings: Object.freeze(result.warnings),
     blocked: Object.freeze(result.blocked),
     workbook: workbook.tables?.length
@@ -83,7 +95,14 @@ export async function importXlsx(
 /** Pass importXlsx blocked reasons for data-only copies. Formatted export requires an explicit declaration of a newly authored source. */
 export type ExportOptions = XlsxOptions & {
   blocked: readonly string[];
-} & ({ mode: "data-only" } | { mode: "formatted"; source: "new" });
+} & (
+    | { mode: "data-only" }
+    | {
+        mode: "formatted";
+        source: "new";
+        /** Optional editable report rebuilt in the worker. */ pivot?: PivotExport;
+      }
+  );
 
 /**
  * Write a fresh XLSX package with literal values and supported arithmetic formulas.
@@ -109,13 +128,20 @@ export async function exportXlsx(
     blocked.length
   )
     throw new XlsxError("invalid", "Export must be explicitly permitted");
-  return runJob<ArrayBuffer>({ workbook, mode }, options);
+  return runJob<ArrayBuffer>(
+    { workbook, mode, pivot: mode === "formatted" ? options.pivot : undefined },
+    options,
+  );
 }
 
 async function runJob<T>(
   job:
     | { bytes: ArrayBuffer }
-    | { workbook: Workbook; mode: "data-only" | "formatted" },
+    | {
+        workbook: Workbook;
+        mode: "data-only" | "formatted";
+        pivot?: PivotExport;
+      },
   { signal, timeoutMs = 60000 }: XlsxOptions,
 ): Promise<T> {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647)
