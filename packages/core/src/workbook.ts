@@ -171,9 +171,26 @@ export function createWorkbook(
       blocks: Object.freeze(blocks),
     });
   });
-  return Object.freeze({
+  return sealWorkbook({
     revision: 0,
     dateSystem,
     sheets: Object.freeze(sheets),
   });
+}
+
+// Structured cloning strips freezes. Only share a document built in this realm.
+const owned = new WeakSet<Workbook>();
+export function sealWorkbook(book: Workbook) {
+  if (!Number.isSafeInteger(book.revision) || book.revision < 0)
+    throw Error("Invalid revision");
+  owned.add(book);
+  return Object.freeze(book);
+}
+export function ownWorkbook(book: Workbook) {
+  if (owned.has(book)) return book;
+  const copy = createWorkbook(
+    book.sheets.map((s) => ({ id: s.id, name: s.name, cells: storedCells(s) })),
+    book.dateSystem,
+  );
+  return sealWorkbook({ ...copy, revision: book.revision });
 }
