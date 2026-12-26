@@ -130,16 +130,23 @@ export function createFilterView(source: FilterSource) {
   }
   function read() {
     const reading = ++version;
+    const valid = available;
     available = false;
     const input = source.read();
     // A synchronous host callback may refresh again or close the view.
     if (disposed || reason || reading !== version) return;
+    // A source can reuse an immutable collection after a display-only change.
+    // Still advance the version to reject a write based on an older document.
+    if (valid && input === all) {
+      available = true;
+      return;
+    }
     if (
       new Set(input.map((r) => r.id)).size !== input.length ||
       input.some((r) => !r.id || r.values.length !== keys.length)
     )
       throw Error("Invalid source rows");
-    all = Object.freeze([...input]);
+    all = Object.isFrozen(input) ? input : Object.freeze([...input]);
     project(filters, sort);
     available = true;
   }

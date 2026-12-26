@@ -10,7 +10,12 @@ import { formulaSession } from "./formula-session.js";
 import { columnName, type WorkbookPresenter } from "./index.js";
 import { intersects } from "./layout.js";
 import { rectangle } from "./paste.js";
-import { parseAddress, readStoredCell, type Worksheet } from "./workbook.js";
+import {
+  blockIndex,
+  parseAddress,
+  readStoredCell,
+  type Worksheet,
+} from "./workbook.js";
 
 type State = ReturnType<WorkbookPresenter["getSnapshot"]>;
 type Field = FilterSource["fields"][number];
@@ -92,6 +97,7 @@ function readList(
   const types: (Field["type"] | undefined)[] = new Array(columns);
   const blocked: (string | undefined)[] = new Array(columns);
   const records: FilterRow[] = [];
+  let calculated = false;
   for (let r = row + Number(header); r < row + rows; r++) {
     const values: FilterRow["values"][number][] = [];
     for (let i = 0; i < columns; i++) {
@@ -99,6 +105,7 @@ function readList(
       const value = readStoredCell(sheet, at);
       if (typeof value === "object") {
         const formula = "formula" in value;
+        calculated ||= formula;
         const scalar = formula ? state.calculated!(at) : value;
         values.push(typeof scalar === "object" ? scalar.error : scalar);
         if (formula)
@@ -130,7 +137,28 @@ function readList(
       blocked[i] ??
       (types[i] ? undefined : "Empty column. Enter values on the sheet first."),
   }));
-  return { labels, fields, records };
+  return { labels, fields, records: Object.freeze(records), calculated };
+}
+
+// The immutable editor shares unchanged blocks and rows. Compare just the
+// cells in changed rows so editing an unrelated column avoids a new sort.
+// Formula results can depend on cells outside the rectangle, even on another
+// sheet, so only scalar regions are eligible for this shortcut.
+function sameCells(
+  previous: Worksheet,
+  next: Worksheet,
+  area: ReturnType<typeof listArea>,
+) {
+  if (previous === next) return true;
+  for (let row = area.row; row < area.row + area.rows; row++) {
+    const block = blockIndex(row);
+    const a = previous.blocks[block],
+      b = next.blocks[block];
+    if (a === b || a?.[row] === b?.[row]) continue;
+    for (let i = area.column; i < area.column + area.columns; i++)
+      if (a?.[row]?.[i] !== b?.[row]?.[i]) return false;
+  }
+  return true;
 }
 
 /**
@@ -198,7 +226,11 @@ export function createWorksheetList(
         const source = next.book.sheets.find((s) => s.id === sheetId);
         if (!source || source.name !== name)
           throw Error("Worksheet changed. Open the list again.");
-        const updated = readList(next, source, area, header);
+        const reuse =
+          !data.calculated &&
+          state.book.layout === next.book.layout &&
+          sameCells(sheet, source, area);
+        const updated = reuse ? data : readList(next, source, area, header);
         if (
           updated.labels.some((value, i) => value !== data.labels[i]) ||
           updated.fields.some(

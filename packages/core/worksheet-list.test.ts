@@ -336,3 +336,32 @@ it("never writes after a validator closes or invalidates the list", () => {
     expect(list.getSnapshot().status).toBe(dispose ? "disposed" : "retired");
   }
 });
+it("retains a scalar projection across unrelated edits, including edits in the same row, but checks draft revisions", () => {
+  const { p, editor } = sample();
+  const view = createWorksheetList(p, { range: "B2:D5", header: true });
+  view.sort("Price");
+  view.filter({ field: "Qty", op: "gt", value: 1 });
+  const visible = view.getSnapshot().rows;
+  view.begin();
+  editor.apply(0, [{ ...at("J3"), value: 9 }]);
+  expect(view.getSnapshot().rows).toBe(visible);
+  expect(() => view.commit("North")).toThrow(/changed/);
+  view.cancel();
+  editor.apply(1, [{ ...at("J888"), value: 3 }]);
+  expect(view.getSnapshot().rows).toBe(visible);
+  editor.apply(2, [{ ...at("D3"), value: 40 }]);
+  expect(view.getSnapshot().rows).not.toBe(visible);
+  expect(view.display(2, 2)).toBe("$40.00");
+});
+it("refreshes external precedents and local formats without freezing calculated output", () => {
+  const { open, editor, p } = sample({ E3: { formula: "H3+2" }, H3: 1 });
+  const v = open();
+  expect(v.getSnapshot().rows[0].values[3]).toBe(3);
+  editor.apply(0, [{ ...at("H3"), value: 2 }]);
+  expect(v.getSnapshot().rows[0].values[3]).toBe(4);
+  expect(v.display(0, 3)).toBe("$4.00");
+  const rows = v.getSnapshot().rows;
+  p.formatters.register(at("E3"), () => "Custom");
+  expect(v.getSnapshot().rows).toBe(rows);
+  expect(v.display(0, 3)).toBe("Custom");
+});
