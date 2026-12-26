@@ -39,7 +39,7 @@ import {
 } from "./workspace";
 
 /** The app owns the documents, so visiting another playground only unmounts the renderer. */
-export function useWorkspace() {
+export function useWorkspace(visible: boolean) {
   const [workspace, set] = useState<
     {
       store: Workspace;
@@ -57,6 +57,13 @@ export function useWorkspace() {
       store.dispose();
     };
   }, []);
+  const store = workspace?.store;
+  const active = workspace?.active;
+  useLayoutEffect(() => {
+    // A background reader can finish while an example is on screen.
+    // Keep the user's book active until they choose the new one.
+    if (!visible && store && active) return store.holdActivation(active);
+  }, [visible, store, active]);
   return workspace;
 }
 
@@ -87,7 +94,8 @@ export function Spreadsheet({
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = "";
-          if (file) void store.openXlsx(file);
+          if (file && event.currentTarget.isConnected)
+            void store.openXlsx(file);
         }}
       />
       <ClipboardNotice

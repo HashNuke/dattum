@@ -1,5 +1,12 @@
-.home-link {
+header:has(.example-links) {
+  flex-wrap: wrap;
+}
+.example-links {
   margin-left: auto;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.home-link {
   color: #2457ba;
   font-size: 14px;
   letter-spacing: normal;
@@ -49,6 +56,16 @@ main:focus {
 .contents p {
   margin: 2px 0 0;
   color: #526077;
+}
+.contents .catalog-note {
+  margin-top: 20px;
+}
+#developer-demos {
+  scroll-margin-top: 16px;
+}
+#developer-demos:focus-visible {
+  outline: 2px solid #285ed5;
+  outline-offset: 4px;
 }
 .contents > a {
   background: #e8efff;
@@ -165,6 +182,10 @@ main.workspace-main,
   }
 }
 @media (max-width: 700px) {
+  .example-links {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
   .catalog {
     display: block;
   }
@@ -190,10 +211,11 @@ main.workspace-main,
   }
   header:has(.home-link) span {
     font-size: 12px;
-    max-width: 36%;
+    max-width: 60%;
   }
   .home-link {
-    font-size: 12px;
+    font-size: 13px;
+    padding-block: 4px;
   }
 }
 .workspace-sheet .dattam-value-bar > strong {
@@ -244,14 +266,15 @@ header:has(.steps-toggle) {
 }
 @media (max-width: 700px) {
   header:has(.steps-toggle) span {
+    flex: 1;
+    min-width: 0;
+  }
+  header:has(.steps-toggle) .example-links {
     order: 1;
-    flex-basis: 100%;
-    max-width: none;
-    padding: 0;
-    border: 0;
   }
   .steps-toggle {
     font-size: 13px;
+    margin-left: auto;
   }
 }
 

@@ -128,7 +128,7 @@ function App() {
   const mode = useExample();
   const example = mode && examplesByRoute[mode];
   const [presenterEditor] = useState(() => examples().table);
-  const workspace = useWorkspace();
+  const workspace = useWorkspace(mode === "workspace");
   return (
     <>
       {mode !== "workspace" && (
@@ -144,9 +144,18 @@ function App() {
           {example && (
             <>
               <span>{example.title}</span>
-              <a className="home-link" href="/" onClick={visit}>
-                All playgrounds
-              </a>
+              <nav className="example-links" aria-label="Playgrounds">
+                <a
+                  className="home-link"
+                  href={examplesByRoute.workspace.path}
+                  onClick={visit}
+                >
+                  Return to Spreadsheet
+                </a>
+                <a className="home-link" href="/" onClick={visit}>
+                  All playgrounds
+                </a>
+              </nav>
               {example.audience === "task" && (
                 <TaskSteps key={mode} example={example} />
               )}

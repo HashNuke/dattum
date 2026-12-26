@@ -54,3 +54,11 @@ it("gives each everyday example a short walkthrough with a concrete result", () 
   }
   expect(examplesByRoute.workspace.expected).toContain("$99.00");
 });
+
+it("identifies the developer section as a keyboard destination and explains isolated data", () => {
+  const html = renderToStaticMarkup(<Contents />);
+  expect(html).toMatch(
+    /<h2 id="developer-demos" tabindex="-1">Developer demos/i,
+  );
+  expect(html).toContain("separate sample data");
+});
