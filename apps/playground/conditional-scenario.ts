@@ -138,6 +138,7 @@ async function sales(p: Page, touch: boolean) {
     fileAction(p, "Open XLSX"),
   ]);
   await picker.setFiles(await download.path());
+  await p.locator(".workspace-import").waitFor();
   await p.getByRole("grid", { name: "Sales", exact: true }).waitFor();
   assert.equal(await cell("C2").innerText(), "2");
   assert.notEqual(await color("C2"), green);
