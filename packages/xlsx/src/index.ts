@@ -1,4 +1,9 @@
-import { createWorkbook, storedCells, type Workbook } from "@dattam/core";
+import {
+  createSpreadsheet,
+  createWorkbook,
+  storedCells,
+  type Workbook,
+} from "@dattam/core";
 import { inputLimit } from "./archive.js";
 export { inputLimit };
 declare const __DATTAM_WORKER__: string;
@@ -62,14 +67,16 @@ export async function importXlsx(
     ...result,
     warnings: Object.freeze(result.warnings),
     blocked: Object.freeze(result.blocked),
-    workbook: createWorkbook(
-      workbook.sheets.map((sheet) => ({
-        ...sheet,
-        cells: storedCells(sheet),
-      })),
-      workbook.dateSystem,
-      workbook.formats,
-    ),
+    workbook: workbook.tables?.length
+      ? createSpreadsheet({ workbook }).getWorkbook()
+      : createWorkbook(
+          workbook.sheets.map((sheet) => ({
+            ...sheet,
+            cells: storedCells(sheet),
+          })),
+          workbook.dateSystem,
+          workbook.formats,
+        ),
   });
 }
 
@@ -80,7 +87,7 @@ export type ExportOptions = XlsxOptions & {
 
 /**
  * Write a fresh XLSX package with literal values and supported arithmetic formulas.
- * Formatted mode includes supported numeric and visual styles, merges and approximate column widths. Data-only drops styles. Both omit other metadata and caches. Use original bytes for an unchanged download.
+ * Formatted mode includes supported numeric and visual styles, merges, approximate column widths and fresh local tables with optional product columns. Data-only drops styles. Both omit other metadata and caches. Use original bytes for an unchanged download.
  * @throws XlsxError for blocked, unsupported or cancelled jobs. Invalid timeouts throw RangeError.
  * @example
  * ```ts

@@ -150,7 +150,7 @@ export function define(
     const revision = Number(id.split(":")[1]);
     if (
       !Number.isSafeInteger(revision) ||
-      revision < 1 ||
+      revision < 0 ||
       revision > book.revision ||
       id !== name + ":" + revision + ":" + at
     )
