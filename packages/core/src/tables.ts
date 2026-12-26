@@ -15,6 +15,21 @@ export type WorkbookTable = TableDefinition &
   Readonly<{ fields: readonly string[]; ids: readonly string[] }>;
 export type Tables = readonly WorkbookTable[];
 export const emptyTables: Tables = Object.freeze([]);
+export function tableAt(
+  book: Workbook,
+  sheetId: string,
+  { row, column }: import("./index.js").Cell,
+) {
+  return book.tables?.find(
+    (t) =>
+      t.sheetId === sheetId &&
+      row >= t.row &&
+      row < t.row + t.rows &&
+      column >= t.column &&
+      column < t.column + t.columns,
+  );
+}
+
 export function tableByName(book: Workbook, name: string) {
   const t = book.tables?.find(
     (x) => x.name.toUpperCase() === name.toUpperCase(),

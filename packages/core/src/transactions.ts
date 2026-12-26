@@ -2,6 +2,7 @@ import {
   append,
   define,
   emptyTables,
+  tableAt,
   type Tables,
   type TableDefinition,
 } from "./tables.js";
@@ -196,7 +197,11 @@ function replace(sheet: Worksheet, writes: Replacement[]): Worksheet {
 
 // This internal writer is only captured by the authored-workbook constructor.
 // No editor, agent request, import or collaboration host receives it.
-export type EntryActions = Transactions & Pick<WorkbookEditor, "apply">;
+export type EntryActions = Transactions &
+  Pick<WorkbookEditor, "apply"> & {
+    replace(base: number, write: Replacement): number;
+  };
+type WriteMode = "scalar" | "entry" | "formula" | "formula-entry" | "history";
 export function workbookEditor(
   initial: Workbook,
   attach?: (entry: EntryActions) => void,
@@ -261,7 +266,7 @@ export function workbookEditor(
   function prepare(
     baseRevision: number,
     writes: readonly Replacement[],
-    mode: "scalar" | "entry" | "formula" | "history" = "scalar",
+    mode: WriteMode = "scalar",
     formats?: Formats,
     layout?: Layout,
     next?: Conditions,
@@ -286,7 +291,7 @@ export function workbookEditor(
   function validate(
     baseRevision: number,
     writes: readonly Replacement[],
-    mode: "scalar" | "entry" | "formula" | "history" = "scalar",
+    mode: WriteMode = "scalar",
     formats?: Formats,
     layout?: Layout,
     next?: Conditions,
@@ -322,14 +327,7 @@ export function workbookEditor(
       }
       let typeLocked = mode === "scalar";
       if (!tables) {
-        const owner = current.tables?.find(
-          (t) =>
-            t.sheetId === sheetId &&
-            row >= t.row &&
-            row < t.row + t.rows &&
-            column >= t.column &&
-            column < t.column + t.columns,
-        );
+        const owner = tableAt(current, sheetId, { row, column });
         if (owner) {
           typeLocked = true;
           if (
@@ -374,7 +372,19 @@ export function workbookEditor(
       if (seen.has(id))
         return reject("duplicate", "position", "Duplicate write");
       seen.add(id);
-      if (mode === "formula") {
+      if (mode === "formula" || mode === "formula-entry") {
+        // Only the authored entry writer supplies a checked formula or parsed
+        // scalar here. Table fields and imported caches remain protected.
+        if (mode === "formula-entry") {
+          if (typeLocked)
+            return reject("table", "value", "Protected table field");
+          if (
+            typeof previous === "object" &&
+            "cached" in previous &&
+            previous.cached !== undefined
+          )
+            return reject("readOnly", "value", "Read-only cell");
+        }
         if (typeof previous === "object" && !("formula" in previous))
           return reject("readOnly", "value", "Read-only cell");
         if (
@@ -510,7 +520,7 @@ export function workbookEditor(
   }
   function publish(
     changes: Batch,
-    kind: "apply" | "entry" | "undo" | "redo",
+    kind: "apply" | "entry" | "formula-entry" | "undo" | "redo",
     accept?: (revision: number) => void,
     transactionId?: string,
   ) {
@@ -542,7 +552,7 @@ export function workbookEditor(
       sheets: Object.freeze(sheets),
     });
     if (table || protections.get(changes)?.insertion) structureRevision++;
-    if (kind === "apply" || kind === "entry") {
+    if (kind !== "undo" && kind !== "redo") {
       future.length = 0;
       past.push(changes);
       while (past.length > 100 || (past.length > 1 && retained() > 100000))
@@ -578,6 +588,8 @@ export function workbookEditor(
       (batch, accept, id) => publish(batch, "entry", accept, id),
     );
     attach({
+      replace: (base, write) =>
+        publish(prepare(base, [write], "formula-entry"), "formula-entry"),
       apply: (base, writes) => publish(prepare(base, writes, "entry"), "entry"),
       preview(request) {
         guard();

@@ -585,5 +585,9 @@ export { homeRibbon } from "./ribbon.js";
 export * from "./filter-view.js";
 export * from "./authority.js";
 export { fontTools } from "./font-tools.js";
-export { createAuthoredWorkbook, type WorkbookEntry } from "./authored.js";
+export {
+  createAuthoredWorkbook,
+  type WorkbookEntry,
+  type FormulaEntry,
+} from "./authored.js";
 export { numberTools } from "./number-tools.js";
