@@ -1,3 +1,4 @@
+import { checkView } from "./packed-view.js";
 import { checkDensity } from "./packed-density.js";
 import { checkToolbar } from "./packed-toolbar.js";
 import { execFileSync } from "node:child_process";
@@ -46,7 +47,14 @@ function pack() {
       "dist/index.mjs",
       "dist/index.d.mts",
       ...(name === "dom"
-        ? ["style.css", "formula.css", "THIRD_PARTY_NOTICES"]
+        ? [
+            "style.css",
+            "formula.css",
+            "toolbar.css",
+            "compact.css",
+            "view.css",
+            "THIRD_PARTY_NOTICES",
+          ]
         : []),
     ])
       assert(
@@ -432,6 +440,7 @@ try {
       await checkHighlights(browser, dir);
       await checkToolbar(browser, dir);
       await checkDensity(browser, dir);
+      await checkView(browser, dir);
       for (const kind of [
         "plain",
         "plain-overload",
