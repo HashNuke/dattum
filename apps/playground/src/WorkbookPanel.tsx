@@ -166,9 +166,11 @@ export function WorkbookPanel({
 export function WorkbookView({
   session,
   inspector = true,
+  controls,
 }: {
   session: Session | SheetSession;
   inspector?: boolean;
+  controls?: ReactNode;
 }) {
   const { presenter } = session;
   const [firstGridMs, setFirstGridMs] = useState(session.firstGridMs);
@@ -323,6 +325,12 @@ export function WorkbookView({
         node.scrollTop += y + r.height - node.clientHeight;
     }
   });
+  function historyAction(change: () => void) {
+    // When the last Undo or Redo entry is consumed the button disables
+    // itself. Restore keyboard navigation on the grid that remains mounted.
+    viewport.current?.focus({ preventScroll: true });
+    change();
+  }
   function moveTo(position: Cell, jump = false, extend = false) {
     if (
       position.row < 0 ||
@@ -342,7 +350,7 @@ export function WorkbookView({
     >
       <div className="work">
         <div className="bar">
-          <h1>{session.name}</h1>
+          {controls ?? <h1>{session.name}</h1>}
           <form
             className="jump"
             onSubmit={(event) => {
@@ -350,20 +358,37 @@ export function WorkbookView({
               const input = event.currentTarget.elements.namedItem(
                 "address",
               ) as HTMLInputElement;
+              if (state.mode !== "navigate") return;
+              let dest: Cell;
               try {
-                const dest = parseAddress(input.value.trim().toUpperCase());
-                setJumpError("");
-                moveTo(dest, true);
+                dest = parseAddress(input.value.trim().toUpperCase());
               } catch {
                 setJumpError("Use an address from A1 through XFD1048576.");
+                return;
               }
+              setJumpError("");
+              moveTo(dest, true);
             }}
           >
-            <input aria-label="Go to cell" name="address" placeholder="A1" />
-            <button>Go</button>
+            <input
+              disabled={state.mode !== "navigate"}
+              aria-label="Go to cell"
+              name="address"
+              placeholder="A1"
+            />
+            <button disabled={state.mode !== "navigate"}>Go</button>
           </form>
-          <button disabled={!state.canUndo} onClick={presenter.undo}>
+          <button
+            disabled={state.mode !== "navigate" || !state.canUndo}
+            onClick={() => historyAction(presenter.undo)}
+          >
             Undo
+          </button>
+          <button
+            disabled={state.mode !== "navigate" || !state.canRedo}
+            onClick={() => historyAction(presenter.redo)}
+          >
+            Redo
           </button>
         </div>
         {jumpError && <p role="alert">{jumpError}</p>}
@@ -371,6 +396,7 @@ export function WorkbookView({
           {book.sheets.map((sheet) => (
             <button
               key={sheet.id}
+              disabled={state.mode !== "navigate"}
               aria-pressed={sheetId === sheet.id}
               onClick={() => presenter.activate(sheet.id)}
             >
@@ -547,7 +573,7 @@ export function WorkbookView({
             </table>
           </div>
         </div>
-        <CopyPanel view={presenter} />
+        {!controls && <CopyPanel view={presenter} />}
         {!("original" in session) && (
           <p>
             Mounted {address(layout.window)}:
@@ -638,7 +664,7 @@ export function WorkbookView({
   );
 }
 
-function Downloads({ session }: { session: Session }) {
+export function Downloads({ session }: { session: Session }) {
   const [exportMs, setExportMs] = useState<number>();
   const [review, setReview] = useState(false);
   const [status, setStatus] = useState("");

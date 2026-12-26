@@ -169,7 +169,7 @@ function App() {
                 toolbar={workspace.toolbar}
                 document={workspace.active}
                 documents={workspace.documents}
-                key={workspace.active.id}
+                notice={workspace.notice}
               />
             )
           ) : mode === "filters" ? (

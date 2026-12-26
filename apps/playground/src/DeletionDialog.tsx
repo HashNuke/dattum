@@ -24,8 +24,10 @@ export function confirmDeletion(
         summary,
         decide(accepted) {
           signal.removeEventListener("abort", cancel);
-          show(undefined);
           resolve(accepted);
+          // Let the waiting command consume the decision before unmounting
+          // this dialog can release a deferred File menu reconfiguration.
+          queueMicrotask(() => show(undefined));
         },
       });
     });

@@ -1,6 +1,10 @@
 import type { WorksheetMenuOptions, createWorksheetToolbar } from "@dattam/dom";
-import { navigate } from "./Contents";
-import type { Workspace, WorkspaceDocument } from "./workspace";
+import { fileMenu } from "./worksheet-files";
+import type {
+  AuthoredDocument,
+  Workspace,
+  WorkspaceDocument,
+} from "./workspace";
 import {
   cellTools,
   deletionTools,
@@ -23,8 +27,9 @@ export function sheetMenus(
   signal: AbortSignal,
   toolbar: ReturnType<typeof createWorksheetToolbar>,
   store: Workspace,
-  doc: WorkspaceDocument,
+  doc: AuthoredDocument,
   documents: readonly WorkspaceDocument[],
+  pick: () => void,
   confirm: DeletionOptions["confirm"],
   showSteps: () => void,
   tool: (kind: WorksheetTool) => void,
@@ -36,14 +41,20 @@ export function sheetMenus(
     numbers = numberTools(),
     view = viewTools(doc.presenter),
     formulas = formulaTools();
-  const books = documents
-    .filter((book) => book !== doc)
-    .map((book) => ({
-      id: "book:" + book.id,
-      label: "Switch to " + book.name,
-      whileEditing: true,
-      run: () => store.switchTo(book.id),
-    }));
+  const files = fileMenu(store, doc, documents, pick, {
+    id: "sheet:download",
+    label: "Download XLSX",
+    async run({ snapshot }) {
+      const { exportXlsx } = await import("@dattam/xlsx");
+      const bytes = await exportXlsx(snapshot.book, {
+        mode: "formatted",
+        source: "new",
+        blocked: [],
+        signal,
+      });
+      if (!signal.aborted) save(bytes, "Spreadsheet.xlsx");
+    },
+  });
   return {
     toolbar,
     ribbon: [
@@ -59,17 +70,7 @@ export function sheetMenus(
       },
     ],
     bar: [
-      {
-        label: "File",
-        items: [
-          "sheet:new",
-          "sheet:download",
-          ...(doc.id === 0 ? [] : ["sheet:close"]),
-          null,
-          ...books.map((book) => book.id),
-          "app:home",
-        ],
-      },
+      files.group,
       {
         ...worksheetMenus.bar[0],
         items: [
@@ -119,7 +120,7 @@ export function sheetMenus(
       ...deletions.group.items,
     ],
     commands: [
-      ...books,
+      ...files.commands,
       ...cells.commands,
       ...inserts.commands,
       ...deletions.commands,
@@ -143,45 +144,10 @@ export function sheetMenus(
         label: "Trace Dependents",
         run: () => tool("dependents"),
       },
-      {
-        id: "app:home",
-        label: "All playgrounds",
-        whileEditing: true,
-        run: () => navigate("/"),
-      },
       { id: "app:steps", label: "Show steps", run: showSteps },
       ...fonts.commands,
       ...numbers.commands,
       ...formulas.commands,
-      { id: "sheet:new", label: "New blank workbook", run: store.newBlank },
-      {
-        id: "sheet:close",
-        label: "Close workbook",
-        run({ snapshot }) {
-          if (
-            window.confirm(
-              "Close " +
-                doc.name +
-                " and discard this tab’s copy? Download an XLSX first to keep your work.",
-            )
-          )
-            store.close(doc.id, snapshot);
-        },
-      },
-      {
-        id: "sheet:download",
-        label: "Download XLSX",
-        async run({ snapshot }) {
-          const { exportXlsx } = await import("@dattam/xlsx");
-          const bytes = await exportXlsx(snapshot.book, {
-            mode: "formatted",
-            source: "new",
-            blocked: [],
-            signal,
-          });
-          if (!signal.aborted) save(bytes, "Spreadsheet.xlsx");
-        },
-      },
     ],
   };
 }
