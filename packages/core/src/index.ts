@@ -534,3 +534,4 @@ export * from "./menus.js";
 export { filterRecords, type ColumnFilter } from "./filter.js";
 export { homeRibbon } from "./ribbon.js";
 export * from "./filter-view.js";
+export * from "./authority.js";
