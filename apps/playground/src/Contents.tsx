@@ -21,7 +21,10 @@ export function useExample() {
   useLayoutEffect(() => {
     document.title =
       (mode ? examplesByRoute[mode].title : "Playgrounds") + " · Dattam";
-    document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
+    const main = document.querySelector<HTMLElement>("main");
+    // A resumed in-place session may already have restored a live draft.
+    if (mode !== "workspace" || !main?.contains(document.activeElement))
+      main?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [mode]);
   return mode;

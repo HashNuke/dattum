@@ -1,3 +1,6 @@
+import { focusWorkbook } from "./worksheet-files";
+import { ImportedWorksheet } from "./ImportedWorksheet";
+import "./worksheet-files.css";
 import {
   confirmDeletion,
   DeletionDialog,
@@ -14,11 +17,19 @@ import { TracePane } from "./TracePane";
 import { ListPane, WorksheetList, type ListSession } from "./WorksheetList";
 import { StepList } from "./Contents";
 import { blankSteps, examplesByRoute } from "./routes";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { WorksheetGrid } from "@dattam/react";
 import { sheetMenus, type WorksheetTool } from "./sheet-menus";
 import {
   createWorkspace,
+  type AuthoredDocument,
+  type FileNotice,
   type Workspace,
   type WorkspaceDocument,
 } from "./workspace";
@@ -45,20 +56,102 @@ export function useWorkspace() {
   return workspace;
 }
 
+/** Keep the same native picker between workbooks. Open synchronously from
+ * the File action so the browser still recognizes the user gesture. */
 export function Spreadsheet({
   store,
   toolbar,
   document: doc,
   documents,
+  notice,
 }: {
   store: Workspace;
   toolbar: ReturnType<typeof createWorksheetToolbar>;
   document: WorkspaceDocument;
   documents: readonly WorkspaceDocument[];
+  notice?: FileNotice;
+}) {
+  const picker = useRef<HTMLInputElement>(null);
+  const pick = useCallback(() => picker.current?.click(), []);
+  return (
+    <>
+      <input
+        ref={picker}
+        hidden
+        type="file"
+        accept=".xlsx"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void store.openXlsx(file);
+        }}
+      />
+      {notice && (
+        <div className="worksheet-notice">
+          <span role={notice.kind === "error" ? "alert" : "status"}>
+            {notice.message}
+          </span>
+          {notice.kind === "ready" && (
+            <button
+              disabled={notice.held}
+              onClick={() => store.switchTo(notice.id)}
+            >
+              Switch workbook
+            </button>
+          )}
+          {notice.kind === "busy" ? (
+            <button onClick={store.cancelOpen}>Cancel import</button>
+          ) : (
+            <button
+              onClick={() => {
+                store.dismissNotice();
+                focusWorkbook(picker.current!.parentElement!, doc);
+              }}
+            >
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
+      {doc.origin === "imported" ? (
+        <ImportedWorksheet
+          key={doc.id}
+          document={doc}
+          store={store}
+          documents={documents}
+          pick={pick}
+        />
+      ) : (
+        <AuthoredWorksheet
+          key={doc.id}
+          document={doc}
+          store={store}
+          documents={documents}
+          pick={pick}
+          toolbar={toolbar}
+        />
+      )}
+    </>
+  );
+}
+
+function AuthoredWorksheet({
+  pick,
+  store,
+  toolbar,
+  document: doc,
+  documents,
+}: {
+  pick: () => void;
+  store: Workspace;
+  toolbar: ReturnType<typeof createWorksheetToolbar>;
+  document: AuthoredDocument;
+  documents: readonly WorkspaceDocument[];
 }) {
   const host = useRef<HTMLDivElement>(null);
   const lastField = useRef<HTMLTextAreaElement | null>(null);
   const guide = useRef<HTMLDialogElement>(null);
+  const [guiding, setGuiding] = useState(false);
   const [deletion, setDeletion] = useState<DeletionRequest>();
   const [menus, setMenus] = useState<ReturnType<typeof sheetMenus>>();
   const { presenter } = doc;
@@ -67,8 +160,24 @@ export function Spreadsheet({
     kind: WorksheetTool;
     visit: number;
   }>();
+  const held = !!(tool || list || deletion || guiding);
+  useLayoutEffect(
+    () => (held ? store.holdActivation(doc) : undefined),
+    [store, doc, held],
+  );
+  // New files can change the menu while a deletion is awaiting approval.
+  // Keep the active command signal alive for this entire mounted document.
+  const lifetime = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
     const controller = new AbortController();
+    lifetime.current = controller;
+    return () => controller.abort();
+  }, [doc]);
+  useLayoutEffect(() => {
+    // A changed File menu disposes the model that owns an in-flight
+    // deletion. Publish newly registered documents after it settles.
+    if (deletion) return;
+    const controller = lifetime.current!;
     setMenus(
       sheetMenus(
         controller.signal,
@@ -76,8 +185,12 @@ export function Spreadsheet({
         store,
         doc,
         documents,
+        pick,
         confirmDeletion(controller.signal, setDeletion),
-        () => guide.current?.showModal(),
+        () => {
+          setGuiding(true);
+          guide.current?.showModal();
+        },
         (kind) =>
           setTool((current) => ({
             kind,
@@ -85,12 +198,12 @@ export function Spreadsheet({
           })),
       ),
     );
-    return () => controller.abort();
-  }, [store, doc, documents, toolbar]);
+  }, [store, doc, documents, toolbar, pick, deletion]);
+  const mounted = !!menus;
   // File navigation mounts a new surface after the previous menu closes.
   // Resume the shared draft or active coordinate instead of losing keyboard focus.
   useLayoutEffect(() => {
-    if (!menus) return;
+    if (!mounted) return;
     const editing = presenter.getSnapshot().mode === "edit";
     const field = host.current?.querySelector<HTMLElement>(
       editing ? ".dattam-value-bar textarea" : 'td[tabindex="0"]',
@@ -98,7 +211,7 @@ export function Spreadsheet({
     field?.focus();
     if (field instanceof HTMLTextAreaElement)
       field.setSelectionRange(field.value.length, field.value.length);
-  }, [menus, presenter]);
+  }, [mounted, presenter]);
   function focusSelection() {
     const hostNode = host.current;
     if (!hostNode) return;
@@ -153,6 +266,7 @@ export function Spreadsheet({
         {deletion && <DeletionDialog {...deletion} />}
         <dialog
           ref={guide}
+          onClose={() => setGuiding(false)}
           aria-label="Spreadsheet steps"
           className="workspace-guide"
         >
@@ -216,7 +330,7 @@ export function Spreadsheet({
   );
 }
 
-function SheetStatus({ document: doc }: { document: WorkspaceDocument }) {
+function SheetStatus({ document: doc }: { document: AuthoredDocument }) {
   const { presenter } = doc;
   const state = useSyncExternalStore(
     presenter.subscribe,

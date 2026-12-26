@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { it, expect, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { mountWorksheet } from "@dattam/dom";
+import { bindWorksheetMenus, mountWorksheet } from "@dattam/dom";
 import { WorksheetGrid, WorkbookSheet } from "@dattam/react";
 import {
   createSpreadsheet,
@@ -523,3 +523,52 @@ it("refuses heading menus after a split merge or a selection redirected by a lis
     presenter.dispose();
   }
 });
+
+it.each(["menu bar", "context menu"])(
+  "returns focus to a virtual viewport from the %s before the selected cell has mounted",
+  (kind) => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const p = createWorkbookPresenter(
+      createSpreadsheet({
+        workbook: createWorkbook([{ name: "Sheet", id: "s" }]),
+      }),
+    );
+    host.className = "dattam-sheet";
+    const viewport = host.appendChild(document.createElement("div"));
+    viewport.className = "dattam-viewport";
+    viewport.tabIndex = 0;
+    const grid = viewport.appendChild(document.createElement("table"));
+    const cell = grid.insertRow().insertCell();
+    cell.dataset.row = "61";
+    cell.dataset.column = "1";
+    cell.tabIndex = -1;
+    const off = bindWorksheetMenus(host, grid, p);
+    const key = (key: string) =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+    try {
+      viewport.focus();
+      if (kind === "menu bar") {
+        key("F10");
+        expect(document.activeElement?.getAttribute("role")).toBe("menuitem");
+      } else {
+        cell.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            button: 2,
+          }),
+        );
+        expect(p.getSnapshot().selection).toEqual({ row: 61, column: 1 });
+        expect(document.querySelector('[role="menu"]')).toBeTruthy();
+      }
+      key("Escape");
+      expect(document.activeElement).toBe(viewport);
+    } finally {
+      off();
+      p.dispose();
+      host.remove();
+    }
+  },
+);

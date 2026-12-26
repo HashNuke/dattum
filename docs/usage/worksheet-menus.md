@@ -17,12 +17,16 @@ group the full range or a named table. Choose a result to inspect its
 source records. Refresh the report after editing the sheet.
 
 Choose **File → New blank workbook** to practice on an empty sheet.
+Choose [**File → Open XLSX**](workbooks.md#open-a-file-in-spreadsheet)
+to open a local workbook in its own view. **Review import** shows warnings
+and offers the original file and, where possible, a data-only copy.
 Choose **File → Switch to Sales workbook** to return to the sample.
 The File menu lists the other open workbooks and **All playgrounds**.
 Choose **Go to → Show steps** to open instructions for this workbook.
 Press Escape to dismiss them. Working copies live in memory in
-this tab. Use **File → Download XLSX** before a reload or closing a copy.
-**File → Close workbook** asks before discarding a new workbook. The
+this tab. Use **File → Download XLSX** on Sales or a new workbook before
+a reload or closing a copy. **File → Close workbook** asks before discarding
+a new or imported workbook. The
 starter stays available throughout the session.
 
 Type Tea in A1, press Tab, type 12 in B1,

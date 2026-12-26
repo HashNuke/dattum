@@ -1,3 +1,4 @@
+import { actionButton } from "./button.js";
 import { focusTarget } from "./grid-focus.js";
 import { arrowDelta } from "./keys.js";
 import { mountRibbon } from "./ribbon.js";
@@ -105,10 +106,8 @@ export function bindWorksheetMenus(
     },
   );
   if (ribbon) {
-    const toggle = doc.createElement("button");
+    const toggle = actionButton(doc, "Home");
     toggle.className = "dattam-home";
-    toggle.type = "button";
-    toggle.textContent = "Home";
     toggle.ariaExpanded = "true";
     toggle.title = "Show or hide the Home ribbon";
     toggle.onclick = () => {
@@ -124,12 +123,15 @@ export function bindWorksheetMenus(
   // Both editors mirror the same draft, but each has its own caret.
   let editingField =
     surface.querySelector<HTMLTextAreaElement>("textarea:focus");
+  // Windowed hosts can recycle the focused cell before mounting the next
+  // selection. Use the focusable viewport during that gap.
   const activeCell = () =>
     p.getSnapshot().mode === "edit"
       ? editingField?.isConnected
         ? editingField
         : (grid.querySelector("textarea") ?? surface.querySelector("textarea"))
-      : grid.querySelector<HTMLElement>('td[tabindex="0"]');
+      : (grid.querySelector<HTMLElement>('td[tabindex="0"]') ??
+        grid.closest<HTMLElement>(".dattam-viewport"));
   let updates = 0;
   let popup: HTMLElement | undefined, expanded: HTMLButtonElement | undefined;
   function close() {
@@ -197,8 +199,7 @@ export function bindWorksheetMenus(
         menu.append(line);
         continue;
       }
-      const b = doc.createElement("button");
-      b.type = "button";
+      const b = actionButton(doc, label);
       b.tabIndex = -1;
       b.role = key
         ? "menuitemradio"
@@ -211,7 +212,6 @@ export function bindWorksheetMenus(
       if (key && checked) selected = actions.length;
       if (swatch) b.style.setProperty("--swatch", swatch);
       b.ariaDisabled = String(disabled);
-      b.textContent = label;
       b.onclick = () => {
         if (disabled || popup !== menu) return;
         close();
@@ -253,9 +253,7 @@ export function bindWorksheetMenus(
       menu.scrollTop = Math.max(0, initial.offsetTop - menu.clientHeight / 2);
   }
   const buttons = model.bar.map(({ label }, i) => {
-    const b = doc.createElement("button");
-    b.type = "button";
-    b.textContent = label;
+    const b = actionButton(doc, label);
     b.tabIndex = i === 0 ? 0 : -1;
     b.role = "menuitem";
     b.ariaHasPopup = "menu";

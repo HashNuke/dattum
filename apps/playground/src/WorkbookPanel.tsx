@@ -20,29 +20,15 @@ import {
   parseAddress,
   address,
   type Cell,
-  createSpreadsheet,
-  createWorkbookPresenter,
-  type WorkbookPresenter,
 } from "@dattam/core";
-import { windowAt, jumpTo, gutter } from "./window";
-import type { XlsxImport } from "@dattam/xlsx";
-
-type Codec = Pick<
-  typeof import("@dattam/xlsx"),
-  "inputLimit" | "importXlsx" | "exportXlsx"
->;
-type Session = XlsxImport &
-  SheetSession & {
-    original: ArrayBuffer;
-    write: Codec["exportXlsx"];
-  };
-export type SheetSession = {
-  started: number;
-  firstGridMs?: number;
-  name: string;
-  presenter: WorkbookPresenter;
-  scroll: Map<string, [number, number]>;
-};
+import { windowAt, jumpTo } from "./window";
+import {
+  readLocalXlsx,
+  type Codec,
+  type ImportedSession as Session,
+  type SheetSession,
+} from "./local-xlsx";
+export type { SheetSession } from "./local-xlsx";
 
 function useFile(codec?: Codec) {
   const [ready, setReady] = useState(codec);
@@ -77,31 +63,19 @@ function useFile(codec?: Codec) {
   async function open(file: File) {
     if (!ready) return;
     pending.current?.abort();
-    const started = performance.now();
     const job = new AbortController();
     pending.current = job;
     setBusy(true);
     setStatus("Reading file…");
     try {
-      if (file.size > ready.inputLimit)
-        throw Error("Choose an XLSX file up to 32 MiB.");
-      const original = await file.arrayBuffer();
-      if (job.signal.aborted) return;
-      setStatus("Opening workbook…");
-      const result = await ready.importXlsx(original, { signal: job.signal });
-      // A newer selection or cancellation always owns the visible session.
-      if (pending.current !== job) return;
-      setSession({
-        ...result,
-        started,
-        original,
-        write: ready.exportXlsx,
-        name: file.name,
-        presenter: createWorkbookPresenter(
-          createSpreadsheet({ workbook: result.workbook }),
-        ),
-        scroll: new Map(),
-      });
+      const opened = await readLocalXlsx(file, ready, job.signal, () =>
+        setStatus("Opening workbook…"),
+      );
+      if (pending.current !== job) {
+        opened.presenter.dispose();
+        return;
+      }
+      setSession(opened);
       setStatus("Opened locally");
     } catch (error) {
       if (pending.current === job)
@@ -192,9 +166,11 @@ export function WorkbookPanel({
 export function WorkbookView({
   session,
   inspector = true,
+  controls,
 }: {
   session: Session | SheetSession;
   inspector?: boolean;
+  controls?: ReactNode;
 }) {
   const { presenter } = session;
   const [firstGridMs, setFirstGridMs] = useState(session.firstGridMs);
@@ -239,11 +215,21 @@ export function WorkbookView({
     left: 0,
     top: 0,
   });
-  const axes = dimensions(session, sheetId);
+  const compact = !!controls;
+  const axes = dimensions(session, sheetId, compact);
+  const rows = Math.max(
+    sheet.rows,
+    state.selection.row + 1,
+    selection.row + 1,
+    compact ? 80 : 100,
+  );
+  const gutter = Math.max(axes.minGutter, 20 + 8 * String(rows).length);
   const size = {
-    heights: axes.heights.overrideCount ? axes.heights : undefined,
-    widths: axes.widths.overrideCount ? axes.widths : undefined,
-    rows: Math.max(sheet.rows, state.selection.row + 1, selection.row + 1, 100),
+    gutter,
+    header: axes.rowHeight,
+    heights: compact || axes.heights.overrideCount ? axes.heights : undefined,
+    widths: compact || axes.widths.overrideCount ? axes.widths : undefined,
+    rows,
     columns: Math.max(
       sheet.columns,
       state.selection.column + 1,
@@ -298,9 +284,13 @@ export function WorkbookView({
   );
   useLayoutEffect(() => {
     const node = viewport.current!;
+    // Restore again after the first measurement constrains a very large
+    // window. Its preliminary size can clamp a saved bottom-edge offset.
     const [left, top] = session.scroll.get(sheetId) ?? [0, 0];
-    node.scrollTop = top;
+    node.scrollTop = layout.restoreBottom && top > 0 ? node.scrollHeight : top;
     node.scrollLeft = left;
+    if (layout.restoreBottom && top > 0)
+      session.scroll.set(sheetId, [left, node.scrollTop]);
     const measure = () =>
       setFrame({
         width: node.clientWidth || 960,
@@ -318,10 +308,23 @@ export function WorkbookView({
     return () => {
       observer?.disconnect();
     };
-  }, [session, sheetId]);
+  }, [session, sheetId, layout.maxHeight, layout.restoreBottom]);
   useLayoutEffect(() => {
     if (!requested.current) return;
     const node = viewport.current!;
+    if (
+      node.clientWidth &&
+      node.clientHeight &&
+      (node.clientWidth !== frame.width || node.clientHeight !== frame.height)
+    ) {
+      // Jump math needs the committed dimensions, including any new cap.
+      setFrame({
+        ...frame,
+        width: node.clientWidth,
+        height: node.clientHeight,
+      });
+      return;
+    }
     const target = node.querySelector<HTMLElement>("td[tabindex='0']");
     if (requested.current === "jump" || !target) {
       const { left, top } = jumpTo(size, selection);
@@ -344,11 +347,17 @@ export function WorkbookView({
       if (x < gutter) node.scrollLeft += x - gutter;
       else if (x + r.width > node.clientWidth)
         node.scrollLeft += x + r.width - node.clientWidth;
-      if (y < 36) node.scrollTop += y - 36;
+      if (y < axes.rowHeight) node.scrollTop += y - axes.rowHeight;
       else if (y + r.height > node.clientHeight)
         node.scrollTop += y + r.height - node.clientHeight;
     }
   });
+  function historyAction(change: () => void) {
+    // When the last Undo or Redo entry is consumed the button disables
+    // itself. Restore keyboard navigation on the grid that remains mounted.
+    viewport.current?.focus({ preventScroll: true });
+    change();
+  }
   function moveTo(position: Cell, jump = false, extend = false) {
     if (
       position.row < 0 ||
@@ -368,7 +377,7 @@ export function WorkbookView({
     >
       <div className="work">
         <div className="bar">
-          <h1>{session.name}</h1>
+          {controls ?? <h1>{session.name}</h1>}
           <form
             className="jump"
             onSubmit={(event) => {
@@ -376,20 +385,37 @@ export function WorkbookView({
               const input = event.currentTarget.elements.namedItem(
                 "address",
               ) as HTMLInputElement;
+              if (state.mode !== "navigate") return;
+              let dest: Cell;
               try {
-                const dest = parseAddress(input.value.trim().toUpperCase());
-                setJumpError("");
-                moveTo(dest, true);
+                dest = parseAddress(input.value.trim().toUpperCase());
               } catch {
                 setJumpError("Use an address from A1 through XFD1048576.");
+                return;
               }
+              setJumpError("");
+              moveTo(dest, true);
             }}
           >
-            <input aria-label="Go to cell" name="address" placeholder="A1" />
-            <button>Go</button>
+            <input
+              disabled={state.mode !== "navigate"}
+              aria-label="Go to cell"
+              name="address"
+              placeholder="A1"
+            />
+            <button disabled={state.mode !== "navigate"}>Go</button>
           </form>
-          <button disabled={!state.canUndo} onClick={presenter.undo}>
+          <button
+            disabled={state.mode !== "navigate" || !state.canUndo}
+            onClick={() => historyAction(presenter.undo)}
+          >
             Undo
+          </button>
+          <button
+            disabled={state.mode !== "navigate" || !state.canRedo}
+            onClick={() => historyAction(presenter.redo)}
+          >
+            Redo
           </button>
         </div>
         {jumpError && <p role="alert">{jumpError}</p>}
@@ -397,6 +423,7 @@ export function WorkbookView({
           {book.sheets.map((sheet) => (
             <button
               key={sheet.id}
+              disabled={state.mode !== "navigate"}
               aria-pressed={sheetId === sheet.id}
               onClick={() => presenter.activate(sheet.id)}
             >
@@ -446,6 +473,7 @@ export function WorkbookView({
         {state.error && <p role="alert">{state.error}</p>}
         <div
           className="dattam-viewport sheet-window"
+          style={{ maxWidth: layout.maxWidth, maxHeight: layout.maxHeight }}
           ref={viewport}
           tabIndex={selectedMounted ? -1 : 0}
           onFocus={() => {
@@ -513,12 +541,13 @@ export function WorkbookView({
             >
               <thead>
                 <tr>
-                  <th style={{ width: gutter }} />
+                  <th style={{ width: gutter, height: axes.rowHeight }} />
                   {view.headers.map((h, i) => (
                     <th
                       key={h}
                       aria-label={h}
                       style={{
+                        height: axes.rowHeight,
                         width: axes.widths.size(layout.window.column + i),
                       }}
                     >
@@ -573,7 +602,7 @@ export function WorkbookView({
             </table>
           </div>
         </div>
-        <CopyPanel view={presenter} />
+        {!controls && <CopyPanel view={presenter} />}
         {!("original" in session) && (
           <p>
             Mounted {address(layout.window)}:
@@ -664,7 +693,7 @@ export function WorkbookView({
   );
 }
 
-function Downloads({ session }: { session: Session }) {
+export function Downloads({ session }: { session: Session }) {
   const [exportMs, setExportMs] = useState<number>();
   const [review, setReview] = useState(false);
   const [status, setStatus] = useState("");

@@ -2,16 +2,32 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { bindGridResize, createAxis, type Axis } from "@dattam/dom";
 import { columnName, type Cell } from "@dattam/core";
 
-type Dimensions = { heights: Axis; widths: Axis };
+type Dimensions = {
+  heights: Axis;
+  widths: Axis;
+  rowHeight: number;
+  columnWidth: number;
+  minGutter: number;
+};
 const sessions = new WeakMap<object, Map<string, Dimensions>>();
-export function dimensions(owner: object, sheet: string) {
+export function dimensions(owner: object, sheet: string, compact = false) {
   const sheets = sessions.get(owner) ?? new Map<string, Dimensions>();
   sessions.set(owner, sheets);
   const saved = sheets.get(sheet);
   if (saved) return saved;
+  // Choose the base dimensions once per sheet. Pixel offsets and user
+  // overrides must survive changes of viewport and remounts together.
+  const touch =
+    compact &&
+    window.matchMedia?.("(max-width: 540px), (pointer: coarse)").matches;
+  const rowHeight = compact ? (touch ? 28 : 24) : 36;
+  const columnWidth = compact ? (touch ? 96 : 108) : 150;
   const axes = {
-    heights: createAxis(36, 1048576),
-    widths: createAxis(150, 16384),
+    rowHeight,
+    columnWidth,
+    minGutter: compact ? (touch ? 44 : 36) : 84,
+    heights: createAxis(rowHeight, 1048576),
+    widths: createAxis(columnWidth, 16384),
   };
   sheets.set(sheet, axes);
   return axes;
@@ -48,7 +64,7 @@ export function useResizeHandles(
           invalidate((n) => n + 1);
         },
         set(size) {
-          sizes.set(index, size ?? (rows ? 36 : 150));
+          sizes.set(index, size ?? (rows ? axes.rowHeight : axes.columnWidth));
           invalidate((n) => n + 1);
         },
       });

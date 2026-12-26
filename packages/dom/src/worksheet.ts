@@ -1,3 +1,4 @@
+import { actionButton } from "./button.js";
 import { focusTarget, reveal } from "./grid-focus.js";
 import { arrowDelta } from "./keys.js";
 import { bindCellEditing, bindDraft } from "./cell-edit.js";
@@ -51,9 +52,7 @@ export function mountWorksheet(
   field.ariaLabel = "Cell value";
   bar.append(label, field);
   function button(text: string, click: () => void) {
-    const node = doc.createElement("button");
-    node.type = "button";
-    node.textContent = text;
+    const node = actionButton(doc, text);
     node.onclick = () => {
       click();
       if (p.getSnapshot().mode === "edit") field.focus();

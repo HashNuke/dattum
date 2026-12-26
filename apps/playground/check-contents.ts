@@ -1,3 +1,4 @@
+import { exerciseLocalXlsx } from "./local-file-scenario.js";
 import { exerciseViews } from "./view-scenario.js";
 import { exerciseToolbar } from "./toolbar-scenario.js";
 import { exerciseTouchRows } from "./row-scenario.js";
@@ -22,6 +23,7 @@ try {
     const errors: Error[] = [];
     p.on("pageerror", (e) => errors.push(e));
     const base = process.env.DATTAM_URL ?? server.resolvedUrls!.local[0];
+    await exerciseLocalXlsx(browser, base);
     await exerciseTouchRows(browser, base);
     await exerciseToolbar(browser, base);
     await exerciseViews(browser, base);
