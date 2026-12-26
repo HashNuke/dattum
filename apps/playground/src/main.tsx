@@ -1,3 +1,4 @@
+import { Embedding } from "./Embedding";
 import { Collaboration } from "./Collaboration";
 import { Filters } from "./Filters";
 import { Contents, Blank, visit, useExample } from "./Contents";
@@ -166,6 +167,8 @@ function App() {
             <AgentTools />
           ) : mode === "collaboration" ? (
             <Collaboration />
+          ) : mode === "embedding" ? (
+            <Embedding />
           ) : mode === "presence" ? (
             <Presence />
           ) : mode === "strict" ? (

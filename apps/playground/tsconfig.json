@@ -26,6 +26,8 @@
     "check-formulas.ts",
     "check-formatting.ts",
     "check-pivots.ts",
+    "check-embedding.ts",
+    "check-packed.ts",
     "check-collaboration.ts",
     "check-filters.ts",
     "check-contents.ts",

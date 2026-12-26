@@ -1,7 +1,5 @@
-import type { ImportedPivot } from "./pivot-read.js";
-export type { ImportedPivot } from "./pivot-read.js";
-export type { PivotExport } from "./pivot-parts.js";
-import type { PivotExport } from "./pivot-parts.js";
+import type { ImportedPivot, PivotExport } from "./pivot-types.js";
+export type { ImportedPivot, PivotExport } from "./pivot-types.js";
 import {
   createSpreadsheet,
   createWorkbook,

@@ -1,0 +1,42 @@
+# Verify an embedding build
+
+Use Node, npm and Chromium. Run from the repository root. Set `DATTAM_CHROMIUM` to an existing Chromium executable or install the browser for the workspace Playwright version.
+
+```sh
+npm ci
+npm test
+npm run lint
+npm run format:check
+npm run typecheck
+npm run docs:api
+npm run test:embedding
+npm run test:packed
+```
+
+The packaged check builds all four workspaces, creates local tarballs and installs them into two temporary projects. External dependencies may require npm registry access. Dattam registry fallback is disabled. Install scripts are disabled in the temporary projects. Each consumer imports the package exports, runs a headless edit, checks for one physical core module and tests its declarations with TypeScript in NodeNext and Bundler modes with library checking enabled. The harness also creates a duplicate core fixture to verify detection. It removes its temporary files on exit.
+
+## Verified feature matrix
+
+| Area                                                                                   | Verified behavior                                                                                          | Boundary                                                                                      |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [Embedding](../usage/embedding.md)                                                     | Node ESM, plain browser DOM, composed and prebuilt React, CSS export, editor replacement and cleanup       | Local tarballs, no registry publication or CommonJS check                                     |
+| Keyboard and accessibility                                                             | F2, Enter, focus return with Escape, toolbar arrows, Ctrl+B, named controls, validation failure and retry  | Chromium smoke checks only. Screen readers and complete WCAG conformance remain unverified    |
+| [Records](../usage/strict-records.md) and [filters](../usage/filters.md)               | Typed fields, ID-based writes, visible selection and copy                                                  | Filtering is opt-in. The basic grid mounts every cell                                         |
+| [Calculation](../usage/formulas.md) and [formatting](../usage/number-formats.md)       | Supported expression grammar, dependency queries and selected number and visual formats                    | Partial Excel semantics. Literal cell entry does not automatically execute formulas           |
+| [XLSX](../usage/workbooks.md) and [tables](../usage/tables.md)                         | Local worker, selected scalar and formatting cases, one editable local sum PivotTable, named Calc fixtures | No full OOXML claim. Desktop Excel, ODS and macro workflows remain unverified or unsupported  |
+| [Collaboration](../usage/collaboration.md) and [agent access](../usage/agent-tools.md) | Checked proposals, guest reload, delayed delivery and shared calculated results                            | Host supplies identity, permission, durability and transport. One pending literal per replica |
+
+## Packed browser evidence
+
+The same Playwright scenario runs on the gallery and isolated production consumers. It goes offline after initial mount, edits a cell, rejects an invalid draft, retries, toggles Bold, navigates the toolbar, previews and commits paste, remounts and replaces the editor. The full consumer also writes and reopens XLSX offline. The test checks the initial request list and fails on unexpected network access or leaked mounts.
+
+Reference measurements use Node 26.8.1, TypeScript 6.0.3, Chromium 159.0.8154.6 and minified esbuild output. Sizes below are gzip bytes for the complete consumer JS, including React and React DOM where used. Shared CSS is 2,882 gzip bytes. These are local bundle measurements. The harness serves synthetic responses and logs one navigation-to-first-editor timing per fresh page. Network transfer rates, memory and timing percentiles are unavailable.
+
+| Consumer                   | React 18.3.1 installation | React 19.3.1 installation |
+| -------------------------- | ------------------------: | ------------------------: |
+| Plain JS, no React runtime |                    28,786 |                    28,786 |
+| Composed React             |                    74,641 |                    98,038 |
+| Prebuilt React             |                    74,648 |                    98,053 |
+| Prebuilt plus XLSX         |                   118,020 |                   141,337 |
+
+Compare like-for-like builds. The harness enforces gzip ceilings of 32,000 bytes for plain JS, 83,000 and 109,000 for the respective React builds, 52,000 more for XLSX and 3,200 for CSS. Each page requests HTML, JS and CSS. The playground includes all demos and currently emits a Vite warning for an initial chunk above 500 kB. Its bundle is separate from the packed host measurements.

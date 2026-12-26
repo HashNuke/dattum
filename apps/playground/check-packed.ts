@@ -1,0 +1,318 @@
+import { execFileSync } from "node:child_process";
+import {
+  cpSync,
+  readFileSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  mkdirSync,
+  realpathSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { gzipSync } from "node:zlib";
+
+import assert from "node:assert/strict";
+import { chromium, type Browser } from "playwright";
+import { build } from "esbuild";
+import { exerciseHost } from "./embed-scenario.js";
+
+const root = mkdtempSync(join(tmpdir(), "dattam-pack-"));
+const names = ["core", "dom", "react", "xlsx"];
+function run(cwd: string, cmd: string, args: string[]) {
+  return execFileSync(cmd, args, {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+}
+function pack() {
+  return names.map((name) => {
+    const packed = JSON.parse(
+      run(resolve("packages", name), "npm", [
+        "pack",
+        "--ignore-scripts",
+        "--json",
+        "--pack-destination",
+        root,
+      ]),
+    );
+    const data = packed[0] ?? packed["@dattam/" + name];
+    for (const path of [
+      "dist/index.mjs",
+      "dist/index.d.mts",
+      ...(name === "dom" ? ["style.css"] : []),
+    ])
+      assert(
+        data.files.some((f: { path: string }) => f.path === path),
+        name + " missing " + path,
+      );
+    return join(root, data.filename);
+  });
+}
+function instance(dir: string) {
+  const locate = (cwd: string) =>
+    run(cwd, process.execPath, [
+      "--input-type=module",
+      "-e",
+      'console.log(import.meta.resolve("@dattam/core"))',
+    ]).trim();
+  const core = locate(dir);
+  for (const name of names) {
+    const folder = realpathSync(join(dir, "node_modules/@dattam", name));
+    assert(folder.startsWith(join(dir, "node_modules")));
+    assert.equal(locate(join(folder, "dist")), core, "Duplicate core");
+  }
+  const root = join(dir, "node_modules/@dattam");
+  const duplicate = join(root, "dom/node_modules/@dattam/core");
+  cpSync(join(root, "core"), duplicate, { recursive: true });
+  try {
+    assert.notEqual(
+      locate(join(root, "dom/dist")),
+      core,
+      "Duplicate core fixture undetected",
+    );
+  } finally {
+    rmSync(duplicate, { recursive: true });
+  }
+}
+function install(dir: string, major: number, tarballs: string[]) {
+  mkdirSync(dir);
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({ name: "consumer", type: "module", private: true }),
+  );
+  // Keep Dattam dependencies local, including any transitive fallback.
+  writeFileSync(join(dir, ".npmrc"), "@dattam:registry=http://127.0.0.1:1/\n");
+  const v =
+    major === 18
+      ? ["18.3.1", "18.3.33", "18.3.7"]
+      : ["19.3.1", "19.3.4", "19.3.0"];
+  run(dir, "npm", [
+    "install",
+    "--prefer-offline",
+    "--ignore-scripts",
+    "--no-audit",
+    "--no-fund",
+    "--fetch-retries=1",
+    ...tarballs,
+    "react@" + v[0],
+    "react-dom@" + v[0],
+    "@types/react@" + v[1],
+    "@types/react-dom@" + v[2],
+  ]);
+  function version(folder: string): string {
+    return JSON.parse(readFileSync(join(folder, "package.json"), "utf8"))
+      .version;
+  }
+  const packages: Record<string, string> = {
+    react: v[0],
+    "react-dom": v[0],
+    "@types/react": v[1],
+    "@types/react-dom": v[2],
+  };
+  for (const name of names)
+    packages["@dattam/" + name] = version(resolve("packages", name));
+  for (const [name, expected] of Object.entries(packages))
+    assert.equal(
+      version(join(dir, "node_modules", name)),
+      expected,
+      name + " version mismatch",
+    );
+  const installed = version(join(dir, "node_modules", "react"));
+  cpSync(resolve("apps/playground/src/hosts"), join(dir, "hosts"), {
+    recursive: true,
+  });
+  writeFileSync(
+    join(dir, "headless.mjs"),
+    `
+ import assert from "node:assert/strict";
+ import {createSpreadsheet,SET_CELL_COMMAND,readCell} from "@dattam/core";
+ import {mountWorksheet} from "@dattam/dom";
+ import {WorkbookSheet} from "@dattam/react";
+ import {exportXlsx} from "@dattam/xlsx";
+ assert(mountWorksheet && WorkbookSheet && exportXlsx);
+ const e=createSpreadsheet();const at={row:0,column:0};
+ assert(e.dispatchCommand(SET_CELL_COMMAND,{...at,value:"Tea"}));
+ assert.equal(readCell(e.getState(),at),"Tea");
+ `,
+  );
+  run(dir, process.execPath, ["headless.mjs"]);
+  const types = resolve("node_modules/typescript/bin/tsc");
+  writeFileSync(
+    join(dir, "styles.d.ts"),
+    'declare module "@dattam/dom/style.css";',
+  );
+  writeFileSync(
+    join(dir, "consumer.ts"),
+    'import {importXlsx} from "@dattam/xlsx"; export const read=importXlsx;',
+  );
+  for (const mode of ["NodeNext", "Bundler"]) {
+    const config = {
+      compilerOptions: {
+        strict: true,
+        allowJs: true,
+        checkJs: true,
+        noEmit: true,
+        skipLibCheck: false,
+        moduleResolution: mode,
+        module: mode === "NodeNext" ? mode : "ESNext",
+        target: "ES2022",
+      },
+      include: ["hosts", "styles.d.ts", "consumer.ts"],
+    };
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(config));
+    execFileSync(process.execPath, [types, "-p", "."], {
+      cwd: dir,
+      stdio: "inherit",
+    });
+  }
+  console.log(
+    "Installed React",
+    installed,
+    "with local Dattam tarballs. Checked NodeNext and Bundler.",
+  );
+}
+async function browserFixture(
+  browser: Browser,
+  dir: string,
+  kind: string,
+  major: number,
+) {
+  const full = kind === "full";
+  const source = `
+ import {mount} from "./hosts/${full ? "prebuilt" : kind}.js"
+ import {sample,configuration} from "./hosts/setup.js"
+ const root=document.querySelector("[data-embed]")
+ let active=0,cleanup;
+ function start(e){
+ const editor={...e,subscribe(fn){const off=e.subscribe(fn);active++;return ()=>{active--;off()}}};
+ cleanup=mount(root,editor,configuration(editor,${kind !== "plain"}))
+ }
+ function stop(){cleanup();if(active||root.childElementCount)throw Error("Leaked host")}
+ let editor=sample()
+ start(editor)
+ document.getElementById("again").onclick=()=>{stop();start(editor)}
+ document.getElementById("swap").onclick=()=>{stop();editor=sample("Mint");start(editor)}
+ document.getElementById("stop").onclick=stop
+ ${
+   full
+     ? `import {exportXlsx,importXlsx} from "@dattam/xlsx";
+ document.getElementById("file").onclick=async()=>{
+ const bytes=await exportXlsx(editor.getWorkbook(),{mode:"formatted",source:"new",blocked:[]});
+ const result=await importXlsx(bytes);
+ if(result.workbook.sheets[0].name==="Inventory")document.getElementById("file").textContent="Reopened"
+ }`
+     : ""
+ }
+ `;
+  const entry = join(dir, "index.js");
+  writeFileSync(entry, source);
+  const result = await build({
+    entryPoints: [entry],
+    outfile: join(dir, "dist/host.js"),
+    bundle: true,
+    format: "esm",
+    minify: true,
+    write: false,
+    metafile: true,
+    define: { "process.env.NODE_ENV": '"production"' },
+  });
+  const inputs = Object.keys(result.metafile.inputs);
+  assert.equal(
+    inputs.some((f) => /@dattam\/xlsx|fflate|saxes/.test(f)),
+    full,
+  );
+  if (kind === "plain") assert(!inputs.some((f) => f.includes("/react")));
+  const outputs: Record<string, string> = {};
+  const sizes: Record<string, number> = {};
+  for (const file of result.outputFiles) {
+    const ext = file.path.endsWith(".css") ? "css" : "js";
+    outputs[ext] = file.text;
+    sizes[ext] = file.contents.length;
+    sizes[ext + "Gzip"] = gzipSync(file.contents).length;
+  }
+  // Initial compressed limits allow about 10% above the reference on each runtime.
+  const ceiling =
+    kind === "plain"
+      ? 32000
+      : (major === 18 ? 83000 : 109000) + (full ? 52000 : 0);
+  assert(
+    sizes.jsGzip <= ceiling && sizes.cssGzip <= 3200,
+    JSON.stringify({ kind, sizes, ceiling }),
+  );
+  assert(!/WebSocket\(|RTCPeerConnection\(/.test(outputs.js));
+  const page = await browser.newPage();
+  try {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    page.setDefaultTimeout(3000);
+    const requests: string[] = [];
+    page.on("request", (r) => {
+      if (/^https?:/.test(r.url())) requests.push(new URL(r.url()).pathname);
+    });
+    await page.route("https://example.test/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/host.js")
+        return route.fulfill({
+          contentType: "text/javascript",
+          body: outputs.js,
+        });
+      if (path === "/host.css")
+        return route.fulfill({ contentType: "text/css", body: outputs.css });
+      if (path !== "/") return route.abort();
+      return route.fulfill({
+        contentType: "text/html",
+        body: '<!doctype html><html lang="en"><title>Consumer</title><link rel="stylesheet" href="/host.css"><button id="again">Remount</button><button id="swap">Switch document</button><button id="stop">Unmount</button><button id="file">File</button><div data-embed></div><script type="module" src="/host.js"></script></html>',
+      });
+    });
+    await page.goto("https://example.test/");
+    const firstEdit = await exerciseHost(page);
+    if (full) {
+      await page.context().setOffline(true);
+      await page.locator("#file").click();
+      await page.getByText("Reopened").waitFor();
+    }
+    assert.deepEqual(requests.sort(), ["/", "/host.css", "/host.js"]);
+    console.log(
+      JSON.stringify({
+        scenario: "embed.load",
+        kind,
+        major,
+        chromium: browser.version(),
+        node: process.version,
+        requests,
+        sizes,
+        firstEditMs: firstEdit,
+        memory: null,
+      }),
+    );
+    await page.getByText("Unmount", { exact: true }).click();
+    assert.equal(await page.locator("[data-embed] table").count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+try {
+  const tarballs = pack();
+  const browser = await chromium.launch({
+    executablePath: process.env.DATTAM_CHROMIUM,
+  });
+  try {
+    for (const major of [18, 19]) {
+      const dir = join(root, "consumer-" + major);
+      install(dir, major, tarballs);
+      instance(dir);
+      for (const kind of ["plain", "composed", "prebuilt", "full"])
+        await browserFixture(browser, dir, kind, major);
+    }
+  } finally {
+    await browser.close();
+  }
+} finally {
+  rmSync(root, { recursive: true, force: true });
+}

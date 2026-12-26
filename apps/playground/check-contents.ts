@@ -22,7 +22,7 @@ try {
       a.map((el) => el.getAttribute("href")),
     );
     assert.equal(paths[0], "/spreadsheet/");
-    assert.equal(new Set(paths).size, 14);
+    assert.equal(new Set(paths).size, 15);
     await links.first().focus();
     await p.keyboard.press("Enter");
     const cell = p.locator("tbody td").first();
@@ -266,7 +266,7 @@ try {
     }
     assert.deepEqual(errors, []);
     console.log(
-      "Index, blank sheet, undo, offline navigation and 14 direct routes passed",
+      "Index, blank sheet, undo, offline navigation and 15 direct routes passed",
     );
   } finally {
     await browser.close();

@@ -2,6 +2,8 @@
 
 Run `npm ci` and `npm run dev` to open the React playground. Choose **Blank spreadsheet** to start working, or open a task from the index. Press Enter to edit a cell and Enter again to commit. Use **All playgrounds** to return. Committed changes and undo history in the blank sheet survive these same-tab visits until reload. **Open an XLSX file** and **Data grid** start with separate copies of the same inventory. Try editing a material in the data grid, then sort by item and watch the record ID in the inspector.
 
+For a ready-to-use worksheet with a configurable Home ribbon, start with [Embedding a worksheet](docs/usage/embedding.md). Try **Embedding** in the playground for copyable JavaScript and React examples. See [the verified feature matrix](docs/development/release-checks.md) for package versions, test coverage and limitations.
+
 ## Choosing an editor
 
 |               | Spreadsheet                                                    | Data grid                               |
@@ -11,7 +13,7 @@ Run `npm ci` and `npm run dev` to open the React playground. Choose **Blank spre
 | Headers       | Generated letters and numbers. The first data row is editable. | Column titles supplied by the developer |
 | Write command | `SET_CELL_COMMAND` with zero-based row and column              | `SET_FIELD_COMMAND` with id and field   |
 
-Both editors accept string values in this first release. Data grid records need a unique nonempty string `id` and a string for each configured field. Sorting reorders records and preserves the selected record. The current renderer mounts every cell, so use small examples until row virtualization is available.
+These two basic editors accept strings. For typed cells use the [workbook API](docs/usage/workbooks.md) or [strict records](docs/usage/strict-records.md). Data grid records need a unique nonempty string `id` and a string for each configured field. Sorting reorders records and preserves the selected record. The basic grid mounts every cell. For larger sheets, project bounded windows as in the XLSX playground.
 
 ## React
 
