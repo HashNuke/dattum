@@ -18,7 +18,7 @@ try {
     const b = (name: string) => p.getByRole("button", { name, exact: true });
     const see = (text: string) =>
       p.getByText(text, { exact: true }).first().waitFor();
-    await b("Agent tools").click();
+    await p.getByRole("link", { name: "Agent tools", exact: true }).click();
     await b("Group sales").click();
     await see("West · 25.50");
     await see("East · 15.00");

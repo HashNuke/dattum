@@ -1,6 +1,6 @@
 # Local XLSX workbooks
 
-In **Spreadsheet**, wait for **Ready for offline use**, choose **Open XLSX**, and select `packages/xlsx/fixtures/stock.xlsx`. File processing stays on this device. The playground loads the optional worker code before enabling the picker. It needs permission to start blob workers. Reloading the site itself may require a connection.
+In **Open an XLSX file**, wait for **Ready for offline use**, choose **Open XLSX**, and select `packages/xlsx/fixtures/stock.xlsx`. File processing stays on this device. The playground loads the optional worker code before enabling the picker. It needs permission to start blob workers. Reloading the site itself may require a connection.
 
 Select a cell and press Enter to edit in the value bar. Press Enter to apply, Shift+Enter for another line, or Escape to cancel. Switching to another cell or sheet discards an unapplied draft. Formula and error cells are read-only. Numbers require a finite decimal, booleans accept TRUE or FALSE, and clearing removes the stored value. A new cell receives literal text, even when it begins with an equals sign. **Undo** restores the last committed workbook edit across sheets.
 
@@ -28,7 +28,7 @@ Use **Go to cell** to jump to a distant address, for example AZ50000. The inspec
 
 ## Inspect formula source
 
-From **Spreadsheet**, return to the sample if a workbook is already open.
+From **Open an XLSX file**, return to the sample if a workbook is already open.
 Choose **Open formula sample** and select **Orders**. Use **Go to cell**
 to compare C2 (cached 10), D2 (missing cache), E2 (unsupported function)
 and F2 (literal text beginning with an equals sign). Change B2 and revisit

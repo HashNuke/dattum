@@ -91,7 +91,7 @@ The reader warns if an unknown cell format falls back to General. More than
 IDs 0, 2, 4, 9 and 10 have explicit mappings. Locale-sensitive short date
 14 and arbitrary custom code syntax remain unsupported.
 
-Open **Spreadsheet** and load `packages/xlsx/fixtures/calc-numbers.xlsx`.
+Open **Open an XLSX file** and load `packages/xlsx/fixtures/calc-numbers.xlsx`.
 LibreOffice Calc 26.2.7.3 created the five input cells. Dattam matched the
 en-US displays and raw values for percentage, USD, date, time and decimal.
 

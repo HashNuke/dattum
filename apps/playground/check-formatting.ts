@@ -18,7 +18,7 @@ try {
     const b = (name: string) => p.getByRole("button", { name, exact: true });
     const see = (text: string) =>
       p.getByText(text, { exact: true }).first().waitFor();
-    await b("Formatting").click();
+    await p.getByRole("link", { name: "Formatting", exact: true }).click();
     async function roundtrip(system: string) {
       const download = p.waitForEvent("download");
       await b("Download formatted XLSX").click();

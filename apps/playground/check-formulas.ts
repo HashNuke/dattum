@@ -18,7 +18,7 @@ try {
     const b = (name: string) => p.getByRole("button", { name, exact: true });
     const see = (text: string) =>
       p.getByText(text, { exact: true }).first().waitFor();
-    await b("Formulas").click();
+    await p.getByRole("link", { name: "Formulas", exact: true }).click();
     await b("Reference edits").click();
     await b("Insert before row 5").click();
     await see("Summary!A1 =SUM(Sales!B2:B10) → Summary!A1 =SUM(Sales!B2:B11)");

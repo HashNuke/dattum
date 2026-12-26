@@ -1,6 +1,6 @@
 # Dattam
 
-Run `npm ci` and `npm run dev` to open the React playground. The two examples start with the same inventory and keep independent in-memory edits. Try editing a material in the data grid, then sort by item and watch the record ID in the inspector.
+Run `npm ci` and `npm run dev` to open the React playground. Choose **Blank spreadsheet** to start working, or open a task from the index. Press Enter to edit a cell and Enter again to commit. Use **All playgrounds** to return. Committed changes and undo history in the blank sheet survive these same-tab visits until reload. **Open an XLSX file** and **Data grid** start with separate copies of the same inventory. Try editing a material in the data grid, then sort by item and watch the record ID in the inspector.
 
 ## Choosing an editor
 
@@ -61,4 +61,4 @@ Run `npm run docs:api` to validate the public TSDoc comments and generate the re
 
 ## Custom views
 
-Use `createGridPresenter(editor)` from `@dattam/core` for a browser-free view model. Read `getSnapshot()`, subscribe to updates, and send actions such as `{ type: "beginEdit" }` and `{ type: "commit" }`. Pass a host-owned presenter to `mountGrid(host, editor, presenter)` or `<Grid presenter={presenter} />` and call `presenter.dispose()` when finished. The playground's **Presenter** tab lets you sort during an edit with Alt + S and compare both views.
+Use `createGridPresenter(editor)` from `@dattam/core` for a browser-free view model. Read `getSnapshot()`, subscribe to updates, and send actions such as `{ type: "beginEdit" }` and `{ type: "commit" }`. Pass a host-owned presenter to `mountGrid(host, editor, presenter)` or `<Grid presenter={presenter} />` and call `presenter.dispose()` when finished. The playground's **Presenter** demo lets you sort during an edit with Alt + S and compare both views.
