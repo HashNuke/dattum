@@ -188,3 +188,38 @@ it("copies the entire selection, leaves local text copy alone and fails closed o
   detach();
   p.dispose();
 });
+it("styles blank cells and clears reused DOM nodes after navigation", () => {
+  const host = document.createElement("div");
+  const e = createSpreadsheet({
+    workbook: createWorkbook([{ id: "s", name: "Sales" }]),
+  });
+  const p = createWorkbookPresenter(e),
+    stop = mountWorksheet(host, { presenter: p, rows: 1, columns: 1 });
+  e.applyFormats(0, [
+    {
+      sheetId: "s",
+      row: 0,
+      column: 0,
+      rows: 1,
+      columns: 1,
+      appearance: {
+        bold: true,
+        wrap: true,
+        fill: "#FAFAFA",
+        color: "#123456",
+        align: "center",
+        border: "#C0C0C0",
+      },
+    },
+  ]);
+  const td = host.querySelector("td")!;
+  expect(td.style.fontWeight).toBe("700");
+  expect(td.style.whiteSpace).toBe("pre-wrap");
+  expect(td.style.textAlign).toBe("center");
+  expect(td.style.backgroundColor).toBe("rgb(250, 250, 250)");
+  p.select({ row: 1, column: 0 });
+  expect(td.style.backgroundColor).toBe("");
+  expect(td.style.whiteSpace).toBe("");
+  stop();
+  p.dispose();
+});

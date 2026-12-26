@@ -105,29 +105,46 @@ export function mountWorksheet(
       const th = tr.cells[0] ?? tr.appendChild(doc.createElement("th"));
       th.textContent = String(row + 1);
       while (tr.cells.length > cells.length + 1) tr.deleteCell(-1);
-      cells.forEach(({ column, text, selected, active, edges }, j) => {
-        const cell = tr.cells[j + 1] ?? tr.insertCell();
-        cell.dataset.row = String(row);
-        cell.dataset.column = String(column);
-        if (edges !== undefined) cell.dataset.edges = edges;
-        else delete cell.dataset.edges;
-        cell.tabIndex = active ? 0 : -1;
-        cell.setAttribute("aria-selected", String(selected));
-        if (cell.textContent !== text) cell.textContent = text;
-        cell.onclick = (e) => {
-          if (state.mode !== "navigate") {
-            if (state.mode === "edit") field.focus();
-            else focusCell();
-            return;
+      cells.forEach(
+        ({ column, text, selected, active, edges, appearance }, j) => {
+          const cell = tr.cells[j + 1] ?? tr.insertCell();
+          // Windowing reuses td elements. Remove prior appearance when the source changes.
+          if (appearance || cell.dataset.styled) {
+            const css = cell.style;
+            css.fontWeight = appearance?.bold ? "700" : "";
+            css.color = appearance?.color ?? "";
+            css.backgroundColor = appearance?.fill ?? "";
+            css.boxShadow = appearance?.border
+              ? "inset 0 0 0 1px " + appearance.border
+              : "";
+            css.textAlign = appearance?.align ?? "";
+            css.whiteSpace = appearance?.wrap ? "pre-wrap" : "";
+            css.overflowWrap = appearance?.wrap ? "anywhere" : "";
+            if (appearance) cell.dataset.styled = "true";
+            else delete cell.dataset.styled;
           }
-          if (e.shiftKey) p.extend({ row, column });
-          else p.select({ row, column });
-          focusCell();
-        };
-        cell.ondblclick = () => {
-          if (!field.readOnly) field.select();
-        };
-      });
+          cell.dataset.row = String(row);
+          cell.dataset.column = String(column);
+          if (edges !== undefined) cell.dataset.edges = edges;
+          else delete cell.dataset.edges;
+          cell.tabIndex = active ? 0 : -1;
+          cell.setAttribute("aria-selected", String(selected));
+          if (cell.textContent !== text) cell.textContent = text;
+          cell.onclick = (e) => {
+            if (state.mode !== "navigate") {
+              if (state.mode === "edit") field.focus();
+              else focusCell();
+              return;
+            }
+            if (e.shiftKey) p.extend({ row, column });
+            else p.select({ row, column });
+            focusCell();
+          };
+          cell.ondblclick = () => {
+            if (!field.readOnly) field.select();
+          };
+        },
+      );
     });
     sizing.render(
       state.sheetId,

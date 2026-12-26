@@ -3,6 +3,8 @@ import {
   createSpreadsheet,
   createWorkbookPresenter,
   numberFormatAt,
+  appearanceAt,
+  type CellAppearance,
   projectWorksheet,
   readStoredCell,
   type NumberFormatCode,
@@ -50,10 +52,64 @@ export function formatDemo(system: 1900 | 1904) {
   const live = createSpreadsheet({ workbook: initial });
   const view = createWorkbookPresenter(live);
   view.select({ row: 1, column: 0 });
+  let copied:
+    { appearance: CellAppearance | null; code: NumberFormatCode } | undefined;
   return {
     editor: live,
     presenter: view,
     dispose: () => view.dispose(),
+    style(appearance: CellAppearance | null) {
+      const { revision, range } = view.getSnapshot();
+      const book = live.getWorkbook();
+      const mixed =
+        appearance &&
+        book.formats?.some(
+          (r) =>
+            r.appearance !== undefined &&
+            r.sheetId === sheetId &&
+            r.row < range.row + range.rows &&
+            r.column < range.column + range.columns &&
+            r.row + r.rows > range.row &&
+            r.column + r.columns > range.column,
+        );
+      if (!mixed)
+        return live.applyFormats(revision, [{ sheetId, ...range, appearance }]);
+      // Preserve unrelated properties for each target in one undoable edit.
+      if (range.rows * range.columns > 1024)
+        throw Error("Select up to 1,024 cells to modify existing styles");
+      const edits = [];
+      for (let row = range.row; row < range.row + range.rows; row++)
+        for (
+          let column = range.column;
+          column < range.column + range.columns;
+          column++
+        ) {
+          const at = { sheetId, row, column };
+          edits.push({
+            ...at,
+            rows: 1,
+            columns: 1,
+            appearance: { ...appearanceAt(book, at), ...appearance },
+          });
+        }
+      live.applyFormats(revision, edits);
+    },
+    copyStyle() {
+      const { book, selection } = view.getSnapshot(),
+        at = { sheetId, ...selection };
+      copied = {
+        code: numberFormatAt(book, at),
+        appearance: appearanceAt(book, at) ?? null,
+      };
+    },
+    pasteStyle() {
+      if (!copied) throw Error("Copy a style first");
+      const { revision, range } = view.getSnapshot();
+      live.applyFormats(revision, [
+        { sheetId, ...range, appearance: copied.appearance },
+        { sheetId, ...range, code: copied.code },
+      ]);
+    },
     change(code: string) {
       const { revision, range } = view.getSnapshot();
       live.applyFormats(revision, [
@@ -73,23 +129,43 @@ export function formatDemo(system: 1900 | 1904) {
           view.getSnapshot().format,
         ).rows[0].cells[0].text,
         code: numberFormatAt(book, { sheetId, ...selection }),
+        appearance: appearanceAt(book, { sheetId, ...selection }),
       };
     },
   };
 }
-export function formatWorkload(rows: number) {
+export function formatWorkload(rows: number, unique = 1) {
   function* cells() {
     for (let row = 0; row < rows; row++)
       for (let column = 0; column < 4; column++)
         yield { row, column, value: column === 0 ? 0.125 : row + column };
   }
   const model = session(cells(), 1900);
+  const stripes = Array.from({ length: Math.min(rows, unique) }, (_, i) => {
+    const row = Math.floor((rows * i) / unique);
+    return {
+      sheetId,
+      row,
+      column: 0,
+      rows: Math.floor((rows * (i + 1)) / unique) - row,
+      columns: 4,
+      appearance: { fill: "#e5f0" + (192 + i).toString(16), bold: true },
+    };
+  });
   return {
     ...model,
     apply: () =>
       model.editor.applyFormats(0, [
         { sheetId, row: 0, column: 0, rows, columns: 4, code: "0.0%" },
+        ...stripes,
       ]),
+    stats() {
+      const ranges = model.editor.getWorkbook().formats ?? [];
+      return {
+        unique: new Set(ranges.map((r) => r.appearance).filter(Boolean)).size,
+        bytes: new TextEncoder().encode(JSON.stringify(ranges)).length,
+      };
+    },
     jump: (row: number) => model.presenter.select({ row, column: 0 }),
   };
 }

@@ -56,14 +56,33 @@ try {
     await p.getByLabel("Cell value", { exact: true }).fill("0.5");
     await b("Apply").click();
     await see("50.0%");
-    for (const rows of ["50000", "100000"]) {
-      await p.getByLabel("Format rows").selectOption(rows);
-      await b("Measure formatting").click();
-      const report = p.locator('[data-formatted="' + rows + '"]');
-      await report.waitFor({ timeout: 20000 });
-      assert.match(await report.innerText(), /median row step/);
-      console.log(await report.innerText());
-    }
+    await b("Bold").click();
+    await b("Wrap").click();
+    await b("Copy style").click();
+    const blank = p.locator('td[data-row="5"][data-column="1"]:visible');
+    await blank.click();
+    await b("Paste style").click();
+    assert.equal(
+      await blank.evaluate((c) => getComputedStyle(c).fontWeight),
+      "700",
+    );
+    assert.equal(await blank.innerText(), "");
+    await b("Clear style").click();
+    assert.notEqual(
+      await blank.evaluate((c) => getComputedStyle(c).fontWeight),
+      "700",
+    );
+    for (const unique of [1, 32])
+      for (const rows of ["50000", "100000"]) {
+        await p.getByLabel("Style count").selectOption(String(unique));
+        await p.getByLabel("Format rows").selectOption(rows);
+        await b("Measure formatting").click();
+        const report = p.locator('[data-formatted="' + rows + '"]');
+        await report.waitFor({ timeout: 20000 });
+        assert.match(await report.innerText(), /median row step/);
+        assert((await report.innerText()).includes(unique + " visual style"));
+        console.log(await report.innerText());
+      }
     await b("Measure formatting").click();
     await b("Stop measurement").click();
     await see("Cancelled");

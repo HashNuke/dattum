@@ -1,6 +1,6 @@
 import { FormattedCopy } from "./FormattedCopy";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { numberFormats } from "@dattam/core";
+import { numberFormats, type CellAppearance } from "@dattam/core";
 import { WorksheetGrid } from "@dattam/react";
 import { mountWorksheet } from "@dattam/dom";
 import { formatDemo, formatWorkload } from "./formatting";
@@ -42,9 +42,14 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
     state = useSyncExternalStore(p.subscribe, p.getSnapshot),
     info = demo.inspect();
   const [error, report] = useState("");
-  function change(code: string) {
+  const [copied, mark] = useState(false);
+  const style = info.appearance ?? {};
+  function update(patch: CellAppearance) {
+    attempt(() => demo.style(patch));
+  }
+  function attempt(action: () => void) {
     try {
-      demo.change(code);
+      action();
       report("");
     } catch (e) {
       report(e instanceof Error ? e.message : "Format rejected");
@@ -65,7 +70,7 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
               value={
                 state.range.rows * state.range.columns > 1 ? "" : info.code
               }
-              onChange={(e) => change(e.target.value)}
+              onChange={(e) => attempt(() => demo.change(e.target.value))}
             >
               <option value="" disabled>
                 Apply to range
@@ -77,11 +82,73 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
           </label>
           <button
             disabled={state.mode !== "navigate"}
-            onClick={() => change("General")}
+            onClick={() => attempt(() => demo.change("General"))}
           >
             Clear format
           </button>
         </div>
+        <fieldset
+          className="agent-actions"
+          disabled={state.mode !== "navigate"}
+        >
+          <legend>Cell style</legend>
+          <button
+            aria-pressed={!!style.bold}
+            onClick={() => update({ bold: !style.bold })}
+          >
+            Bold
+          </button>
+          <button
+            aria-pressed={!!style.wrap}
+            onClick={() => update({ wrap: !style.wrap })}
+          >
+            Wrap
+          </button>
+          <label>
+            Alignment{" "}
+            <select
+              value={
+                state.range.rows * state.range.columns > 1
+                  ? ""
+                  : (style.align ?? "left")
+              }
+              onChange={(e) =>
+                update({ align: e.target.value as CellAppearance["align"] })
+              }
+            >
+              <option value="" disabled>
+                Apply to range
+              </option>
+              {["left", "center", "right"].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+          </label>
+          {(["color", "fill", "border"] as const).map((k, i) => (
+            <label key={k}>
+              {["Text", "Fill", "Border"][i]}{" "}
+              <input
+                type="color"
+                value={style[k] ?? ["#232b35", "#ffffff", "#e2e6eb"][i]}
+                onChange={(e) => update({ [k]: e.target.value })}
+              />
+            </label>
+          ))}
+          <button
+            onClick={() => {
+              demo.copyStyle();
+              mark(true);
+            }}
+          >
+            Copy style
+          </button>
+          <button disabled={!copied} onClick={() => attempt(demo.pasteStyle)}>
+            Paste style
+          </button>
+          <button onClick={() => attempt(() => demo.style(null))}>
+            Clear style
+          </button>
+        </fieldset>
         <WorksheetGrid presenter={p} rows={8} columns={4} />
         <FormattedCopy
           key={state.revision}
@@ -109,7 +176,7 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
         </p>
         <button
           disabled={state.mode !== "navigate"}
-          onClick={() => change("[Blue]0")}
+          onClick={() => attempt(() => demo.change("[Blue]0"))}
         >
           Try unsupported code
         </button>
@@ -124,6 +191,7 @@ function Measure() {
   const host = useRef<HTMLDivElement>(null),
     run = useRef(0);
   const [rows, size] = useState(50000),
+    [unique, setUnique] = useState(1),
     [running, busy] = useState(false),
     [message, report] = useState(""),
     [done, finish] = useState(0);
@@ -142,7 +210,7 @@ function Measure() {
     try {
       await frame();
       if (id !== run.current) return;
-      const m = formatWorkload(rows);
+      const m = formatWorkload(rows, unique);
       dispose = m.dispose;
       const start = performance.now();
       m.apply();
@@ -171,9 +239,14 @@ function Measure() {
         m.presenter.project(10, 4).origin.row !== rows - 10
       )
         throw Error("Window check failed");
+      const stats = m.stats();
       report(
         rows +
-          " rows · 1 shared format · " +
+          " rows · " +
+          stats.unique +
+          (stats.unique === 1 ? " visual style · " : " visual styles · ") +
+          stats.bytes +
+          " metadata bytes (JSON) · 26 window updates · " +
           (applied - start).toFixed(2) +
           " ms apply · " +
           (mounted - applied).toFixed(2) +
@@ -205,6 +278,17 @@ function Measure() {
           >
             <option>50000</option>
             <option>100000</option>
+          </select>
+        </label>
+        <label>
+          Style count{" "}
+          <select
+            disabled={running}
+            value={unique}
+            onChange={(e) => setUnique(Number(e.target.value))}
+          >
+            <option>1</option>
+            <option>32</option>
           </select>
         </label>
         <button disabled={running} onClick={measure}>

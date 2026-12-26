@@ -32,3 +32,44 @@ it("compares raw and displayed data for the same anchor across a range", () => {
   expect(m.inspect().display).toBe("123450.0%");
   m.dispose();
 });
+it("copies visual and numeric layers separately from values and compares shared styles", () => {
+  const m = formatDemo(1900);
+  m.style({ bold: true, fill: "#112233" });
+  m.copyStyle();
+  m.presenter.select({ row: 5, column: 1 });
+  m.pasteStyle();
+  expect(m.inspect()).toMatchObject({
+    raw: "blank",
+    code: "0.0%",
+    appearance: { bold: true, fill: "#112233" },
+  });
+  m.style(null);
+  expect(m.inspect().appearance).toBeUndefined();
+  m.dispose();
+  for (const total of [1, 32]) {
+    const load = formatWorkload(100, total);
+    load.apply();
+    expect(load.stats().unique).toBe(total);
+    expect(load.stats().bytes).toBeGreaterThan(1);
+    load.dispose();
+  }
+});
+it("preserves unrelated appearance attributes across a mixed selection", () => {
+  const m = formatDemo(1900),
+    a = { row: 1, column: 0 },
+    b = { row: 1, column: 1 };
+  m.presenter.select(b);
+  m.style({ wrap: true, fill: "#FAFAFA" });
+  m.presenter.select(a);
+  m.presenter.extend(b);
+  m.style({ bold: true });
+  m.presenter.select(b);
+  expect(m.inspect().appearance).toEqual({
+    wrap: true,
+    fill: "#FAFAFA",
+    bold: true,
+  });
+  m.editor.undo();
+  expect(m.inspect().appearance).toEqual({ wrap: true, fill: "#FAFAFA" });
+  m.dispose();
+});
