@@ -64,7 +64,7 @@ try {
     await td(0, 1).click();
     const stock = p
       .locator(".dattam-records")
-      .getByLabel("Stock", { exact: true });
+      .getByRole("textbox", { name: "Stock", exact: true });
     await stock.fill("pending");
     await drag(td(0, 0), td(1, 3));
     assert.equal(await stock.inputValue(), "pending");
