@@ -1,3 +1,4 @@
+import { exerciseWorkbooks } from "./journey-scenario.js";
 import { exerciseDeveloperRoutes } from "./developer-scenario.js";
 import { exerciseConditionalFormatting } from "./conditional-scenario.js";
 import { exerciseChanges } from "./change-scenario.js";
@@ -32,6 +33,7 @@ try {
     await exerciseChanges(browser, base);
     await exerciseConditionalFormatting(browser, base);
     await exerciseDeveloperRoutes(browser, base);
+    await exerciseWorkbooks(browser, base);
     await exerciseTouchRows(browser, base);
     await exerciseToolbar(browser, base);
     await exerciseViews(browser, base);

@@ -1,0 +1,58 @@
+.workspace-guide .exercise-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.workspace-guide .exercise-actions button[type="submit"] {
+  background: white;
+  color: #344963;
+  border: 1px solid #bdc9dc;
+}
+.workbook-exercise {
+  line-height: 1.55;
+}
+.workbook-exercise span {
+  color: #52637c;
+  font-variant-numeric: tabular-nums;
+}
+.workbook-exercise h3 {
+  margin: 2px 0 12px;
+  font-size: 17px;
+  text-transform: none;
+  letter-spacing: normal;
+  color: #172942;
+}
+.workbook-exercise h3:focus-visible {
+  outline: 2px solid #285ed5;
+  outline-offset: 2px;
+}
+.workbook-exercise ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.workbook-exercise li + li {
+  margin-top: 8px;
+}
+.workbook-exercise p {
+  color: #345275;
+  margin: 14px 0 20px;
+}
+.workbook-exercise table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.workbook-exercise :is(th, td) {
+  padding: 4px 8px;
+  text-align: right;
+  border: 1px solid #d6deea;
+}
+.workbook-exercise th {
+  font-weight: 600;
+  background: #f6f8fb;
+}
+.workbook-exercise :is(th, td):first-child {
+  text-align: left;
+}

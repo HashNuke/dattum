@@ -76,17 +76,25 @@ function rgb(color: string) {
   return 'rgb="FF' + color.slice(1).toUpperCase() + '"';
 }
 function components() {
-  // The checked appearance restricts names and sizes to the local allowlists.
-  function sizes(s?: CellAppearance) {
+  // The SDK validates a stricter sequence than the ECMA font choice.
+  // Keep the size before color even when either is the only customization.
+  // Family and point size have already passed the appearance allowlists.
+  function fontRecord(s?: CellAppearance) {
     return (
+      "<font>" +
+      (s?.bold ? "<b/>" : "") +
+      (s?.italic ? "<i/>" : "") +
+      (s?.underline ? "<u/>" : "") +
       '<sz val="' +
       (s?.fontSize ?? 11) +
-      '"/><name val="' +
+      '"/>' +
+      (s?.color ? "<color " + rgb(s.color) + "/>" : "") +
+      '<name val="' +
       (s?.fontFamily ?? "Calibri") +
-      '"/>'
+      '"/></font>'
     );
   }
-  const fonts = ["<font>" + sizes() + "</font>"],
+  const fonts = [fontRecord()],
     fills = [
       '<fill><patternFill patternType="none"/></fill>',
       '<fill><patternFill patternType="gray125"/></fill>',
@@ -106,16 +114,7 @@ function components() {
       s?.color ||
       s?.fontFamily ||
       s?.fontSize
-        ? intern(
-            fonts,
-            "<font>" +
-              (s.bold ? "<b/>" : "") +
-              (s.italic ? "<i/>" : "") +
-              (s.underline ? "<u/>" : "") +
-              (s.color ? "<color " + rgb(s.color) + "/>" : "") +
-              sizes(s) +
-              "</font>",
-          )
+        ? intern(fonts, fontRecord(s))
         : 0;
     const fill = s?.fill
       ? intern(

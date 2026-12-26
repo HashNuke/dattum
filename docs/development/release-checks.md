@@ -26,6 +26,22 @@ The packaged check builds all four workspaces, creates local tarballs and instal
 | [XLSX](../usage/workbooks.md) and [tables](../usage/tables.md)                         | Local worker, selected scalar and formatting cases, one editable local sum PivotTable, named Calc fixtures | No full OOXML claim. Desktop Excel, ODS and macro workflows remain unverified or unsupported  |
 | [Collaboration](../usage/collaboration.md) and [agent access](../usage/agent-tools.md) | Checked proposals, guest reload, delayed delivery and shared calculated results                            | Host supplies identity, permission, durability and transport. One pending literal per replica |
 
+## Reproduce the workbook exercises
+
+The production contents check runs the two [worksheet exercises](../usage/spreadsheet.md#follow-an-exercise-beside-the-grid)
+on desktop and touch. To keep the four synthetic downloads, set
+`DATTAM_OUTPUT` to an existing local directory before running
+`node --import tsx apps/playground/check-contents.ts`. The output also
+includes files from the other walkthroughs. Use an empty directory.
+
+Compare `exercise-sales-50.xlsx` with `exercise-sales-200.xlsx` and
+the corresponding `exercise-blank` pair. The check compares every
+uncompressed part and reopens the second copy in the playground. For
+independent verification, inspect each file before another application
+resaves it. In Calc check sheet names, source order, the merged label,
+currency, SUM source and first total. Edit the input and force a full
+recalculation. Expected totals are in the exercise guide.
+
 ## Packed browser evidence
 
 The plain sample now uses `createWorkbookEditor(workbook)`. The packed test
@@ -35,6 +51,16 @@ workbook })`. Both versions run the same browser scenario with the same
 the two reports to measure the cost of retaining the text-grid constructor.
 
 The same Playwright scenario runs on the gallery and isolated production consumers. It goes offline after initial mount, edits a cell, rejects an invalid draft, retries, toggles Bold, navigates the toolbar, previews and commits paste, remounts and replaces the editor. The full consumer also writes and reopens XLSX offline. The test checks the initial request list and fails on unexpected network access or leaked mounts.
+
+A separate `embed.workbook` scenario imports the optional calculation and
+number tools in all three installed host examples. It edits an amount,
+checks the independently specified total before and after the edit, tests
+history, applies Currency and Bold, checks formula protection and resizes
+a heading. A remount keeps the document and resets the view override.
+Unmount twice while an asynchronous command is pending. Resolving the
+command and changing the editor after unmount must leave the host empty
+with no further menu updates. This scenario reports its own compressed
+size. Use `embed.load` for the minimal bundle limits.
 
 Reference measurements use Node 26.8.1, TypeScript 6.0.3, Chromium 159.0.8154.6 and minified esbuild output. Sizes below are gzip bytes for the complete consumer JS, including React and React DOM where used. Shared CSS is 2,882 gzip bytes. These are local bundle measurements. The harness serves synthetic responses and logs one navigation-to-first-editor timing per fresh page. Network transfer rates, memory and timing percentiles are unavailable.
 
@@ -46,3 +72,45 @@ Reference measurements use Node 26.8.1, TypeScript 6.0.3, Chromium 159.0.8154.6 
 | Prebuilt plus XLSX         |                   118,020 |                   141,337 |
 
 Compare like-for-like builds. The harness enforces gzip ceilings of 32,000 bytes for plain JS, 83,000 and 109,000 for the respective React builds, 52,000 more for XLSX and 3,200 for CSS. Each page requests HTML, JS and CSS. The playground includes all demos and currently emits a Vite warning for an initial chunk above 500 kB. Its bundle is separate from the packed host measurements.
+
+## Check XLSX with the Open XML SDK
+
+Run this optional check on the original synthetic downloads before
+opening and saving them with another application. Use a separate console
+project and [DocumentFormat.OpenXml 3.5.1](https://www.nuget.org/packages/DocumentFormat.OpenXml/3.5.1).
+The recorded run used .NET SDK 10.0.405 on Linux.
+
+```sh
+dotnet new console -o Check
+cd Check
+dotnet add package DocumentFormat.OpenXml --version 3.5.1
+```
+
+Replace `Program.cs` with the following code.
+
+```cs
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
+
+var validator = new OpenXmlValidator(FileFormatVersions.Microsoft365);
+foreach (var file in args) {
+    using var book = SpreadsheetDocument.Open(file, false);
+    var errors = validator.Validate(book).ToList();
+    Console.WriteLine($"{file} has {errors.Count} errors");
+    foreach (var error in errors)
+        Console.WriteLine($"{error.Id} {error.Path?.XPath} {error.Description}");
+    if (errors.Count != 0) Environment.ExitCode = 1;
+}
+```
+
+Run `dotnet run -- /path/to/downloads/exercise-*.xlsx`. Expect zero
+errors on the four current exercise files. As a negative control run it
+on the historical `packages/xlsx/fixtures/styles.xlsx`. Expect an error
+for the third font in the style sheet. The old writer put color before
+size. The SDK rejected that order even though Calc and the ECMA XML
+schemas accepted the file.
+
+Keep validator, schema and application checks separate. This SDK target
+does not run Excel. Check the original XML against the matching schema
+before any library converts namespaces or changes the package.

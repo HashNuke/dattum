@@ -19,6 +19,7 @@ import {
 } from "@dattam/dom";
 import { TracePane } from "./TracePane";
 import { ListPane, WorksheetList, type ListSession } from "./WorksheetList";
+import { WorkbookExercise } from "./WorkbookExercise";
 import { StepList } from "./Contents";
 import { blankSteps, examplesByRoute } from "./routes";
 import {
@@ -167,6 +168,7 @@ function AuthoredWorksheet({
   const lastField = useRef<HTMLTextAreaElement | null>(null);
   const guide = useRef<HTMLDialogElement>(null);
   const [jumping, setJumping] = useState(false);
+  const [exercise, setExercise] = useState<{ index: number; visit: number }>();
   const [guiding, setGuiding] = useState(false);
   const [deletion, setDeletion] = useState<DeletionRequest>();
   const [menus, setMenus] = useState<ReturnType<typeof sheetMenus>>();
@@ -251,11 +253,15 @@ function AuthoredWorksheet({
     // If the whole workspace needs scrolling, keep the newly focused pane
     // on screen instead of pulling the page back to the grid.
     const workspace = host.current?.parentElement;
-    if (tool && workspace && workspace.clientHeight <= window.innerHeight)
+    if (
+      (tool || exercise?.visit) &&
+      workspace &&
+      workspace.clientHeight <= window.innerHeight
+    )
       host.current
         ?.querySelector('td[tabindex="0"]')
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [tool]);
+  }, [tool, exercise?.visit]);
   const returning = useRef(false);
   useLayoutEffect(() => {
     if (list) return () => list.view.dispose();
@@ -263,10 +269,11 @@ function AuthoredWorksheet({
       returning.current = false;
       focusSelection();
     }
-  }, [list]);
+  }, [list, tool]);
   function closeTool() {
     setTool(undefined);
-    focusSelection();
+    if (exercise !== undefined) returning.current = true;
+    else focusSelection();
   }
   return (
     <div className="workspace-body">
@@ -309,11 +316,36 @@ function AuthoredWorksheet({
           <StepList
             example={doc.id === 0 ? examplesByRoute.workspace : blankSteps}
           />
-          <form method="dialog">
+          <form method="dialog" className="exercise-actions">
             <button type="submit">Hide steps</button>
+            <button
+              type="button"
+              onClick={() => {
+                guide.current?.close();
+                setTool(undefined);
+                setExercise((previous) => ({
+                  index: 0,
+                  visit: (previous?.visit ?? 0) + 1,
+                }));
+              }}
+            >
+              Start exercise
+            </button>
           </form>
         </dialog>
       </div>
+      {exercise !== undefined && !tool && !list && (
+        <WorkbookExercise
+          sales={doc.id === 0}
+          key={exercise.visit}
+          index={exercise.index}
+          move={(index) => setExercise({ ...exercise, index })}
+          close={() => {
+            setExercise(undefined);
+            focusSelection();
+          }}
+        />
+      )}
       {list && (
         <WorksheetList
           session={list}
