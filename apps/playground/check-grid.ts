@@ -71,6 +71,29 @@ try {
     await stock.press("Escape");
     await b("Ranges").click();
     const host = p.getByLabel("Host", { exact: true });
+    const marks = () => table.locator("td[data-dirty]").count();
+    await td(1, 1).click();
+    await b("Restock +10").click();
+    assert.equal(await marks(), 1);
+    await b("Start save").click();
+    await b("Restock +10").click();
+    await b("Finish save").click();
+    assert.equal(await marks(), 1);
+    await b("Undo").click();
+    assert.equal(await marks(), 0);
+    await b("Undo").click();
+    await b("Start save").click();
+    await b("Fail save").click();
+    assert.equal(await marks(), 1);
+    await p.getByLabel("Show dirty markers").uncheck();
+    assert.equal(await marks(), 0);
+    await p.getByLabel("Show dirty markers").check();
+    await host.selectOption("js");
+    assert.equal(await marks(), 1);
+    await b("Start save").click();
+    await b("Finish save").click();
+    await host.selectOption("react");
+    assert.equal(await marks(), 0);
     assert.equal(
       await host.evaluate((e) => getComputedStyle(e).paddingInlineEnd),
       "32px",
