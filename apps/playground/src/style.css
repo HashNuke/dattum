@@ -333,3 +333,25 @@ aside p {
   opacity: 0.55;
   cursor: default;
 }
+.typed-records {
+  overflow: auto;
+}
+.typed-records table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+}
+.typed-records :is(th, td) {
+  padding: 12px 20px;
+  white-space: nowrap;
+  border-top: 1px solid #dbe0e9;
+}
+.typed-records th {
+  background: #f7f8fb;
+}
+.typed-records small {
+  display: block;
+  color: #54677d;
+  font-weight: 400;
+  font-family: monospace;
+}

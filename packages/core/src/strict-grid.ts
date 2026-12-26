@@ -21,10 +21,9 @@ type OptionalKeys<C extends readonly StrictColumn[]> = Extract<
   C[number],
   { nullable: true }
 >["field"];
-type InputRow<C extends readonly StrictColumn[]> = Omit<
-  StrictRecord<C>,
-  OptionalKeys<C>
-> &
+type InputRow<C extends readonly StrictColumn[]> = {
+  readonly id: string;
+} & Omit<StrictRecord<C>, OptionalKeys<C>> &
   Partial<Pick<StrictRecord<C>, OptionalKeys<C>>>;
 /** Opt into canonical typed fields. Literal column declarations drive getField and setField inference. */
 export type StrictConfig<

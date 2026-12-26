@@ -46,3 +46,7 @@ const columns = [
   { type: "number", field: "stock", title: "Stock" },
 ] satisfies StrictColumn[];
 createDataGrid({ strict: true, columns, rows: [{ id: "p", stock: 3 }] });
+// @ts-expect-error widened field names still require an ID
+createDataGrid({ strict: true, columns, rows: [{ stock: 3 }] });
+// @ts-expect-error record IDs are strings even with widened field names
+createDataGrid({ strict: true, columns, rows: [{ id: false, stock: 3 }] });
