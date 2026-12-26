@@ -49,7 +49,7 @@ it("distinguishes a missing style from explicit XF zero in a formatted column", 
   expect(code(unknown, 2)).toBe("General");
   expect(warnings.join()).toContain("Unsupported number format");
 });
-it("rejects malformed or overlapping column ranges and reports omitted row defaults", async () => {
+it("rejects malformed or overlapping column ranges and accepts row defaults", async () => {
   for (const bad of [
     'max="2" min="0"',
     'max="2" min="3"',
@@ -60,10 +60,10 @@ it("rejects malformed or overlapping column ranges and reports omitted row defau
   await expect(
     decodeXlsx(rewrite("</cols>", '<col min="2" max="3" style="1"/></cols>')),
   ).rejects.toThrow();
-  const { warnings } = await decodeXlsx(
+  const { workbook } = await decodeXlsx(
     rewrite('customFormat="false"', 'customFormat="true" s="1"'),
   );
-  expect(warnings.join()).toMatch(/row (style|format)/i);
+  expect(code(workbook, 0, 4)).toBe("0.0%");
 });
 it("remembers a General column even when the normal XF is not General", async () => {
   const files = unzipSync(source);
