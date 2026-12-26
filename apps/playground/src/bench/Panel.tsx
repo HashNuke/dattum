@@ -6,23 +6,32 @@ import "./panel.css";
 import { browserEnvironment, downloadJson } from "./browser";
 import { Comparison } from "./Comparison";
 
+import { CompareReports } from "./CompareReports";
 export function BenchmarkPanel() {
-  const [compare, setCompare] = useState(false);
+  const panels = {
+    Core: CorePanel,
+    Presentation: Comparison,
+    "Compare reports": CompareReports,
+  };
+  const [tab, setTab] = useState<keyof typeof panels>("Core");
+  const Active = panels[tab];
   return (
     <>
       <div className="bench-tabs">
-        <button aria-pressed={!compare} onClick={() => setCompare(false)}>
-          Core
-        </button>
-        <button aria-pressed={compare} onClick={() => setCompare(true)}>
-          Presentation
-        </button>
+        {(Object.keys(panels) as (keyof typeof panels)[]).map((name) => (
+          <button
+            key={name}
+            aria-pressed={tab === name}
+            onClick={() => setTab(name)}
+          >
+            {name}
+          </button>
+        ))}
       </div>
-      {compare ? <Comparison /> : <CorePanel />}
+      <Active />
     </>
   );
 }
-
 /** A headless replay control. Generated fixture rows never enter the rendered editor. */
 function CorePanel() {
   const [mode, setMode] = useState<Options["mode"]>("spreadsheet");

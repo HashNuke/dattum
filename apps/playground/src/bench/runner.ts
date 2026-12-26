@@ -18,7 +18,7 @@ const optionsSchema = z
     (o) => o.mode === "table" || o.scenario !== "table.sort",
     "Sort needs table mode",
   );
-const environment = z.object({
+export const environment = z.object({
   runtime: z.string(),
   target: z.enum(["browser", "node"]),
   os: z.string(),
