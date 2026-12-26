@@ -84,7 +84,7 @@
 .dattam-toolbar[data-layout="compact"] .dattam-tools {
   display: flex;
   align-items: center;
-  padding-inline: 7px;
+  padding-inline: 5px;
   height: 20px;
   border-color: #bcc4cc;
 }
@@ -234,6 +234,14 @@
   display: grid;
   grid-template-rows: repeat(2, var(--dattam-tool-size));
   grid-template-columns: repeat(8, var(--dattam-tool-size));
+}
+/* The preset pairs Clear contents and Clear styles below Merge and Unmerge.
+   Keep the default double-width reset in compact custom groups without them. */
+.dattam-toolbar[data-layout="ribbon"]
+  .dattam-tools
+  [data-command="clearContents"]
+  + [data-command="clearStyle"] {
+  grid-column: auto;
 }
 .dattam-toolbar .dattam-tools button[aria-expanded="true"],
 .dattam-toolbar[data-layout]

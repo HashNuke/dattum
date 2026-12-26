@@ -2,6 +2,7 @@ import type { WorksheetMenuOptions, createWorksheetToolbar } from "@dattam/dom";
 import { navigate } from "./Contents";
 import type { Workspace, WorkspaceDocument } from "./workspace";
 import {
+  cellTools,
   fontTools,
   formulaTools,
   numberTools,
@@ -23,7 +24,8 @@ export function sheetMenus(
   showSteps: () => void,
   tool: (kind: WorksheetTool) => void,
 ): WorksheetMenuOptions {
-  const fonts = fontTools({ repeatColors: true }),
+  const cells = cellTools(),
+    fonts = fontTools({ repeatColors: true }),
     numbers = numberTools(),
     formulas = formulaTools();
   const books = documents
@@ -43,7 +45,10 @@ export function sheetMenus(
       fonts.ribbon[1],
       fonts.ribbon[2],
       formulas.group,
-      { label: "Editing", items: ["clearStyle"] },
+      {
+        label: "Editing",
+        items: ["mergeCells", "unmergeCells", "clearContents", "clearStyle"],
+      },
     ],
     bar: [
       {
@@ -57,7 +62,10 @@ export function sheetMenus(
           "app:home",
         ],
       },
-      worksheetMenus.bar[0],
+      {
+        ...worksheetMenus.bar[0],
+        items: [...worksheetMenus.bar[0].items, null, ...cells.group.items],
+      },
       toolbar.group,
       {
         ...formulas.group,
@@ -83,9 +91,10 @@ export function sheetMenus(
         items: [...worksheetMenus.bar[1].items, null, "app:steps"],
       },
     ],
-    context: worksheetMenus.context,
+    context: [...worksheetMenus.context, null, "clearContents"],
     commands: [
       ...books,
+      ...cells.commands,
       ...toolbar.commands,
       {
         id: "data:createTable",
