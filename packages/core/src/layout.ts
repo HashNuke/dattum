@@ -1,5 +1,5 @@
 import { coversCell } from "./geometry.js";
-import { readStoredCell, type Workbook } from "./workbook.js";
+import { sheetById, readStoredCell, type Workbook } from "./workbook.js";
 import type { Cell } from "./index.js";
 import type { WorksheetWindow } from "./worksheet.js";
 import type { Insertion } from "./structural.js";
@@ -56,7 +56,7 @@ export function patchLayout(
   for (let i = 0, length = edits.length; i < length; i++) {
     const edit: LayoutEdit = edits[i],
       { kind, sheetId, column } = edit;
-    const sheet = book.sheets.find((s) => s.id === sheetId);
+    const sheet = sheetById(book, sheetId);
     if (!sheet || !Number.isInteger(column) || column < 0 || column >= 16384)
       throw Error("Invalid layout position");
     if (kind === "width") {
@@ -147,29 +147,23 @@ export function patchLayout(
 }
 export function insertLayout(
   book: Workbook,
-  request: Insertion,
+  request: Required<Insertion>,
   restricted: boolean,
 ) {
   if (!book.layout?.length) return;
-  const { sheetId, axis, before } = request;
+  const { sheetId, axis, before, count } = request;
   const next = book.layout.map((r) => {
     if (r.sheetId !== sheetId || (r.kind === "width" && axis === "row"))
       return r;
     const start = axis === "column" ? r.column : r.kind === "merge" ? r.row : 0;
-    if (before > start) {
-      if (
-        r.kind === "merge" &&
-        before < start + (axis === "column" ? r.columns : r.rows)
-      )
-        throw Error("Insertion splits a merge");
-      return r;
-    }
-    if (restricted) throw Error("Protected layout");
     const length =
       r.kind === "width" ? 1 : axis === "column" ? r.columns : r.rows;
-    if (start + length >= (axis === "column" ? 16384 : 1048576))
+    if (before >= start + length) return r;
+    if (before > start) throw Error("Insertion splits a merge");
+    if (restricted) throw Error("Protected layout");
+    if (start + length + count > (axis === "column" ? 16384 : 1048576))
       throw Error("Layout overflow");
-    return Object.freeze({ ...r, [axis]: start + 1 });
+    return Object.freeze({ ...r, [axis]: start + count });
   });
   return next.every((r, i) => book.layout![i] === r)
     ? undefined

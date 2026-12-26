@@ -475,3 +475,51 @@ it("keeps a custom choice visible next to quick color buttons in WorkbookSheet",
     css.remove();
   }
 });
+
+it("refuses heading menus after a split merge or a selection redirected by a listener", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const editor = createSpreadsheet({
+    workbook: createWorkbook([
+      { name: "Sheet", id: "s" },
+      { name: "Other", id: "t" },
+    ]),
+  });
+  editor.applyLayout(0, [
+    { kind: "merge", sheetId: "s", row: 1, column: 1, rows: 2, columns: 2 },
+  ]);
+  const presenter = createWorkbookPresenter(editor);
+  const off = mountWorksheet(host, {
+    presenter,
+    rows: 4,
+    columns: 4,
+    menus: true,
+  });
+  function context(selector: string) {
+    const el = host.querySelector(selector)!;
+    expect(
+      el.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+      ),
+    ).toBe(false);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  }
+  try {
+    context('th[data-row="1"] span');
+    context('th[data-column="1"] span');
+    expect(presenter.getSnapshot().selection).toEqual({ row: 0, column: 0 });
+    const stop = presenter.subscribe(() => {
+      stop();
+      presenter.select({ row: 0, column: 0 });
+    });
+    context('th[data-row="3"]');
+    const end = presenter.subscribe(() => {
+      end();
+      presenter.selectRow(0);
+    });
+    context('th[data-column="0"]');
+  } finally {
+    off();
+    host.remove();
+    presenter.dispose();
+  }
+});

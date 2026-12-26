@@ -1,8 +1,8 @@
-import { coversCell, validArea } from "./geometry.js";
+import { coversArea, coversCell, validArea } from "./geometry.js";
 import { intersects } from "./layout.js";
 import { internAppearance, type CellAppearance } from "./appearance.js";
 import { checkCode, formatNumber, type NumberFormatCode } from "./numbers.js";
-import type { Workbook } from "./workbook.js";
+import { sheetById, type Workbook } from "./workbook.js";
 import type { Insertion } from "./structural.js";
 import type { WorksheetWindow } from "./worksheet.js";
 import type { Cell } from "./index.js";
@@ -19,13 +19,7 @@ export type Formats = readonly FormatRange[];
 export const emptyFormats: Formats = Object.freeze([]);
 type Region = WorksheetWindow & { sheetId: string };
 function contains(a: Region, b: Region) {
-  return (
-    a.sheetId === b.sheetId &&
-    a.row <= b.row &&
-    a.column <= b.column &&
-    a.row + a.rows >= b.row + b.rows &&
-    a.column + a.columns >= b.column + b.columns
-  );
+  return a.sheetId === b.sheetId && coversArea(a, b);
 }
 export function splitsMerge(book: Workbook, range: Region) {
   return book.layout?.some(
@@ -76,7 +70,7 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
     const base = { sheetId, row, column, rows, columns };
     if (appearance === undefined) checkCode(code);
     else if (code !== undefined) throw Error("Ambiguous format");
-    if (!book.sheets.some((s) => s.id === sheetId) || !validArea(base))
+    if (!sheetById(book, sheetId) || !validArea(base))
       throw RangeError("Invalid format area");
     const range: FormatRange = Object.freeze(
       appearance === undefined
@@ -106,7 +100,7 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
 }
 export function insertFormats(
   book: Workbook,
-  request: Insertion,
+  request: Required<Insertion>,
   restricted: boolean,
 ) {
   const { axis, before, sheetId } = request,
@@ -119,7 +113,7 @@ export function insertFormats(
     // Cell policies cannot authorize a whole unpopulated rectangle.
     if (restricted) throw Error("Protected format range");
     const key = before <= r[axis] ? axis : size;
-    return { ...r, [key]: r[key] + 1 };
+    return { ...r, [key]: r[key] + request.count };
   });
   if (result.every((r, i) => book.formats?.[i] === r)) return;
   return patchFormats(

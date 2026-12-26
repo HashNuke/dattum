@@ -6,7 +6,7 @@ import {
   type WorkbookPresenter,
   type RecordPresenter,
 } from "./index.js";
-import { readStoredCell, type StoredValue } from "./workbook.js";
+import { sheetById, readStoredCell, type StoredValue } from "./workbook.js";
 import { describe, displayCell } from "./worksheet.js";
 
 /** A host-owned view with a local selection. */
@@ -139,9 +139,7 @@ function positions(snapshot: Area["snapshot"]) {
   if (!band.count) throw Error("Empty selection");
   if (band.count > 10000) throw RangeError("Copy at most 10,000 cells");
   const sheet =
-    "book" in snapshot
-      ? snapshot.book.sheets.find((s) => s.id === snapshot.sheetId)
-      : undefined;
+    "book" in snapshot ? sheetById(snapshot.book, snapshot.sheetId) : undefined;
   const left = Math.min(band.anchor.column, band.extent.column);
   const width = Math.abs(band.anchor.column - band.extent.column) + 1;
   const columns = Array.from({ length: width }, (_, i) => left + i);

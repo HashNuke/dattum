@@ -11,7 +11,12 @@ import {
 } from "./expression.js";
 import { compare, isComparison } from "./evaluate.js";
 import type { FormulaCell } from "./references.js";
-import { readStoredCell, checkPosition, type Workbook } from "./workbook.js";
+import {
+  sheetById,
+  readStoredCell,
+  checkPosition,
+  type Workbook,
+} from "./workbook.js";
 import type { WorksheetWindow } from "./worksheet.js";
 
 /** Comparison anchored to the range's top left. Earlier rules have higher priority. */
@@ -77,7 +82,7 @@ export function checkConditions(book: Workbook, input: Conditions) {
       stop,
     }: ConditionalRule = input[i];
     if (
-      !book.sheets.some((s) => s.id === sheetId) ||
+      !sheetById(book, sheetId) ||
       !validArea({ row, column, rows, columns }) ||
       typeof expression !== "string" ||
       expression.length > 256 ||
@@ -109,7 +114,7 @@ export function conditionalStyle(book: Workbook, at: FormulaCell) {
   const matches: number[] = [],
     errors: number[] = [];
   let appearance = appearanceAt(book, at);
-  const sheet = book.sheets.find((s) => s.id === at.sheetId);
+  const sheet = sheetById(book, at.sheetId);
   if (!sheet) throw Error("Unknown sheet");
   readStoredCell(sheet, at);
   for (const [index, r] of (book.conditions ?? emptyConditions).entries()) {

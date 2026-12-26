@@ -1,3 +1,4 @@
+import { exerciseSalesInsert, exerciseBlankInsert } from "./insert-scenario.js";
 import { exerciseSalesCells, exerciseBlankCells } from "./cell-scenario.js";
 import { exerciseSalesRows, exerciseBlankRows } from "./row-scenario.js";
 import { exerciseSalesPivot, exerciseBlankPivot } from "./pivot-scenario.js";
@@ -55,6 +56,7 @@ export async function exerciseStarter(p: Page) {
     "Header text must be visible while typing",
   );
   await inside.press("Escape");
+  await exerciseSalesInsert(p);
   await exerciseSalesCells(p);
   await exerciseSalesPivot(p);
   await exerciseSalesRows(p);
@@ -177,6 +179,7 @@ export async function exerciseStarter(p: Page) {
   assert.equal(await cell("A1").innerText(), "");
   // Verify the table download before formula entry leaves a multiline
   // expression in B4, outside the subset supported by the XLSX writer.
+  await exerciseBlankInsert(p);
   await exerciseBlankCells(p);
   await exerciseBlankTables(p);
   await exerciseBlankPivot(p);

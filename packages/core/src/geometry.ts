@@ -30,3 +30,13 @@ export function coversCell(
     column < area.column + area.columns
   );
 }
+
+// The two rectangles must already belong to the same sheet.
+export function coversArea(a: WorksheetWindow, b: WorksheetWindow) {
+  return (
+    a.row <= b.row &&
+    a.column <= b.column &&
+    a.row + a.rows >= b.row + b.rows &&
+    a.column + a.columns >= b.column + b.columns
+  );
+}

@@ -3,7 +3,7 @@ import { intersects } from "./layout.js";
 import type { Cell } from "./index.js";
 import type { TransactionPreview, TransactionRequest } from "./proposals.js";
 import { parseCellEdit, type WorkbookEditor } from "./transactions.js";
-import { readStoredCell } from "./workbook.js";
+import { sheetById, readStoredCell } from "./workbook.js";
 
 /** A plain TSV paste with inclusive zero-based endpoints. A single cell permits expansion. */
 export type PasteRequest = Readonly<{
@@ -74,7 +74,7 @@ export function previewFields(
   let operationIndex: number | undefined;
   try {
     const book = editor.getWorkbook();
-    const sheet = book.sheets.find((s) => s.id === sheetId);
+    const sheet = sheetById(book, sheetId);
     if (!sheet) throw Error("Unknown sheet");
     readStoredCell(sheet, anchor);
     readStoredCell(sheet, extent);

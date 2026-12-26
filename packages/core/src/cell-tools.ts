@@ -7,7 +7,7 @@ import { blockIndex } from "./workbook.js";
 
 type State = MenuContext["snapshot"];
 
-function target(state: State) {
+export function cellTarget(state: State) {
   const { book, sheetId, range, formatRange } = state;
   // The presenter snaps both endpoints to their owners. Each endpoint
   // therefore includes the full merged cell even on reversed selections.
@@ -44,7 +44,7 @@ function clearContents({
 }: Parameters<MenuCommand["run"]>[0]) {
   const session = entrySession(presenter, snapshot);
   const { book, sheetId, revision } = snapshot;
-  const { row, column, rows, columns } = target(snapshot);
+  const { row, column, rows, columns } = cellTarget(snapshot);
   const sheet = book.sheets.find((s) => s.id === sheetId)!;
   const { entry } = session;
   const grant = entryPermission(entry.editor, entry);
@@ -84,7 +84,7 @@ function layout(
   const { book, sheetId, wholeRows, wholeColumns, revision } = snapshot;
   if (merge && (wholeRows || wholeColumns))
     throw Error("Select a rectangle instead of whole rows or columns.");
-  const area = target(snapshot);
+  const area = cellTarget(snapshot);
   const edits: LayoutEdit[] = [];
   if (merge) {
     if (area.rows * area.columns < 2)

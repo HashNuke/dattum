@@ -104,7 +104,7 @@ report incomplete coverage. Keep the editor and unrestricted inspector
 private. Use **Dependency lookup** in the benchmark to compare index build,
 first page, full enumeration and a changed runtime edge.
 
-## Insert a row or column and retarget references
+## Insert rows or columns and retarget references
 
 Open **Calculate a sales total → Reference edits**. Preview insertion before row 5.
 The owner D8 moves to D9 while the range on Summary expands. Commit,
@@ -124,11 +124,30 @@ if (await hostApproves(preview.formulas))
 else editor.cancelReferences(preview.token);
 ```
 
+Set `count` to a positive integer to insert several adjacent rows or columns
+in the same transaction. The default is one. Both `before` and the resulting
+coordinates must fit the worksheet. The review counts moved cells and lists
+formula changes, including changes to owners on other worksheets. In the
+example, adding `count: 2` shifts D8 to D10.
+
 Insertion moves stored cells and adjusts references to shifted coordinates
 even with dollar signs. A whole column stays compact. Unsupported formulas,
 out-of-bounds moves and unresolved sheet references block insertion. Supply
 a ReferencePolicy with unsupportedMetadata set if the host has additional
-structures it cannot move. Only one live preview is held per editor.
+structures it cannot move. An editor holds one public preview. The
+[worksheet menu](worksheet-menus.md#insert-rows-and-columns) reviews its
+own request independently. A change to the workbook makes earlier revisions
+stale. An insertion into unused space that changes only the selection leaves
+a pending public preview valid. Inserting immediately after a referenced
+range leaves that range unchanged.
+
+An insertion refuses to move or change a formula with an imported result.
+It also refuses a split merge or a target sheet with a table or conditional
+rules. A cell policy cannot authorize a change to stored layout or format
+regions. The operation has a limit of 500,000 unique writes, counting
+vacated positions as well as destinations. An individual large operation
+can use the entire undo budget. Undo it before making another edit if you
+need to restore the prior sheet.
 
 For a targeted correction use a fresh dependency page. The host chooses
 exact single-cell occurrences to review. Here the owner is D2.

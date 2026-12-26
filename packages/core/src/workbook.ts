@@ -31,6 +31,11 @@ export type Workbook = Readonly<{
   conditions?: Conditions;
   tables?: Tables;
 }>;
+// Stable IDs address editor state. Only formula text resolves a sheet by name.
+export function sheetById(book: Workbook, id: string) {
+  return book.sheets.find((sheet) => sheet.id === id);
+}
+
 /** Input for one worksheet. Omit cells for an empty sheet. */
 export type SheetSource = Readonly<{
   id: string;

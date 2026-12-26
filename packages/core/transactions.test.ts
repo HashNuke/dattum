@@ -150,3 +150,20 @@ it("checks actual iterations and restores wide sparse rows without empty blocks"
   editor.undo();
   expect(editor.getWorkbook().sheets[1]).toEqual(workbook.sheets[1]);
 });
+it("checks stale revisions before reading the layout, format or condition payload", () => {
+  const editor = createSpreadsheet({ workbook });
+  editor.apply(0, [a]);
+  const read = vi.fn(() => {
+    throw Error("Read stale metadata");
+  });
+  const stale = new Proxy([] as never[], { get: read });
+  for (const change of [
+    editor.applyLayout,
+    editor.setConditions,
+    editor.applyFormats,
+  ]) {
+    expect(() => change(0, stale)).toThrow(/stale workbook revision/i);
+  }
+  expect(read).not.toHaveBeenCalled();
+  expect(editor.getChangeRevision()).toBe(1);
+});

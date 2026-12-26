@@ -3,6 +3,7 @@ import { insertFormats, type Formats } from "./styles.js";
 import { parseFormula, type ReferencePoint } from "./expression.js";
 import { resolve, transformReference, type FormulaCell } from "./references.js";
 import {
+  sheetById,
   readStoredCell,
   storedCells,
   type Workbook,
@@ -10,12 +11,16 @@ import {
 } from "./workbook.js";
 import type { CellChange } from "./transactions.js";
 
-/** Insert one row or column before a zero-based source position. */
+/** Insert rows or columns before a zero-based source position in a single transaction.
+ * Omitting count inserts one. The insertion and every shifted coordinate must fit the
+ * sheet. Moving or rewriting a formula with an imported result rejects the batch. */
 export type Insertion = Readonly<{
   kind: "insert";
   sheetId: string;
   axis: "row" | "column";
   before: number;
+  /** Positive integer number of new rows or columns. Defaults to one. */
+  count?: number;
   revision: number;
 }>;
 /** Rewrite only the selected static single-cell occurrences at this revision. */
@@ -64,9 +69,22 @@ export interface ReferenceActions {
   /** Release a pending plan. */
   cancelReferences(token: symbol): void;
 }
+export const structuralWriteLimit = 500000;
+type Request = Required<Insertion> | Retarget;
 type Write = FormulaCell & { value: StoredValue | undefined };
 function id(c: FormulaCell) {
   return JSON.stringify([c.sheetId, c.row, c.column]);
+}
+// A retained policy coordinate must never include a write's stored value.
+function coordinate({ sheetId, row, column }: FormulaCell) {
+  return Object.freeze({ sheetId, row, column });
+}
+function point(book: Workbook, at: FormulaCell) {
+  const pos = coordinate(at);
+  const sheet = sheetById(book, pos.sheetId);
+  if (!sheet) throw Error("Unknown sheet");
+  readStoredCell(sheet, pos);
+  return pos;
 }
 function permit(
   policy: ReferencePolicy | undefined,
@@ -74,10 +92,7 @@ function permit(
   action: "read" | "write",
 ) {
   if (policy === undefined) return;
-  const allowed = policy.allow(
-    Object.freeze({ sheetId: at.sheetId, row: at.row, column: at.column }),
-    action,
-  );
+  const allowed = policy.allow(coordinate(at), action);
   if (allowed !== true) {
     void Promise.resolve(allowed).catch(() => undefined);
     throw Error("Protected reference");
@@ -98,24 +113,20 @@ function capture(book: Workbook, input: Insertion | Retarget) {
   const { revision, kind } = input;
   if (book.revision !== revision) throw Error("Stale revision");
   if (kind === "insert") {
-    const { axis, before, sheetId } = input;
+    const { axis, before, sheetId, count = 1 } = input;
     if (
-      !book.sheets.some((s) => s.id === sheetId) ||
+      !sheetById(book, sheetId) ||
       !["row", "column"].includes(axis) ||
       !Number.isInteger(before) ||
+      !Number.isInteger(count) ||
       before < 0 ||
-      before >= (axis === "row" ? 1048576 : 16384)
+      count < 1 ||
+      before + count > (axis === "row" ? 1048576 : 16384)
     )
       throw RangeError("Invalid insertion");
-    return { kind, axis, before, sheetId, revision } as const;
+    return { kind, axis, before, count, sheetId, revision } as const;
   }
   if (kind !== "retarget") throw Error("Unsupported transformation");
-  const point = ({ row, column, sheetId }: FormulaCell) => {
-    const sheet = book.sheets.find((s) => s.id === sheetId);
-    if (!sheet) throw Error("Unknown sheet");
-    readStoredCell(sheet, { row, column });
-    return { row, column, sheetId };
-  };
   const { ids } = input;
   if (!Array.isArray(ids) || !ids.length || ids.length > 10000)
     throw Error("Invalid occurrences");
@@ -128,43 +139,40 @@ function capture(book: Workbook, input: Insertion | Retarget) {
   return {
     kind,
     revision,
-    from: point(input.from),
-    to: point(input.to),
+    from: point(book, input.from),
+    to: point(book, input.to),
     ids: list,
   } as const;
 }
-function transform(
-  book: Workbook,
-  request: Insertion | Retarget,
-  policy?: ReferencePolicy,
-) {
-  if (
-    request.kind === "insert" &&
-    book.conditions?.some((r) => r.sheetId === request.sheetId)
-  )
+function transform(book: Workbook, request: Request, policy?: ReferencePolicy) {
+  const inserting = request.kind === "insert";
+  if (inserting && book.conditions?.some((r) => r.sheetId === request.sheetId))
     throw Error("Remove conditional rules before insertion");
-  if (
-    request.kind === "insert" &&
-    book.tables?.some((t) => t.sheetId === request.sheetId)
-  )
+  if (inserting && book.tables?.some((t) => t.sheetId === request.sheetId))
     throw Error("Cannot insert on a table sheet");
-  const changes = new Map<string, Write>(),
-    cleared = new Map<string, Write>();
+  const changes = new Map<string, Write>();
+  // One coordinate can be both a vacated source and a destination. A
+  // destination always wins. Bound unique positions during the scan, before
+  // allocating the validation batch or processing another formula.
+  function write(at: FormulaCell, value?: StoredValue) {
+    const key = id(at);
+    if (value !== undefined || !changes.has(key))
+      changes.set(key, { ...at, value });
+    if (changes.size > structuralWriteLimit)
+      throw RangeError("At most " + structuralWriteLimit + " writes");
+  }
   const formulas: FormulaDiff[] = [];
-  const selected = new Set(request.kind === "retarget" ? request.ids : []);
+  const selected = new Set(!inserting ? request.ids : []);
   let moved = 0,
     excluded = 0;
-  if (request.kind === "retarget") {
+  if (!inserting) {
     if (id(request.from) === id(request.to))
       throw Error("Choose a different destination");
     // Check the requested owners before looking for matching source tokens.
     for (const entry of selected) {
       const offset = entry.lastIndexOf("@");
       const [sheetId, row, column] = JSON.parse(entry.slice(0, offset));
-      const sheet = book.sheets.find((s) => s.id === sheetId);
-      if (!sheet) throw Error("Invalid occurrence");
-      const owner = { sheetId, row, column };
-      readStoredCell(sheet, owner);
+      const owner = point(book, { sheetId, row, column });
       permit(policy, owner, "read");
       permit(policy, owner, "write");
     }
@@ -177,39 +185,40 @@ function transform(
         to = { ...from };
       let replacement = value;
       const moving =
-        request.kind === "insert" &&
+        inserting &&
         request.sheetId === sheet.id &&
         from[request.axis] >= request.before;
-      if (request.kind === "insert" && moving) {
-        to[request.axis]++;
+      if (moving) {
+        to[request.axis] += request.count;
         readStoredCell(sheet, to);
-        cleared.set(id(from), { ...from, value: undefined });
+        write(from);
         moved++;
       }
       if (typeof value === "object" && "formula" in value) {
         const parsed = parseFormula(value.formula);
-        if (parsed.problem && request.kind === "insert")
+        if (parsed.problem && inserting)
           throw Error("Unsupported formula blocks insertion");
         let after = parsed.source;
         for (const ref of parsed.references.slice().reverse()) {
           const area = resolve(book, sheet.id, ref);
-          if (!area && request.kind === "insert")
+          if (!area && inserting)
             throw Error("Unresolved reference blocks insertion");
           if (!area) continue;
           let next: string;
-          if (request.kind === "insert") {
+          if (inserting) {
             if (area.sheetId !== request.sheetId) continue;
-            const { axis, before } = request;
+            const { axis, before, count } = request;
             function shift(p: ReferencePoint) {
               const n = p[axis];
               return n !== undefined && n >= before
-                ? { ...p, [axis]: n + 1 }
+                ? { ...p, [axis]: n + count }
                 : p;
             }
-            const endpoints = [ref.first, ref.last].filter(
-              (p) => p !== undefined,
-            );
-            if (!endpoints.some((p) => shift(p) !== p)) continue;
+            // Leave untouched spans verbatim, including their original case.
+            if (
+              Math.max(ref.first[axis] ?? -1, ref.last?.[axis] ?? -1) < before
+            )
+              continue;
             next = transformReference(parsed.source, ref, shift);
           } else {
             const { from: source, to: destination } = request;
@@ -237,9 +246,7 @@ function transform(
               column: destination.column,
             }));
             if (source.sheetId !== destination.sheetId) {
-              const target = book.sheets.find(
-                (s) => s.id === destination.sheetId,
-              )!;
+              const target = sheetById(book, destination.sheetId)!;
               next =
                 "'" +
                 target.name.replaceAll("'", "''") +
@@ -254,7 +261,9 @@ function transform(
             throw Error("Unsupported transformed formula");
           replacement = Object.freeze({ formula: after });
         }
-        if (moving || replacement !== value)
+        if (moving || replacement !== value) {
+          if (inserting && value.cached !== undefined)
+            throw Error("Cannot move or rewrite a cached formula");
           formulas.push(
             Object.freeze({
               from: Object.freeze(from),
@@ -263,17 +272,16 @@ function transform(
               after,
             }),
           );
+        }
       }
       if (moving || replacement !== value) {
         permit(policy, from, "read");
         permit(policy, from, "write");
         permit(policy, to, "write");
-        changes.set(id(to), { ...to, value: replacement });
+        write(to, replacement);
       }
     }
   if (selected.size) throw Error("Stale or non-static occurrence");
-  for (const [key, clear] of cleared)
-    if (!changes.has(key)) changes.set(key, clear);
   return {
     writes: [...changes.values()],
     formulas: Object.freeze(formulas),
@@ -299,40 +307,69 @@ export function referenceActions(
   ) => number,
 ): ReferenceActions {
   // A single outstanding review avoids retaining multiple full-sheet insertion plans.
-  let active:
-    | {
-        token: symbol;
-        request: Insertion | Retarget;
-        policy?: ReferencePolicy;
-        version: number;
-      }
-    | undefined;
-  function plan(
-    request: Insertion | Retarget,
-    policy: ReferencePolicy | undefined,
-    version: number,
-  ) {
-    const result = protect(() => transform(current(), request, policy));
-    const formats =
-      request.kind === "insert"
-        ? insertFormats(current(), request, !!policy)
-        : undefined;
-    const layout =
-      request.kind === "insert"
-        ? insertLayout(current(), request, !!policy)
-        : undefined;
-    const changes = validate(request.revision, result.writes, formats, layout);
-    if (protect(() => scope(policy)) !== version) throw Error("Policy changed");
-    return { ...result, changes };
+  let active: { token: symbol; commit: () => number } | undefined;
+  // Keep the caller's object outside the lexical scope retained by review
+  // and history callbacks. It may also own a large view or source file.
+  function snapshotRequest(input: Insertion | Retarget) {
+    return protect(() => capture(current(), input));
   }
   return {
     previewReferences(input, policy) {
-      guard();
-      const request = protect(() => capture(current(), input)),
-        version = protect(() => scope(policy));
-      const { formulas, moved, excluded } = plan(request, policy, version);
+      const request = snapshotRequest(input);
+      const version = protect(() => scope(policy));
+      function check() {
+        if (protect(() => scope(policy)) !== version)
+          throw Error("Policy changed");
+      }
+      function plan() {
+        const result = protect(() => transform(current(), request, policy));
+        let formats, layout;
+        if (request.kind === "insert") {
+          formats = insertFormats(current(), request, !!policy);
+          layout = insertLayout(current(), request, !!policy);
+        }
+        const changes = validate(
+          request.revision,
+          result.writes,
+          formats,
+          layout,
+        );
+        check();
+        return { ...result, changes };
+      }
+      const { formulas, moved, excluded } = plan();
       const token = Symbol();
-      active = { token, request, policy, version };
+      // Retain only the captured request. Never hold the full move batch while
+      // the host reviews a diff, and rerun authorization at commit time.
+      active = {
+        token,
+        commit() {
+          if (request.revision !== current().revision)
+            throw Error("Stale revision");
+          check();
+          const { changes, writes } = plan();
+          const affected = policy ? writes.map(coordinate) : [];
+          active = undefined;
+          return publish(
+            changes,
+            request.kind === "insert",
+            affected.length,
+            () => {
+              if (policy === undefined) return;
+              const before = scope(policy);
+              if (request.kind === "retarget") {
+                permit(policy, request.from, "read");
+                permit(policy, request.to, "read");
+              }
+              for (const c of affected) {
+                permit(policy, c, "read");
+                permit(policy, c, "write");
+              }
+              if (scope(policy) !== before) throw Error("Policy changed");
+            },
+          );
+        },
+      };
       return Object.freeze({
         token,
         revision: request.revision,
@@ -345,34 +382,7 @@ export function referenceActions(
       guard();
       if (!active || active.token !== token)
         throw Error("Expired reference preview");
-      const { request, version, policy } = active;
-      if (request.revision !== current().revision)
-        throw Error("Stale revision");
-      if (protect(() => scope(policy)) !== version)
-        throw Error("Policy changed");
-      const { changes, writes } = plan(request, policy, version);
-      const affected = policy
-        ? writes.map(({ row, column, sheetId }) => ({ row, column, sheetId }))
-        : [];
-      active = undefined;
-      return publish(
-        changes,
-        request.kind === "insert",
-        affected.length,
-        () => {
-          if (policy === undefined) return;
-          const before = scope(policy);
-          if (request.kind === "retarget") {
-            permit(policy, request.from, "read");
-            permit(policy, request.to, "read");
-          }
-          for (const c of affected) {
-            permit(policy, c, "read");
-            permit(policy, c, "write");
-          }
-          if (scope(policy) !== before) throw Error("Policy changed");
-        },
-      );
+      return active.commit();
     },
     cancelReferences(token) {
       guard();
