@@ -102,9 +102,9 @@ function starter() {
       },
       {
         sheetId: "sales",
-        row: 1,
+        row: 0,
         column: 5,
-        rows: 8,
+        rows: 1048576,
         columns: 1,
         code: "0.0%",
       },

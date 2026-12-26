@@ -39,12 +39,18 @@ export function bindWorksheetMenus(
   if (model.bar.length) tabs.append(bar);
   if (model.bar.length || model.ribbon.length) host.append(tabs);
   host.append(status);
+  function focusCell() {
+    const cell = activeCell();
+    cell?.focus({ preventScroll: p.getSnapshot().wholeColumns });
+    return cell;
+  }
   const ribbon = mountRibbon(
     host,
     grid,
     model,
     status,
     signal,
+    focusCell,
     (i, trigger, last) => {
       if (expanded === trigger) close();
       else open(i, undefined, undefined, last, trigger);
@@ -148,8 +154,7 @@ export function bindWorksheetMenus(
       b.onclick = () => {
         if (disabled || popup !== menu) return;
         close();
-        const prior = activeCell();
-        prior?.focus();
+        const prior = focusCell();
         if (p.getSnapshot() !== snapshot) return;
         void model
           .run(id, origin, key ? { key, snapshot } : undefined)
@@ -160,7 +165,7 @@ export function bindWorksheetMenus(
           })
           .finally(() => ribbon?.update());
         if (prior && doc.activeElement === prior && !signal.aborted)
-          activeCell()?.focus();
+          focusCell();
       };
       actions.push(b);
       menu.append(b);
@@ -228,7 +233,7 @@ export function bindWorksheetMenus(
         open(i, undefined, undefined, e.key === "ArrowUp");
       else if (e.key === "Escape") {
         close();
-        activeCell()?.focus();
+        focusCell();
       } else return;
       e.preventDefault();
     };

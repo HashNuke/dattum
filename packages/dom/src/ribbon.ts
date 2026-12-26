@@ -34,6 +34,7 @@ export function mountRibbon(
   model: ReturnType<typeof createWorksheetMenus>,
   status: HTMLElement,
   signal: AbortSignal,
+  focus: () => void,
   choose: (index: number, trigger: HTMLButtonElement, last: boolean) => void,
 ) {
   const doc = host.ownerDocument,
@@ -129,8 +130,6 @@ export function mountRibbon(
       }),
     );
   }
-  const focus = () =>
-    grid.querySelector<HTMLElement>('td[tabindex="0"]')?.focus();
   function invoke(button: HTMLButtonElement) {
     if (button.getAttribute("aria-disabled") === "true" || signal.aborted)
       return;

@@ -18,6 +18,43 @@ export async function exerciseNumbers(p: Page) {
     raw = cell(7),
     percent = cell(8);
   const bar = p.getByLabel("Cell value", { exact: true });
+  const header = (name: string) =>
+    p.locator("thead th").filter({ hasText: new RegExp("^" + name + "$") });
+  const label = p.locator(".dattam-value-bar strong");
+  const scroll = p.locator(".dattam-viewport");
+  await scroll.evaluate((el) => (el.scrollTop = 1800));
+  await header("F").click();
+  assert((await scroll.evaluate((el) => el.scrollTop)) > 1200);
+  await p.keyboard.press("Escape");
+  assert.equal(await label.innerText(), "F2");
+  assert(
+    await rate.evaluate(
+      (cell) =>
+        cell.getBoundingClientRect().top >=
+        cell.closest("table")!.querySelector("th")!.getBoundingClientRect()
+          .bottom -
+          1,
+    ),
+    "Escape must reveal the active row below sticky headers",
+  );
+  await header("F").click();
+  assert.equal(await label.innerText(), "F:F");
+  assert.equal(await header("F").getAttribute("aria-selected"), "true");
+  assert.equal(await format.innerText(), "Percentage (0.0%)");
+  await scroll.evaluate((el) => (el.scrollTop = 1800));
+  await pick("General");
+  assert(
+    (await scroll.evaluate((el) => el.scrollTop)) > 1200,
+    "Changing a column format must preserve vertical scroll",
+  );
+  assert.equal(await rate.innerText(), "0.125");
+  assert.equal(await withTax.innerText(), "$20.25");
+  await tool("Undo").click();
+  assert(
+    (await scroll.evaluate((el) => el.scrollTop)) > 1200,
+    "Undoing a column format must preserve vertical scroll",
+  );
+  assert.equal(await rate.innerText(), "12.5%");
   await rate.click();
   assert.equal(await format.innerText(), "Percentage (0.0%)");
   assert.equal(await rate.innerText(), "12.5%");
@@ -77,6 +114,51 @@ export async function exerciseNumbers(p: Page) {
   await cell(13).click();
   await pick("Date");
   assert.equal(await cell(13).innerText(), "2024-03-01");
+  await type(15, "0.125");
+  await cell(15).click();
+  await p.keyboard.press("Control+Space");
+  assert.equal(await label.innerText(), "P:P");
+  await p.keyboard.press("Shift+ArrowRight");
+  assert.equal(await label.innerText(), "P:Q");
+  await header("R").click({ modifiers: ["Shift"] });
+  assert.equal(await label.innerText(), "P:R");
+  assert.equal(await p.locator('thead th[aria-selected="true"]').count(), 3);
+  assert.equal(await p.locator("td[aria-selected=true]").count(), 240);
+  await tool("Percent style").click();
+  assert.equal(await cell(15).innerText(), "12.5%");
+  await p.locator('td[tabindex="0"]').press("Escape");
+  assert.equal(await label.innerText(), "P2");
+  await pick("General");
+  assert.equal(await cell(15).innerText(), "0.125");
+  await p.locator('td[data-column="15"][data-row="2"]').click();
+  await p.keyboard.type("10");
+  await p.keyboard.press("Enter");
+  assert.equal(
+    await p.locator('td[data-column="15"][data-row="2"]').innerText(),
+    "10.0%",
+  );
+  await type(16, "007");
+  assert.equal(await cell(16).innerText(), "007");
+  await header("P").click();
+  assert.equal(await format.innerText(), "Mixed");
+  const handle = header("Q").getByRole("separator");
+  const width = Number(await handle.getAttribute("aria-valuenow"));
+  await handle.press("ArrowRight");
+  assert(Number(await handle.getAttribute("aria-valuenow")) > width);
+  assert.equal(await label.innerText(), "P:P");
+  await handle.press("Home");
+  await header("P").click();
+  for (let i = 0; i < 9; i++) await p.keyboard.press("Shift+ArrowRight");
+  assert.equal(await label.innerText(), "P:Y");
+  assert(
+    await header("Y").evaluate(
+      (th) =>
+        th.getBoundingClientRect().right <=
+        th.closest(".dattam-viewport")!.getBoundingClientRect().right + 1,
+    ),
+    "Moving edge of a column selection should stay visible",
+  );
+  await p.keyboard.press("Escape");
 }
 
 /** Scroll to the Number group on a narrow ribbon and restore the original rate. */
