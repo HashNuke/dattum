@@ -2,6 +2,7 @@ import { it, expect } from "vitest";
 import { unzipSync, strFromU8 } from "fflate";
 import {
   createWorkbook,
+  createSpreadsheet,
   numberFormatAt,
   storedCells,
   type NumberFormatCode,
@@ -112,24 +113,71 @@ it("takes a single snapshot of authoring options and bounds horizontal expansion
   });
   expect(reads).toBe(1);
 });
-it("refuses to silently omit visual style metadata", () => {
-  const b = sample(1900);
+it("writes combined shared XF records, styled blanks, stored widths and merges", async () => {
+  const e = createSpreadsheet({ workbook: sample(1900) });
+  e.applyFormats(0, [
+    {
+      sheetId: "s",
+      column: 0,
+      row: 0,
+      rows: 3,
+      columns: 1,
+      appearance: {
+        bold: true,
+        color: "#123456",
+        fill: "#FAFAFA",
+        border: "#CCCCCC",
+        align: "center",
+        wrap: true,
+      },
+    },
+  ]);
+  e.applyLayout(1, [
+    { kind: "width", column: 0, pixels: 210, sheetId: "s" },
+    { kind: "merge", sheetId: "s", column: 1, row: 2, rows: 2, columns: 2 },
+  ]);
+  const bytes = encodeXlsx(e.getWorkbook(), "formatted"),
+    parts = unzipSync(bytes);
+  const sheet = strFromU8(parts["xl/worksheets/sheet1.xml"]),
+    styles = strFromU8(parts["xl/styles.xml"]);
+  const xf = sheet.match(/r="A1" s="(\d+)"/)?.[1];
+  expect(xf).toBeTruthy();
+  expect(sheet).toContain('r="A2" s="' + xf + '"');
+  expect(sheet).toContain('r="A3" s="');
+  expect(sheet).toContain('ref="B3:C4"');
+  expect(sheet).toContain('width="30"');
+  for (const item of [
+    "<b/>",
+    'rgb="FF123456"',
+    'rgb="FFFAFAFA"',
+    'rgb="FFCCCCCC"',
+    'horizontal="center"',
+    'wrapText="1"',
+  ])
+    expect(styles).toContain(item);
+  const { workbook, warnings } = await decodeXlsx(bytes);
+  expect(numberFormatAt(workbook, { row: 0, column: 0, sheetId: "1" })).toBe(
+    "0.0%",
+  );
+  expect(warnings.join()).toMatch(/merges/);
+});
+it("blocks malformed layout metadata in a structured clone", () => {
   expect(() =>
     encodeXlsx(
       {
-        ...b,
-        formats: [
+        ...sample(1900),
+        layout: [
           {
+            kind: "merge",
             sheetId: "s",
-            column: 0,
             row: 0,
+            column: 0,
             rows: 1,
-            columns: 1,
-            appearance: { bold: true },
+            columns: 2,
           },
         ],
       },
       "formatted",
     ),
-  ).toThrow(/appearance/);
+  ).toThrow(/discard/);
 });

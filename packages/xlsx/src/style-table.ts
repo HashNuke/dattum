@@ -1,85 +1,220 @@
 import {
-  createWorkbook,
+  address,
+  createSpreadsheet,
   storedCells,
   type Workbook,
   type Worksheet,
   type NumberFormatCode,
+  type CellAppearance,
+  type Layout,
 } from "@dattam/core";
 import { sheetNS } from "./xml.js";
 
-// XLSX needs explicit blank cell records. Bound expansion before allocating them,
-// including overlaps, and ensure the result fits our reader's range budget.
+export function layoutXml(id: string, layout: Layout = []) {
+  const cols: string[] = [],
+    merges: string[] = [];
+  for (const entry of layout) {
+    if (entry.sheetId !== id) continue;
+    if (entry.kind === "width") {
+      // Approximate the default font's maximum digit width by seven CSS pixels.
+      const width = Math.floor((entry.pixels * 256) / 7) / 256,
+        n = entry.column + 1;
+      cols.push(
+        '<col min="' +
+          n +
+          '" max="' +
+          n +
+          '" width="' +
+          width +
+          '" customWidth="1"/>',
+      );
+    } else {
+      const end = address({
+        row: entry.row + entry.rows - 1,
+        column: entry.column + entry.columns - 1,
+      });
+      merges.push('<mergeCell ref="' + address(entry) + ":" + end + '"/>');
+    }
+  }
+  return {
+    cols: cols.length ? "<cols>" + cols.join("") + "</cols>" : "",
+    merges: merges.length
+      ? '<mergeCells count="' +
+        merges.length +
+        '">' +
+        merges.join("") +
+        "</mergeCells>"
+      : "",
+  };
+}
+function rgb(color: string) {
+  return 'rgb="FF' + color.slice(1).toUpperCase() + '"';
+}
+function components() {
+  const sizes = '<sz val="11"/><name val="Calibri"/>';
+  const fonts = ["<font>" + sizes + "</font>"],
+    fills = [
+      '<fill><patternFill patternType="none"/></fill>',
+      '<fill><patternFill patternType="gray125"/></fill>',
+    ],
+    borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>"];
+  function intern(items: string[], xml: string) {
+    const existing = items.indexOf(xml);
+    if (existing !== -1) return existing;
+    items.push(xml);
+    return items.length - 1;
+  }
+  function xf(num: number, s?: CellAppearance) {
+    const font =
+      s?.bold || s?.color
+        ? intern(
+            fonts,
+            "<font>" +
+              (s.bold ? "<b/>" : "") +
+              (s.color ? "<color " + rgb(s.color) + "/>" : "") +
+              sizes +
+              "</font>",
+          )
+        : 0;
+    const fill = s?.fill
+      ? intern(
+          fills,
+          '<fill><patternFill patternType="solid"><fgColor ' +
+            rgb(s.fill) +
+            '/><bgColor indexed="64"/></patternFill></fill>',
+        )
+      : 0;
+    const border = s?.border
+      ? intern(
+          borders,
+          "<border>" +
+            ["left", "right", "top", "bottom"]
+              .map(
+                (edge) =>
+                  "<" +
+                  edge +
+                  ' style="thin"><color ' +
+                  rgb(s.border!) +
+                  "/></" +
+                  edge +
+                  ">",
+              )
+              .join("") +
+            "<diagonal/></border>",
+        )
+      : 0;
+    const align =
+      s?.align || s?.wrap
+        ? '<alignment horizontal="' +
+          (s.align ?? "general") +
+          '" wrapText="' +
+          Number(!!s.wrap) +
+          '"/>'
+        : "";
+    return (
+      '<xf numFmtId="' +
+      num +
+      '" fontId="' +
+      font +
+      '" fillId="' +
+      fill +
+      '" borderId="' +
+      border +
+      '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">' +
+      align +
+      "</xf>"
+    );
+  }
+  function block(name: string, items: string[]) {
+    return (
+      "<" +
+      name +
+      ' count="' +
+      items.length +
+      '">' +
+      items.join("") +
+      "</" +
+      name +
+      ">"
+    );
+  }
+  return {
+    xf,
+    block,
+    xml: () =>
+      block("fonts", fonts) + block("fills", fills) + block("borders", borders),
+  };
+}
+
+// Encode both layers in one temporary integer per populated style position.
+// The low four bits identify one of the nine supported numeric codes.
 export function styleTable(book: Workbook) {
-  if (book.layout?.length) throw Error("Cannot export layout yet");
-  const checked = createWorkbook(
-    book.sheets.map(({ id, name }) => ({ id, name })),
-    book.dateSystem,
-    book.formats,
-  );
-  const codes = new Map<NumberFormatCode, number>();
+  const checked = createSpreadsheet({ workbook: book }).getWorkbook();
+  const codes = new Map<NumberFormatCode, number>(),
+    appearances = new Map<CellAppearance, number>();
   const sheets = new Map<string, Map<number, number>>();
   let expanded = 0;
   for (const r of checked.formats ?? []) {
-    if (r.code === undefined) throw Error("Cannot export cell appearance yet");
     expanded += r.rows * r.columns;
     if (expanded > 500000)
       throw Error("Formatted cell expansion limit exceeded");
     const cells = sheets.get(r.sheetId) ?? new Map<number, number>();
     sheets.set(r.sheetId, cells);
-    if (r.code !== "General" && !codes.has(r.code))
+    if (r.code && r.code !== "General" && !codes.has(r.code))
       codes.set(r.code, codes.size + 1);
-    const id = codes.get(r.code);
+    if (r.appearance && !appearances.has(r.appearance))
+      appearances.set(r.appearance, appearances.size + 1);
+    const id = r.code
+      ? (codes.get(r.code) ?? 0)
+      : r.appearance
+        ? appearances.get(r.appearance)!
+        : 0;
     for (let row = r.row; row < r.row + r.rows; row++)
       for (let col = r.column; col < r.column + r.columns; col++) {
-        const key = row * 16384 + col;
-        if (id) cells.set(key, id);
+        const key = row * 16384 + col,
+          old = cells.get(key) ?? 0;
+        const packed = r.code ? (old & ~15) | id : (old & 15) | (id << 4);
+        if (packed) cells.set(key, packed);
         else cells.delete(key);
       }
   }
-  let count = 0;
-  for (const cells of sheets.values())
-    for (const [key, id] of cells)
-      if (cells.get(key - 16384) !== id && ++count > 1024)
-        throw Error("Formatted column run limit exceeded");
-  const formats: string[] = [],
-    xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
-  for (const [code, id] of codes) {
-    const num = id + 163;
+  const formats: string[] = [];
+  for (const [code, id] of codes)
     formats.push(
       '<numFmt numFmtId="' +
-        num +
+        (id + 163) +
         '" formatCode="' +
         code.replaceAll('"', "&quot;") +
         '"/>',
     );
-    xfs.push(
-      '<xf numFmtId="' +
-        num +
-        '" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>',
-    );
+  const styles = components(),
+    visual = [...appearances.keys()],
+    ids = new Map<number, number>(),
+    xfs = [styles.xf(0)];
+  let count = 0;
+  for (const cells of sheets.values()) {
+    for (const [key, packed] of cells)
+      if (cells.get(key - 16384) !== packed && ++count > 1024)
+        throw Error("Formatted column run limit exceeded");
+    for (const [key, packed] of cells) {
+      if (!ids.has(packed)) {
+        const code = packed & 15;
+        ids.set(packed, xfs.length);
+        xfs.push(styles.xf(code ? code + 163 : 0, visual[(packed >> 4) - 1]));
+      }
+      cells.set(key, ids.get(packed)!);
+    }
   }
   const xml =
     '<styleSheet xmlns="' +
     sheetNS +
     '">' +
-    (formats.length
-      ? '<numFmts count="' +
-        formats.length +
-        '">' +
-        formats.join("") +
-        "</numFmts>"
-      : "") +
-    '<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>' +
-    '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
-    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+    (formats.length ? styles.block("numFmts", formats) : "") +
+    styles.xml() +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="' +
-    xfs.length +
-    '">' +
-    xfs.join("") +
-    "</cellXfs>" +
+    styles.block("cellXfs", xfs) +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
-  return { xml, sheets };
+  return { xml, sheets, layout: checked.layout };
 }
 export function* outputCells(sheet: Worksheet, styles?: Map<number, number>) {
   if (!styles?.size) {
