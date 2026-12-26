@@ -1,3 +1,4 @@
+import { exerciseSalesTables, exerciseBlankTables } from "./table-scenario.js";
 import { exerciseSalesList, exerciseBlankList } from "./list-scenario.js";
 import { exerciseSalesTrace, exerciseBlankTrace } from "./trace-scenario.js";
 import { exerciseHighlights } from "./highlight-scenario.js";
@@ -104,6 +105,7 @@ export async function exerciseStarter(p: Page) {
   await exerciseHighlights(p);
   await exerciseSalesTrace(p);
   await exerciseSalesList(p);
+  await exerciseSalesTables(p);
   await exerciseFonts(p);
   await exerciseNumbers(p);
   await cell("E2").click();
@@ -170,6 +172,7 @@ export async function exerciseStarter(p: Page) {
   await exerciseFormulaEntry(p);
   await exerciseBlankTrace(p);
   await exerciseBlankList(p);
+  await exerciseBlankTables(p);
   await cell("A1").click();
   await p.keyboard.type("List");
   await p.keyboard.press("Enter");

@@ -79,6 +79,7 @@ button.pane-primary {
   border-color: #2358c5;
 }
 button.pane-primary:hover {
+  color: white;
   background: #1848ab;
 }
 .trace-direction {

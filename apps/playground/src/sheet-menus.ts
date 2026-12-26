@@ -10,7 +10,7 @@ import {
 } from "@dattam/core";
 import { save } from "./save";
 
-export type WorksheetTool = TraceDirection | "list";
+export type WorksheetTool = TraceDirection | "list" | "createTable" | "tables";
 
 /** The example host adds a download and formatting to the built-in Edit and Go to menus. */
 export function sheetMenus(
@@ -61,7 +61,10 @@ export function sheetMenus(
           "trace:dependents",
         ],
       },
-      { label: "Data", items: ["data:list"] },
+      {
+        label: "Data",
+        items: ["data:list", null, "data:createTable", "data:tables"],
+      },
       {
         ...worksheetMenus.bar[1],
         items: [...worksheetMenus.bar[1].items, null, "app:steps"],
@@ -70,6 +73,12 @@ export function sheetMenus(
     context: worksheetMenus.context,
     commands: [
       ...books,
+      {
+        id: "data:createTable",
+        label: "Create table",
+        run: () => tool("createTable"),
+      },
+      { id: "data:tables", label: "Tables", run: () => tool("tables") },
       { id: "data:list", label: "Sort and filter", run: () => tool("list") },
       {
         id: "trace:precedents",

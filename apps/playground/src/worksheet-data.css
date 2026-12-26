@@ -1,0 +1,60 @@
+.worksheet-data {
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.worksheet-data label:not(.list-check) {
+  display: block;
+  margin: 10px 0;
+}
+.worksheet-data select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  padding-block: 6px;
+  border: 1px solid #b5c3d9;
+  border-radius: 4px;
+  color: inherit;
+  background-color: white;
+  font: inherit;
+}
+.worksheet-data > :first-child {
+  margin-top: 0;
+}
+.worksheet-data .pane-actions {
+  margin-top: 14px;
+}
+.product-factors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.table-summary,
+.table-review {
+  border-block: 1px solid #d6deea;
+  padding: 12px 0;
+  margin: 12px 0;
+}
+.table-review dl {
+  margin: 0;
+}
+.table-review dl div,
+.table-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.table-summary button {
+  flex: none;
+}
+.table-review dd {
+  margin: 0;
+  color: #48566f;
+}
+.worksheet-data p[role="status"] {
+  color: #28496f;
+}
+.worksheet-data :is(strong, dt) {
+  color: #162845;
+}
