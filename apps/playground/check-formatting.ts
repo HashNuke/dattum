@@ -54,6 +54,7 @@ try {
       b2 = p.locator('td[data-row="1"][data-column="1"]:visible');
     await a.dragTo(b2);
     await see("Selected range · A2:B2");
+    await p.getByText("Cell styles and layout", { exact: true }).click();
     await b("Merge cells").click();
     await see("Merge would discard data");
     await select.selectOption("0.0%");
@@ -67,14 +68,21 @@ try {
     await see("0.13");
     await b("Clear format").click();
     await see("0.125");
+    await p.getByText("Test an unsupported format", { exact: true }).click();
     await b("Try unsupported code").click();
     await see("Unsupported number format");
+    await p.getByText("Developer details", { exact: true }).click();
+    await p
+      .locator(".developer-details")
+      .getByText(/^Revision [0-9]+$/)
+      .waitFor();
     await p.getByLabel("Date system").selectOption("1904");
     await see("1904-01-01");
     await roundtrip("1904");
     await p.getByLabel("Cell value", { exact: true }).fill("0.5");
     await b("Apply").click();
     await see("50.0%");
+    await p.getByText("Cell styles and layout", { exact: true }).click();
     await b("Bold").click();
     await b("Wrap").click();
     await b("Copy style").click();

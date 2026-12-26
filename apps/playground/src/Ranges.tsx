@@ -1,3 +1,4 @@
+import { DeveloperDetails } from "./DeveloperDetails";
 import { DirtyPanel } from "./DirtyPanel";
 import { CopyPanel } from "./CopyPanel";
 import { OrderedRange } from "./OrderedRange";
@@ -93,59 +94,25 @@ function Example({
   }
   return (
     <>
-      <div className="file-bar">
-        <label>
-          Host{" "}
-          <select
-            aria-label="Host"
-            value={mode}
-            onChange={(e) => choose(e.target.value)}
-          >
-            <option value="react">React preset</option>
-            <option value="js">Plain JS</option>
-          </select>
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={rule}
-            onChange={(e) => {
-              validate(e.target.checked);
-              report("");
-            }}
-          />
-          Stock rule
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={toolbar}
-            onChange={(e) => toggle(e.target.checked)}
-          />
-          Toolbar
-        </label>
-        {toolbar && (
-          <button disabled={disabled} onClick={() => attempt(true)}>
-            Restock +10
-          </button>
-        )}
-        <button disabled={disabled} onClick={() => attempt(false)}>
-          Try −1 via API
-        </button>
-        <span>{feedback?.snapshot === state ? feedback.message : ""}</span>
-      </div>
       <section ref={host}>
         <div className="work">
           <div className="bar">
             <h1>Inventory</h1>
-            <span>Revision {state.revision}</span>
+            {toolbar && (
+              <button disabled={disabled} onClick={() => attempt(true)}>
+                Restock +10
+              </button>
+            )}
           </div>
+          {feedback?.snapshot === state && feedback.message && (
+            <p role="status">{feedback.message}</p>
+          )}
           {mode === "react" ? (
             <WorksheetGrid presenter={presenter} rows={10} columns={5} />
           ) : (
             <Plain presenter={presenter} />
           )}
-          <DirtyPanel editor={editor} host={host} />
+
           <CopyPanel view={presenter} source />
           <OrderedRange
             presenter={presenter}
@@ -157,22 +124,10 @@ function Example({
           />
         </div>
         <aside className="ranges">
+          <h2>Paste into {presenter.project(1, 1).label}</h2>
           <p>
-            Double-click A2. Use Ctrl+Enter or ⌘+Enter for a line break. Enter
-            saves and Escape cancels.
-          </p>
-          <p>
-            Stored value{" "}
-            <code>
-              {JSON.stringify(
-                readStoredCell(state.book.sheets[0], state.selection),
-              ) ?? "blank"}
-            </code>
-          </p>
-          <h2>Range inspector</h2>
-          <p>
-            Shift-click C3 from B2 or use Shift and the arrow keys. Paste from
-            your clipboard or preview this sample.
+            Select B2 through C3. Preview the four numbers below or paste from
+            your clipboard.
           </p>
           <label>
             Tab-separated values
@@ -194,6 +149,65 @@ function Example({
           >
             Preview paste
           </button>
+          <p>
+            Column D shows saved formula results.{" "}
+            {state.revision
+              ? "Results may be stale."
+              : "Results are unverified."}
+          </p>
+          <p>
+            Double-click A2. Use Ctrl+Enter or ⌘+Enter for a line break. Enter
+            saves and Escape cancels.
+          </p>
+        </aside>
+      </section>
+      <DeveloperDetails>
+        <div className="file-bar">
+          <label>
+            Host{" "}
+            <select
+              aria-label="Host"
+              value={mode}
+              onChange={(e) => choose(e.target.value)}
+            >
+              <option value="react">React preset</option>
+              <option value="js">Plain JS</option>
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={rule}
+              onChange={(e) => {
+                validate(e.target.checked);
+                report("");
+              }}
+            />
+            Stock rule
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={toolbar}
+              onChange={(e) => toggle(e.target.checked)}
+            />
+            Toolbar
+          </label>
+          <button disabled={disabled} onClick={() => attempt(false)}>
+            Try −1 via API
+          </button>
+        </div>
+        <DirtyPanel editor={editor} host={host} />
+        <div className="presentation">
+          <h2>Range inspector · revision {state.revision}</h2>
+          <p>
+            Stored value{" "}
+            <code>
+              {JSON.stringify(
+                readStoredCell(state.book.sheets[0], state.selection),
+              ) ?? "blank"}
+            </code>
+          </p>
           <dl>
             {Object.entries({
               Selection: presenter.project(1, 1).label,
@@ -211,15 +225,9 @@ function Example({
               </div>
             ))}
           </dl>
-          <p>
-            Column D contains protected formula caches.{" "}
-            {state.revision
-              ? "Results may be stale."
-              : "Results are unverified."}
-          </p>
-        </aside>
-      </section>
-      <History />
+        </div>
+        <History />
+      </DeveloperDetails>
     </>
   );
 }

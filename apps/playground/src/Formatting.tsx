@@ -1,3 +1,4 @@
+import { DeveloperDetails } from "./DeveloperDetails";
 import { FormattedCopy } from "./FormattedCopy";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { numberFormats, type CellAppearance } from "@dattam/core";
@@ -8,34 +9,48 @@ import { formatDemo, formatWorkload } from "./formatting";
 export function Formatting() {
   const [system, setSystem] = useState<1900 | 1904>(1900),
     [generation, reset] = useState(0);
+  const [session, set] = useState<{
+    demo: ReturnType<typeof formatDemo>;
+    key: string;
+  }>();
+  useLayoutEffect(() => {
+    const demo = formatDemo(system);
+    set({ demo, key: system + "-" + generation });
+    return demo.dispose;
+  }, [system, generation]);
   return (
     <>
-      <div className="file-bar">
-        <label>
-          Date system{" "}
-          <select
-            value={system}
-            onChange={(e) => setSystem(e.target.value === "1904" ? 1904 : 1900)}
-          >
-            <option>1900</option>
-            <option>1904</option>
-          </select>
-        </label>
+      <div className="bar">
+        <h1>Sales</h1>
         <button onClick={() => reset((x) => x + 1)}>Reset sample</button>
       </div>
-      <Session key={system + "-" + generation} system={system} />
-      <Measure />
+      {session && <Example key={session.key} demo={session.demo} />}
+      <DeveloperDetails>
+        <div className="agent-actions">
+          {session && <Revision demo={session.demo} />}
+          <label>
+            Date system{" "}
+            <select
+              value={system}
+              onChange={(e) =>
+                setSystem(e.target.value === "1904" ? 1904 : 1900)
+              }
+            >
+              <option>1900</option>
+              <option>1904</option>
+            </select>
+          </label>
+          <span>Changing the date system resets the sample.</span>
+        </div>
+        <Measure />
+      </DeveloperDetails>
     </>
   );
 }
-function Session({ system }: { system: 1900 | 1904 }) {
-  const [demo, set] = useState<ReturnType<typeof formatDemo>>();
-  useLayoutEffect(() => {
-    const next = formatDemo(system);
-    set(next);
-    return next.dispose;
-  }, [system]);
-  return demo ? <Example demo={demo} /> : null;
+function Revision({ demo }: { demo: ReturnType<typeof formatDemo> }) {
+  const view = demo.presenter;
+  const state = useSyncExternalStore(view.subscribe, view.getSnapshot);
+  return <span>Revision {state.revision}</span>;
 }
 function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
   const p = demo.presenter,
@@ -58,10 +73,6 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
   return (
     <section>
       <div className="work">
-        <div className="bar">
-          <h1>Sales</h1>
-          <span>Revision {state.revision}</span>
-        </div>
         <div className="agent-actions">
           <label>
             Number format{" "}
@@ -87,98 +98,101 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
             Clear format
           </button>
         </div>
-        <fieldset
-          className="agent-actions"
-          disabled={state.mode !== "navigate"}
-        >
-          <legend>Cell style</legend>
-          <button
-            aria-pressed={!!style.bold}
-            onClick={() => update({ bold: !style.bold })}
+        <details className="style-options">
+          <summary>Cell styles and layout</summary>
+          <fieldset
+            className="agent-actions"
+            disabled={state.mode !== "navigate"}
           >
-            Bold
-          </button>
-          <button
-            aria-pressed={!!style.wrap}
-            onClick={() => update({ wrap: !style.wrap })}
-          >
-            Wrap
-          </button>
-          <label>
-            Alignment{" "}
-            <select
-              value={
-                state.range.rows * state.range.columns > 1
-                  ? ""
-                  : (style.align ?? "left")
-              }
-              onChange={(e) =>
-                update({ align: e.target.value as CellAppearance["align"] })
-              }
+            <legend>Cell style</legend>
+            <button
+              aria-pressed={!!style.bold}
+              onClick={() => update({ bold: !style.bold })}
             >
-              <option value="" disabled>
-                Apply to range
-              </option>
-              {["left", "center", "right"].map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </label>
-          {(["color", "fill", "border"] as const).map((k, i) => (
-            <label key={k}>
-              {["Text", "Fill", "Border"][i]}{" "}
-              <input
-                type="color"
-                value={style[k] ?? ["#232b35", "#ffffff", "#e2e6eb"][i]}
-                onChange={(e) => update({ [k]: e.target.value })}
-              />
+              Bold
+            </button>
+            <button
+              aria-pressed={!!style.wrap}
+              onClick={() => update({ wrap: !style.wrap })}
+            >
+              Wrap
+            </button>
+            <label>
+              Alignment{" "}
+              <select
+                value={
+                  state.range.rows * state.range.columns > 1
+                    ? ""
+                    : (style.align ?? "left")
+                }
+                onChange={(e) =>
+                  update({ align: e.target.value as CellAppearance["align"] })
+                }
+              >
+                <option value="" disabled>
+                  Apply to range
+                </option>
+                {["left", "center", "right"].map((x) => (
+                  <option key={x}>{x}</option>
+                ))}
+              </select>
             </label>
-          ))}
-          <button
-            onClick={() => {
-              demo.copyStyle();
-              mark(true);
-            }}
-          >
-            Copy style
-          </button>
-          <button disabled={!copied} onClick={() => attempt(demo.pasteStyle)}>
-            Paste style
-          </button>
-          <button onClick={() => attempt(() => demo.style(null))}>
-            Clear style
-          </button>
-        </fieldset>
-        <fieldset
-          className="agent-actions"
-          disabled={state.mode !== "navigate"}
-        >
-          <legend>Sheet layout</legend>
-          <button
-            onClick={() =>
-              attempt(() => demo.layout(info.merged ? "unmerge" : "merge"))
-            }
-          >
-            {info.merged ? "Unmerge" : "Merge cells"}
-          </button>
-          <label>
-            Stored width{" "}
-            <select
-              value={info.width ?? ""}
-              onChange={(e) => {
-                const width = e.target.value;
-                attempt(() => demo.layout(width ? Number(width) : null));
+            {(["color", "fill", "border"] as const).map((k, i) => (
+              <label key={k}>
+                {["Text", "Fill", "Border"][i]}{" "}
+                <input
+                  type="color"
+                  value={style[k] ?? ["#232b35", "#ffffff", "#e2e6eb"][i]}
+                  onChange={(e) => update({ [k]: e.target.value })}
+                />
+              </label>
+            ))}
+            <button
+              onClick={() => {
+                demo.copyStyle();
+                mark(true);
               }}
             >
-              <option value="">Default</option>
-              {[96, 160, 220, 320].map((px) => (
-                <option key={px} value={px}>
-                  {px} px
-                </option>
-              ))}
-            </select>
-          </label>
-        </fieldset>
+              Copy style
+            </button>
+            <button disabled={!copied} onClick={() => attempt(demo.pasteStyle)}>
+              Paste style
+            </button>
+            <button onClick={() => attempt(() => demo.style(null))}>
+              Clear style
+            </button>
+          </fieldset>
+          <fieldset
+            className="agent-actions"
+            disabled={state.mode !== "navigate"}
+          >
+            <legend>Sheet layout</legend>
+            <button
+              onClick={() =>
+                attempt(() => demo.layout(info.merged ? "unmerge" : "merge"))
+              }
+            >
+              {info.merged ? "Unmerge" : "Merge cells"}
+            </button>
+            <label>
+              Stored width{" "}
+              <select
+                value={info.width ?? ""}
+                onChange={(e) => {
+                  const width = e.target.value;
+                  attempt(() => demo.layout(width ? Number(width) : null));
+                }}
+              >
+                <option value="">Default</option>
+                {[96, 160, 220, 320].map((px) => (
+                  <option key={px} value={px}>
+                    {px} px
+                  </option>
+                ))}
+              </select>
+            </label>
+          </fieldset>
+        </details>
         <WorksheetGrid presenter={p} rows={8} columns={4} />
         <FormattedCopy
           key={state.revision}
@@ -187,12 +201,6 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
         />
       </div>
       <aside className="ranges">
-        {state.book.dateSystem === 1900 && (
-          <p>
-            Serial 60 displays as 1900-02-29 here. LibreOffice Calc 26.2.7.3
-            shows 1900-02-28 for the same stored number.
-          </p>
-        )}
         <h2>Selected range · {p.project(1, 1).label}</h2>
         <p>
           Raw <code>{info.raw}</code>
@@ -201,15 +209,17 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
           Display <code>{info.display || "blank"}</code>
         </p>
         <p>
-          Drag across cells to format a range. Edit the raw number above the
-          sheet. Row 5 contains text and a boolean.
+          Drag across cells to format a range. Double-click a number to edit it.
         </p>
-        <button
-          disabled={state.mode !== "navigate"}
-          onClick={() => attempt(() => demo.change("[Blue]0"))}
-        >
-          Try unsupported code
-        </button>
+        <details className="style-options">
+          <summary>Test an unsupported format</summary>
+          <button
+            disabled={state.mode !== "navigate"}
+            onClick={() => attempt(() => demo.change("[Blue]0"))}
+          >
+            Try unsupported code
+          </button>
+        </details>
         <fieldset
           className="agent-actions"
           disabled={state.mode !== "navigate"}
@@ -253,7 +263,13 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
             </>
           )}
         </fieldset>
-        <p role="status">{error}</p>
+        <p role="status">{error}</p>{" "}
+        {state.book.dateSystem === 1900 && (
+          <p>
+            Serial 60 displays as 1900-02-29 here. LibreOffice Calc 26.2.7.3
+            shows 1900-02-28 for the same stored number.
+          </p>
+        )}
       </aside>
     </section>
   );

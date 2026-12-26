@@ -32,6 +32,7 @@ try {
       .click();
     await see("SalesData · A1:E5");
     await see("Table $40.50");
+    await p.getByText("Developer details", { exact: true }).click();
     await b("Try duplicate headers").click();
     await see("Duplicate table header");
     await b("Sort units").click();
@@ -139,6 +140,7 @@ try {
     assert.equal(movedResult.pivot?.definition.row, "Product");
     // Worker source loads separately. Exercise offline editing first.
     await p.context().setOffline(false);
+    await p.getByText("Developer details", { exact: true }).click();
     await p.getByText("Measure pivot refresh", { exact: true }).click();
     await b("Run pivot benchmark").click();
     await b("Cancel benchmark").click();

@@ -1,3 +1,4 @@
+import { DeveloperDetails } from "./DeveloperDetails";
 import { TransformPanel } from "./TransformPanel";
 import type { insertionWorkload } from "./transform-model";
 import { DependencyPanel } from "./DependencyPanel";
@@ -19,7 +20,7 @@ export function FormulaPanel() {
   return (
     <div className="presence">
       <div className="bar">
-        <h1>Formula inspector</h1>
+        <h1>Sales</h1>
         <button onClick={() => restart(reset + 1)}>Reset formulas</button>
       </div>
       <div className="agent-actions">
@@ -45,7 +46,10 @@ export function FormulaPanel() {
       <div hidden={mode !== "edit"}>
         <TransformPanel key={reset} />
       </div>
-      <Bench />
+      <DeveloperDetails>
+        {session && <Stats model={session.model} />}
+        <Bench />
+      </DeveloperDetails>
     </div>
   );
 }
@@ -54,8 +58,7 @@ function Sales({ model }: { model: Model }) {
   return (
     <>
       <p>
-        Choose a cell to inspect or replace its formula. Edit numeric inputs
-        directly in the grid.
+        Change Units in C2 to 4. Check the amount in E2 and the total in E6.
       </p>
       <form
         className="agent-actions"
@@ -92,11 +95,16 @@ function Sales({ model }: { model: Model }) {
           Introduce cycle
         </button>
       </div>
-      <p>
-        Revision {state.revision} · {state.stats.evaluated} of{" "}
-        {state.stats.formulas} formulas evaluated on the last change
-      </p>
     </>
+  );
+}
+function Stats({ model }: { model: Model }) {
+  const state = useSyncExternalStore(model.subscribe, model.getSnapshot);
+  return (
+    <p>
+      Revision {state.revision} · {state.stats.evaluated} of{" "}
+      {state.stats.formulas} formulas evaluated on the last change
+    </p>
   );
 }
 type Report = ReturnType<

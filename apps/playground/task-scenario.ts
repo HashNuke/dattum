@@ -15,6 +15,13 @@ export async function exerciseTasks(p: Page, base: string) {
     );
   async function visit(name: string) {
     await p.goto(new URL("demos/" + name + "/", base).href);
+    const details = p.getByText("Developer details", { exact: true });
+    await details.waitFor();
+    assert.equal(
+      await details.evaluate((s) => s.closest("details")?.open),
+      false,
+      name,
+    );
     await click("Show steps");
     await p.locator("#task-steps p").waitFor();
     await click("Hide steps");
@@ -46,6 +53,11 @@ export async function exerciseTasks(p: Page, base: string) {
   await visit("ranges");
   await cell(2, 2).click();
   await cell(3, 3).click({ modifiers: ["Shift"] });
+  await p.getByLabel("Tab-separated values").fill("-1\t12\n18\t14");
+  await click("Preview paste");
+  await p.getByRole("alert").filter({ hasText: /stock/i }).waitFor();
+  assert.equal(await cell(2, 2).innerText(), "24");
+  await p.getByLabel("Tab-separated values").fill("31\t12\n18\t14");
   await click("Preview paste");
   await click("Confirm paste");
   const stock = () =>

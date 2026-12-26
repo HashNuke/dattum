@@ -21,6 +21,7 @@ try {
     await p
       .getByRole("link", { name: "Calculate a sales total", exact: true })
       .click();
+    await p.getByText("Developer details", { exact: true }).click();
     await b("Reference edits").click();
     await b("Insert before row 5").click();
     await see("Summary!A1 =SUM(Sales!B2:B10) → Summary!A1 =SUM(Sales!B2:B11)");

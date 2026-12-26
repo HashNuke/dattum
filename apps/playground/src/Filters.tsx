@@ -1,3 +1,4 @@
+import { DeveloperDetails } from "./DeveloperDetails";
 import { useLayoutEffect, useState } from "react";
 import { FilterGrid } from "@dattam/react";
 import {
@@ -152,23 +153,27 @@ export function Filters() {
     <div className="presence">
       <div className="bar">
         <h1>Inventory</h1>
-        <label>
-          Source type{" "}
-          <select value={mode} onChange={(e) => choose(e.target.value)}>
-            {["Worksheet", "Strict records", "Text records"].map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
         <button onClick={() => reset((n) => n + 1)}>Reset</button>
       </div>
       <p>
-        Click a column name to sort or use its filter button. Double-click to
-        edit. Changing source starts a fresh sample.
+        Filter Item by names containing tea. Select Stock to sort the matching
+        rows.
       </p>
       <Region key={mode + instance} mode={mode} />
-      <details open>
-        <summary>Measure filter performance</summary>
+      <DeveloperDetails>
+        <div className="agent-actions">
+          {" "}
+          <label>
+            Source type{" "}
+            <select value={mode} onChange={(e) => choose(e.target.value)}>
+              {["Worksheet", "Strict records", "Text records"].map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </label>
+          <span>Changing source starts a fresh sample.</span>
+        </div>
+        <h2>Measure filter performance</h2>
         <div className="agent-actions">
           {[50000, 100000].map((n) => (
             <button key={n} onClick={() => report(measure(n))}>
@@ -177,7 +182,7 @@ export function Filters() {
           ))}
           <output>{result}</output>
         </div>
-      </details>
+      </DeveloperDetails>
     </div>
   );
 }

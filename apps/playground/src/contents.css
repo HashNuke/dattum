@@ -204,3 +204,50 @@ header:has(.steps-toggle) {
     font-size: 13px;
   }
 }
+
+.sample-workbook {
+  grid-template-columns: minmax(0, 1fr);
+}
+.developer-details,
+.style-options {
+  padding: 10px 0;
+  border-top: 1px solid #dbe1ec;
+}
+.developer-details {
+  margin-top: 16px;
+}
+:is(.developer-details, .style-options) > summary {
+  cursor: pointer;
+  color: #204fb5;
+  font-weight: 550;
+  padding: 4px 0;
+  width: fit-content;
+}
+:is(.work, aside) > :is(.developer-details, .style-options, .agent-actions) {
+  padding-inline: 16px;
+}
+.developer-details .presence {
+  border: none;
+  padding: 0;
+}
+.style-options fieldset {
+  min-width: 0;
+  margin-inline: 0;
+  border: 0;
+  padding-inline: 0;
+}
+.style-options legend {
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  header:has(.steps-toggle) + main .dattam-value-bar button:disabled {
+    display: none;
+  }
+  header:has(.steps-toggle) + main .bar {
+    gap: 6px;
+    height: auto;
+    min-height: 50px;
+    padding-block: 4px;
+    flex-wrap: wrap;
+  }
+}
