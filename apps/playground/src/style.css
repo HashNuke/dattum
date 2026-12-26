@@ -437,3 +437,52 @@ aside p {
   border-radius: 50%;
   pointer-events: none;
 }
+.presence {
+  background: white;
+  padding: 18px;
+  border: 1px solid #dbe0e9;
+  border-radius: 0 10px 10px;
+}
+.panes {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 510px), 1fr));
+}
+.panes > div {
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid #dbe0e9;
+  border-radius: 8px;
+}
+.peer-list {
+  display: flex;
+  gap: 12px;
+  padding: 8px 14px;
+  min-height: 24px;
+  color: #596579;
+}
+[data-peers] {
+  --peer: #984000;
+}
+[data-peers="Lee"] {
+  --peer: #6741ac;
+}
+[data-peers^="Jo"] {
+  --peer: #00735d;
+}
+.peer-list span {
+  color: var(--peer);
+  font-weight: 600;
+}
+.panes table.dattam td[data-peers] {
+  background-image: linear-gradient(var(--peer), var(--peer));
+  background-size: 100% 3px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+.panes table.dattam td[data-peers*=","] {
+  background-image: linear-gradient(to right, #6741ac 50%, var(--peer) 50%);
+}
+nav {
+  flex-wrap: wrap;
+}

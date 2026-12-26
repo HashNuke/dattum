@@ -1,3 +1,4 @@
+import { Presence } from "./Presence";
 import { CopyPanel } from "./CopyPanel";
 import { Strict } from "./Strict";
 import { Ranges } from "./Ranges";
@@ -111,7 +112,12 @@ function Sort() {
 function App() {
   const [editors] = useState(examples);
   const [mode, setMode] = useState<
-    keyof typeof editors | "strict" | "ranges" | "bench" | "presenter"
+    | keyof typeof editors
+    | "presence"
+    | "strict"
+    | "ranges"
+    | "bench"
+    | "presenter"
   >("spreadsheet");
   return (
     <>
@@ -163,9 +169,17 @@ function App() {
           >
             Strict
           </button>
+          <button
+            aria-pressed={mode === "presence"}
+            onClick={() => setMode("presence")}
+          >
+            Presence
+          </button>
         </nav>
         <WorkbookPanel active={mode === "spreadsheet"}>
-          {mode === "strict" ? (
+          {mode === "presence" ? (
+            <Presence />
+          ) : mode === "strict" ? (
             <Strict />
           ) : mode === "ranges" ? (
             <Ranges />
