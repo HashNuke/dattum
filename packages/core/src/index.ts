@@ -613,3 +613,10 @@ export {
   createWorksheetList,
   type WorksheetListOptions,
 } from "./worksheet-list.js";
+
+export {
+  createWorksheetTables,
+  type WorksheetTables,
+  type WorksheetTableField,
+  type WorksheetTableOptions,
+} from "./worksheet-tables.js";

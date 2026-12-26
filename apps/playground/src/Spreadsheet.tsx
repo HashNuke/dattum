@@ -1,3 +1,4 @@
+import { TablePane } from "./TablePane";
 import { bindFormulaHighlights } from "@dattam/dom";
 import { TracePane } from "./TracePane";
 import { ListPane, WorksheetList, type ListSession } from "./WorksheetList";
@@ -163,6 +164,15 @@ export function Spreadsheet({
               setTool(undefined);
               setList(session);
             }}
+          />
+        ) : tool.kind === "createTable" || tool.kind === "tables" ? (
+          <TablePane
+            key={tool.visit}
+            presenter={presenter}
+            create={tool.kind === "createTable"}
+            close={closeTool}
+            sample={doc.id === 0}
+            reveal={focusSelection}
           />
         ) : (
           <TracePane

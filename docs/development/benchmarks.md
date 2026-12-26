@@ -103,3 +103,12 @@ The result must go from 2 to 4 and back to 2. Compare the same browser,
 hardware and workload. Review and apply currently rescan stored cells
 to check exact source and count excluded occurrences. Page timing
 measures the index query separately.
+
+## Sort lists and calculate table columns
+
+Under **Developer details**, use **Filter inventory → Measure a worksheet list** or **Summarize sales with a pivot table → Measure a worksheet table**. Choose 50,000 rows as the usual workload. Repeat at 100,000 rows to check the upper boundary. Each click creates an isolated worker and a new three-column workbook. Download the JSON before the next run. Compare the same scenario, row count and browser environment across builds. These are individual timings in milliseconds and exclude rendering.
+
+- `worksheet.list` sorts a reverse numeric rank, combines two filters, copies a 25-by-3 block, edits a visible record so it drops out, undoes the edit and writes outside the range. The checks verify physical source identity, clipboard text, result counts and disposal.
+- `worksheet.table` reviews a range, creates a named table with a same-row multiplication in each record, reads all calculated values and checks their total, undoes and redoes creation, edits one operand, then checks append. The history count measures retained cells. Heap usage is unmeasured. Creation includes calculation. The 100k case verifies refusal at the table limit. Compare successful appends only with other successful appends. A batch that fills 100k formulas uses the full cell history budget. The benchmark checks undo immediately.
+
+After building, run `node --import tsx apps/playground/check-filters.ts` and `node --import tsx apps/playground/check-pivots.ts` with the same Chromium configuration as other browser checks.

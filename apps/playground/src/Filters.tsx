@@ -1,4 +1,4 @@
-import { ListMeasurements } from "./ListMeasurements";
+import { DataMeasurements } from "./DataMeasurements";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { useLayoutEffect, useState } from "react";
 import { FilterGrid } from "@dattam/react";
@@ -183,7 +183,7 @@ export function Filters() {
           ))}
           <output>{result}</output>
         </div>
-        <ListMeasurements />
+        <DataMeasurements kind="list" />
       </DeveloperDetails>
     </div>
   );

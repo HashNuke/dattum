@@ -1,5 +1,58 @@
 # Named worksheet sources
 
+## Create a table on your worksheet
+
+1. Open **Spreadsheet → Sales**. Click C2, choose **Data → Create table** and leave the suggested A1:E9 range. Check that **Amount** is **Units × Unit price**.
+2. Choose **Review table**. Check the source sheet, range, inferred field types and number of new formulas. The sample already contains the eight formulas. Choose **Create table** to bind the data in a single undo step.
+3. Choose **Select table** to highlight the range. A10 contains the totals label, so this table has no room to grow. The message names the occupied cell. Undo removes the definition and leaves the original formulas.
+4. Switch to **Inventory**, click A1 and choose **Data → Create table**. Review A1:C5 and create the table. Enter Jam, 12 and 2, then choose **Append record**. A6:C6 now holds the new row. D6 and E6 stay blank. Use Undo and Redo to remove and restore the row.
+
+**Data → Tables** reopens the manager for the active sheet. Choose a table by name. If a required input is missing, **Select table** can still locate the data. Repair the indicated cell on the sheet before appending. An edit or selection change on the same sheet requires you to check the destination. Switching sheets discards an unfinished record. If a field type changes, discard the old input and reenter the values.
+
+### Try a calculated column
+
+In a new blank workbook type the following data starting at B13. Leave E14 and E15 empty.
+
+| Product | Units | Price | Amount |
+| ------- | ----: | ----: | -----: |
+| Tea     |     2 |   4.5 |        |
+| Coffee  |     1 |     6 |        |
+
+Select B13:E15 and choose **Data → Create table**. Name the table Products. Enable **Calculate last column**, select Units and Price and review the two proposed formulas. Create the table. E14 and E15 show 9 and 6. Append Cocoa, 4 and 3.5. E16 shows 14. Change C16 to 5 to see 17.5. The generated source is `=C16*D16`.
+
+Use one type per input field and supply a value in each row. The calculated field must be the last one. Its cells must be empty or contain the exact same-row A1 product, without a cache, spaces or dollar anchors. Dattam rejects a different formula before changing anything. An append uses existing formatting at the destination, including column defaults. It leaves formulas and styles in neighboring columns alone.
+
+### Embed the controller
+
+```ts
+import { createWorksheetTables } from "@dattam/core";
+
+// Use a presenter for a trusted, newly authored workbook with formula entry.
+const tables = createWorksheetTables(presenter);
+try {
+  const plan = tables.review({
+    name: "Products",
+    range: "B13:E15",
+    product: { left: "Units", right: "Price" },
+  });
+  // In a UI, display plan.fields and plan.fill before confirming.
+  plan.create();
+  const current = tables.inspect("Products");
+  if (!current.blocked) current.append(["Cocoa", "4", "3.5"]);
+  tables.inspect("Products").select();
+} finally {
+  tables.dispose();
+}
+```
+
+Call `tables.headers(range)` to populate factor choices. Use the exact returned labels as option values. In HTML, set the value explicitly to preserve repeated spaces. `tables.names()` lists the active sheet's tables. Inspect again after each edit, selection or sheet change. A review or inspection belongs to one exact presenter snapshot. Dispose the controller when closing the tool.
+
+Supply literal text and raw decimals in source field order. The decimal parser accepts up to 15 significant digits. Boolean fields accept true and false, ignoring case. Omit the product from append input. Headers must be distinct ignoring case and use plain text without surrounding whitespace or structured-reference delimiters. Use up to 63 ASCII letters, digits and underscores for a table name. Start with a letter or underscore and avoid cell references and XML escape sequences. This is a limited naming and calculation subset.
+
+For the generated Products workbook, LibreOffice Calc 26.2.7.3 recognized B13:E16, recalculated 9, 6 and 17.5, and changed E16 to 35 after C16 became 10. openpyxl 3.1.5 confirmed the four labels, table and auto-filter ranges, calculated-column expression and A1 source. All eight package parts passed the corresponding OPC or Transitional XML schema checks. Dattam reopened the binding and warned that preserving imported tables requires retaining the original package. This example has no desktop Excel result.
+
+## Use a table as a data source
+
 Open **Summarize sales with a pivot table** in the playground. Sort by units and filter to Tea.
 Change C2 to 4, save, then append West Tea. The table total goes from
 40.50 to 49.50 to 54.00. The original E2:E5 total stays at 49.50 after append.
