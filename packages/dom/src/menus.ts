@@ -257,5 +257,8 @@ export function bindWorksheetMenus(
     tabs.remove();
     status.remove();
   }
-  return Object.assign(dispose, { refresh: () => ribbon?.update() });
+  return Object.assign(dispose, {
+    /** Refresh ribbon availability and pressed states after host state changes. */
+    refresh: () => ribbon?.update(),
+  });
 }
