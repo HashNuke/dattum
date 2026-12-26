@@ -1,3 +1,4 @@
+import { rateColumn, showRates } from "./rate";
 import { FormatPanel } from "./FormatPanel";
 import { DirtyPanel } from "./DirtyPanel";
 import { CopyPanel } from "./CopyPanel";
@@ -31,10 +32,12 @@ const config = {
         { id: "held", label: "On hold" },
       ],
     },
+    rateColumn,
   ],
   rows: [
     {
       id: "p1",
+      rate: 0.125,
       sku: "0012",
       stock: 10,
       active: false,
@@ -43,11 +46,30 @@ const config = {
     },
     {
       id: "p2",
+      rate: 0.05,
       sku: "0002",
       stock: 2,
       active: true,
       date: "2026-05-01",
       status: "ready",
+    },
+    {
+      id: "p3",
+      sku: "0108",
+      stock: 8,
+      active: true,
+      date: "2026-04-15",
+      status: "ready",
+      rate: 1,
+    },
+    {
+      id: "p4",
+      sku: "0017",
+      stock: 0,
+      active: false,
+      date: null,
+      status: "held",
+      rate: null,
     },
   ],
 } as const;
@@ -104,6 +126,7 @@ function Paste({ p, text }: { p: RecordPresenter; text: string }) {
 }
 function Editors({ grid }: { grid: RecordSession }) {
   const [presenter, set] = useState<RecordPresenter>();
+  const [rateMode, setRateMode] = useState("percent");
   const [host, select] = useState("react");
   const [text, change] = useState("8\tTRUE\n9\tbad");
   useLayoutEffect(() => {
@@ -112,6 +135,9 @@ function Editors({ grid }: { grid: RecordSession }) {
     set(p);
     return () => p.dispose();
   }, [grid]);
+  useLayoutEffect(() => {
+    if (presenter && rateMode === "percent") return showRates(presenter);
+  }, [presenter, rateMode]);
   if (!presenter) return null;
   return (
     <>
@@ -121,6 +147,16 @@ function Editors({ grid }: { grid: RecordSession }) {
           <select value={host} onChange={(e) => select(e.target.value)}>
             <option value="react">React</option>
             <option value="js">Plain JS</option>
+          </select>
+        </label>
+        <label>
+          Rate display{" "}
+          <select
+            value={rateMode}
+            onChange={(event) => setRateMode(event.target.value)}
+          >
+            <option value="percent">Percentage (0.0%)</option>
+            <option value="general">General</option>
           </select>
         </label>
         <label>
@@ -199,8 +235,9 @@ export function Strict() {
             <span role="status">{error}</span>
           </div>
           <p>
-            Start at Stock on the first row. Try the sample paste, then replace
-            “bad” with “FALSE”.
+            Select a rate to edit its fraction from 0 to 1. Try 0.125 for 12.5%.
+            For the sample paste, start at Stock on the first row and correct
+            “bad” to “FALSE”.
           </p>
           <Editors grid={grid} />
           <h2>Stored values · revision {state.revision}</h2>
