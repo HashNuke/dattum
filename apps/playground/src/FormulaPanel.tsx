@@ -1,3 +1,4 @@
+import type { traceWorkload } from "./bench/trace";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { TransformPanel } from "./TransformPanel";
 import type { insertionWorkload } from "./transform-model";
@@ -108,6 +109,7 @@ function Stats({ model }: { model: Model }) {
   );
 }
 type Report = ReturnType<
+  | typeof traceWorkload
   | typeof calculateWorkload
   | typeof dependencyWorkload
   | typeof insertionWorkload
@@ -160,11 +162,13 @@ function Bench() {
     <>
       <h2>Calculation benchmark</h2>
       <p>
-        {mode === "insert"
-          ? "Insertion measures preview and commit separately on fresh sheets for three positions."
-          : mode === "lookup"
-            ? "Index timing excludes the first calculation. Refresh includes the first lookup after the observed address changes."
-            : "Run a separate worksheet in a worker. Build includes the first calculation. Edit includes invalidation and recalculation."}
+        {mode === "trace"
+          ? "Trace one address and a whole column. Review a replacement, apply it, query again and undo. Timing starts after the initial calculation."
+          : mode === "insert"
+            ? "Insertion measures preview and commit separately on fresh sheets for three positions."
+            : mode === "lookup"
+              ? "Index timing excludes the first calculation. Refresh includes the first lookup after the observed address changes."
+              : "Run a separate worksheet in a worker. Build includes the first calculation. Edit includes invalidation and recalculation."}
       </p>
       <div className="agent-actions">
         <label>
@@ -190,6 +194,7 @@ function Bench() {
             }}
           >
             <option value="insert">Row insertion</option>
+            <option value="trace">Trace and replace</option>
             <option value="lookup">Dependency lookup</option>
             <option value="chain">Chain</option>
             <option value="fanout">Fan-out</option>
@@ -210,6 +215,17 @@ function Bench() {
         )}
       </div>
       <div role="status">{status}</div>
+      {report && "pointP95Ms" in report && (
+        <p data-scenario={report.scenario} data-size={report.rows}>
+          {report.rows} rows · {report.formulas} formulas · first query{" "}
+          {report.indexMs.toFixed(2)} ms · point p95{" "}
+          {report.pointP95Ms.toFixed(2)} ms · {report.pageSize} column matches{" "}
+          {report.columnMs.toFixed(2)} ms · review {report.reviewMs.toFixed(2)}{" "}
+          ms · apply {report.applyMs.toFixed(2)} ms · refresh{" "}
+          {report.refreshMs.toFixed(2)} ms · undo {report.undoMs.toFixed(2)} ms
+          · B1 restored to {report.restored}
+        </p>
+      )}
       {report && "measurements" in report && (
         <div data-scenario={report.scenario} data-size={report.rows}>
           {report.measurements.map((m) => (

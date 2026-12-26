@@ -580,6 +580,7 @@ export function createWorkbookPresenter(
     formulas.bind(presenter, {
       entry: formulas.entry,
       calculation: calculation!,
+      closed: () => disposed,
       current() {
         active();
         return state;

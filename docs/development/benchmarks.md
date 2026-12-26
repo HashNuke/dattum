@@ -86,3 +86,20 @@ locale, fixture, inspector, preset and execution source matched. Review
 hardware and lockfile warnings before drawing conclusions. Repeat with
 interleaved builds on the same host. Presentation and XLSX reports use
 different protocols and are rejected.
+
+## Trace and replace references
+
+In **Calculate a sales total → Developer details**, choose the **Trace and
+replace** workload. Select 50,000 rows, then 100,000 rows. Run and
+download each report. The browser worker uses one value per row and
+the same 10,000 independent formula owners at both sizes. The 200-row
+smoke test uses 200 formulas.
+
+The first query builds a dependency index after calculation. The worker
+then times 100 point queries and reports the nearest-rank p95. It checks
+a 25-match column page and measures the time to review changing B1 from
+`=A1*2` to `=A2*2`, commit, query the refreshed graph and undo.
+The result must go from 2 to 4 and back to 2. Compare the same browser,
+hardware and workload. Review and apply currently rescan stored cells
+to check exact source and count excluded occurrences. Page timing
+measures the index query separately.

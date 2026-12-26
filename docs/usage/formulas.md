@@ -352,3 +352,69 @@ The command IDs are `autoSum` and `showFormulas`. Commands require a live
 formula-enabled presenter. The latter is a per-view toggle, available as
 `presenter.getSnapshot().showFormulas`. Both the normal grid and ordered
 worksheet projection honor it.
+
+## Trace formulas on the current worksheet
+
+Open **Spreadsheet**, select **Sales → C2**, and choose **Formulas → Trace
+Dependents**. E2 uses C2 directly. Check **Include downstream formulas**
+to follow the amount through G2, E10 and G10. Click an address to jump
+to it. Choose **Precedents** on E10 and click the range to select E2:E9.
+The pane follows the current selection. It moves below the grid on a phone.
+
+To change one occurrence, select **Sales → E2** and trace its dependents.
+G2 contains `=E2+E2*F2`. Check the **second** E2 in G2, enter **E3** in
+**New reference**, then choose **Review changes**. The proposed formula is
+`=E2+E3*F2`. Compare the original with the proposal. Cancel to keep
+working on the address or choose **Apply changes** to publish one edit.
+Undo restores the original formula and calculated results.
+
+Each direct static occurrence is listed separately. Downstream results
+show one path per owner. Character positions start
+at one and include the equals sign. Whole columns and range overlaps are
+searchable. A runtime observation from `INDIRECT` shows where the last
+evaluation read data. Unresolved expressions can make results incomplete.
+Only direct, unqualified single-cell matches on the same sheet can be
+checked for replacement. Partial ranges, qualified addresses, runtime
+targets, cached formulas, table-owned formulas and downstream paths stay
+read-only. Dollar anchors survive the change.
+
+### Embed a trace controller
+
+Use the [authored presenter](#enable-direct-formula-entry) before disposal.
+The same controller works without React or a browser.
+
+```ts
+import { createFormulaTrace } from "@dattam/core";
+
+const trace = createFormulaTrace(presenter, { limit: 25 });
+try {
+  const page = trace.read("dependents", true);
+  for (const match of page.matches) {
+    console.log(match.label, match.token, match.via);
+  }
+  const chosen = page.matches.find((m) => m.editable);
+  if (chosen && trace.preview) {
+    const change = trace.preview(page, [chosen], "E3");
+    // Show change.formulas and change.excluded before asking for approval.
+    if (await hostApproves(change.formulas)) change.apply();
+    else change.cancel();
+  }
+} finally {
+  trace.dispose();
+}
+```
+
+Pass the original frozen matches and page. `trace.next(page)` consumes a
+page when `page.more` is true. The default limit is 50, with a maximum
+of 1,000. A fresh query, new selection, draft, history change or disposal
+invalidates a pending review. Each editor holds one reference review
+across all views. Catch stale-review errors and ask for fresh approval.
+`excluded` counts unselected direct static overlaps. The calculation
+and workbook remain owned by the host and presenter.
+
+For a narrower query, supply the existing `DependencyAccess` via
+`{ access, limit }`. It must authorize each complete rectangle and
+the reference text of every permitted owner. The scoped inspector has
+no preview method and stays on the active sheet when jumping.
+Keep the workbook and presenter in trusted code. An inspector policy
+only governs the results and actions of that inspector.
