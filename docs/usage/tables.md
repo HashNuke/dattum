@@ -76,3 +76,43 @@ recognized SalesData at A1:E6 without prompting. Recalculation yielded
 calculated column definition and currency formats in D6 and E6. All nine
 package parts passed the corresponding OPC or Transitional XML schema.
 Desktop Excel behavior remains unverified.
+
+## Filter a sales list and refresh a summary
+
+1. Open **Pivots**. Choose the filter button beside Product. Set **Equals**
+   to Tea and apply. The sidebar can combine conditions across fields.
+   Two of four rows remain visible. Clear filters to restore all four.
+2. Change C2 to 4. The summary keeps its previous result until you choose
+   **Refresh pivot**. The grand total then becomes $49.50.
+3. Choose Tea in **Report filter**. Click the $31.50 total to find rows 2
+   and 4. This filter affects the report independently of the visible list.
+4. Drag Product to Rows or change the Rows dropdown to swap axes. Select
+   Count to count nonempty values. Sum requires a numeric measure.
+
+```ts
+import { buildPivot, filterRecords, createTableSource } from "@dattam/core";
+
+const sales = createTableSource(editor, "SalesData");
+const input = sales.read();
+sales.dispose();
+const visible = filterRecords(input.records, input.table.fields, [
+  { field: "Units", op: "gt", value: 1 },
+]);
+const summary = buildPivot(input, {
+  row: "Region",
+  column: "Product",
+  value: "Amount",
+  aggregate: "sum",
+});
+```
+
+Filter before sorting or windowing. Visibility does not authorize access.
+The pivot requires a complete trusted snapshot. Refresh after source edits
+before using contributor IDs. Grouping uses typed keys and physical source
+order. Limits are 4,096 row keys, 256 column keys and 65,536 intersections.
+The table export omits the local summary.
+
+Under **Measure pivot refresh**, run 50,000 or 100,000 rows. The initial
+read and aggregation use both products. Timed refresh reads the edited source
+and groups only Tea. The worker independently verifies the grand totals and refreshed Tea groups. The figures
+are single runs, excluding setup, rendering and verification.

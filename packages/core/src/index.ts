@@ -523,4 +523,12 @@ export {
   type SourceRecord,
   type TableView,
 } from "./table-source.js";
+export {
+  buildPivot,
+  type PivotKey,
+  type PivotDefinition,
+  type PivotCell,
+  type PivotReport,
+} from "./pivot.js";
 export * from "./menus.js";
+export { filterRecords, type ColumnFilter } from "./filter.js";
