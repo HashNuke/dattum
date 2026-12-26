@@ -1,0 +1,103 @@
+.worksheet-conditions {
+  color: #233750;
+}
+.condition-range,
+.condition-palette,
+.condition-stop,
+.condition-preview,
+.condition-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.condition-range {
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+.condition-range span,
+.condition-item code,
+.worksheet-conditions input[type="text"] {
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+  color: #1e4a98;
+  overflow-wrap: anywhere;
+}
+.worksheet-conditions input[type="text"] {
+  font-size: 14px;
+}
+.worksheet-conditions p {
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.worksheet-conditions .condition-hint,
+.condition-list p {
+  margin-top: 6px;
+  color: #516682;
+}
+.condition-palette {
+  margin: 14px 0;
+}
+.condition-palette button {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  height: 34px;
+  border: 1px solid #0002;
+  color: #1b365d;
+}
+.condition-palette button[aria-pressed="true"] {
+  outline: 2px solid #285ed5;
+  outline-offset: 1px;
+}
+.condition-palette button:focus-visible {
+  outline: 3px solid #18325b;
+  outline-offset: 2px;
+}
+.worksheet-conditions i {
+  display: block;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #0002;
+  border-radius: 3px;
+}
+.condition-list {
+  border-top: 1px solid #dfe4ec;
+  margin-top: 16px;
+  padding-top: 14px;
+}
+.condition-item {
+  margin: 8px 0;
+  border-bottom: 1px solid #e6eaf0;
+  padding-bottom: 6px;
+}
+.condition-item button:first-child {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  flex: 1;
+  gap: 3px 8px;
+  font-size: 13px;
+  text-align: left;
+  padding: 6px 3px;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.condition-item button:first-child:hover {
+  background: #edf3fb;
+}
+.condition-item :is(code, small) {
+  grid-column: 2;
+}
+.condition-item button:last-child:not(:only-child) {
+  border-color: transparent;
+  display: flex;
+  padding: 8px;
+}
+.worksheet-conditions .remove-condition {
+  color: #9e291c;
+  border: none;
+  padding: 6px 0;
+  margin-top: 6px;
+}

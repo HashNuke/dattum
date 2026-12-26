@@ -1,3 +1,4 @@
+import { ConditionsPane } from "./ConditionsPane";
 import { ChangesPane, useChangeMarkers } from "./ChangesPane";
 import { WorksheetCopy, ClipboardNotice } from "./WorksheetCopy";
 import { GoToCell } from "./GoToCell";
@@ -316,7 +317,14 @@ function AuthoredWorksheet({
         />
       )}
       {tool &&
-        (tool.kind === "changes" ? (
+        (tool.kind === "conditions" ? (
+          <ConditionsPane
+            key={tool.visit}
+            presenter={presenter}
+            close={closeTool}
+            reveal={focusSelection}
+          />
+        ) : tool.kind === "changes" ? (
           <ChangesPane
             key={tool.visit}
             doc={doc}

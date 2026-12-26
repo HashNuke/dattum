@@ -204,6 +204,7 @@ it("blocks saving unverified conditional rules", () => {
     },
   ]);
   expect(() => encodeXlsx(e.getWorkbook(), "formatted")).toThrow(/conditional/);
+  expect(() => encodeXlsx(e.getWorkbook(), "data-only")).toThrow(/conditional/);
 });
 it("writes typed TSV fields as scalars and a pasted equals expression as literal text", async () => {
   const { createAuthoredWorkbook } = await import("@dattam/core");
