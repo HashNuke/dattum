@@ -1,6 +1,7 @@
+import { Conversion, Rename } from "./Conversion";
 import { useRef, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import {
-  createDataGrid,
+  createSchemaSession,
   createRecordPresenter,
   type RecordPresenter,
   type RecordSession,
@@ -138,7 +139,7 @@ function Editors({ grid }: { grid: RecordSession }) {
   );
 }
 export function Strict() {
-  const [grid] = useState(() => createDataGrid(config));
+  const [grid] = useState(() => createSchemaSession(config));
   const state = useSyncExternalStore(grid.subscribe, grid.getState);
   const [typed, choose] = useState(true);
   const [error, setError] = useState("");
@@ -195,6 +196,8 @@ export function Strict() {
           <Editors grid={grid} />
           <h2>Stored values · revision {state.revision}</h2>
           <Records state={state} />
+          <Rename grid={grid} />
+          <Conversion />
         </>
       ) : (
         <>
