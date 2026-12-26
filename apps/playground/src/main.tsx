@@ -1,3 +1,4 @@
+import { AgentTools } from "./AgentTools";
 import { Presence } from "./Presence";
 import { CopyPanel } from "./CopyPanel";
 import { Strict } from "./Strict";
@@ -114,6 +115,7 @@ function App() {
   const [mode, setMode] = useState<
     | keyof typeof editors
     | "presence"
+    | "agents"
     | "strict"
     | "ranges"
     | "bench"
@@ -175,9 +177,17 @@ function App() {
           >
             Presence
           </button>
+          <button
+            aria-pressed={mode === "agents"}
+            onClick={() => setMode("agents")}
+          >
+            Agent tools
+          </button>
         </nav>
         <WorkbookPanel active={mode === "spreadsheet"}>
-          {mode === "presence" ? (
+          {mode === "agents" ? (
+            <AgentTools />
+          ) : mode === "presence" ? (
             <Presence />
           ) : mode === "strict" ? (
             <Strict />
