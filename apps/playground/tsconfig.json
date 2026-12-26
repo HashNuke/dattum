@@ -26,6 +26,7 @@
     "check-formulas.ts",
     "check-formatting.ts",
     "check-pivots.ts",
+    "check-filters.ts",
     "check-contents.ts",
     "bench-xlsx.ts",
     "revision.ts"

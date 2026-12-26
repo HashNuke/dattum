@@ -26,6 +26,11 @@ export const examplesByRoute = {
     "Pivots",
     "Edit a sales table and compare totals.",
   ],
+  filters: [
+    "/demos/filters/",
+    "Column filters",
+    "Filter inventory from headers or a sidebar.",
+  ],
   table: ["/demos/data-grid/", "Data grid", "Sort and edit records by field."],
   strict: [
     "/demos/strict/",
