@@ -29,6 +29,62 @@ try {
     await cell.waitFor();
     assert.equal(await cell.innerText(), "");
     assert.equal(await p.getByText("State inspector").count(), 0);
+    // The tooltip alone cannot prove that the rendered grid follows the pointer.
+    for (const axis of ["column", "row"] as const) {
+      const horizontal = axis === "column";
+      const handle = p.getByRole("separator", {
+        name: horizontal ? "Resize column A" : "Resize row 1",
+        exact: true,
+      });
+      const dimension = horizontal ? "width" : "height";
+      const size = async () => (await cell.boundingBox())![dimension];
+      const next = p
+        .locator("tbody tr")
+        .nth(horizontal ? 0 : 1)
+        .locator("td")
+        .nth(horizontal ? 1 : 0);
+      const offset = async () =>
+        (await next.boundingBox())![horizontal ? "x" : "y"];
+      const before = await size(),
+        start = await offset();
+      async function resize(delta: number) {
+        await handle.hover();
+        const rect = (await handle.boundingBox())!;
+        assert(rect[dimension] >= 8);
+        const x = rect.x + rect.width / 2,
+          y = rect.y + rect.height / 2;
+        await p.mouse.down();
+        await p.mouse.move(
+          x + (horizontal ? delta : 0),
+          y + (horizontal ? 0 : delta),
+          { steps: 5 },
+        );
+        await p.evaluate(
+          () =>
+            new Promise((r) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => r(null))),
+            ),
+        );
+        assert.equal(await size(), before + delta);
+        assert.equal(await offset(), start + delta);
+        assert.equal(
+          await handle.evaluate(
+            (el, dim) => getComputedStyle(el, "::after").getPropertyValue(dim),
+            dimension,
+          ),
+          "2px",
+        );
+      }
+      await resize(40);
+      await p.keyboard.press("Escape");
+      await p.mouse.up();
+      assert.equal(await size(), before);
+      await resize(24);
+      await p.mouse.up();
+      assert.equal(await size(), before + 24);
+      await handle.press("Home");
+      assert.equal(await size(), before);
+    }
     await cell.click();
     await p.keyboard.press("Enter");
     await p.getByLabel("Cell value").fill("My sheet");

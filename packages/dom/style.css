@@ -209,9 +209,31 @@
   height: 8px;
   cursor: row-resize;
 }
-.dattam-size:is(:hover, :focus-visible) {
+/* Keep the pointer target generous without painting its full area. */
+.dattam-size:focus-visible {
+  outline: none;
+}
+.dattam-size:is(:hover, :focus-visible, [data-dragging])::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
   background: var(--accent);
-  outline-offset: -2px;
+  pointer-events: none;
+}
+.dattam-size[aria-orientation="vertical"]::after {
+  top: 0;
+  width: 2px;
+}
+.dattam-size[aria-orientation="horizontal"]::after {
+  left: 0;
+  height: 2px;
+}
+@media (forced-colors: active) {
+  .dattam-size::after {
+    forced-color-adjust: none;
+    background: Highlight !important;
+  }
 }
 .dattam-size-preview {
   position: fixed;

@@ -38,10 +38,15 @@ export function useResizeHandles(
     ) {
       const rows = axis === "row";
       const sizes = rows ? axes.heights : axes.widths;
+      const original = sizes.size(index);
       controller.current!.handle(th, {
         axis,
         label: rows ? String(index + 1) : columnName(index),
-        size: sizes.size(index),
+        size: original,
+        preview(size) {
+          sizes.set(index, size ?? original);
+          invalidate((n) => n + 1);
+        },
         set(size) {
           sizes.set(index, size ?? (rows ? 36 : 150));
           invalidate((n) => n + 1);

@@ -252,6 +252,12 @@ try {
       await p.mouse.move(x, y);
       await p.mouse.down();
       await p.mouse.move(x + 50, y, { steps: 4 });
+      await p.waitForFunction(
+        () =>
+          document
+            .querySelector(".sheet-window tbody td")
+            ?.getBoundingClientRect().width === 200,
+      );
       await p.mouse.up();
       await row.press("ArrowDown");
       const sized = async (width: number, height: number) => {
