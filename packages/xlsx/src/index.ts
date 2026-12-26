@@ -52,9 +52,65 @@ export async function importXlsx(
 ): Promise<XlsxImport> {
   if (bytes.byteLength > inputLimit)
     throw new XlsxError("limit", "Workbook exceeds 32 MiB");
+  const result = await runJob<XlsxImport>({ bytes }, { signal, timeoutMs });
+  // Structured clone removes property descriptors. Reestablish immutable snapshots
+  // before sharing the document with subscribers.
+  const { workbook } = result;
+  return Object.freeze({
+    ...result,
+    warnings: Object.freeze(result.warnings),
+    blocked: Object.freeze(result.blocked),
+    workbook: createWorkbook(
+      workbook.sheets.map((sheet) => ({
+        ...sheet,
+        cells: storedCells(sheet),
+      })),
+      workbook.dateSystem,
+    ),
+  });
+}
+
+/** An explicit data-only export. Pass the blocked reasons returned by importXlsx. */
+export type ExportOptions = XlsxOptions & {
+  mode: "data-only";
+  blocked: readonly string[];
+};
+
+/**
+ * Write a new data-only XLSX package with literal values and supported arithmetic formulas.
+ * Styles, metadata and caches are omitted. Use original bytes for an unchanged download.
+ * @throws XlsxError for blocked, unsupported or cancelled jobs. Invalid timeouts throw RangeError.
+ * @example
+ * ```ts
+ * const bytes = await exportXlsx(editor.getWorkbook(), {
+ *   mode: "data-only", blocked: imported.blocked
+ * });
+ * ```
+ */
+export async function exportXlsx(
+  workbook: Workbook,
+  options: ExportOptions,
+): Promise<ArrayBuffer> {
+  if (
+    options?.mode !== "data-only" ||
+    !Array.isArray(options.blocked) ||
+    options.blocked.length
+  )
+    throw new XlsxError(
+      "invalid",
+      "Data-only export must be explicitly permitted",
+    );
+  return runJob<ArrayBuffer>({ workbook }, options);
+}
+
+async function runJob<T>(
+  job: { bytes: ArrayBuffer } | { workbook: Workbook },
+  { signal, timeoutMs = 60000 }: XlsxOptions,
+): Promise<T> {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647)
     throw new RangeError("Invalid timeout");
-  const cancelled = () => new XlsxError("cancelled", "Import cancelled");
+  const cancelled = () =>
+    new XlsxError("cancelled", "Workbook operation cancelled");
   if (signal?.aborted) throw cancelled();
   let worker: Worker;
   try {
@@ -65,22 +121,30 @@ export async function importXlsx(
   let abort: () => void;
   let timer: ReturnType<typeof setTimeout>;
   try {
-    const result = await new Promise<XlsxImport>((resolve, reject) => {
+    const result = await new Promise<T>((resolve, reject) => {
       abort = () => reject(cancelled());
       signal?.addEventListener("abort", abort, { once: true });
       timer = setTimeout(
-        () => reject(new XlsxError("timeout", "Workbook import timed out")),
+        () => reject(new XlsxError("timeout", "Workbook operation timed out")),
         timeoutMs,
       );
       worker.onerror = worker.onmessageerror = () =>
         reject(new XlsxError("worker", "XLSX worker failed"));
       worker.onmessage = ({ data }) => {
         if (data.error) reject(new XlsxError("invalid", data.error));
-        else resolve({ ...data.result, decodeMs: data.decodeMs });
+        else resolve(data.result);
       };
+      if ("workbook" in job) {
+        try {
+          worker.postMessage(job);
+        } catch {
+          throw new XlsxError("worker", "Cannot transfer workbook to worker");
+        }
+        return;
+      }
       let copy: ArrayBuffer;
       try {
-        copy = bytes.slice(0);
+        copy = job.bytes.slice(0);
       } catch {
         throw new XlsxError("invalid", "Cannot read workbook buffer");
       }
@@ -90,21 +154,7 @@ export async function importXlsx(
         throw new XlsxError("worker", "Cannot transfer workbook to worker");
       }
     });
-    // Structured clone removes property descriptors. Reestablish immutable snapshots
-    // before sharing the document with subscribers.
-    const { workbook } = result;
-    return Object.freeze({
-      ...result,
-      warnings: Object.freeze(result.warnings),
-      blocked: Object.freeze(result.blocked),
-      workbook: createWorkbook(
-        workbook.sheets.map((sheet) => ({
-          ...sheet,
-          cells: storedCells(sheet),
-        })),
-        workbook.dateSystem,
-      ),
-    });
+    return result;
   } finally {
     clearTimeout(timer!);
     signal?.removeEventListener("abort", abort!);

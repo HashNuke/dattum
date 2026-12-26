@@ -67,3 +67,21 @@ it("normalizes copy and worker transport failures and cleans up", async () => {
     vi.unstubAllGlobals();
   }
 });
+import { exportXlsx } from "./src/index.js";
+import { createWorkbook } from "@dattam/core";
+it("requires a data-only decision and rejects blocked or cancelled exports", async () => {
+  const book = createWorkbook([{ id: "s", name: "Test" }]);
+  await expect(
+    exportXlsx(book, { mode: "data-only", blocked: ["Pivot"] }),
+  ).rejects.toMatchObject({ code: "invalid" });
+  await expect(
+    exportXlsx(book, {
+      mode: "data-only",
+      blocked: [],
+      signal: AbortSignal.abort(),
+    }),
+  ).rejects.toMatchObject({ code: "cancelled" });
+  await expect(
+    exportXlsx(book, { mode: "ordinary" as "data-only", blocked: [] }),
+  ).rejects.toMatchObject({ code: "invalid" });
+});
