@@ -123,6 +123,8 @@ it("writes combined shared XF records, styled blanks, stored widths and merges",
       rows: 3,
       columns: 1,
       appearance: {
+        fontFamily: "Times New Roman",
+        fontSize: 18,
         bold: true,
         italic: true,
         underline: true,
@@ -149,6 +151,8 @@ it("writes combined shared XF records, styled blanks, stored widths and merges",
   expect(sheet).toContain('ref="B3:C4"');
   expect(sheet).toContain('width="30"');
   for (const item of [
+    '<sz val="18"/><name val="Times New Roman"/>',
+    '<sz val="11"/><name val="Calibri"/>',
     "<b/>",
     "<i/>",
     "<u/>",

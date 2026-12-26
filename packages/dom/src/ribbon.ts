@@ -31,6 +31,7 @@ export function mountRibbon(
   model: ReturnType<typeof createWorksheetMenus>,
   status: HTMLElement,
   signal: AbortSignal,
+  choose: (index: number, trigger: HTMLButtonElement, last: boolean) => void,
 ) {
   const doc = host.ownerDocument,
     root = doc.createElement("div");
@@ -50,7 +51,7 @@ export function mountRibbon(
     title.textContent = group.label;
     el.append(row, title);
     root.append(el);
-    return model.items("ribbon", i).map(({ id, label }) => {
+    return model.items("ribbon", i).map(({ id, label, choices }) => {
       if (id === null) {
         row.append(doc.createElement("hr"));
         return;
@@ -62,7 +63,15 @@ export function mountRibbon(
       b.title = label;
       b.setAttribute("aria-label", label);
       b.tabIndex = buttons.length === 1 ? 0 : -1;
-      if (Object.hasOwn(paths, id)) {
+      if (choices) {
+        b.setAttribute("aria-haspopup", "menu");
+        b.setAttribute("aria-expanded", "false");
+        b.onkeydown = (e) => {
+          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          e.preventDefault();
+          if (!signal.aborted) choose(i, b, e.key === "ArrowUp");
+        };
+      } else if (Object.hasOwn(paths, id)) {
         const ns = "http://www.w3.org/2000/svg",
           svg = doc.createElementNS(ns, "svg"),
           path = doc.createElementNS(ns, "path");
@@ -74,7 +83,16 @@ export function mountRibbon(
         if (Object.hasOwn(captions, id)) b.append(captions[id]);
       } else b.textContent = label;
       b.onmousedown = (e) => e.preventDefault();
-      b.onclick = () => invoke(b);
+      b.onclick = () => {
+        if (signal.aborted) return;
+        if (choices) choose(i, b, false);
+        else invoke(b);
+      };
+      b.onfocus = () => {
+        buttons[cursor].tabIndex = -1;
+        cursor = buttons.indexOf(b);
+        b.tabIndex = 0;
+      };
       row.append(b);
       return b;
     });
@@ -86,6 +104,22 @@ export function mountRibbon(
         const b = list[j];
         if (!b) return;
         b.setAttribute("aria-disabled", String(item.disabled));
+        if (item.choices) {
+          b.dataset.current = item.current ?? "";
+          const selected = item.choices.find((c) => c.key === item.current);
+          const value =
+            item.current === "mixed"
+              ? "Mixed"
+              : item.current === "custom"
+                ? "Custom"
+                : selected?.label;
+          b.textContent = value ?? item.label;
+          b.title = value ? item.label + " · " + value : item.label;
+          b.setAttribute("aria-description", value ?? "Default");
+          if (selected?.swatch)
+            b.style.setProperty("--swatch", selected.swatch);
+          else b.style.removeProperty("--swatch");
+        }
         if (item.pressed !== undefined)
           b.setAttribute("aria-pressed", String(item.pressed));
         else b.removeAttribute("aria-pressed");

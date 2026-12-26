@@ -204,6 +204,8 @@ it("styles blank cells and clears reused DOM nodes after navigation", () => {
       columns: 1,
       appearance: {
         bold: true,
+        fontFamily: "Courier New",
+        fontSize: 14,
         wrap: true,
         fill: "#FAFAFA",
         color: "#123456",
@@ -214,11 +216,16 @@ it("styles blank cells and clears reused DOM nodes after navigation", () => {
   ]);
   const td = host.querySelector("td")!;
   expect(td.style.fontWeight).toBe("700");
+  expect(td.style.fontFamily).toContain("Courier New");
+  expect(td.style.fontFamily).toContain("monospace");
+  expect(td.style.fontSize).toBe("14pt");
   expect(td.style.whiteSpace).toBe("pre-wrap");
   expect(td.style.textAlign).toBe("center");
   expect(td.style.backgroundColor).toBe("rgb(250, 250, 250)");
   p.select({ row: 1, column: 0 });
   expect(td.style.backgroundColor).toBe("");
+  expect(td.style.fontFamily).toBe("");
+  expect(td.style.fontSize).toBe("");
   expect(td.style.whiteSpace).toBe("");
   stop();
   p.dispose();

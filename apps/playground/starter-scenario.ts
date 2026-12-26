@@ -1,3 +1,4 @@
+import { exerciseFonts } from "./font-scenario.js";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 
@@ -54,6 +55,7 @@ export async function exerciseStarter(p: Page) {
   await value.press("Enter");
   assert.equal(await cell("E2").innerText(), "$18.00");
   assert.equal(await cell("E10").innerText(), "$99.00");
+  await exerciseFonts(p);
   await cell("E2").click();
   assert.equal(await value.inputValue(), "=C2*D2");
   await sheet("Inventory").click();

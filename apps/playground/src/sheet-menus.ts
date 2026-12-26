@@ -1,5 +1,9 @@
 import type { Workspace, WorkspaceDocument } from "./workspace";
-import { worksheetMenus, type WorksheetMenuConfig } from "@dattam/core";
+import {
+  fontTools,
+  worksheetMenus,
+  type WorksheetMenuConfig,
+} from "@dattam/core";
 import { save } from "./save";
 
 /** The example host adds a download and formatting to the built-in Edit and Go to menus. */
@@ -8,8 +12,9 @@ export function sheetMenus(
   store: Workspace,
   doc: WorkspaceDocument,
 ): WorksheetMenuConfig {
+  const fonts = fontTools();
   return {
-    ribbon: true,
+    ribbon: fonts.ribbon,
     bar: [
       {
         label: "File",
@@ -24,6 +29,7 @@ export function sheetMenus(
     ],
     context: worksheetMenus.context,
     commands: [
+      ...fonts.commands,
       { id: "sheet:new", label: "New blank workbook", run: store.newBlank },
       {
         id: "sheet:close",

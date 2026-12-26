@@ -140,3 +140,44 @@ grid. Finish editing or paste review before formatting. Paste transfers
 plain values. The format controls preserve unrelated properties by working
 on rectangles of equal style. They disable on heterogeneous styles hidden
 by a merge or when the selection requires more than 1,024 rectangles.
+
+## Choose a font, size or color
+
+On the main spreadsheet at `/spreadsheet/`, select B2 on Sales. In **Home**
+choose **Georgia** under Font and **14** under Size. Open the arrow next to
+the bucket to choose **Mint**. The arrow next to the underlined A offers
+text colors. The bucket itself still toggles yellow and the A toggles red.
+Open a list with Enter or Down, use arrows to move, Enter to apply or Escape
+to return. Scroll the ribbon horizontally on a narrow screen.
+
+Choose **Default size** to remove only the size. **Default font**, **No fill**
+and **Automatic** reset their own attributes. Mixed means the selection has
+different values. Custom means the selection shares a color outside the
+palette. A selection with hidden styles under a merge may disable formatting.
+
+```ts
+import { fontTools, type WorksheetMenuConfig } from "@dattam/core";
+
+const home = fontTools();
+const menus: WorksheetMenuConfig = {
+  ...home,
+  // This host keeps only the font group and alignment.
+  ribbon: [home.ribbon[1], home.ribbon[2]],
+};
+```
+
+Pass `menus` to `mountWorksheet`, `WorksheetGrid` or `WorkbookSheet`. Use
+`fontTools()` directly for all four groups. Load `@dattam/dom/style.css`.
+The exported `fontFamilies` and `fontSizes` list the supported local fonts
+and point sizes. Missing fonts use a local fallback. Fresh formatted XLSX
+exports include selected names, sizes and RGB colors. Opening an existing
+file still follows the importer's compatibility report.
+
+For your own ribbon list, register a `MenuChoiceCommand`. Its `choices` are
+ordered and have a unique `key`, a `label` and an optional `#RRGGBB` swatch.
+Return the key, `undefined`, `"mixed"` or `"custom"` synchronously from
+`current`. The two status strings are reserved. Each `choose` callback
+receives the presenter, opening snapshot and selected key as `choice`.
+For a custom renderer, call `model.run(id, "ribbon", { key, snapshot })`
+with the same snapshot used to open the list. The model rejects a stale
+selection, an unknown option and choices placed in the bar or context menu.

@@ -21,6 +21,14 @@ export function bindCellEditing(
   inline.className = "dattam-editor";
   inline.setAttribute("aria-label", "Edit cell");
   inline.rows = 1;
+  // Other cells can raise a row above the preferred height. Center against
+  // the measured cell, including while a user resizes a row mid-edit.
+  function center() {
+    const cell = inline.parentElement;
+    if (cell)
+      inline.style.setProperty("--dattam-height", cell.offsetHeight + "px");
+  }
+  const size = win.ResizeObserver && new win.ResizeObserver(center);
   let replacing = false;
   function focus() {
     if (reveal) reveal();
@@ -29,6 +37,7 @@ export function bindCellEditing(
   function sync() {
     const state = p.getSnapshot();
     if (state.mode !== "edit") {
+      size?.disconnect();
       inline.remove();
       return;
     }
@@ -56,6 +65,8 @@ export function bindCellEditing(
     replacing = seed !== undefined;
     p.draft(seed ?? state.draft);
     cell.append(inline);
+    center();
+    size?.observe(cell);
     inline.focus();
     inline.setSelectionRange(inline.value.length, inline.value.length);
   }
@@ -142,6 +153,7 @@ export function bindCellEditing(
   return () => {
     off();
     events.abort();
+    size?.disconnect();
     inline.remove();
     inline.oninput = null;
     inline.onkeydown = null;

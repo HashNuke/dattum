@@ -18,6 +18,33 @@ export type MenuCommand = Readonly<{
   /** Execute the command with the current selection and originating surface. */
   run: (context: MenuContext) => void | Promise<void>;
 }>;
+/** An ordered ribbon option. Keys must be unique and cannot equal "mixed" or "custom". */
+export type MenuChoice = Readonly<{
+  key: string;
+  label: string;
+  /** Optional six-digit RGB color. Keep the label meaningful without color. */
+  swatch?: string;
+}>;
+/** A trusted single-choice Home control. Reuse it across presenters and hosts. */
+export type MenuChoiceCommand = Readonly<
+  Pick<MenuCommand, "id" | "label" | "enabled"> & {
+    choices: readonly MenuChoice[];
+    /** A listed key, "mixed" for differing values, "custom" for a uniform unlisted value, or undefined for the default. */
+    current: (context: MenuContext) => string | undefined;
+    /** Apply one listed choice against the snapshot from when the menu opened. */
+    choose: (
+      context: MenuContext &
+        Readonly<{ choice: string; presenter: WorkbookPresenter }>,
+    ) => void | Promise<void>;
+  }
+>;
+type Command = MenuCommand | MenuChoiceCommand;
+/** An option with the exact presenter state used to open its menu. */
+export type MenuSelection = Readonly<{
+  key: string;
+  snapshot: MenuContext["snapshot"];
+}>;
+
 /** A menu title with ordered command IDs. Null inserts a divider. */
 export type MenuGroup = Readonly<{
   label: string;
@@ -28,7 +55,7 @@ export type WorksheetMenuConfig = Readonly<{
   bar?: readonly MenuGroup[];
   ribbon?: true | readonly MenuGroup[];
   context?: MenuGroup["items"];
-  commands?: readonly MenuCommand[];
+  commands?: readonly Command[];
 }>;
 /** Clipboard effects supplied by the embedding environment. */
 export type MenuClipboard = Readonly<{
@@ -37,6 +64,64 @@ export type MenuClipboard = Readonly<{
   /** Send serialized selection text to the clipboard. */
   write?: (text: string) => Promise<void>;
 }>;
+/** Validate a host command and capture its immutable descriptor before binding.
+ * The menu model calls this automatically. Adapters should also call it before
+ * wrapping live callbacks. Throws for malformed or ambiguous commands.
+ */
+export function defineMenuCommand(command: Command): Command {
+  const { id, label, enabled } = command;
+  if (
+    !id.trim() ||
+    !label.trim() ||
+    (enabled !== undefined && typeof enabled !== "function")
+  )
+    throw Error("Invalid menu command");
+  if ("choices" in command) {
+    const { choices, current, choose } = command;
+    if (
+      !Array.isArray(choices) ||
+      !choices.length ||
+      typeof current !== "function" ||
+      typeof choose !== "function" ||
+      "run" in command ||
+      "pressed" in command
+    )
+      throw Error("Invalid choice command");
+    const seen = new Set(["mixed", "custom"]);
+    const list = Array.from(choices, ({ key, label, swatch }: MenuChoice) => {
+      if (
+        typeof key !== "string" ||
+        !key.trim() ||
+        seen.has(key) ||
+        typeof label !== "string" ||
+        !label.trim() ||
+        (swatch !== undefined &&
+          (typeof swatch !== "string" || !/^#[0-9a-f]{6}$/i.test(swatch)))
+      )
+        throw Error("Invalid menu choice");
+      seen.add(key);
+      return Object.freeze({ key, label, swatch });
+    });
+    return Object.freeze({
+      id,
+      label,
+      enabled,
+      choices: Object.freeze(list),
+      current,
+      choose,
+    });
+  } else {
+    const { run, pressed } = command;
+    if (
+      typeof run !== "function" ||
+      (pressed !== undefined && typeof pressed !== "function") ||
+      "current" in command ||
+      "choose" in command
+    )
+      throw Error("Invalid menu command");
+    return Object.freeze({ id, label, enabled, run, pressed });
+  }
+}
 const edit = Object.freeze(["undo", "redo", null, "copy", "paste"]);
 /** Default worksheet menu layouts. Spread these arrays to extend either surface. */
 export const worksheetMenus = Object.freeze({
@@ -64,17 +149,11 @@ export function createWorksheetMenus(
 ) {
   let disposed = false,
     busy = false;
-  const registry = new Map<string, MenuCommand>();
-  function register(command: MenuCommand) {
-    const { id, label, enabled, run, pressed } = command;
-    if (
-      !id.trim() ||
-      !label.trim() ||
-      registry.has(id) ||
-      typeof run !== "function"
-    )
-      throw Error("Invalid or duplicate menu command");
-    registry.set(id, { id, label, enabled, run, pressed });
+  const registry = new Map<string, Command>();
+  function register(command: Command) {
+    const checked = defineMenuCommand(command);
+    if (registry.has(checked.id)) throw Error("Duplicate menu command");
+    registry.set(checked.id, checked);
   }
   function copy(format: "tsv" | "csv") {
     return async () => {
@@ -136,31 +215,33 @@ export function createWorksheetMenus(
   });
   if (config.ribbon) for (const cmd of ribbonActions(p)) register(cmd);
   for (const cmd of config.commands ?? []) register(cmd);
-  function validate(ids: MenuGroup["items"]) {
+  function validate(ids: MenuGroup["items"], allowChoices = false) {
     const list = Array.from(ids);
     if (
       list.some((id, i) =>
         id === null
           ? !i || i === list.length - 1 || list[i - 1] === null
-          : !registry.has(id),
+          : !registry.has(id) ||
+            (!allowChoices && "choices" in registry.get(id)!),
       )
     )
       throw Error("Invalid menu layout");
     return Object.freeze(list);
   }
-  const groups = (layout: readonly MenuGroup[]) =>
+  const groups = (layout: readonly MenuGroup[], allowChoices = false) =>
       Object.freeze(
         layout.map(({ label, items }) => {
           if (!label.trim() || !items.length) throw Error("Empty menu");
-          return Object.freeze({ label, items: validate(items) });
+          return Object.freeze({ label, items: validate(items, allowChoices) });
         }),
       ),
     bar = groups(config.bar ?? worksheetMenus.bar),
     ribbon = groups(
       config.ribbon === true ? homeRibbon : (config.ribbon ?? []),
+      true,
     ),
     context = validate(config.context ?? worksheetMenus.context);
-  function available(c: MenuCommand, ctx: MenuContext) {
+  function available(c: Command, ctx: MenuContext) {
     if (
       disposed ||
       busy ||
@@ -196,16 +277,32 @@ export function createWorksheetMenus(
       return list.map((id) => {
         if (id === null) return { id: null, label: "", disabled: true };
         const command = registry.get(id)!;
-        let pressed;
-        if (!busy && !disposed && command.pressed) {
+        const choices = "choices" in command ? command.choices : undefined;
+        let pressed, current;
+        if (!busy && !disposed) {
           busy = true;
           try {
-            const value = command.pressed(ctx);
-            if (value === "mixed" || typeof value === "boolean")
-              pressed = value;
-            else void Promise.resolve(value).catch(() => {});
+            if ("choices" in command) {
+              const value = command.current(ctx);
+              if (
+                value === undefined ||
+                value === "custom" ||
+                command.choices.some((item) => item.key === value)
+              )
+                current = value;
+              else {
+                current = "mixed";
+                if (typeof value !== "string")
+                  void Promise.resolve(value).catch(() => {});
+              }
+            } else if (command.pressed) {
+              const value = command.pressed(ctx);
+              if (value === "mixed" || typeof value === "boolean")
+                pressed = value;
+              else void Promise.resolve(value).catch(() => {});
+            }
           } catch {
-            pressed = undefined;
+            if (choices) current = "mixed";
           } finally {
             busy = false;
           }
@@ -214,13 +311,22 @@ export function createWorksheetMenus(
           id,
           label: command.label,
           pressed,
+          choices,
+          current,
           disabled: !available(command, ctx),
         };
       });
     },
-    /** Recheck availability and execute once. A paste requires presenter confirmation. */
-    async run(id: string, origin: MenuContext["origin"]) {
+    /** Recheck availability and execute once. Pass a selection only for a choice command.
+     * Rejects stale snapshots and unlisted keys. Paste still requires presenter confirmation. */
+    async run(
+      id: string,
+      origin: MenuContext["origin"],
+      selection?: MenuSelection,
+    ) {
       const command = registry.get(id);
+      const key = selection?.key,
+        target = selection?.snapshot;
       const linked =
         origin === "context"
           ? context.includes(id)
@@ -231,13 +337,22 @@ export function createWorksheetMenus(
       if (
         !linked ||
         !command ||
+        ("choices" in command
+          ? origin !== "ribbon" ||
+            target !== ctx.snapshot ||
+            !command.choices.some((c) => c.key === key)
+          : selection !== undefined) ||
         !available(command, ctx) ||
         ctx.snapshot !== p.getSnapshot()
       )
         throw Error("Menu command unavailable");
       busy = true;
       try {
-        await command.run(ctx);
+        if ("choices" in command)
+          await command.choose(
+            Object.freeze({ ...ctx, choice: key!, presenter: p }),
+          );
+        else await command.run(ctx);
       } finally {
         busy = false;
       }

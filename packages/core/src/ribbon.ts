@@ -74,12 +74,30 @@ function blocks({ book, sheetId, formatRange: r }: Snapshot) {
   );
   return hiddenStyles ? undefined : result;
 }
+const cache = new WeakMap<Snapshot, ReturnType<typeof blocks>>();
+export function areas(s: Snapshot) {
+  if (!cache.has(s)) cache.set(s, blocks(s));
+  return cache.get(s);
+}
+/** Apply a single attribute to each homogeneous block as one history entry. */
+export function applyAttribute<K extends keyof CellAppearance>(
+  p: WorkbookPresenter,
+  snapshot: Snapshot,
+  key: K,
+  value: CellAppearance[K],
+) {
+  const parts = areas(snapshot);
+  if (!parts)
+    throw Error("Selection contains protected styles or too many regions");
+  const patches = parts.map(({ appearance, ...at }) => {
+    const next = { ...appearance };
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+    return { ...at, appearance: Object.keys(next).length ? next : null };
+  });
+  p.formatSelection(snapshot, patches);
+}
 export function ribbonActions(p: WorkbookPresenter) {
-  const cache = new WeakMap<Snapshot, ReturnType<typeof blocks>>();
-  function areas(s: Snapshot) {
-    if (!cache.has(s)) cache.set(s, blocks(s));
-    return cache.get(s);
-  }
   const actions: MenuCommand[] = [];
   function toggle<K extends keyof CellAppearance>(
     id: string,
@@ -90,7 +108,12 @@ export function ribbonActions(p: WorkbookPresenter) {
     function pressed({ snapshot }: MenuContext) {
       const parts = areas(snapshot);
       if (!parts) return false;
-      const matches = parts.filter((b) => b.appearance?.[key] === value).length;
+      const matches = parts.filter((b) => {
+        const actual = b.appearance?.[key];
+        return typeof actual === "string" && actual.startsWith("#")
+          ? actual.toUpperCase() === value
+          : actual === value;
+      }).length;
       return matches === parts.length
         ? true
         : matches
@@ -103,14 +126,12 @@ export function ribbonActions(p: WorkbookPresenter) {
       pressed,
       enabled: (ctx) => !!areas(ctx.snapshot),
       run(ctx) {
-        const remove = pressed(ctx) === true;
-        const patches = areas(ctx.snapshot)!.map(({ appearance, ...at }) => {
-          const next = { ...appearance };
-          if (remove) delete next[key];
-          else next[key] = value;
-          return { ...at, appearance: Object.keys(next).length ? next : null };
-        });
-        p.formatSelection(ctx.snapshot, patches);
+        applyAttribute(
+          p,
+          ctx.snapshot,
+          key,
+          pressed(ctx) === true ? undefined : value,
+        );
       },
     });
   }
