@@ -18,6 +18,7 @@ import {
 import { mountGrid } from "@dattam/dom";
 
 const Context = createContext<Editor | null>(null);
+/** Supply a host-owned editor to descendant controls and grids. */
 export function DattamProvider({
   editor,
   children,
@@ -27,11 +28,16 @@ export function DattamProvider({
 }) {
   return createElement(Context.Provider, { value: editor }, children);
 }
+/**
+ * Read the nearest editor without subscribing to its changes.
+ * @throws Error outside a DattamProvider.
+ */
 export function useEditor() {
   const editor = useContext(Context);
   if (!editor) throw new Error("Missing DattamProvider");
   return editor;
 }
+/** Subscribe to the current editor snapshot, including selection. Requires a DattamProvider. */
 export function useEditorState() {
   const editor = useEditor();
   return useSyncExternalStore(
@@ -40,12 +46,14 @@ export function useEditorState() {
     editor.getState,
   );
 }
+/** Mount the shared DOM view inside a DattamProvider. React releases the view on unmount. */
 export function Grid() {
   const editor = useEditor();
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => mountGrid(host.current!, editor), [editor]);
   return createElement("div", { ref: host, className: "dattam-viewport" });
 }
+/** Ready-to-use sheet. The initial configuration is read on mount. Import `@dattam/dom/style.css` once. */
 export function Spreadsheet({
   initialConfig,
 }: {
@@ -57,6 +65,7 @@ export function Spreadsheet({
     children: createElement(Grid),
   });
 }
+/** Ready-to-use record grid. Remount to replace the initial configuration. */
 export function DataGrid({ initialConfig }: { initialConfig: DataGridConfig }) {
   const [editor] = useState(() => createDataGrid(initialConfig));
   return createElement(DattamProvider, {
