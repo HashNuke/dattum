@@ -37,6 +37,11 @@ export const examplesByRoute = {
     "Strict",
     "Validate typed fields and conversions.",
   ],
+  collaboration: [
+    "/demos/collaboration/",
+    "Collaboration",
+    "Edit a shared sales sheet and resolve conflicting changes.",
+  ],
   presence: [
     "/demos/presence/",
     "Presence",
