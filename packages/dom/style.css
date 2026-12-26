@@ -99,3 +99,31 @@
 .dattam-sheet .dattam th:first-child {
   width: 84px;
 }
+.dattam-records > div:first-child,
+.dattam-records label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dattam-records > div:first-child {
+  padding: 10px 16px;
+}
+.dattam-records :is(select, input, textarea) {
+  font: inherit;
+  border: 1px solid #b6c1d1;
+  border-radius: 6px;
+  padding: 6px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.dattam-records [role="alert"]:not(:empty) {
+  padding: 8px 16px;
+  color: #a52518;
+}
+.dattam-records .dattam th:first-child {
+  width: 84px;
+}
+.dattam-records button:disabled {
+  opacity: 0.55;
+}

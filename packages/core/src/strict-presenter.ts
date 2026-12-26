@@ -99,6 +99,29 @@ export function createRecordPresenter(grid: RecordSession) {
   return {
     /** Get the immutable control state, display value and current typed record. */
     getSnapshot: () => view,
+    /** Project up to 20 records and 12 columns, retaining the current origin while the target is visible. */
+    project(origin = { row: 0, column: 0 }) {
+      active();
+      const { state, index, columnIndex, target } = view;
+      const row = Math.max(0, Math.min(origin.row, index), index - 19);
+      const column = Math.max(
+        0,
+        Math.min(origin.column, columnIndex),
+        columnIndex - 11,
+      );
+      const columns = state.columns.slice(column, column + 12);
+      const rows = state.rows
+        .slice(row, row + 20)
+        .map((record) => ({
+          id: record.id,
+          cells: columns.map((c) => ({
+            field: c.field,
+            text: formatField(c, record[c.field]),
+            selected: target?.id === record.id && target.field === c.field,
+          })),
+        }));
+      return { origin: { row, column }, columns, rows };
+    },
     /** Listen for changes until cleanup. */
     subscribe(listener: () => void) {
       active();

@@ -84,3 +84,19 @@ it("pastes by sorted record identity, reports the failing field and rolls back o
   expect(p.paste("1\n2\n3")).toBe(false);
   p.dispose();
 });
+it("bounds the visible projection around the selected record", () => {
+  const grid = createDataGrid({
+    strict: true,
+    columns: [{ field: "x", type: "number", title: "X" }],
+    rows: Array.from({ length: 200 }, (_, i) => ({ id: String(i), x: i })),
+  });
+  const p = createRecordPresenter(grid);
+  p.select({ id: "150", field: "x" });
+  const view = p.project();
+  expect(view.rows.length).toBeLessThanOrEqual(20);
+  expect(view.rows.at(-1)?.cells[0]).toMatchObject({
+    text: "150",
+    selected: true,
+  });
+  p.dispose();
+});
