@@ -263,6 +263,8 @@ export function createWorkbookPresenter(
     return value;
   }
   const presenter = {
+    /** True after the presenter has released its editor and observers. */
+    isDisposed: () => disposed,
     /** Make a separate text input adapter for each trusted editing surface.
      * Absent without formula permission. Drop the adapter on unmount. */
     createFormulaInput:
@@ -606,7 +608,7 @@ export function createWorkbookPresenter(
     grant.bind(presenter, {
       entry: entry!,
       calculation,
-      closed: () => disposed,
+      closed: presenter.isDisposed,
       visit: () => visit,
       current() {
         active();
