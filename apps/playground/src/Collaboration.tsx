@@ -1,8 +1,14 @@
+import { Guest } from "./Guest";
+import { replay } from "./guest-session";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { address, readStoredCell } from "@dattam/core";
 import { sharedRoom, type SharedRoom, amount } from "./shared-room";
 
 export function Collaboration() {
+  const session = new URLSearchParams(location.search).get("guest");
+  return session ? <Guest session={session} /> : <Host />;
+}
+function Host() {
   const [model, set] = useState<SharedRoom>(),
     [generation, reset] = useState(0);
   useLayoutEffect(() => {
@@ -19,7 +25,8 @@ export function Collaboration() {
   ) : null;
 }
 function Workspace({ model, reset }: { model: SharedRoom; reset: () => void }) {
-  const { clients, paused, count, dirty, last } = useSyncExternalStore(
+  const [time, result] = useState("");
+  const { clients, blocked, paused, count, dirty, last } = useSyncExternalStore(
     model.subscribe,
     model.getSnapshot,
   );
@@ -34,6 +41,10 @@ function Workspace({ model, reset }: { model: SharedRoom; reset: () => void }) {
         from both people.
       </p>
       <div className="agent-actions">
+        <button onClick={model.openGuest}>Open guest window</button>
+        <button onClick={model.block}>
+          {blocked ? "Allow guest edits" : "Block guest edits"}
+        </button>
         <button onClick={model.toggle}>
           {paused ? "Resume deliveries" : "Pause deliveries"}
         </button>
@@ -51,6 +62,10 @@ function Workspace({ model, reset }: { model: SharedRoom; reset: () => void }) {
         {clients.map((client, i) => (
           <Pane key={client.name} model={model} i={i} />
         ))}
+      </div>
+      <div className="agent-actions">
+        <button onClick={() => result(replay())}>Measure replay</button>
+        <output>{time}</output>
       </div>
     </div>
   );

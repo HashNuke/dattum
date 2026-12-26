@@ -47,6 +47,48 @@ try {
     }
     await pane("Sam").getByRole("button", { name: "C3", exact: true }).click();
     await pane("Jo").getByText("Sam selected C3").waitFor();
+    const opened = p.waitForEvent("popup");
+    await button("Open guest window").click();
+    const guest = await opened;
+    guest.setDefaultTimeout(4000);
+    guest.on("pageerror", (e) => errors.push(e));
+    const action = (name: string) =>
+      guest.getByRole("button", { name, exact: true }).click();
+    await guest.getByText("Current C2 · 6").waitFor();
+    await action("Disconnect");
+    await guest.getByLabel("New units").fill("7");
+    await action("Save C2");
+    await edit("Sam", 8);
+    await guest.reload();
+    await guest.getByText("Pending C2 · 7").waitFor();
+    await action("Reconnect");
+    await guest.getByText("Conflict at C2 · yours 7 · current 8").waitFor();
+    await action("Keep mine");
+    await guest.getByText("Current C2 · 7").waitFor();
+    await action("Undo my edit");
+    await pane("Sam")
+      .getByRole("button", { name: "C2", exact: true })
+      .filter({ hasText: "8" })
+      .waitFor();
+    await button("Block guest edits").click();
+    await guest.getByLabel("New units").fill("9");
+    await action("Save C2");
+    await guest.getByText("Write denied").waitFor();
+    await action("Use current");
+    await button("Allow guest edits").click();
+    await guest.getByLabel("New units").fill("10");
+    await edit("Sam", 11);
+    await guest.getByText("Current C2 · 11").waitFor();
+    await action("Save C2");
+    await guest.getByText("Conflict at C2 · yours 10 · current 11").waitFor();
+    await button("Reset").click();
+    await guest.getByText("Session ended", { exact: true }).waitFor();
+    await guest.reload();
+    await guest.getByText("Session ended", { exact: true }).waitFor();
+    await guest.close();
+    await button("Measure replay").click();
+    await p.getByText("500 accepted edits", { exact: false }).waitFor();
+    console.log(await p.locator("output").innerText());
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

@@ -21,3 +21,7 @@ it("keeps an active draft through a remote write, conflicts on save, and clears 
     m.dispose();
   }
 });
+import { replay } from "./guest-session";
+it("replays a delayed stream with duplicates and checks a stale proposal", () => {
+  expect(replay()).toContain("100 duplicates · 1 conflict");
+});
