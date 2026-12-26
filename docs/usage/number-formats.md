@@ -1,6 +1,12 @@
 # Display numeric cells
 
-In the playground, open **Format percentages**. A2 shows 12.5% and the edit field
+Open **Spreadsheet** in the playground. On Sales, F2 and G2 contain a tax
+rate and an after-tax total. Choose **F** above the grid, then **Home → Number →
+General**. Every rate shows its raw number. The totals stay the same.
+Undo and type 10 in F11. The new entry shows 10.0%. The main spreadsheet
+uses [typed entry](worksheet-menus.md#enter-and-format-numbers).
+
+For a separate example with explicit numeric inputs, open **Format percentages**. A2 shows 12.5% and the edit field
 contains 0.125. Drag across a range, select a code and try undo. Use **Developer details** to switch the
 date system to reset the sample. The final populated row demonstrates literal
 text such as `15%`. Type numeric values directly. Dates, currency symbols,
@@ -59,7 +65,8 @@ format change. Check these even when the value change list is empty.
 Change subscribers receive `formatting.previous` and `formatting.value`.
 The dirty tracker exposes a separate `formatting` flag. Its cell count
 covers value changes only. Inserting before a rectangle shifts it. Inserting
-inside expands it. A reference policy that only authorizes cells cannot
+inside expands it. A full-height column format stays in place on row
+insertion. A reference policy that only authorizes cells cannot
 authorize moving a styled area, so that insertion is blocked.
 
 Data-only XLSX export discards formats. Keep the original file for unchanged
@@ -84,14 +91,28 @@ const bytes = await exportXlsx(editor.getWorkbook(), {
 ```
 
 This format writes supported numeric codes into a new style table, including
-explicit blank cells. It allows up to 500,000 expanded style positions
-including overlaps and 1,024 vertical runs after resolving overlaps.
+explicit blank cells. A full column starts at row 0 and covers exactly
+1,048,576 rows. The writer stores its default on a column span and combines
+it with any width settings. Individual cells can override that default,
+including with General. The reader distinguishes a missing cell style,
+which inherits the column format, from an explicit style index of zero.
+
+The writer allows 500,000 style positions including overlaps. A finite range
+counts once per covered cell. A full-height range counts once per covered
+column. A separate limit of 1,024 runs includes finite style runs and numeric
+column spans. A stored width can split a numeric span into several runs.
+Widths alone do not count toward the run limit.
 The reader warns if an unknown cell format falls back to General. More than
 1,024 runs cause all numeric styles to be dropped with a warning. Built-in
 IDs 0, 2, 4, 9 and 10 have explicit mappings. Locale-sensitive short date
 14 and arbitrary custom code syntax remain unsupported.
 
-Open **Open an XLSX file** and load `packages/xlsx/fixtures/calc-numbers.xlsx`.
+Try the Calc sample `packages/xlsx/fixtures/calc-column.xlsx` in
+**Open an XLSX file**. B2 displays 12.5%, B3 overrides the column with
+General and shows 0.125, and B4 remains text 007. Row defaults and arbitrary
+overlapping column styles are outside this subset.
+
+In the same example, load `packages/xlsx/fixtures/calc-numbers.xlsx`.
 LibreOffice Calc 26.2.7.3 created the five input cells. Dattam matched the
 en-US displays and raw values for percentage, USD, date, time and decimal.
 

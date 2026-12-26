@@ -18,15 +18,18 @@ then press Enter. Double-click A1 or press F2 to change the existing text.
 Press Escape to discard the draft. The value bar above the sheet edits
 the same draft. Selecting another cell commits a valid change.
 
-| Action                          | Keys                                                    |
-| ------------------------------- | ------------------------------------------------------- |
-| Replace the current value       | Start typing in a selected cell                         |
-| Edit existing text              | F2 or Enter                                             |
-| Commit an in-cell edit and move | Enter moves down, Tab moves right, Shift+Tab moves left |
-| Add a line to text              | Alt, Ctrl, Command or Shift with Enter                  |
-| Open the menu bar from a cell   | F10, then Down                                          |
-| Open the selection menu         | Shift+F10 or Context Menu                               |
-| Close a menu                    | Escape                                                  |
+| Action                          | Keys                                                       |
+| ------------------------------- | ---------------------------------------------------------- |
+| Replace the current value       | Start typing in a selected cell                            |
+| Edit existing text              | F2 or Enter                                                |
+| Commit an in-cell edit and move | Enter moves down, Tab moves right, Shift+Tab moves left    |
+| Add a line to text              | Alt, Ctrl, Command or Shift with Enter                     |
+| Open the menu bar from a cell   | F10, then Down                                             |
+| Open the selection menu         | Shift+F10 or Context Menu                                  |
+| Select the current column       | Ctrl+Space                                                 |
+| Extend a column selection       | Shift+Left or Shift+Right, or Shift+click a column heading |
+| Return to the anchor cell       | Escape                                                     |
+| Close a menu                    | Escape                                                     |
 
 While editing existing text, arrow keys move the caret. During typed
 replacement, an unmodified arrow commits the value and moves. Scrolling
@@ -215,6 +218,28 @@ text such as `'123` or `'=1+2`. A single apostrophe stores an empty string.
 On edit the bar adds an escape when necessary to preserve literal text.
 Pasting tab-separated text previews the inferred scalar values before commit.
 Pasted expressions stay literal. Confirm the whole batch or cancel it.
+
+### Format a column
+
+Click a letter above the sheet, or press Ctrl+Space in a cell. The address
+changes to a range like **F:F**. Shift+click a second heading to include
+adjacent columns. Drag the divider to resize as before. To set a default for
+present and future entries, choose a number format on Home. Try Percentage
+(0.0%) in a blank column, then type 0.125 and 007 in different cells. The
+first shows 12.5% and the second stays text. Select just the first cell and
+choose General to see its raw value. A later format on the whole column
+replaces that exception.
+
+Press Escape or click a cell to resume editing. Choose a smaller range for
+copy or paste. Include every column of a merged cell. Some font and
+alignment controls are unavailable for a whole column with partial visual
+styles. Select a smaller range to keep those styles intact.
+
+In a custom host, call `presenter.selectColumn(5)` for F, then
+`presenter.selectColumn(7, true)` to extend to H. The snapshot reports
+`wholeColumns` and the complete target in `range`. The selection and extent
+keep the current row for keyboard focus. Inspect the returned Boolean and
+snapshot error before running a command.
 
 ### Embed with typed entry
 
