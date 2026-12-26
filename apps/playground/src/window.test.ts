@@ -39,6 +39,7 @@ it("maps sparse pixel overrides in both directions without enumerating the sheet
   axis.set(1, 36);
   expect(axis.size(1)).toBe(36);
   expect(axis.overrides()).toEqual([[99998, 20]]);
+  expect(axis.overrideCount).toBe(1);
   expect(() => axis.set(100000, 1)).toThrow();
   expect(() => axis.set(1, 0)).toThrow();
 });

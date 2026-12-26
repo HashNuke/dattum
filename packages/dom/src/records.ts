@@ -1,3 +1,4 @@
+import { sizeTable } from "./resize.js";
 import { handleLineBreak } from "./newline.js";
 import { bindRangeDrag } from "./drag.js";
 import type { RecordPresenter } from "@dattam/core";
@@ -52,6 +53,7 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
     HTMLSelectElement | HTMLInputElement | HTMLTextAreaElement | undefined;
   let previous: ReturnType<typeof p.getSnapshot> | undefined;
   let origin = { row: 0, column: 0 };
+  const sizing = sizeTable(grid, p);
   function render() {
     const view = p.getSnapshot();
     const { target, column, state, value, draft } = view;
@@ -147,6 +149,11 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
         if (c.selected) td.setAttribute("aria-selected", "true");
       }
     }
+    sizing.render(
+      "",
+      (i) => projected.rows[i].id,
+      (i) => projected.columns[i].field,
+    );
     if (focused) focus();
   }
   bar.addEventListener(
@@ -257,8 +264,8 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
     },
     { signal },
   );
-  render();
   host.append(root);
+  render();
   const stop = p.subscribe(render);
   const releaseDrag = bindRangeDrag(
     grid,
@@ -279,6 +286,7 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
     },
   );
   return () => {
+    sizing.dispose();
     releaseDrag();
     events.abort();
     stop();

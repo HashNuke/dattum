@@ -156,6 +156,7 @@ export function bindRangeDrag<T>(
     doc.addEventListener(
       name,
       (e) => {
+        if (name === "lostpointercapture" && e.target !== grid) return;
         if (gesture?.id === e.pointerId) stop();
       },
       { signal },
