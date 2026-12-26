@@ -85,39 +85,25 @@ export function delimit(text: string, format: "csv" | "tsv") {
     : text;
 }
 
+type Area = {
+  snapshot: ReturnType<CopyView["getSnapshot"]>;
+  sheet?: WorkbookState["book"]["sheets"][number];
+  rows: number[];
+  columns: number[];
+};
+type RecordKeys = {
+  rows: readonly { id: string }[];
+  columns: readonly { field: string }[];
+};
 // Authorize the complete rectangle before any formatter or value reader runs.
 // Keep target shapes and ordering identical for native and custom copy.
-export function selection(view: CopyView, settings: Required<CopyOptions>) {
-  const snapshot = view.getSnapshot();
-  const { band } = snapshot;
-  if (
-    "book" in snapshot &&
-    snapshot.book.layout?.some(
-      (m) =>
-        m.kind === "merge" &&
-        m.sheetId === snapshot.sheetId &&
-        intersects(m, snapshot.range),
-    )
-  )
-    throw Error("Cannot copy merged cells");
-  if (!band.count) throw Error("Empty selection");
-  if (band.count > 10000) throw RangeError("Copy at most 10,000 cells");
-  const legacy = "data" in snapshot ? snapshot.data : undefined;
-  const records =
-    "state" in snapshot
-      ? snapshot.state
-      : legacy?.kind === "table"
-        ? legacy
-        : undefined;
-  const sheet =
-    "book" in snapshot
-      ? snapshot.book.sheets.find((s) => s.id === snapshot.sheetId)
-      : undefined;
+function authorize(
+  view: CopyView,
+  settings: Required<CopyOptions>,
+  { snapshot, sheet, rows, columns }: Area,
+  records?: RecordKeys,
+) {
   const rules = [...(policies.get(view) ?? [])];
-  const left = Math.min(band.anchor.column, band.extent.column);
-  const width = Math.abs(band.anchor.column - band.extent.column) + 1;
-  const columns = Array.from({ length: width }, (_, i) => left + i);
-  const rows = Array.from(band.rows());
   for (const row of rows)
     for (const column of columns) {
       const target = Object.freeze({
@@ -134,7 +120,71 @@ export function selection(view: CopyView, settings: Required<CopyOptions>) {
       )
         throw Error("Copy not permitted");
     }
-  return { snapshot, sheet, legacy, records, columns, rows };
+  if (view.getSnapshot() !== snapshot) throw Error("Selection changed");
+}
+
+// The selected list can contain disjoint physical rows in display order.
+// Authorize them all before invoking even one custom display formatter.
+export function copySheetRows(
+  view: WorkbookPresenter,
+  snapshot: WorkbookState,
+  sheet: WorkbookState["book"]["sheets"][number],
+  ids: readonly string[],
+  left: number,
+  right: number,
+  settings: Required<CopyOptions>,
+) {
+  if (ids.length * (right - left + 1) > 10000)
+    throw RangeError("Copy at most 10,000 cells");
+  const rows = ids.map((id) => Number(id) - 1);
+  const columns = Array.from({ length: right - left + 1 }, (_, i) => left + i);
+  return worksheetOutput(
+    view,
+    { snapshot, sheet, rows, columns },
+    settings,
+    "tsv",
+  ).text;
+}
+
+function positions(snapshot: Area["snapshot"]) {
+  const { band } = snapshot;
+  if (
+    "book" in snapshot &&
+    snapshot.book.layout?.some(
+      (m) =>
+        m.kind === "merge" &&
+        m.sheetId === snapshot.sheetId &&
+        intersects(m, snapshot.range),
+    )
+  )
+    throw Error("Cannot copy merged cells");
+  if (!band.count) throw Error("Empty selection");
+  if (band.count > 10000) throw RangeError("Copy at most 10,000 cells");
+  const sheet =
+    "book" in snapshot
+      ? snapshot.book.sheets.find((s) => s.id === snapshot.sheetId)
+      : undefined;
+  const left = Math.min(band.anchor.column, band.extent.column);
+  const width = Math.abs(band.anchor.column - band.extent.column) + 1;
+  const columns = Array.from({ length: width }, (_, i) => left + i);
+  const rows = Array.from(band.rows());
+  return { snapshot, sheet, columns, rows };
+}
+
+// Record grids supply their stable IDs here. Worksheet-only hosts can omit
+// both record schemas and the rich export encoders from their bundle.
+export function selection(view: CopyView, settings: Required<CopyOptions>) {
+  const area = positions(view.getSnapshot());
+  const { snapshot } = area;
+  const legacy = "data" in snapshot ? snapshot.data : undefined;
+  const records =
+    "state" in snapshot
+      ? snapshot.state
+      : legacy?.kind === "table"
+        ? legacy
+        : undefined;
+  authorize(view, settings, area, records);
+  return { ...area, legacy, records };
 }
 type WorkbookState = ReturnType<WorkbookPresenter["getSnapshot"]>;
 export function workbookValue(
@@ -166,7 +216,7 @@ export function workbookValue(
   return { ...result, text: snapshot.format(at, raw, fallback) };
 }
 
-export function output(view: CopyView, area: ReturnType<typeof selection>) {
+export function output(view: CopyView, area: Area) {
   const parts: string[] = [];
   let length = 0;
   function append(text: string) {
@@ -214,10 +264,19 @@ export function copyWorksheetText(
     formulas: false,
     safe: true,
   } as const);
-  const area = selection(view, settings);
+  return worksheetOutput(view, positions(view.getSnapshot()), settings, format);
+}
+
+function worksheetOutput<F extends "tsv" | "csv">(
+  view: WorkbookPresenter,
+  area: Area,
+  settings: Required<CopyOptions>,
+  format: F,
+) {
   const { snapshot, sheet, columns, rows } = area;
   if (!("book" in snapshot) || !sheet)
     throw Error("Expected workbook selection");
+  authorize(view, settings, area);
   const { append, finish } = output(view, area);
   for (const [i, row] of rows.entries()) {
     if (i) append("\r\n");

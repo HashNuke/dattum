@@ -608,3 +608,8 @@ export {
   type TraceDirection,
   type TraceMatch,
 } from "./formula-trace.js";
+
+export {
+  createWorksheetList,
+  type WorksheetListOptions,
+} from "./worksheet-list.js";

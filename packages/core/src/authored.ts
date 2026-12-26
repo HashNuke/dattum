@@ -23,6 +23,7 @@ type Permission = {
     entry: FormulaEntry;
     calculate: () => Calculation;
     input: typeof formulaInput;
+    writeLiteral: EntryActions["apply"];
     bind: typeof bindFormulaSession;
   };
 };
@@ -179,6 +180,7 @@ export function createAuthoredWorkbook({
       formulas: {
         entry: authorized,
         input: formulaInput,
+        writeLiteral: access.apply,
         bind: bindFormulaSession,
         calculate: () => createCalculation(editor),
       },
