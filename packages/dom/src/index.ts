@@ -1,3 +1,4 @@
+import { sortHeader } from "./sort.js";
 import { sizeTable } from "./resize.js";
 import { handleLineBreak } from "./newline.js";
 import { bindRangeDrag } from "./drag.js";
@@ -50,6 +51,29 @@ export function mountGrid(
     head.append(th);
   }
   const body = grid.createTBody();
+  // Pointerdown precedes blur. A sorted edit may move the row under the
+  // pointer before the browser delivers click or the first drag event.
+  function identify(td: HTMLTableCellElement) {
+    const row = (td.parentNode as HTMLTableRowElement).sectionRowIndex;
+    const { data } = editor.getState();
+    return {
+      row,
+      column: td.cellIndex - 1,
+      id: data.kind === "table" ? data.rows[row].id : undefined,
+    };
+  }
+  function locate({ row, column, id }: ReturnType<typeof identify>) {
+    const { data } = editor.getState();
+    if (data.kind === "table" && data.rows[row]?.id !== id)
+      row = data.rows.findIndex((r) => r.id === id);
+    return { row, column };
+  }
+  let pressed: ReturnType<typeof identify> | undefined;
+  let clicked: ReturnType<typeof identify> | undefined;
+  grid.onpointerdown = (e) => {
+    const td = e.target as HTMLTableCellElement;
+    pressed = td.tagName === "TD" && e.isPrimary ? identify(td) : undefined;
+  };
   for (let row = 0; row < rows; row++) {
     const tr = body.insertRow();
     const th = doc.createElement("th");
@@ -61,16 +85,23 @@ export function mountGrid(
       td.tabIndex = -1;
       td.setAttribute("role", "gridcell");
       td.onclick = (e) => {
-        if (e.target === td)
-          view.send({
-            type: "select",
-            extend: e.shiftKey,
-            position: { row, column },
-          });
+        if (e.target !== td) return;
+        const pointer = e.detail ? pressed : undefined;
+        pressed = undefined;
+        const sameCell = clicked?.row === row && clicked.column === column;
+        if (e.detail !== 2 || !sameCell) clicked = pointer ?? identify(td);
+        view.send({
+          type: "select",
+          extend: e.shiftKey,
+          position: locate(clicked ?? identify(td)),
+        });
       };
       td.ondblclick = (e) => {
         if (e.target === td)
-          view.send({ type: "beginEdit", position: { row, column } });
+          view.send({
+            type: "beginEdit",
+            position: locate(e.detail && clicked ? clicked : identify(td)),
+          });
       };
     }
   }
@@ -78,6 +109,7 @@ export function mountGrid(
     return body.rows[row].cells[column + 1];
   }
   grid.onkeydown = (e) => {
+    if (head.contains(e.target as Node)) return;
     if (
       e.target === input ||
       e.isComposing ||
@@ -140,6 +172,19 @@ export function mountGrid(
     }
     if (previous?.display !== display) {
       const { data } = editor.getState();
+      if (data.kind === "table") {
+        data.columns.forEach(({ field, title }, i) => {
+          const th = head.cells[i + 1];
+          if (!previous) th.textContent = "";
+          const button = sortHeader(th, title, field, state.sort);
+          // Sorting is allowed during editing. Keep the textarea focused so
+          // pointer activation does not turn a reorder into a blur commit.
+          button.onmousedown = (e) => {
+            if (view.getSnapshot().draft) e.preventDefault();
+          };
+          button.onclick = () => view.send({ type: "sort", field });
+        });
+      }
       sizing.render(
         "",
         (i) => (data.kind === "table" ? data.rows[i].id : String(i)),
@@ -208,19 +253,23 @@ export function mountGrid(
   host.append(grid);
   render();
   const off = view.subscribe(render);
-  const releaseDrag = bindRangeDrag(
-    grid,
-    (td) => ({
-      row: (td.parentNode as HTMLTableRowElement).sectionRowIndex,
-      column: td.cellIndex - 1,
-    }),
-    (position, extend) => view.send({ type: "select", position, extend }),
+  const releaseDrag = bindRangeDrag(grid, identify, (target, extend) =>
+    view.send({ type: "select", position: locate(target), extend }),
   );
   return () => {
     sizing.dispose();
     releaseDrag();
     off();
     input.onblur = null;
+    input.onkeydown = null;
+    input.oninput = null;
+    grid.onpointerdown = null;
+    grid.onkeydown = null;
+    grid.querySelectorAll<HTMLElement>("button,td").forEach((el) => {
+      el.onclick = null;
+      el.ondblclick = null;
+      el.onmousedown = null;
+    });
     grid.remove();
     if (!supplied) view.dispose();
   };

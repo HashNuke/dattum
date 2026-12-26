@@ -1,3 +1,4 @@
+import { sortHeader } from "./sort.js";
 import { sizeTable } from "./resize.js";
 import { handleLineBreak } from "./newline.js";
 import { bindRangeDrag } from "./drag.js";
@@ -112,6 +113,9 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
     previous = view;
     if (!repaint) return;
     const focused = grid.contains(doc.activeElement);
+    const sortFocus = focused
+      ? (doc.activeElement as HTMLElement)?.dataset.sort
+      : undefined;
     const projected = p.project(origin);
     origin = projected.origin;
     grid.replaceChildren();
@@ -119,18 +123,7 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
     head.append(doc.createElement("th"));
     for (const c of projected.columns) {
       const th = doc.createElement("th");
-      const sorted = state.sort?.field === c.field;
-      if (sorted)
-        th.setAttribute(
-          "aria-sort",
-          state.sort?.descending ? "descending" : "ascending",
-        );
-      const sort = doc.createElement("button");
-      sort.type = "button";
-      sort.dataset.sort = c.field;
-      sort.textContent =
-        c.title + (sorted ? (state.sort?.descending ? " ↓" : " ↑") : "");
-      th.append(sort);
+      sortHeader(th, c.title, c.field, state.sort);
       head.append(th);
     }
     const body = grid.createTBody();
@@ -154,7 +147,11 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
       (i) => projected.rows[i].id,
       (i) => projected.columns[i].field,
     );
-    if (focused) focus();
+    if (sortFocus)
+      Array.from(head.querySelectorAll("button"))
+        .find((el) => el.dataset.sort === sortFocus)
+        ?.focus();
+    else if (focused) focus();
   }
   bar.addEventListener(
     "input",
