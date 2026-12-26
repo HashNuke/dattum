@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { it, expect, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { mountWorksheet } from "@dattam/dom";
-import { WorksheetGrid } from "@dattam/react";
+import { WorksheetGrid, WorkbookSheet } from "@dattam/react";
 import {
   createSpreadsheet,
+  fontTools,
   createWorkbook,
   createWorkbookPresenter,
 } from "@dattam/core";
@@ -395,3 +398,58 @@ it.each(["dom", "react"])(
     expect(buttons()).toHaveLength(0);
   },
 );
+it("keeps a custom choice visible next to quick color buttons in WorkbookSheet", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const css = document.head.appendChild(document.createElement("style"));
+  css.textContent = readFileSync(
+    createRequire(import.meta.url).resolve("@dattam/dom/style.css"),
+    "utf8",
+  );
+  const root = createRoot(host);
+  const editor = createSpreadsheet({
+    workbook: createWorkbook([{ name: "Sheet", id: "s" }]),
+  });
+  try {
+    const tools = fontTools();
+    const paper = {
+      id: "paper",
+      label: "Paper format",
+      choices: [{ key: "a4", label: "A4" }],
+      current: () => undefined,
+      choose: vi.fn(),
+    };
+    flushSync(() =>
+      root.render(
+        <WorkbookSheet
+          editor={editor}
+          rows={2}
+          columns={2}
+          menus={{
+            commands: [...tools.commands, paper],
+            ribbon: [
+              {
+                label: "Layout",
+                items: ["fill", "paper", "fontColor", "textColor"],
+              },
+            ],
+          }}
+        />,
+      ),
+    );
+    const size = (id: string) =>
+      getComputedStyle(host.querySelector('[data-command="' + id + '"]')!)
+        .fontSize;
+    expect(size("textColor")).toBe("0px");
+    expect(size("paper")).not.toBe("0px");
+    host
+      .querySelector<HTMLButtonElement>('[data-command="textColor"]')!
+      .click();
+    expect(
+      document.querySelectorAll('[role="menuitemradio"]').length,
+    ).toBeGreaterThan(1);
+  } finally {
+    root.unmount();
+    host.remove();
+    css.remove();
+  }
+});

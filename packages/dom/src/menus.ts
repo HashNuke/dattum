@@ -138,6 +138,7 @@ export function bindWorksheetMenus(
       b.tabIndex = -1;
       b.setAttribute("role", key ? "menuitemradio" : "menuitem");
       if (key) {
+        b.setAttribute("aria-label", label);
         b.setAttribute("aria-checked", String(key === control?.current));
         if (key === control?.current) selected = actions.length;
         if (swatch) b.style.setProperty("--swatch", swatch);
