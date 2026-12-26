@@ -82,7 +82,7 @@ export interface WorkbookEditor
   registerValidator(validate: WorkbookValidator): () => void;
   /** Return the current immutable revision. */
   getWorkbook(): Workbook;
-  /** Monotonic generation for invalidating coordinate-bound integrations after insertion, undo or redo. */
+  /** Monotonic generation for invalidating coordinate-bound integrations after insertion, deletion, table changes, undo or redo. */
   getStructureRevision(): number;
   /** Commit a batch atomically. Returns the resulting revision, unchanged for a no-op.
    * @throws Error on stale revision, duplicate targets, invalid coordinates or type errors.
@@ -204,7 +204,9 @@ function replace(sheet: Worksheet, writes: Replacement[]): Worksheet {
 // No editor, agent request, import or collaboration host receives it.
 export type EntryActions = Transactions &
   Pick<WorkbookEditor, "apply"> & {
-    references: () => ReferenceActions;
+    references<T>(
+      factory: (...args: Parameters<typeof referenceActions>) => T,
+    ): T;
     replace(base: number, writes: readonly Replacement[]): number;
   };
 type WriteMode = "scalar" | "entry" | "formula" | "formula-entry" | "history";
@@ -228,7 +230,7 @@ export function workbookEditor(
   let structureRevision = 0;
   const protections = new WeakMap<
     Batch,
-    { insertion: boolean; coordinates: number; check: () => void }
+    { structural: boolean; coordinates: number; check: () => void }
   >();
   const past: Batch[] = [],
     future: Batch[] = [];
@@ -517,7 +519,7 @@ export function workbookEditor(
       revision,
       sheets: Object.freeze(sheets),
     });
-    if (extra?.tables || protections.get(changes)?.insertion)
+    if (extra?.tables || protections.get(changes)?.structural)
       structureRevision++;
     if (kind !== "undo" && kind !== "redo") {
       future.length = 0;
@@ -584,15 +586,19 @@ export function workbookEditor(
   }
   // Private worksheet commands get an isolated review slot so they cannot
   // consume the application's pending public preview.
-  function references() {
-    return referenceActions(
+  // Inject the planner through the private entry capability. Minimal editors
+  // only import the public insertion and retargeting planner.
+  function references<T>(
+    factory: (...args: Parameters<typeof referenceActions>) => T,
+  ) {
+    return factory(
       () => current,
       guard,
       protectedRead,
       (revision, writes, formats, layout) =>
         prepare(revision, writes, "history", formats, layout),
-      (changes, insertion, coordinates, check) => {
-        protections.set(changes, { insertion, coordinates, check });
+      (changes, structural, coordinates, check) => {
+        protections.set(changes, { structural, coordinates, check });
         return publish(changes, "apply");
       },
     );
@@ -607,7 +613,7 @@ export function workbookEditor(
   return {
     ...proposals("apply"),
     ...commands(guard),
-    ...references(),
+    ...references(referenceActions),
     subscribeChanges(listener) {
       guard();
       const off = feed.subscribeChanges(listener);

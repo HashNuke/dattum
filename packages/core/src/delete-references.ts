@@ -2,6 +2,8 @@ import { dynamicCalls, parseFormula } from "./expression.js";
 import { resolve, transformReference } from "./references.js";
 import type { Workbook } from "./workbook.js";
 
+/** Whole rows or columns of the named worksheet. The start is zero-based
+ * and count includes every blank line within the selection. */
 export type LineDeletion = Readonly<{
   sheetId: string;
   axis: "row" | "column";
