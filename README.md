@@ -54,3 +54,7 @@ editor.dispatchCommand(SET_CELL_COMMAND, { row: 0, column: 0, value: "Tea" });
 ```
 
 The core runs without a browser. Use `createCommand()` to define additional commands. Handlers registered with `editor.registerCommand()` run newest first. Return true to handle the command or false to pass it on. The registration returns a cleanup function.
+
+## API documentation
+
+Run `npm run docs:api` to validate the public TSDoc comments and generate the reference at `dist/api/index.html`.

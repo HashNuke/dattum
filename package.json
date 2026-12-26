@@ -15,7 +15,9 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "changeset": "changeset"
+    "changeset": "changeset",
+    "docs:api": "typedoc --treatWarningsAsErrors",
+    "bench": "npm run build -w @dattam/core >&2 && tsx apps/playground/bench.ts"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
@@ -29,9 +31,12 @@
     "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "tsdown": "^0.23.11",
+    "tsx": "^4.23.16",
+    "typedoc": "^0.28.20",
     "typescript": "^6.0.0",
     "typescript-eslint": "^8.76.0",
     "vite": "^8.4.4",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
   }
 }

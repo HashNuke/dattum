@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.base.json",
+  "include": ["packages/*/src"],
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "paths": { "@dattam/*": ["./packages/*/src/index.ts"] }
+  }
+}

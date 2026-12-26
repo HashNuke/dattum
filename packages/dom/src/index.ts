@@ -10,6 +10,16 @@ import {
   type Editor,
 } from "@dattam/core";
 
+/**
+ * Append an interactive table to a host. Import `@dattam/dom/style.css` for the default styles.
+ * @returns A cleanup function that detaches the view and discards any draft.
+ * @example
+ * ```ts
+ * const unmount = mountGrid(host, editor);
+ * // When the host closes, release the view subscription.
+ * unmount();
+ * ```
+ */
 export function mountGrid(host: HTMLElement, editor: Editor) {
   const doc = host.ownerDocument;
   const grid = doc.createElement("table");

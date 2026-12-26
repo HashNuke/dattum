@@ -1,4 +1,4 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, useState, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
   address,
@@ -12,6 +12,9 @@ import { Grid, DattamProvider, useEditor, useEditorState } from "@dattam/react";
 import "@dattam/dom/style.css";
 import "./style.css";
 
+const Panel = lazy(() =>
+  import("./bench/Panel").then((m) => ({ default: m.BenchmarkPanel })),
+);
 const columns = ["Item", "Material", "Color", "Stock", "Location"].map(
   (title) => ({ title, field: title.toLowerCase() }),
 );
@@ -101,7 +104,9 @@ function Sort() {
 }
 function App() {
   const [editors] = useState(examples);
-  const [mode, setMode] = useState<keyof typeof editors>("spreadsheet");
+  const [mode, setMode] = useState<keyof typeof editors | "bench">(
+    "spreadsheet",
+  );
   return (
     <>
       <header>
@@ -128,31 +133,45 @@ function App() {
           >
             Data grid
           </button>
+          <button
+            aria-pressed={mode === "bench"}
+            onClick={() => setMode("bench")}
+          >
+            Benchmarks
+          </button>
         </nav>
-        <DattamProvider editor={editors[mode]}>
-          <section>
-            <div className="work">
-              <div className="bar">
-                <h1>Studio inventory</h1>
-                {mode === "table" && <Sort />}
-              </div>
-              <Grid />
-            </div>
-            <Inspector />
-          </section>
-        </DattamProvider>
-        <footer>
-          <span>
-            <kbd>← ↑ ↓ →</kbd> Navigate
-          </span>
-          <span>Type to replace or double-click to edit</span>
-          <span>
-            <kbd>Enter</kbd> Commit
-          </span>
-          <span>
-            <kbd>Esc</kbd> Cancel
-          </span>
-        </footer>
+        {mode === "bench" ? (
+          <Suspense fallback="Loading benchmarks…">
+            <Panel />
+          </Suspense>
+        ) : (
+          <>
+            <DattamProvider editor={editors[mode]}>
+              <section>
+                <div className="work">
+                  <div className="bar">
+                    <h1>Studio inventory</h1>
+                    {mode === "table" && <Sort />}
+                  </div>
+                  <Grid />
+                </div>
+                <Inspector />
+              </section>
+            </DattamProvider>
+            <footer>
+              <span>
+                <kbd>← ↑ ↓ →</kbd> Navigate
+              </span>
+              <span>Type to replace or double-click to edit</span>
+              <span>
+                <kbd>Enter</kbd> Commit
+              </span>
+              <span>
+                <kbd>Esc</kbd> Cancel
+              </span>
+            </footer>
+          </>
+        )}
       </main>
     </>
   );

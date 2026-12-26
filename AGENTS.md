@@ -26,6 +26,18 @@ when maintaining those records.
 
 ## Development
 
+- Follow test-driven development (TDD). Add a focused test, run it and
+  verify the expected failure before implementing the behavior. Make it
+  pass, refactor with tests green, then run the full suite before marking
+  a milestone complete.
+- Document public TypeScript APIs with TSDoc, including important defaults,
+  errors, usage examples and cleanup. Explain non-obvious invariants near the
+  code. Run `npm run docs:api` to validate and generate the reference.
+- Plan each milestone in checkpoints. Request Claude Opus design review
+  before implementation. If its usage is exhausted, use Codex Astra xhigh.
+  Request Astra xhigh review before each small commit. Merge GitHub pull
+  requests with merge commits to preserve history.
+
 Implement editor behavior in TypeScript first, including formula dependencies,
 queries, and browser XLSX integration. Rust, WebAssembly, and a native backend
 are optional later experiments. Keep the playground runnable with npm alone.

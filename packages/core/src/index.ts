@@ -1,37 +1,52 @@
+/** A zero-based position in the current view. A table sort can change its record. */
 export type Cell = Readonly<{ row: number; column: number }>;
+/** Immutable editor snapshot. Read data.kind before accessing mode-specific fields. */
 export type EditorState = Readonly<{
   rows: number;
   columns: number;
   selection: Cell;
   data: SheetData | TableData;
 }>;
+/** Optional dimensions and initial values for a single sheet. */
 export interface SpreadsheetConfig {
   rows?: number;
   columns?: number;
   initialData?: readonly (readonly string[])[];
 }
 
+/** Sparse spreadsheet values keyed by A1 addresses. Empty cells have no entry. */
 export type SheetData = Readonly<{
   kind: "spreadsheet";
   cells: Readonly<Record<string, string | undefined>>;
 }>;
+/** A displayed table column identified by its unique field key. */
 export type Column = Readonly<{ field: string; title: string }>;
+/** A record with a stable string ID and string values for all configured fields. */
 export type TableRow = Readonly<{ id: string; [key: string]: string }>;
+/** Nonempty columns and records. The id field is reserved for record identity. */
 export interface DataGridConfig {
   columns: readonly Column[];
   rows: readonly TableRow[];
 }
+/** Records and configured columns in the current table order. */
 export type TableData = Readonly<DataGridConfig & { kind: "table" }>;
+/** A stable record and field pair suitable for writes after sorting. */
 export type Field = Readonly<{ id: string; field: string }>;
+/** Resolve an in-bounds table position to a stable record and field. */
 export function fieldAt(data: TableData, { row, column }: Cell): Field {
   return { id: data.rows[row].id, field: data.columns[column].field };
 }
+/** Read a string at an in-bounds position. Blank spreadsheet cells return an empty string. */
 export function readCell({ data }: EditorState, cell: Cell) {
   return data.kind === "spreadsheet"
     ? (data.cells[address(cell)] ?? "")
     : (data.rows[cell.row][data.columns[cell.column].field] ?? "");
 }
 
+/**
+ * Convert a zero-based column to letters, for example 26 to AA.
+ * @throws RangeError for a negative or unsafe integer.
+ */
 export function columnName(column: number) {
   if (!Number.isSafeInteger(column) || column < 0)
     throw new RangeError("Invalid column");
@@ -41,37 +56,59 @@ export function columnName(column: number) {
   }
   return name;
 }
+/** Format a zero-based cell as an A1 address. */
 export function address({ row, column }: Cell) {
   return columnName(column) + (row + 1);
 }
 
+/** A typed dispatch token. Identity is by object instance, even for equal names. */
 export interface Command<T> {
   readonly name: string;
+  /** Type-only marker binding the payload to the command token. */
   readonly payloadType?: (payload: T) => T;
 }
+/** Create one shared token for registration and dispatch. The name is diagnostic. */
 export function createCommand<T>(name: string): Command<T> {
   return Object.freeze({ name });
 }
+/** Select a valid position in either editor mode. */
 export const SELECT_CELL_COMMAND = createCommand<Cell>("selectCell");
+/** Sort table strings using locale comparison and follow the selected record by ID. */
 export const SORT_COMMAND = createCommand<{
   field: string;
   descending: boolean;
 }>("sort");
+/** Change an existing table field by record ID and configured field key. */
 export const SET_FIELD_COMMAND = createCommand<Field & { value: string }>(
   "setField",
 );
+/** Write a spreadsheet string. An empty string clears the cell. */
 export const SET_CELL_COMMAND = createCommand<Cell & { value: string }>(
   "setCell",
 );
 
 type Handler<T> = (payload: T) => boolean;
+/** A headless editor with synchronous commands and immutable snapshots. */
 export interface Editor {
+  /** Read the current snapshot. Its identity changes on publication. */
   getState(): EditorState;
+  /** Register a synchronous change listener and return an unsubscribe function. */
   subscribe(listener: () => void): () => void;
+  /** Register a handler and return cleanup. Newest handlers run first until one returns true. */
   registerCommand<T>(command: Command<T>, handler: Handler<T>): () => void;
+  /** Return true if a handler consumed the command, including a handled no-op. */
   dispatchCommand<T>(command: Command<T>, payload: NoInfer<T>): boolean;
 }
 
+/**
+ * Create a sheet with at least 20 rows and 10 columns by default, growing to fit the input.
+ * @throws RangeError if explicit dimensions are invalid or too small.
+ * @example
+ * ```ts
+ * const editor = createSpreadsheet({ initialData: [["Tea", "12"]] });
+ * editor.dispatchCommand(SET_CELL_COMMAND, { row: 0, column: 1, value: "18" });
+ * ```
+ */
 export function createSpreadsheet({
   initialData = [],
   rows = Math.max(20, initialData.length),
@@ -99,6 +136,17 @@ export function createSpreadsheet({
   );
 }
 
+/**
+ * Create a record grid with stable identities across sorts.
+ * @throws Error for invalid IDs, columns or missing string fields.
+ * @example
+ * ```ts
+ * const grid = createDataGrid({
+ *   columns: [{ field: "item", title: "Item" }],
+ *   rows: [{ id: "p1", item: "Tea" }],
+ * });
+ * ```
+ */
 export function createDataGrid({ rows, columns }: DataGridConfig): Editor {
   const ids = new Set(rows.map((row) => row.id));
   const fields = new Set(columns.map((column) => column.field));
