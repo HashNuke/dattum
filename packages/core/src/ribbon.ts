@@ -76,7 +76,16 @@ const cache = new WeakMap<
   ReturnType<typeof styleBlocks<CellAppearance | undefined>>
 >();
 export function areas(s: Snapshot) {
-  if (!cache.has(s)) cache.set(s, styleBlocks(s, "appearance", appearanceAt));
+  if (!cache.has(s)) {
+    const blocks = styleBlocks(s, "appearance", appearanceAt);
+    // A sliced style across a column could produce a near-million-row finite patch on export.
+    cache.set(
+      s,
+      s.wholeColumns && blocks?.some((b) => b.rows !== s.range.rows)
+        ? undefined
+        : blocks,
+    );
+  }
   return cache.get(s);
 }
 /** Apply a single attribute to each homogeneous block as one history entry. */

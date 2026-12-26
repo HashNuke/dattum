@@ -128,3 +128,19 @@ it("shows the rate as a percentage while after-tax totals use the underlying fra
   expect(row()[1]).toBe("12.5%");
   desk.dispose();
 });
+it("continues the Sales tax column for new entries while preserving labels and identifiers", () => {
+  const desk = createWorkspace(),
+    p = desk.getSnapshot().active.presenter;
+  const shown = (row: number) => p.project(15, 7).rows[row].cells[5].text;
+  p.select({ row: 10, column: 5 });
+  p.draft("10");
+  expect(p.commit()).toBe(true);
+  expect(shown(10)).toBe("10.0%");
+  expect(p.getSnapshot().draft).toBe("0.1");
+  p.select({ row: 11, column: 5 });
+  p.draft("007");
+  expect(p.commit()).toBe(true);
+  expect(shown(11)).toBe("007");
+  expect(shown(0)).toBe("Tax rate");
+  desk.dispose();
+});

@@ -1,7 +1,7 @@
 import { pivotParts } from "./pivot-parts.js";
 import type { PivotExport } from "./pivot-types.js";
 import { tableParts } from "./table-parts.js";
-import { layoutXml, outputCells, styleTable } from "./style-table.js";
+import { outputCells, styleTable } from "./style-table.js";
 import {
   address,
   type Workbook,
@@ -33,7 +33,8 @@ function string(text: string) {
   return escape(text).replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_");
 }
 function record(ref: string, value: StoredValue | undefined, style?: number) {
-  const start = '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : "");
+  const start =
+    '<c r="' + ref + '"' + (style !== undefined ? ' s="' + style + '"' : "");
   if (value === undefined) return start + "/>";
   if (typeof value === "string")
     return start + ' t="inlineStr"><is><t>' + string(value) + "</t></is></c>";
@@ -64,10 +65,11 @@ function worksheet(
   sheet: Worksheet,
   budget: { cells: number; text: number },
   styles?: Map<number, number>,
-  layout?: import("@dattam/core").Layout,
+  columns?: Map<number, number>,
+  layout?: { cols: string; merges: string },
   refs = "",
 ) {
-  const { cols, merges } = layoutXml(sheet.id, layout);
+  const { cols = "", merges = "" } = layout ?? {};
   const xml = [
     '<worksheet xmlns="' +
       sheetNS +
@@ -90,7 +92,8 @@ function worksheet(
       record(
         address(cell),
         cell.value,
-        styles?.get(cell.row * 16384 + cell.column),
+        styles?.get(cell.row * 16384 + cell.column) ??
+          columns?.get(cell.column),
       ),
     );
   }
@@ -169,7 +172,8 @@ export function encodeXlsx(
       sheet,
       budget,
       table?.sheets.get(sheet.id),
-      table?.layout,
+      table?.columns.get(sheet.id),
+      table?.layouts.get(sheet.id),
       native.refs,
     );
     total += bytes.length;
