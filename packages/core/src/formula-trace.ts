@@ -326,6 +326,7 @@ export function createFormulaTrace(
           )
             throw Error(
               "This review was superseded. Review your changes again.",
+              { cause: error },
             );
           throw error;
         } finally {

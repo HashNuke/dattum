@@ -6,6 +6,7 @@ import {
   numberTools,
   worksheetMenus,
   type WorksheetMenuConfig,
+  type TraceDirection,
 } from "@dattam/core";
 import { save } from "./save";
 
@@ -16,6 +17,7 @@ export function sheetMenus(
   doc: WorkspaceDocument,
   documents: readonly WorkspaceDocument[],
   showSteps: () => void,
+  trace: (direction: TraceDirection) => void,
 ): WorksheetMenuConfig {
   const fonts = fontTools(),
     numbers = numberTools(),
@@ -48,7 +50,15 @@ export function sheetMenus(
         ],
       },
       worksheetMenus.bar[0],
-      formulas.group,
+      {
+        ...formulas.group,
+        items: [
+          ...formulas.group.items,
+          null,
+          "trace:precedents",
+          "trace:dependents",
+        ],
+      },
       {
         ...worksheetMenus.bar[1],
         items: [...worksheetMenus.bar[1].items, null, "app:steps"],
@@ -57,6 +67,16 @@ export function sheetMenus(
     context: worksheetMenus.context,
     commands: [
       ...books,
+      {
+        id: "trace:precedents",
+        label: "Trace Precedents",
+        run: () => trace("precedents"),
+      },
+      {
+        id: "trace:dependents",
+        label: "Trace Dependents",
+        run: () => trace("dependents"),
+      },
       {
         id: "app:home",
         label: "All playgrounds",

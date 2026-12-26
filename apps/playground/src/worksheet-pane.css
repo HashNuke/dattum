@@ -1,0 +1,218 @@
+.workspace-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.workspace-body .workspace-sheet {
+  min-width: 0;
+}
+.worksheet-pane {
+  flex: 0 0 310px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #cad4e5;
+  background: white;
+  font-size: 14px;
+}
+.worksheet-pane:focus {
+  outline: none;
+}
+.worksheet-pane h2 {
+  flex: none;
+  height: 46px;
+  font-size: 15px;
+  padding: 0 10px 0 16px;
+}
+.worksheet-pane h2 button {
+  display: flex;
+  padding: 6px;
+  border-color: transparent;
+}
+.worksheet-pane h2 button:hover {
+  background: #edf3fb;
+}
+.pane-content {
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.worksheet-pane p {
+  margin: 12px 0;
+}
+.worksheet-pane p[role="alert"] {
+  color: #a52518;
+}
+.worksheet-pane button {
+  border-radius: 4px;
+}
+.worksheet-pane button:disabled {
+  opacity: 0.55;
+}
+.worksheet-pane input {
+  font: inherit;
+  accent-color: #285ed5;
+}
+.worksheet-pane input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.worksheet-pane input[type="text"] {
+  margin-top: 4px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid #b5c3d9;
+  border-radius: 4px;
+}
+.pane-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  align-items: center;
+}
+button.pane-primary {
+  color: white;
+  background: #2358c5;
+  border-color: #2358c5;
+}
+button.pane-primary:hover {
+  background: #1848ab;
+}
+.trace-direction {
+  display: flex;
+}
+.trace-direction button {
+  flex: 1;
+  border-radius: 4px 0 0 4px;
+}
+.trace-direction button + button {
+  border-radius: 0 4px 4px 0;
+  margin-left: -1px;
+}
+.trace-direction button[aria-pressed="true"] {
+  background: #e9f1ff;
+  color: #1848ab;
+  position: relative;
+  border-color: #84a9ee;
+}
+.trace-further {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 14px 0;
+}
+.worksheet-pane .trace-origin {
+  margin-bottom: 6px;
+}
+.trace-origin strong {
+  color: #162845;
+}
+.trace-matches {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+}
+.trace-matches li {
+  border-bottom: 1px solid #e6ebf3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  justify-content: space-between;
+}
+.trace-matches li div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trace-matches li button {
+  display: block;
+  color: #1e54b0;
+  border: none;
+  font-weight: 600;
+  padding: 0;
+  min-height: 24px;
+  text-align: left;
+  background: transparent;
+}
+.trace-matches li button:hover {
+  text-decoration: underline;
+}
+.trace-matches input {
+  flex: none;
+}
+.worksheet-pane small {
+  display: block;
+  color: #54637b;
+  font-size: 13px;
+}
+.trace-edit {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 10px;
+}
+.trace-edit p[role="alert"] {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.trace-edit input {
+  min-width: 0;
+}
+.trace-review strong,
+.trace-review code {
+  display: block;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.trace-review code {
+  font-size: 14px;
+  background: #f4f7fc;
+  padding: 8px;
+}
+.trace-review .pane-actions {
+  margin-top: 16px;
+}
+@media (max-width: 760px) {
+  .workspace-body {
+    flex-direction: column;
+  }
+  .worksheet-pane {
+    flex: 0 0 clamp(175px, 38dvh, 350px);
+    border-top: 1px solid #cad4e5;
+    border-left: none;
+  }
+  .workspace-body:has(.worksheet-pane) .workspace-sheet .dattam-viewport {
+    min-height: 100px;
+  }
+  .workspace-body:has(.worksheet-pane) .workspace-sheet,
+  .workspace-body:has(.worksheet-pane)
+    .workspace-sheet
+    :is(
+      div:has(> div > .dattam-sheet),
+      div:has(> .dattam-sheet),
+      .dattam-sheet
+    ) {
+    min-height: 0;
+  }
+  .workspace-body:has(.worksheet-pane) .workspace-sheet {
+    overflow: auto;
+  }
+  .workspace-body:has(.worksheet-pane) {
+    min-height: 530px;
+  }
+  .pane-content {
+    padding: 10px 12px;
+  }
+}
+.workspace-body .workspace-sheet td {
+  scroll-margin: 36px 0 0 84px;
+}
+@media (max-width: 540px) {
+  .workspace-body .workspace-sheet td {
+    scroll-margin-left: 48px;
+  }
+}
