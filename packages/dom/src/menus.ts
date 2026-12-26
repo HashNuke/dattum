@@ -39,7 +39,17 @@ export function bindWorksheetMenus(
   if (model.bar.length) tabs.append(bar);
   if (model.bar.length || model.ribbon.length) host.append(tabs);
   host.append(status);
-  const ribbon = mountRibbon(host, grid, model, status, signal);
+  const ribbon = mountRibbon(
+    host,
+    grid,
+    model,
+    status,
+    signal,
+    (i, trigger, last) => {
+      if (expanded === trigger) close();
+      else open(i, undefined, undefined, last, trigger);
+    },
+  );
   if (ribbon) {
     const toggle = doc.createElement("button");
     toggle.className = "dattam-home";
@@ -55,14 +65,17 @@ export function bindWorksheetMenus(
     tabs.prepend(toggle);
   }
   const activeCell = () => grid.querySelector<HTMLElement>('td[tabindex="0"]');
-  let popup: HTMLElement | undefined,
-    openIndex = -1;
+  let popup: HTMLElement | undefined, expanded: HTMLButtonElement | undefined;
   function close() {
+    const restore =
+      popup?.contains(doc.activeElement) && expanded?.dataset.command
+        ? expanded
+        : undefined;
     popup?.remove();
     popup = undefined;
-    if (openIndex >= 0)
-      buttons[openIndex].setAttribute("aria-expanded", "false");
-    openIndex = -1;
+    expanded?.setAttribute("aria-expanded", "false");
+    expanded = undefined;
+    if (!signal.aborted) restore?.focus({ preventScroll: true });
   }
   function focusBar(i: number) {
     const current = (i + buttons.length) % buttons.length;
@@ -70,25 +83,50 @@ export function bindWorksheetMenus(
     buttons[current].focus();
     return current;
   }
-  function open(i: number, x?: number, y?: number, last = false) {
+  function open(
+    i: number,
+    x?: number,
+    y?: number,
+    last = false,
+    trigger?: HTMLButtonElement,
+  ) {
     close();
     status.textContent = "";
-    const origin = i < 0 ? "context" : "bar";
-    const anchor = i < 0 ? activeCell() : buttons[i];
+    const origin = trigger ? "ribbon" : i < 0 ? "context" : "bar";
+    const anchor = trigger ?? (i < 0 ? activeCell() : buttons[i]);
     if (!anchor) return;
     const bounds = anchor.getBoundingClientRect();
     const snapshot = p.getSnapshot(),
       items = model.items(origin, i);
     if (!items.length || snapshot !== p.getSnapshot()) return;
+    const control =
+      trigger && items.find((item) => item.id === trigger.dataset.command);
+    if (trigger && (!control?.choices || control.disabled)) return;
+    const entries: {
+      id: string | null;
+      label: string;
+      disabled: boolean;
+      key?: string;
+      swatch?: string;
+    }[] =
+      control?.choices?.map((choice) => ({
+        ...choice,
+        id: control.id,
+        disabled: false,
+      })) ?? items;
     const menu = doc.createElement("div");
     menu.className = "dattam-popup";
     menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", i < 0 ? "Selection" : model.bar[i].label);
+    menu.setAttribute(
+      "aria-label",
+      control?.label ?? (i < 0 ? "Selection" : model.bar[i].label),
+    );
     popup = menu;
-    openIndex = i;
-    if (i >= 0) anchor.setAttribute("aria-expanded", "true");
+    expanded = trigger ?? buttons[i];
+    expanded?.setAttribute("aria-expanded", "true");
     const actions: HTMLButtonElement[] = [];
-    for (const { id, label, disabled } of items) {
+    let selected = 0;
+    for (const { id, label, disabled, key, swatch } of entries) {
       if (id === null) {
         const line = doc.createElement("div");
         line.setAttribute("role", "separator");
@@ -98,7 +136,12 @@ export function bindWorksheetMenus(
       const b = doc.createElement("button");
       b.type = "button";
       b.tabIndex = -1;
-      b.setAttribute("role", "menuitem");
+      b.setAttribute("role", key ? "menuitemradio" : "menuitem");
+      if (key) {
+        b.setAttribute("aria-checked", String(key === control?.current));
+        if (key === control?.current) selected = actions.length;
+        if (swatch) b.style.setProperty("--swatch", swatch);
+      }
       b.setAttribute("aria-disabled", String(disabled));
       b.textContent = label;
       b.onclick = () => {
@@ -108,7 +151,7 @@ export function bindWorksheetMenus(
         prior?.focus();
         if (p.getSnapshot() !== snapshot) return;
         void model
-          .run(id, origin)
+          .run(id, origin, key ? { key, snapshot } : undefined)
           .catch((error) => {
             if (!signal.aborted)
               status.textContent =
@@ -137,7 +180,11 @@ export function bindWorksheetMenus(
         actions[
           (n + actions.length + (e.key === "ArrowUp" ? -1 : 1)) % actions.length
         ].focus();
-      else if (i >= 0 && (e.key === "ArrowLeft" || e.key === "ArrowRight"))
+      else if (
+        !trigger &&
+        i >= 0 &&
+        (e.key === "ArrowLeft" || e.key === "ArrowRight")
+      )
         open(focusBar(i + (e.key === "ArrowLeft" ? -1 : 1)));
       else return;
       e.preventDefault();
@@ -154,7 +201,10 @@ export function bindWorksheetMenus(
         4,
         Math.min(y ?? bounds.bottom, win.innerHeight - menu.offsetHeight - 4),
       ) + "px";
-    actions[last ? actions.length - 1 : 0].focus({ preventScroll: true });
+    const initial = actions[last ? actions.length - 1 : selected];
+    initial.focus({ preventScroll: true });
+    if (control)
+      menu.scrollTop = Math.max(0, initial.offsetTop - menu.clientHeight / 2);
   }
   const buttons = model.bar.map(({ label }, i) => {
     const b = doc.createElement("button");
@@ -166,7 +216,7 @@ export function bindWorksheetMenus(
     b.setAttribute("aria-expanded", "false");
     b.onclick = () => {
       focusBar(i);
-      if (openIndex === i) close();
+      if (expanded === b) close();
       else open(i);
     };
     b.onkeydown = (e) => {
@@ -234,6 +284,7 @@ export function bindWorksheetMenus(
     if (
       !popup ||
       popup.contains(e.target as Node) ||
+      expanded?.contains(e.target as Node) ||
       bar.contains(e.target as Node)
     )
       return;
@@ -259,6 +310,15 @@ export function bindWorksheetMenus(
   }
   return Object.assign(dispose, {
     /** Refresh ribbon availability and pressed states after host state changes. */
-    refresh: () => ribbon?.update(),
+    refresh() {
+      const current = expanded?.dataset.current;
+      ribbon?.update();
+      if (
+        current !== undefined &&
+        (expanded?.dataset.current !== current ||
+          expanded.getAttribute("aria-disabled") === "true")
+      )
+        close();
+    },
   });
 }

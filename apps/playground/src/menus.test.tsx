@@ -267,3 +267,131 @@ it("refreshes host command state without replacing the ribbon", () => {
     presenter.dispose();
   }
 });
+it.each(["dom", "react"])(
+  "keeps a ribbon choice scoped to the current worksheet and binding in %s",
+  async (mode) => {
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = mode === "react" ? createRoot(host) : undefined;
+    const presenter = createWorkbookPresenter(
+      createSpreadsheet({
+        workbook: createWorkbook([{ name: "Sheet", id: "s" }]),
+      }),
+    );
+    const first = vi.fn(),
+      latest = vi.fn();
+    const buttons = () =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'),
+      );
+    const trigger = () =>
+      host.querySelector<HTMLButtonElement>('[data-command="paper"]')!;
+    const key = (value: string) =>
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: value,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    let off = () => {};
+    function render(
+      choose = first,
+      label = "A4",
+      current = "a4",
+      enabled = true,
+    ) {
+      const props = {
+        presenter,
+        rows: 2,
+        columns: 2,
+        menus: {
+          ribbon: [{ label: "Layout", items: ["paper", "bold"] }],
+          commands: [
+            {
+              id: "paper",
+              label: "Paper",
+              choices: [
+                { key: "a4", label },
+                { key: "letter", label: "Letter", swatch: "#FFFFEE" },
+              ],
+              current: () => current,
+              enabled: () => enabled,
+              choose,
+            },
+          ],
+        },
+      };
+      if (root) flushSync(() => root.render(<WorksheetGrid {...props} />));
+      else off = mountWorksheet(host, props);
+    }
+    try {
+      render();
+      trigger().focus();
+      key("ArrowDown");
+      expect(buttons()).toHaveLength(2);
+      expect(document.activeElement).toBe(buttons()[0]);
+      expect(buttons()[0].getAttribute("aria-checked")).toBe("true");
+      expect(trigger().getAttribute("aria-expanded")).toBe("true");
+      key("ArrowDown");
+      expect(document.activeElement).toBe(buttons()[1]);
+      key("Escape");
+      expect(document.activeElement).toBe(trigger());
+      expect(buttons()).toHaveLength(0);
+      trigger().click();
+      const old = buttons()[1];
+      if (root) render(latest);
+      expect(buttons()[1]).toBe(old);
+      old.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(root ? latest : first).toHaveBeenCalledWith(
+        expect.objectContaining({ choice: "letter", presenter }),
+      );
+      expect(document.activeElement).toBe(
+        host.querySelector('td[tabindex="0"]'),
+      );
+      trigger().click();
+      trigger().click();
+      expect(document.activeElement).toBe(trigger());
+      trigger().click();
+      const stale = buttons()[0];
+      presenter.move(1, 0, false);
+      expect(buttons()).toHaveLength(0);
+      stale.click();
+      expect(root ? latest : first).toHaveBeenCalledTimes(1);
+      presenter.draft("pending");
+      trigger().click();
+      expect(buttons()).toHaveLength(0);
+      presenter.cancel();
+      for (const ev of ["blur", "resize"]) {
+        trigger().click();
+        expect(buttons()).toHaveLength(2);
+        window.dispatchEvent(new Event(ev));
+        expect(buttons()).toHaveLength(0);
+      }
+      trigger().click();
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(buttons()).toHaveLength(0);
+      trigger().click();
+      if (root) {
+        render(latest, "A4 page");
+        expect(buttons()).toHaveLength(0);
+        trigger().click();
+        expect(buttons()[0].textContent).toContain("A4 page");
+        render(latest, "A4 page", "letter");
+        expect(buttons()).toHaveLength(0);
+        expect(document.activeElement).toBe(trigger());
+        trigger().click();
+        expect(buttons()[1].getAttribute("aria-checked")).toBe("true");
+        render(latest, "A4 page", "letter", false);
+        expect(buttons()).toHaveLength(0);
+        expect(document.activeElement).toBe(trigger());
+      }
+    } finally {
+      root?.unmount();
+      off();
+      host.remove();
+      presenter.dispose();
+    }
+    expect(buttons()).toHaveLength(0);
+  },
+);
