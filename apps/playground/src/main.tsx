@@ -1,3 +1,4 @@
+import { Filters } from "./Filters";
 import { Contents, Blank, visit, useExample } from "./Contents";
 import { examplesByRoute } from "./routes";
 import { createWorkbook } from "@dattam/core";
@@ -152,6 +153,8 @@ function App() {
             <Contents />
           ) : mode === "blank" ? (
             <Blank editor={blank} />
+          ) : mode === "filters" ? (
+            <Filters />
           ) : mode === "pivots" ? (
             <Pivots />
           ) : mode === "formatting" ? (

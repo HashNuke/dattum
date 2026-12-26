@@ -1,0 +1,57 @@
+import { chromium } from "playwright";
+import { preview } from "vite";
+import assert from "node:assert/strict";
+const server = await preview({
+  root: "apps/playground",
+  preview: { host: "127.0.0.1", port: 43142 },
+});
+try {
+  const browser = await chromium.launch({
+    executablePath: process.env.DATTAM_CHROMIUM,
+  });
+  try {
+    const p = await browser.newPage();
+    const errors: Error[] = [];
+    p.on("pageerror", (e) => errors.push(e));
+    p.setDefaultTimeout(2500);
+    await p.goto(server.resolvedUrls!.local[0] + "demos/filters/");
+    const click = (name: string) =>
+      p.getByRole("button", { name, exact: true }).click();
+    for (const mode of ["Worksheet", "Strict records", "Text records"]) {
+      await p.getByLabel("Source type").selectOption(mode);
+      await click("Filter Item");
+      await p.getByLabel("Condition").selectOption("contains");
+      await p.getByLabel("Filter value").fill("tea");
+      await p.keyboard.press("Enter");
+      await p.getByText("2 of 4 rows", { exact: true }).waitFor();
+      await p.keyboard.press("Escape");
+      await click("Sort Stock");
+      const first = p.locator("tbody td").first();
+      await first.dblclick();
+      await p.locator("td textarea").fill("Juice");
+      await p.locator("tbody td").nth(1).click();
+      assert(
+        await p
+          .locator("td textarea")
+          .evaluate((el) => document.activeElement === el),
+      );
+      await p.keyboard.press("Enter");
+      await p.getByText("1 of 4 rows", { exact: true }).waitFor();
+      await click("Clear filters");
+      await p.getByText("4 of 4 rows", { exact: true }).waitFor();
+    }
+    await p.locator("tbody td").first().dblclick();
+    await click("Reset");
+    await p.locator("tbody td").first().waitFor();
+    for (const size of [50000, 100000]) {
+      await click("Measure " + size + " rows");
+      await p.getByText(size / 4 + " matches", { exact: false }).waitFor();
+      console.log(await p.locator("output").innerText());
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await server.close();
+}
