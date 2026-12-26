@@ -93,6 +93,7 @@ export function encodeXlsx(
   book: Workbook,
   mode: "data-only" | "formatted" = "data-only",
 ) {
+  if (book.tables?.length) throw Error("Cannot export tables yet");
   if (book.conditions?.length) throw Error("Cannot export conditional rules");
   if (!book.sheets.length || book.sheets.length > 128)
     throw Error("Invalid worksheet count");

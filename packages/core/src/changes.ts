@@ -16,6 +16,10 @@ export type ChangeSet = Readonly<{
   origin: "apply" | "undo" | "redo" | "schema";
   transactionId?: string;
   changes: readonly ValueChange[];
+  tables?: Readonly<{
+    previous: import("./tables.js").Tables;
+    value: import("./tables.js").Tables;
+  }>;
   conditions?: Readonly<{
     previous: import("./conditions.js").Conditions;
     value: import("./conditions.js").Conditions;

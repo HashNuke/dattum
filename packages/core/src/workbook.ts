@@ -1,3 +1,4 @@
+import { restoreTables, type Tables } from "./tables.js";
 import { checkConditions, type Conditions } from "./conditions.js";
 import { patchLayout, type Layout } from "./layout.js";
 import { patchFormats, type Formats } from "./styles.js";
@@ -28,6 +29,7 @@ export type Workbook = Readonly<{
   formats?: Formats;
   layout?: Layout;
   conditions?: Conditions;
+  tables?: Tables;
 }>;
 /** Input for one worksheet. Omit cells for an empty sheet. */
 export type SheetSource = Readonly<{
@@ -203,15 +205,25 @@ export function ownWorkbook(book: Workbook) {
     book.sheets.map((s) => ({ id: s.id, name: s.name, cells: storedCells(s) })),
     book.dateSystem,
   );
+  const layout =
+    book.layout === undefined
+      ? undefined
+      : patchLayout(copy, book.layout, true);
   return sealWorkbook({
     ...copy,
+    ...(book.tables === undefined
+      ? {}
+      : {
+          tables: restoreTables(
+            { ...copy, layout, revision: book.revision },
+            book.tables,
+          ),
+        }),
     revision: book.revision,
     ...(book.conditions === undefined
       ? {}
       : { conditions: checkConditions(copy, book.conditions) }),
-    ...(book.layout === undefined
-      ? {}
-      : { layout: patchLayout(copy, book.layout, true) }),
+    ...(book.layout === undefined ? {} : { layout }),
     ...(book.formats === undefined
       ? {}
       : { formats: patchFormats(copy, book.formats) }),
