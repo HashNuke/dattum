@@ -1,3 +1,9 @@
+import {
+  changeFeed,
+  type ChangeSource,
+  type ChangeSet,
+  type ValueChange,
+} from "./changes.js";
 import { commands } from "./commands.js";
 import {
   createCommand,
@@ -55,10 +61,10 @@ export type StrictSnapshot = Readonly<{
   canRedo: boolean;
 }>;
 /** Framework-independent record operations shared by fixed and dynamic grids. */
-export interface RecordSession extends Pick<
-  Editor,
-  "subscribe" | "registerCommand" | "dispatchCommand"
-> {
+export interface RecordSession
+  extends
+    ChangeSource,
+    Pick<Editor, "subscribe" | "registerCommand" | "dispatchCommand"> {
   /** Read immutable records in current sort order. */
   getState(): StrictSnapshot;
   /** Apply a canonical batch at the indicated revision. Reject all writes on one invalid field. */
@@ -120,8 +126,10 @@ export function records(config: { columns: unknown; rows: unknown }) {
   if (!checked.ok) throw new SchemaError(checked.error);
   let data: Data = checked;
   const indices = new Map(data.rows.map((r, i) => [r.id, i]));
-  const past: Data[] = [],
-    future: Data[] = [];
+  const feed = changeFeed();
+  type Entry = { data: Data; affected?: readonly Field[] };
+  const past: Entry[] = [],
+    future: Entry[] = [];
   const listeners = new Set<() => void>();
   let revision = 0,
     schemaRevision = 0,
@@ -149,8 +157,35 @@ export function records(config: { columns: unknown; rows: unknown }) {
     });
   }
   let state = snapshot();
-  function publish() {
+  function publish(before?: Entry, origin: ChangeSet["origin"] = "apply") {
     state = snapshot();
+    if (before && feed.active()) {
+      const prior = before.data;
+      const changes: ValueChange[] = [];
+      function add({ id, field }: Field) {
+        const index = indices.get(id)!;
+        const previous = prior.rows[index][field],
+          value = data.rows[index][field];
+        if (previous !== value) changes.push({ id, field, previous, value });
+      }
+      // Ordinary edits and their history entries carry only touched keys.
+      // A schema conversion can change every value in the converted field.
+      if (before.affected) before.affected.forEach(add);
+      else
+        data.rows.forEach((row, i) => {
+          if (row !== prior.rows[i])
+            for (const c of data.columns) add({ id: row.id, field: c.field });
+        });
+      feed.emit({
+        revision,
+        origin,
+        changes,
+        schema:
+          prior.columns !== data.columns
+            ? { previous: prior.columns, value: data.columns }
+            : undefined,
+      });
+    }
     for (const notify of [...listeners])
       try {
         notify();
@@ -158,14 +193,15 @@ export function records(config: { columns: unknown; rows: unknown }) {
         console.error("Record subscription failed", error);
       }
   }
-  function history(from: Data[], to: Data[]) {
+  function history(from: Entry[], to: Entry[]) {
     const next = from.pop();
     if (!next) return false;
-    to.push(data);
-    if (next.columns !== data.columns) schemaRevision++;
-    data = next;
+    const before = { data, affected: next.affected };
+    to.push(before);
+    if (next.data.columns !== data.columns) schemaRevision++;
+    data = next.data;
     revision++;
-    publish();
+    publish(before, from === past ? "undo" : "redo");
     return true;
   }
   function apply(base: number, writes: readonly FieldWrite[]): FieldResult {
@@ -212,11 +248,12 @@ export function records(config: { columns: unknown; rows: unknown }) {
     }
     if (base !== revision)
       return failure("stale", "revision", "current revision");
+    const before = { data, affected };
     if (changed.size) {
       const rows = data.rows.slice();
       for (const [index, row] of changed)
         rows[index] = Object.freeze(row) as StrictRecord;
-      past.push(data);
+      past.push(before);
       if (past.length > 50) past.shift();
       future.length = 0;
       data = { columns: data.columns, rows: Object.freeze(rows) };
@@ -227,11 +264,13 @@ export function records(config: { columns: unknown; rows: unknown }) {
       revision,
       affected: Object.freeze(affected),
     });
-    if (changed.size) publish();
+    if (changed.size) publish(before);
     return result;
   }
   const grid: StrictGrid = {
     ...commands(),
+    subscribeChanges: feed.subscribeChanges,
+    getChangeRevision: () => revision,
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -293,13 +332,14 @@ export function records(config: { columns: unknown; rows: unknown }) {
         next.rows.some((r, i) => r.id !== data.rows[i].id)
       )
         throw Error("Record identity changed");
-      past.push(data);
+      const before = { data };
+      past.push(before);
       if (past.length > 50) past.shift();
       future.length = 0;
       data = next;
       schemaRevision++;
       const committed = ++revision;
-      publish();
+      publish(before, "schema");
       return committed;
     },
   };

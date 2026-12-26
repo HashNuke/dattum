@@ -1,3 +1,10 @@
+import { changeFeed, type ChangeSource, type ValueChange } from "./changes.js";
+export type {
+  ChangeSource,
+  ChangeSet,
+  ValueChange,
+  ChangeTarget,
+} from "./changes.js";
 import { records, type StrictGrid, type StrictConfig } from "./strict-grid.js";
 import type { StrictColumn } from "./schema.js";
 export {
@@ -115,7 +122,7 @@ export const SET_CELL_COMMAND = createCommand<Cell & { value: string }>(
 
 type Handler<T> = (payload: T) => boolean;
 /** A headless editor with synchronous commands and immutable snapshots. */
-export interface Editor {
+export interface Editor extends ChangeSource {
   /** Read the current snapshot. Its identity changes on publication. */
   getState(): EditorState;
   /** Register a synchronous change listener and return an unsubscribe function. */
@@ -249,10 +256,15 @@ function createEditor(
   });
   const listeners = new Set<() => void>();
 
+  const feed = changeFeed();
+  let revision = 0;
   function publish(
     change: Partial<Pick<EditorState, "selection" | "data" | "sort">>,
+    write?: ValueChange,
   ) {
     state = Object.freeze({ ...state, ...change });
+    if (write)
+      feed.emit({ origin: "apply", revision: ++revision, changes: [write] });
     for (const listener of [...listeners]) listener();
   }
   function contains({ row, column }: Cell) {
@@ -266,6 +278,8 @@ function createEditor(
     );
   }
   const editor: Editor = {
+    subscribeChanges: feed.subscribeChanges,
+    getChangeRevision: () => revision,
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -285,7 +299,11 @@ function createEditor(
   const rank = new Map(
     data.kind === "table" ? data.rows.map((r, i) => [r.id, i] as const) : [],
   );
-  function ordered(data: TableData, sort: EditorState["sort"]) {
+  function ordered(
+    data: TableData,
+    sort: EditorState["sort"],
+    write?: ValueChange,
+  ) {
     const selected = data.rows[state.selection.row];
     const rows = [...data.rows].sort((a, b) => {
       const order = sort
@@ -294,14 +312,17 @@ function createEditor(
         : 0;
       return order || rank.get(a.id)! - rank.get(b.id)!;
     });
-    publish({
-      data: Object.freeze({ ...data, rows: Object.freeze(rows) }),
-      selection: Object.freeze({
-        ...state.selection,
-        row: rows.indexOf(selected),
-      }),
-      sort,
-    });
+    publish(
+      {
+        data: Object.freeze({ ...data, rows: Object.freeze(rows) }),
+        selection: Object.freeze({
+          ...state.selection,
+          row: rows.indexOf(selected),
+        }),
+        sort,
+      },
+      write,
+    );
     return true;
   }
   editor.registerCommand(
@@ -328,9 +349,13 @@ function createEditor(
     if (data.rows[index][field] !== value) {
       const next = [...data.rows];
       next[index] = Object.freeze({ ...next[index], [field]: value });
+      const write = { id, field, previous: data.rows[index][field], value };
       if (state.sort?.field === field)
-        return ordered({ ...data, rows: next }, state.sort);
-      publish({ data: Object.freeze({ ...data, rows: Object.freeze(next) }) });
+        return ordered({ ...data, rows: next }, state.sort, write);
+      publish(
+        { data: Object.freeze({ ...data, rows: Object.freeze(next) }) },
+        write,
+      );
     }
     return true;
   });
@@ -341,12 +366,20 @@ function createEditor(
       const next = { ...state.data.cells };
       if (cell.value === "") delete next[key];
       else next[key] = cell.value;
-      publish({
-        data: Object.freeze({
-          kind: "spreadsheet",
-          cells: Object.freeze(next),
-        }),
-      });
+      publish(
+        {
+          data: Object.freeze({
+            kind: "spreadsheet",
+            cells: Object.freeze(next),
+          }),
+        },
+        {
+          row: cell.row,
+          column: cell.column,
+          previous: state.data.cells[key],
+          value: next[key],
+        },
+      );
     }
     return true;
   });

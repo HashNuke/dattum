@@ -1,0 +1,69 @@
+import type { Cell, Field } from "./index.js";
+import type { FieldValue, StrictColumn } from "./schema.js";
+
+/** Worksheet coordinates (sheetId absent on a standalone sheet) or stable field identity. */
+export type ChangeTarget = (Cell & Readonly<{ sheetId?: string }>) | Field;
+/** A canonical stored value transition. Undefined is an absent cell. */
+export type ValueChange = ChangeTarget &
+  Readonly<{ previous: FieldValue | undefined; value: FieldValue | undefined }>;
+/** A committed local change. Sort, focus, previews and drafts never create events. */
+export type ChangeSet = Readonly<{
+  revision: number;
+  origin: "apply" | "undo" | "redo" | "schema";
+  transactionId?: string;
+  changes: readonly ValueChange[];
+  schema?: Readonly<{
+    previous: readonly StrictColumn[];
+    value: readonly StrictColumn[];
+  }>;
+}>;
+/** Subscription surface for trusted host plugins with access to the editor's data. */
+export interface ChangeSource {
+  /** Current data revision, independent of selection and sorting. */
+  getChangeRevision(): number;
+  /** Observe immutable commits in revision order. Returns idempotent cleanup.
+   * Only register consumers authorized to see the editor's previous and current values.
+   */
+  subscribeChanges(listener: (batch: ChangeSet) => void): () => void;
+}
+
+// Capture recipients at commit time. A listener may synchronously perform
+// another edit. Deliver it only after all observers have seen this revision.
+export function changeFeed() {
+  const listeners = new Set<(e: ChangeSet) => void>();
+  const queue: { event: ChangeSet; targets: typeof listeners }[] = [];
+  let delivering = false;
+  function subscribeChanges(listener: (e: ChangeSet) => void) {
+    const target = (e: ChangeSet) => listener(e);
+    listeners.add(target);
+    return () => {
+      listeners.delete(target);
+    };
+  }
+  function emit(batch: ChangeSet) {
+    if (!listeners.size) return;
+    const event = Object.freeze({
+      ...batch,
+      changes: Object.freeze(batch.changes.map((c) => Object.freeze(c))),
+      schema: batch.schema && Object.freeze(batch.schema),
+    });
+    queue.push({ event, targets: new Set(listeners) });
+    if (delivering) return;
+    delivering = true;
+    try {
+      for (const { event, targets } of queue)
+        for (const listener of targets) {
+          if (!listeners.has(listener)) continue;
+          try {
+            listener(event);
+          } catch {
+            console.error("Change subscriber failed");
+          }
+        }
+    } finally {
+      queue.length = 0;
+      delivering = false;
+    }
+  }
+  return { subscribeChanges, emit, active: () => listeners.size > 0 };
+}

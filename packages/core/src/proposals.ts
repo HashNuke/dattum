@@ -153,6 +153,7 @@ export function localTransactions(
   publish: (
     batch: readonly CellChange[],
     accept: (revision: number) => void,
+    transactionId: string,
   ) => void,
 ): Transactions {
   const pending = new Map<string, Plan>();
@@ -215,11 +216,20 @@ export function localTransactions(
       );
       let receipt!: TransactionReceipt;
       // Record acceptance before notifying observers, including for no-ops.
-      publish(batch, (revision) => {
-        receipt = Object.freeze({ transactionId, revision, affected });
-        pending.delete(transactionId);
-        remember(accepted, transactionId, { intent, previewId, receipt }, 128);
-      });
+      publish(
+        batch,
+        (revision) => {
+          receipt = Object.freeze({ transactionId, revision, affected });
+          pending.delete(transactionId);
+          remember(
+            accepted,
+            transactionId,
+            { intent, previewId, receipt },
+            128,
+          );
+        },
+        transactionId,
+      );
       return receipt;
     },
   };

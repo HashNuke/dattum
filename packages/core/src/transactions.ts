@@ -1,3 +1,4 @@
+import { changeFeed, type ChangeSource } from "./changes.js";
 import { commands } from "./commands.js";
 import type { Editor } from "./index.js";
 import {
@@ -32,7 +33,10 @@ export type WorkbookValidator = (
 
 /** A local workbook session. Selection and draft text belong to the presenter. */
 export interface WorkbookEditor
-  extends Transactions, Pick<Editor, "registerCommand" | "dispatchCommand"> {
+  extends
+    Transactions,
+    ChangeSource,
+    Pick<Editor, "registerCommand" | "dispatchCommand"> {
   /** Register a local rule for all changes, including preview and history. Call the returned cleanup to remove it. */
   registerValidator(validate: WorkbookValidator): () => void;
   /** Return the current immutable revision. */
@@ -139,6 +143,7 @@ function replace(sheet: Worksheet, writes: CellWrite[]): Worksheet {
 
 export function workbookEditor(initial: Workbook): WorkbookEditor {
   let current = ownWorkbook(initial);
+  const feed = changeFeed();
   type Batch = readonly CellChange[];
   const past: Batch[] = [],
     future: Batch[] = [];
@@ -240,6 +245,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     changes: Batch,
     kind: "apply" | "undo" | "redo",
     accept?: (revision: number) => void,
+    transactionId?: string,
   ) {
     if (!changes.length) {
       accept?.(current.revision);
@@ -267,6 +273,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     } else if (kind === "undo") future.push(past.pop()!);
     else past.push(future.pop()!);
     accept?.(revision);
+    feed.emit({ revision, transactionId, origin: kind, changes });
     // A listener cannot roll back an accepted write or starve later subscribers.
     for (const notify of [...listeners]) {
       try {
@@ -277,11 +284,20 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     }
     return revision;
   }
-  const transactions = localTransactions(prepare, (batch, accept) =>
-    publish(batch, "apply", accept),
+  const transactions = localTransactions(prepare, (batch, accept, id) =>
+    publish(batch, "apply", accept, id),
   );
   return {
     ...commands(guard),
+    subscribeChanges(listener) {
+      guard();
+      const off = feed.subscribeChanges(listener);
+      return () => {
+        guard();
+        off();
+      };
+    },
+    getChangeRevision: () => current.revision,
     preview(request) {
       guard();
       return transactions.preview(request);
