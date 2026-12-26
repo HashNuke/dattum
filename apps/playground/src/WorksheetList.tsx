@@ -15,10 +15,10 @@ type State = ReturnType<WorkbookPresenter["getSnapshot"]>;
 
 /** Suggest a finite highlighted block, or the starter records without totals. */
 export function suggestedRange(
-  { range, wholeColumns, sheetId }: State,
+  { range, wholeColumns, wholeRows, sheetId }: State,
   sample: boolean,
 ) {
-  if (wholeColumns) return "";
+  if (wholeColumns || wholeRows) return "";
   const { row, column, rows, columns } = range;
   if (rows === 1 && columns === 1)
     return sample

@@ -1,3 +1,4 @@
+import { exerciseSalesRows, exerciseBlankRows } from "./row-scenario.js";
 import { exerciseSalesPivot, exerciseBlankPivot } from "./pivot-scenario.js";
 import { exerciseSalesTables, exerciseBlankTables } from "./table-scenario.js";
 import { exerciseSalesList, exerciseBlankList } from "./list-scenario.js";
@@ -54,6 +55,7 @@ export async function exerciseStarter(p: Page) {
   );
   await inside.press("Escape");
   await exerciseSalesPivot(p);
+  await exerciseSalesRows(p);
   await cell("C2").click();
   await p.keyboard.press("F2");
   await p.keyboard.type("9");
@@ -175,6 +177,7 @@ export async function exerciseStarter(p: Page) {
   // expression in B4, outside the subset supported by the XLSX writer.
   await exerciseBlankTables(p);
   await exerciseBlankPivot(p);
+  await exerciseBlankRows(p);
   await exerciseFormulaEntry(p);
   await exerciseBlankTrace(p);
   await exerciseBlankList(p);
