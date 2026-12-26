@@ -1,8 +1,21 @@
 # Local XLSX workbooks
 
+## Open a file in Spreadsheet
+
+1. On Sales, enter 4 in C2. The total in E10 becomes $99.00.
+2. Choose **File → Open XLSX**. For an example, use the synthetic [stock.xlsx](../../packages/xlsx/fixtures/stock.xlsx). Select Orders and double-click B2. Enter 17. Undo takes you back to 5 and Redo restores 17. C2 keeps its original formula and saved result. Imported formulas are read-only and the playground does not recalculate them.
+3. Choose **Review import** or **File → Import details and downloads**. Read the warnings. Download the original for an exact copy of the input. To include edits, choose the data-only option if available, review what will be omitted and confirm. Open the copy to check B2. Its formula results may be missing until a spreadsheet application recalculates them.
+4. Choose **File → Switch to Sales workbook**. E10 is still $99.00. Return to the import through **File**. Choose **Close workbook** to discard its local edits and release the document.
+
+The file stays on this device. The app loads its optional XLSX worker code over the network when needed. After it loads, opening and downloading files work offline in the current tab. The browser must allow blob workers. Cancel a slow open from the status message. A newer open, a workbook switch or closing the active document also cancels it. Closing the system picker without choosing a file leaves the previous request alone. If you start editing during a read, the new file waits in **File**. Leave an open tool to use **Switch workbook**.
+
+Each open import retains its original bytes (up to 32 MiB), parsed sheets and edit history in memory. Close unused files. A reload clears all local sessions. Imports use a scrolling window, with direct address entry, resize handles, worksheet tabs, history and copy commands. Adjust a heading edge with the pointer or focus its handle and use the arrow keys. Home resets the size. These view changes stay local. The initial density for each sheet follows the screen size when first displayed. On exceptionally large displays the scroll area stops growing to keep the mounted window within 10,000 cells. All addresses remain reachable. The authoring toolbar, formula entry and formatted download belong to Sales and new workbooks.
+
+## Inspect the file in the focused example
+
 In **Open an XLSX file**, wait for **Ready for offline use**, choose **Open XLSX**, and select `packages/xlsx/fixtures/stock.xlsx`. File processing stays on this device. The playground loads the optional worker code before enabling the picker. It needs permission to start blob workers. Reloading the site itself may require a connection.
 
-Double-click a cell or press F2 to edit in place. The value bar shares the same draft. Press Enter to apply or Escape to cancel. In text cells, Shift+Enter adds another line. Clicking another cell commits a valid draft. If validation fails, correct the draft or press Escape. Switching sheets discards an unapplied draft. Formula and error cells are read-only. Numbers require a finite decimal, booleans accept TRUE or FALSE, and clearing removes the stored value. A new cell receives literal text, even when it begins with an equals sign. **Undo** restores the last committed workbook edit across sheets.
+Double-click a cell or press F2 to edit in place. The value bar shares the same draft. Press Enter to apply or Escape to cancel. In text cells, Shift+Enter adds another line. Clicking another cell commits a valid draft. If validation fails, correct the draft or press Escape. Finish or cancel the draft before switching sheets or jumping to another cell. Formula and error cells are read-only. Numbers require a finite decimal, booleans accept TRUE or FALSE, and clearing removes the stored value. A new cell receives literal text, even when it begins with an equals sign. **Undo** restores the last committed workbook edit across sheets.
 
 **Download original** returns the unchanged input bytes. **Download data-only copy** requires confirmation and writes a new file from the current revision. Preserve the original separately. The data-only file omits formatting, document metadata, drawings and formula caches. Unsupported features can block the copy. A cancelled or failed import leaves the existing workbook open.
 
@@ -29,6 +42,8 @@ The independent `calc-sum.xlsx` fixture contains three formulas saved by LibreOf
 The importer enforces limits including 32 MiB compressed, 128 MiB expanded total, 96 MiB per part, 128 sheets and one million cell records. Other limits apply to XML, strings and compression ratios. Hidden sheets and hidden rows or columns, linked content and encrypted files can prevent import.
 
 Run `npm test -- packages/xlsx` for fixture tests. For the offline browser walkthrough, install Chromium with `npx playwright install chromium` or point `DATTAM_CHROMIUM` at its executable, then run `npm run test:xlsx`. Set `DATTAM_COPY` to an output path to retain the edited file for independent verification.
+
+The main worksheet walkthrough downloads the edited stock example. LibreOffice Calc opened the data-only copy without a repair prompt, calculated C2 as 34 and changed it to 38 when B2 became 19. These results apply to the tested fixture.
 
 The browser check also opens `typed-calc.xlsx`, authored in Calc 26.2.7.3, and inspects text, a number, a formula and its cached result by address. When Calc re-saved the separate Dattam export, it converted false and the error to formulas and dropped the empty text cell. The re-saved file is a different artifact from the Dattam download.
 
