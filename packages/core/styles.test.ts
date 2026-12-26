@@ -1,3 +1,4 @@
+import { appearanceAt, type CellAppearance } from "./src/index.js";
 import { copySelection } from "./src/index.js";
 import { it, expect } from "vitest";
 import {
@@ -137,4 +138,38 @@ it("checks formatting rules during apply, structural preview and history", () =>
       revision: 1,
     }),
   ).toThrow(/locked/);
+});
+it("validates typefaces and point sizes on write and load, preserving history and number codes", () => {
+  const e = fixture();
+  const region = { ...cell, rows: 1, columns: 1 };
+  const patch = {
+    ...region,
+    appearance: { fontFamily: "Courier New", fontSize: 14, bold: true },
+  } as const;
+  expect(e.applyFormats(0, [style, patch])).toBe(1);
+  expect(appearanceAt(e.getWorkbook(), cell)).toEqual(patch.appearance);
+  expect(numberFormatAt(e.getWorkbook(), cell)).toBe("0.0%");
+  e.undo();
+  expect(appearanceAt(e.getWorkbook(), cell)).toBeUndefined();
+  e.redo();
+  const book = e.getWorkbook();
+  const loaded = createSpreadsheet({ workbook: structuredClone(book) });
+  expect(appearanceAt(loaded.getWorkbook(), cell)).toEqual(patch.appearance);
+  for (const bad of [
+    { fontSize: 13.5 },
+    { fontSize: Infinity },
+    { fontSize: "14" },
+    { fontSize: 0 },
+    { fontFamily: "Arial, fantasy" },
+    { fontFamily: '"><script>' },
+  ]) {
+    const malformed = { ...patch, appearance: bad as CellAppearance };
+    expect(() =>
+      e.applyFormats(e.getChangeRevision(), [style, malformed]),
+    ).toThrow();
+    expect(() =>
+      createSpreadsheet({ workbook: { ...book, formats: [malformed] } }),
+    ).toThrow();
+    expect(e.getWorkbook()).toBe(book);
+  }
 });

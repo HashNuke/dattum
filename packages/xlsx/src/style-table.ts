@@ -51,8 +51,17 @@ function rgb(color: string) {
   return 'rgb="FF' + color.slice(1).toUpperCase() + '"';
 }
 function components() {
-  const sizes = '<sz val="11"/><name val="Calibri"/>';
-  const fonts = ["<font>" + sizes + "</font>"],
+  // The checked appearance restricts names and sizes to the local allowlists.
+  function sizes(s?: CellAppearance) {
+    return (
+      '<sz val="' +
+      (s?.fontSize ?? 11) +
+      '"/><name val="' +
+      (s?.fontFamily ?? "Calibri") +
+      '"/>'
+    );
+  }
+  const fonts = ["<font>" + sizes() + "</font>"],
     fills = [
       '<fill><patternFill patternType="none"/></fill>',
       '<fill><patternFill patternType="gray125"/></fill>',
@@ -66,7 +75,12 @@ function components() {
   }
   function xf(num: number, s?: CellAppearance) {
     const font =
-      s?.bold || s?.italic || s?.underline || s?.color
+      s?.bold ||
+      s?.italic ||
+      s?.underline ||
+      s?.color ||
+      s?.fontFamily ||
+      s?.fontSize
         ? intern(
             fonts,
             "<font>" +
@@ -74,7 +88,7 @@ function components() {
               (s.italic ? "<i/>" : "") +
               (s.underline ? "<u/>" : "") +
               (s.color ? "<color " + rgb(s.color) + "/>" : "") +
-              sizes +
+              sizes(s) +
               "</font>",
           )
         : 0;

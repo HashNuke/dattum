@@ -507,7 +507,12 @@ export {
   type NumberFormatCode,
 } from "./numbers.js";
 export { numberFormatAt, type FormatRange } from "./styles.js";
-export { appearanceAt, type CellAppearance } from "./appearance.js";
+export {
+  appearanceAt,
+  fontFamilies,
+  fontSizes,
+  type CellAppearance,
+} from "./appearance.js";
 export {
   mergeAt,
   columnWidthAt,

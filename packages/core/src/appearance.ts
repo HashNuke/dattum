@@ -1,8 +1,26 @@
 import type { Workbook } from "./workbook.js";
 import type { Cell } from "./index.js";
 
+/** Local typefaces accepted on load and during editing. No font files are loaded. */
+export const fontFamilies = Object.freeze([
+  "Calibri",
+  "Arial",
+  "Courier New",
+  "Georgia",
+  "Tahoma",
+  "Times New Roman",
+] as const);
+/** Point sizes shared by the workbook, the Home controls and fresh XLSX output. */
+export const fontSizes = Object.freeze([
+  8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72,
+] as const);
+
 /** A complete visual style. Colors use six-digit RGB with a leading #. Border is thin on all sides. */
 export type CellAppearance = Readonly<{
+  /** A local family from {@link fontFamilies}. Omit it for the renderer default. */
+  fontFamily?: (typeof fontFamilies)[number];
+  /** A size in points from {@link fontSizes}, independent of the family. */
+  fontSize?: (typeof fontSizes)[number];
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
@@ -13,6 +31,8 @@ export type CellAppearance = Readonly<{
   wrap?: boolean;
 }>;
 const keys = [
+  "fontFamily",
+  "fontSize",
   "bold",
   "italic",
   "underline",
@@ -34,11 +54,22 @@ export function internAppearance(
     Object.keys(input).some((k) => !keys.some((name) => name === k))
   )
     throw Error("Invalid cell appearance");
-  const result: Record<string, string | boolean> = {};
+  const result: Record<string, string | boolean | number> = {};
   for (const k of keys) {
     const value = input[k];
     if (value === undefined) continue;
-    if (k === "italic" || k === "underline" || k === "bold" || k === "wrap") {
+    if (k === "fontFamily") {
+      if (!fontFamilies.some((family) => family === value))
+        throw Error("Invalid font family");
+    } else if (k === "fontSize") {
+      if (!fontSizes.some((size) => size === value))
+        throw Error("Invalid font size");
+    } else if (
+      k === "italic" ||
+      k === "underline" ||
+      k === "bold" ||
+      k === "wrap"
+    ) {
       if (typeof value !== "boolean") throw Error("Invalid style flag");
     } else if (
       typeof value !== "string" ||
