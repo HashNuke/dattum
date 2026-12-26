@@ -20,29 +20,15 @@ import {
   parseAddress,
   address,
   type Cell,
-  createSpreadsheet,
-  createWorkbookPresenter,
-  type WorkbookPresenter,
 } from "@dattam/core";
 import { windowAt, jumpTo, gutter } from "./window";
-import type { XlsxImport } from "@dattam/xlsx";
-
-type Codec = Pick<
-  typeof import("@dattam/xlsx"),
-  "inputLimit" | "importXlsx" | "exportXlsx"
->;
-type Session = XlsxImport &
-  SheetSession & {
-    original: ArrayBuffer;
-    write: Codec["exportXlsx"];
-  };
-export type SheetSession = {
-  started: number;
-  firstGridMs?: number;
-  name: string;
-  presenter: WorkbookPresenter;
-  scroll: Map<string, [number, number]>;
-};
+import {
+  readLocalXlsx,
+  type Codec,
+  type ImportedSession as Session,
+  type SheetSession,
+} from "./local-xlsx";
+export type { SheetSession } from "./local-xlsx";
 
 function useFile(codec?: Codec) {
   const [ready, setReady] = useState(codec);
@@ -77,31 +63,19 @@ function useFile(codec?: Codec) {
   async function open(file: File) {
     if (!ready) return;
     pending.current?.abort();
-    const started = performance.now();
     const job = new AbortController();
     pending.current = job;
     setBusy(true);
     setStatus("Reading file…");
     try {
-      if (file.size > ready.inputLimit)
-        throw Error("Choose an XLSX file up to 32 MiB.");
-      const original = await file.arrayBuffer();
-      if (job.signal.aborted) return;
-      setStatus("Opening workbook…");
-      const result = await ready.importXlsx(original, { signal: job.signal });
-      // A newer selection or cancellation always owns the visible session.
-      if (pending.current !== job) return;
-      setSession({
-        ...result,
-        started,
-        original,
-        write: ready.exportXlsx,
-        name: file.name,
-        presenter: createWorkbookPresenter(
-          createSpreadsheet({ workbook: result.workbook }),
-        ),
-        scroll: new Map(),
-      });
+      const opened = await readLocalXlsx(file, ready, job.signal, () =>
+        setStatus("Opening workbook…"),
+      );
+      if (pending.current !== job) {
+        opened.presenter.dispose();
+        return;
+      }
+      setSession(opened);
       setStatus("Opened locally");
     } catch (error) {
       if (pending.current === job)
