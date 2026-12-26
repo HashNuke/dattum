@@ -17,13 +17,14 @@ try {
     p.setDefaultTimeout(5000);
     const errors: Error[] = [];
     p.on("pageerror", (error) => errors.push(error));
-    await p.goto(server.resolvedUrls!.local[0]);
+    await p.goto(server.resolvedUrls!.local[0] + "demos/workbooks/");
     const b = (name: string) => p.getByRole("button", { name, exact: true });
     const see = (text: string) =>
       p.getByText(text, { exact: true }).first().waitFor();
     await see("Ready for offline use");
     await p.context().setOffline(true);
-    await b("Pivots").click();
+    await p.getByRole("link", { name: "All playgrounds" }).click();
+    await p.getByRole("link", { name: "Pivots", exact: true }).click();
     await see("SalesData · A1:E5");
     await see("Table $40.50");
     await b("Try duplicate headers").click();

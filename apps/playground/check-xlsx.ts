@@ -22,7 +22,7 @@ try {
     const open = (file: string) =>
       page.locator("input[type=file]").setInputFiles(file);
     const fixture = "packages/xlsx/fixtures/stock.xlsx";
-    await page.goto(server.resolvedUrls!.local[0]);
+    await page.goto(server.resolvedUrls!.local[0] + "demos/workbooks/");
     await page.getByText("Ready for offline use").waitFor();
     page.on("request", (r) => {
       if (/^https?:/.test(r.url())) requests.push(r.url());
@@ -59,6 +59,30 @@ try {
     await edit("Coffee");
     await button("Orders").click();
     const b2 = page.getByRole("gridcell", { name: "5", exact: true });
+    await b2.dblclick();
+    const local = page.locator("td textarea:focus");
+    await local.fill("invalid");
+    await local.press("Enter");
+    await page.getByRole("alert").waitFor();
+    assert.equal(await local.inputValue(), "invalid");
+    await local.press("Escape");
+    const bar = page.getByLabel("Cell value");
+    await b2.dblclick();
+    await local.fill("32");
+    const viewport = page.locator(".sheet-window");
+    await viewport.evaluate((el) => (el.scrollTop = 1900));
+    await page.locator("td textarea").waitFor({ state: "detached" });
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await bar.inputValue(), "32");
+    assert(await bar.evaluate((el) => document.activeElement === el));
+    await viewport.evaluate((el) => (el.scrollTop = 0));
+    await b2.waitFor();
+    await bar.fill("invalid");
+    await page.locator('td[data-row="2"][data-column="2"]').click();
+    assert(await bar.evaluate((el) => document.activeElement === el));
+    await page.keyboard.press("ArrowDown");
+    assert.equal(await bar.inputValue(), "invalid");
+    await bar.press("Escape");
     await b2.click();
     await edit("bad");
     await page.getByRole("alert").waitFor();

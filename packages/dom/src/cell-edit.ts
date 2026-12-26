@@ -1,0 +1,149 @@
+import type { WorkbookPresenter } from "@dattam/core";
+import { handleLineBreak } from "./newline.js";
+
+/**
+ * Edit a worksheet cell in place using the same draft as the value bar.
+ * The renderer must preserve the textarea while its cell remains mounted.
+ * A windowed renderer can supply reveal() to scroll after keyboard movement.
+ * Return cleanup for unmount.
+ */
+export function bindCellEditing(
+  grid: HTMLTableElement,
+  p: WorkbookPresenter,
+  reveal?: () => void,
+  fallback?: HTMLTextAreaElement,
+) {
+  const doc = grid.ownerDocument,
+    win = doc.defaultView!;
+  const events = new win.AbortController(),
+    capture = { signal: events.signal, capture: true };
+  const inline = doc.createElement("textarea");
+  inline.className = "dattam-editor";
+  inline.setAttribute("aria-label", "Edit cell");
+  inline.rows = 1;
+  let replacing = false;
+  function focus() {
+    if (reveal) reveal();
+    else grid.querySelector<HTMLElement>('td[tabindex="0"]')?.focus();
+  }
+  function sync() {
+    const state = p.getSnapshot();
+    if (state.mode !== "edit") {
+      inline.remove();
+      return;
+    }
+    if (inline.value !== state.draft) inline.value = state.draft;
+  }
+  const off = p.subscribe(sync);
+  function begin(seed?: string) {
+    const state = p.getSnapshot();
+    if (state.mode !== "navigate" || state.readOnly) return;
+    const { row, column } = state.selection;
+    // Collapse an extended selection so a projected view brings its anchor
+    // back before mounting the draft. React windows may redraw asynchronously.
+    if (state.extent.row !== row || state.extent.column !== column)
+      p.select({ row, column });
+    const cell = grid.querySelector<HTMLElement>(
+      'td[data-row="' + row + '"][data-column="' + column + '"]',
+    );
+    if (!cell) {
+      if (fallback) {
+        p.draft(seed ?? state.draft);
+        fallback.focus({ preventScroll: true });
+      }
+      return;
+    }
+    replacing = seed !== undefined;
+    p.draft(seed ?? state.draft);
+    cell.append(inline);
+    inline.focus();
+    inline.setSelectionRange(inline.value.length, inline.value.length);
+  }
+  inline.oninput = () => p.draft(inline.value);
+  inline.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.isComposing) return;
+    if (
+      handleLineBreak(
+        inline,
+        e,
+        () => p.draft(inline.value),
+        p.getSnapshot().multiline,
+      )
+    )
+      return;
+    const arrows: Record<string, [number, number]> = {
+      ArrowUp: [-1, 0],
+      ArrowDown: [1, 0],
+      ArrowLeft: [0, -1],
+      ArrowRight: [0, 1],
+    };
+    if (e.key === "Escape") {
+      e.preventDefault();
+      p.cancel();
+      focus();
+      return;
+    }
+    const delta =
+      e.key === "Enter"
+        ? [1, 0]
+        : e.key === "Tab"
+          ? [0, e.shiftKey ? -1 : 1]
+          : replacing && !e.shiftKey && Object.hasOwn(arrows, e.key)
+            ? arrows[e.key]
+            : null;
+    if (!delta) return;
+    e.preventDefault();
+    if (p.commit()) {
+      p.move(delta[0], delta[1], false);
+      focus();
+    } else inline.focus();
+  };
+  for (const name of ["click", "dblclick", "paste", "pointerdown"] as const)
+    inline.addEventListener(name, (e) => e.stopPropagation());
+  function target(e: Event) {
+    const t = e.target as HTMLElement;
+    return t.tagName === "TD" && t.closest("table") === grid;
+  }
+  function accept(e: Event) {
+    if (!target(e) || p.getSnapshot().mode !== "edit") return;
+    if (!p.commit()) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      (inline.isConnected ? inline : fallback)?.focus({ preventScroll: true });
+    }
+  }
+  // Wait for a click. A drag across cells must not commit an unfinished draft.
+  grid.addEventListener("click", accept, capture);
+  grid.addEventListener(
+    "dblclick",
+    (e) => {
+      if (!target(e)) return;
+      e.stopPropagation();
+      e.preventDefault();
+      begin();
+    },
+    capture,
+  );
+  grid.addEventListener(
+    "keydown",
+    (e) => {
+      if (!target(e) || e.isComposing || p.getSnapshot().mode !== "navigate")
+        return;
+      const edit = e.key === "Enter" || e.key === "F2";
+      if (!edit && (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey))
+        return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      begin(edit ? undefined : e.key);
+    },
+    capture,
+  );
+  return () => {
+    off();
+    events.abort();
+    inline.remove();
+    inline.oninput = null;
+    inline.onkeydown = null;
+  };
+}

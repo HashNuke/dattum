@@ -3,6 +3,8 @@ export type ResizeTarget = {
   axis: "row" | "column";
   label: string;
   size: number;
+  /** Apply provisional view geometry. Undefined restores the pre-drag value on cancel. A successful set replaces the preview. */
+  preview?: (size: number | undefined) => void;
   /** Set a clamped pixel size, or reset. */
   set: (size: number | undefined) => void;
 };
@@ -25,6 +27,9 @@ export function bindGridResize(grid: HTMLTableElement) {
         start: number;
         size: number;
         tip: HTMLElement;
+        handle: HTMLElement;
+        frame?: number;
+        applied?: number;
       }
     | undefined;
   const bounds = (target: ResizeTarget) =>
@@ -34,12 +39,19 @@ export function bindGridResize(grid: HTMLTableElement) {
     return Math.max(min, Math.min(max, Math.round(size)));
   }
   function stop() {
+    finish(false);
+  }
+  function finish(commit: boolean) {
     const current = drag;
     drag = undefined;
     if (!current) return;
+    if (current.frame !== undefined) win.cancelAnimationFrame(current.frame);
+    current.handle.removeAttribute("data-dragging");
     current.tip.remove();
     if (grid.hasPointerCapture?.(current.id))
       grid.releasePointerCapture(current.id);
+    if (commit) current.target.set(current.size);
+    else if (current.applied !== undefined) current.target.preview?.(undefined);
   }
   function handle(th: HTMLTableCellElement, target: ResizeTarget) {
     const el =
@@ -70,6 +82,19 @@ export function bindGridResize(grid: HTMLTableElement) {
     tip.style.top =
       Math.max(0, Math.min(win.innerHeight - 38, e.clientY + 10)) + "px";
     tip.textContent = drag.size + " px";
+    if (
+      target.preview &&
+      drag.frame === undefined &&
+      drag.size !== (drag.applied ?? Math.round(target.size))
+    ) {
+      const current = drag;
+      current.frame = win.requestAnimationFrame(() => {
+        current.frame = undefined;
+        if (current !== drag) return;
+        current.applied = current.size;
+        target.preview?.(current.size);
+      });
+    }
   }
   grid.addEventListener(
     "pointerdown",
@@ -82,7 +107,10 @@ export function bindGridResize(grid: HTMLTableElement) {
       tip.className = "dattam-size-preview";
       doc.body.append(tip);
 
+      const handle = e.target as HTMLElement;
+      handle.dataset.dragging = "";
       drag = {
+        handle,
         target,
         id: e.pointerId,
         tip,
@@ -110,8 +138,7 @@ export function bindGridResize(grid: HTMLTableElement) {
       preview(e);
       const { size, target, start } = drag;
       const end = target.axis === "row" ? e.clientY : e.clientX;
-      stop();
-      if (start !== end && size !== Math.round(target.size)) target.set(size);
+      finish(start !== end && size !== Math.round(target.size));
     },
     { signal },
   );
@@ -238,8 +265,13 @@ export function sizeTable(grid: HTMLTableElement, owner: object) {
     columns.forEach((th, i) => {
       const key = columnKey(i);
       th.setAttribute("aria-label", th.textContent ?? key);
+      const prior = prefs.columns.get(key);
       resize.handle(th, {
         axis: "column",
+        preview(value) {
+          if (!defaults.length && lastSheet === sheet) defaults = measured;
+          change(prefs.columns, key, value ?? prior);
+        },
         label: th.textContent ?? key,
         size: measured[i + 1],
         set(value) {
@@ -258,6 +290,7 @@ export function sizeTable(grid: HTMLTableElement, owner: object) {
         axis: "row",
         label: th.textContent ?? key,
         size: size ?? 36,
+        preview: (value) => change(prefs.rows, key, value ?? size),
         set: (value) => change(prefs.rows, key, value),
       });
     });

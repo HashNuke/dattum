@@ -87,15 +87,62 @@ function StringPreset({ initialConfig }: { initialConfig: DataGridConfig }) {
   });
 }
 
-import { mountWorksheet, type WorksheetOptions } from "@dattam/dom";
+import {
+  mountWorksheet,
+  bindWorksheetMenus,
+  type WorksheetOptions,
+} from "@dattam/dom";
 /** Render the shared worksheet controls. The host owns the supplied presenter. */
-export function WorksheetGrid({ presenter, rows, columns }: WorksheetOptions) {
+export function WorksheetGrid({
+  presenter,
+  rows,
+  columns,
+  menus,
+}: WorksheetOptions) {
   const ref = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(
     () => mountWorksheet(ref.current!, { presenter, rows, columns }),
     [presenter, rows, columns],
   );
-  return createElement("div", { ref });
+  const layout = typeof menus === "object" ? menus : undefined;
+  const latest = useRef(layout?.commands);
+  useLayoutEffect(() => {
+    latest.current = layout?.commands;
+  });
+  // Structural equality keeps an open context menu alive after right-click
+  // changes the selection in a subscribed parent. Call current host callbacks.
+  const signature = JSON.stringify([
+    !!menus,
+    layout?.bar,
+    layout?.context,
+    layout?.commands?.map(({ id, label }) => [id, label]),
+  ]);
+  // Hosts often supply an inline configuration. Rebinding menus must never
+  // replace a focused worksheet, its scroll position or a pending cell draft.
+  useLayoutEffect(() => {
+    if (!menus) return;
+    const table = ref.current!.querySelector("table")!;
+    return bindWorksheetMenus(bar.current!, table, presenter, {
+      bar: layout?.bar,
+      context: layout?.context,
+      commands: layout?.commands?.map(({ id, label }, i) => ({
+        id,
+        label,
+        enabled: (ctx) => {
+          const test = latest.current![i].enabled;
+          return test === undefined ? true : test(ctx);
+        },
+        run: (ctx) => latest.current![i].run(ctx),
+      })),
+    });
+  }, [presenter, rows, columns, signature]);
+  return createElement(
+    "div",
+    null,
+    createElement("div", { ref: bar }),
+    createElement("div", { ref }),
+  );
 }
 
 import {

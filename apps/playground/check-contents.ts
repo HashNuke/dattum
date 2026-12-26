@@ -1,0 +1,265 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { preview } from "vite";
+const server = await preview({
+  root: "apps/playground",
+  preview: { host: "127.0.0.1", port: 43137 },
+});
+try {
+  const browser = await chromium.launch({
+    executablePath: process.env.DATTAM_CHROMIUM,
+  });
+  try {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(2500);
+    const errors: Error[] = [];
+    p.on("pageerror", (e) => errors.push(e));
+    const base = process.env.DATTAM_URL ?? server.resolvedUrls!.local[0];
+    await p.goto(base);
+    const links = p.locator("main a");
+    await links.first().waitFor();
+    const paths = await links.evaluateAll((a) =>
+      a.map((el) => el.getAttribute("href")),
+    );
+    assert.equal(paths[0], "/spreadsheet/");
+    assert.equal(new Set(paths).size, 12);
+    await links.first().focus();
+    await p.keyboard.press("Enter");
+    const cell = p.locator("tbody td").first();
+    await cell.waitFor();
+    assert.equal(await cell.innerText(), "");
+    assert.equal(await p.getByText("State inspector").count(), 0);
+    // The tooltip alone cannot prove that the rendered grid follows the pointer.
+    for (const axis of ["column", "row"] as const) {
+      const horizontal = axis === "column";
+      const handle = p.getByRole("separator", {
+        name: horizontal ? "Resize column A" : "Resize row 1",
+        exact: true,
+      });
+      const dimension = horizontal ? "width" : "height";
+      const size = async () => (await cell.boundingBox())![dimension];
+      const next = p
+        .locator("tbody tr")
+        .nth(horizontal ? 0 : 1)
+        .locator("td")
+        .nth(horizontal ? 1 : 0);
+      const offset = async () =>
+        (await next.boundingBox())![horizontal ? "x" : "y"];
+      const before = await size(),
+        start = await offset();
+      async function resize(delta: number) {
+        await handle.hover();
+        const rect = (await handle.boundingBox())!;
+        assert(rect[dimension] >= 8);
+        const x = rect.x + rect.width / 2,
+          y = rect.y + rect.height / 2;
+        await p.mouse.down();
+        await p.mouse.move(
+          x + (horizontal ? delta : 0),
+          y + (horizontal ? 0 : delta),
+          { steps: 5 },
+        );
+        await p.evaluate(
+          () =>
+            new Promise((r) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => r(null))),
+            ),
+        );
+        assert.equal(await size(), before + delta);
+        assert.equal(await offset(), start + delta);
+        assert.equal(
+          await handle.evaluate(
+            (el, dim) => getComputedStyle(el, "::after").getPropertyValue(dim),
+            dimension,
+          ),
+          "2px",
+        );
+      }
+      await resize(40);
+      await p.keyboard.press("Escape");
+      await p.mouse.up();
+      assert.equal(await size(), before);
+      await resize(24);
+      await p.mouse.up();
+      assert.equal(await size(), before + 24);
+      await handle.press("Home");
+      assert.equal(await size(), before);
+    }
+    const inline = p.locator("td textarea:focus");
+    const top = p.getByLabel("Cell value");
+    await cell.dblclick();
+    await inline.fill("Tea");
+    const geometry = await cell.evaluate((td) => {
+      const editor = td.querySelector("textarea")!;
+      const box = td.getBoundingClientRect(),
+        inside = editor.getBoundingClientRect(),
+        style = getComputedStyle(editor);
+      return {
+        delta: [
+          inside.left - box.left,
+          inside.top - box.top,
+          box.right - inside.right,
+          box.bottom - inside.bottom,
+        ],
+        start: style.paddingInlineStart,
+        expected: getComputedStyle(td).paddingInlineStart,
+        offset: parseFloat(style.paddingTop),
+        center: (box.height - parseFloat(style.lineHeight)) / 2,
+      };
+    });
+    assert.deepEqual(geometry.delta, [0, 0, 0, 0]);
+    assert.equal(geometry.start, geometry.expected);
+    assert(Math.abs(geometry.offset - geometry.center) < 1);
+    assert.equal(await top.inputValue(), "Tea");
+    await p.keyboard.press("Enter");
+    assert.equal(await cell.innerText(), "Tea");
+    const active = () => p.locator('tbody td[tabindex="0"]');
+    assert.equal(await active().getAttribute("data-row"), "1");
+    await cell.dblclick();
+    await p.keyboard.press("End");
+    await p.keyboard.type(" cup");
+    assert.equal(await inline.inputValue(), "Tea cup");
+    await p.keyboard.press("Escape");
+    assert.equal(await cell.innerText(), "Tea");
+    await p.keyboard.type("Coffee");
+    await p.keyboard.press("Tab");
+    assert.equal(await cell.innerText(), "Coffee");
+    assert.equal(await active().getAttribute("data-column"), "1");
+    await cell.click();
+    await p.keyboard.press("F2");
+    await p.keyboard.press("End");
+    await p.keyboard.press("Alt+Enter");
+    await p.keyboard.type("Hot");
+    assert.equal(await inline.inputValue(), "Coffee\nHot");
+    await p.locator("tbody td").nth(1).click();
+    await cell.click();
+    await p.keyboard.press("F2");
+    assert.equal(await inline.inputValue(), "Coffee\nHot");
+    await p.keyboard.press("Escape");
+    await top.fill("");
+    await top.press("Enter");
+    await cell.click();
+    await p.keyboard.press("Enter");
+    await inline.fill("My sheet");
+    await p.keyboard.press("Enter");
+    await p.getByText("My sheet", { exact: true }).first().waitFor();
+    const item = (name: string) =>
+      p.getByRole("menuitem", { name, exact: true });
+    await cell.click();
+    await p.keyboard.press("F10");
+    await p.keyboard.press("ArrowDown");
+    await p.getByRole("menu").waitFor();
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Escape");
+    await p.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        value: undefined,
+        configurable: true,
+      }),
+    );
+    await cell.click({ button: "right" });
+    await item("Paste").click();
+    await p.getByText(/Clipboard unavailable/).waitFor();
+    await p.evaluate(() => {
+      let text = "";
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          async writeText(s: string) {
+            text = s;
+          },
+          async readText() {
+            return text;
+          },
+        },
+      });
+    });
+    const second = p.locator("tbody tr").nth(1).locator("td");
+    await second.first().click();
+    await p.keyboard.type("Second");
+    await p.keyboard.press("Enter");
+    await cell.click();
+    await p.keyboard.press("Shift+ArrowDown");
+    await cell.click({ button: "right" });
+    assert.equal(await p.locator('td[aria-selected="true"]').count(), 2);
+    await item("Copy").click();
+    const b1 = p.locator("tbody td").nth(1);
+    await b1.click({ button: "right" });
+    await item("Paste").click();
+    await p.getByRole("button", { name: "Confirm paste" }).click();
+    assert.equal(await b1.innerText(), "My sheet");
+    assert.equal(await second.nth(1).innerText(), "Second");
+    await item("Edit").click();
+    await item("Undo").click();
+    assert.equal(await b1.innerText(), "");
+    assert.equal(await second.nth(1).innerText(), "");
+    await p.keyboard.press("Shift+F10");
+    await item("Redo").click();
+    assert.equal(await b1.innerText(), "My sheet");
+    assert.equal(await second.nth(1).innerText(), "Second");
+    await item("Format").click();
+    await item("Bold").click();
+    assert.equal(
+      await b1.evaluate((el) => getComputedStyle(el).fontWeight),
+      "700",
+    );
+    await item("Edit").click();
+    await item("Undo").click();
+    await item("Edit").click();
+    await item("Undo").click();
+    await item("Edit").click();
+    await item("Undo").click();
+    await item("File").click();
+    await Promise.all([
+      p.waitForEvent("download"),
+      item("Download XLSX").click(),
+    ]);
+    const contents = () =>
+      p.getByRole("link", { name: "All playgrounds" }).click();
+    await p.context().setOffline(true);
+    for (const name of [
+      "Data grid",
+      "Ranges",
+      "Benchmarks",
+      "Blank spreadsheet",
+    ]) {
+      await contents();
+      await p.getByRole("link", { name, exact: true }).click();
+      if (name === "Benchmarks")
+        await p
+          .getByRole("button", { name: "Run benchmark", exact: true })
+          .waitFor();
+    }
+    await p.getByText("My sheet", { exact: true }).first().waitFor();
+    await p.getByRole("button", { name: "Undo", exact: true }).click();
+    assert.equal(await cell.innerText(), "");
+    await p.goBack();
+    await links.first().waitFor();
+    await p.goForward();
+    await cell.waitFor();
+    await p.context().setOffline(false);
+    await p.setViewportSize({ width: 375, height: 760 });
+    for (const path of ["/", ...paths]) {
+      await p.goto(new URL(path!, base).href);
+      await p.locator("main").waitFor();
+      if (path === "/" || path === "/spreadsheet/")
+        assert(
+          await p.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          path,
+        );
+      if (path !== "/")
+        await p.getByRole("link", { name: "All playgrounds" }).waitFor();
+      assert.match(await p.title(), /Dattam/);
+    }
+    assert.deepEqual(errors, []);
+    console.log(
+      "Index, blank sheet, undo, offline navigation and 12 direct routes passed",
+    );
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await server.close();
+}

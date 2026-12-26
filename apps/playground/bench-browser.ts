@@ -23,7 +23,7 @@ try {
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
     await page.goto(server.resolvedUrls!.local[0]);
-    await button("Benchmarks").click();
+    await page.getByRole("link", { name: "Benchmarks", exact: true }).click();
     if (options.scenario === "view.scroll") {
       await button("Large sheets").click();
       await page

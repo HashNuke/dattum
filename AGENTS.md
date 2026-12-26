@@ -78,3 +78,11 @@ consider what work belongs on the server.
 - For changes affecting formula dependencies or reference-bearing features,
   use the review checklist in `~/notes/dattam/docs/formula-dependencies.md`.
   Apply it to structural edits and data imports as well as formula code.
+
+## Pull requests
+
+Write each PR as a short changelog. Group concrete changes under Added,
+Changed or Fixed, omitting empty sections. Lead with what users can observe.
+Include a numbered walkthrough with expected results, API or migration notes
+when relevant, checks actually run and any known limits. Link to the demo or
+usage guide when available. Keep each bullet focused on one change.

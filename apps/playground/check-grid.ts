@@ -17,6 +17,11 @@ try {
     p.on("pageerror", (error) => errors.push(error));
     await p.goto(server.resolvedUrls!.local[0]);
     const b = (name: string) => p.getByRole("button", { name, exact: true });
+    async function openDemo(name: string) {
+      if (new URL(p.url()).pathname !== "/")
+        await p.getByRole("link", { name: "All playgrounds" }).click();
+      await p.getByRole("link", { name, exact: true }).click();
+    }
     const table = p.locator("table.dattam").first();
     const td = (i: number, j: number) =>
       table.locator("tbody tr").nth(i).locator("td").nth(j);
@@ -32,8 +37,8 @@ try {
       await p.mouse.up();
     };
     const count = () => table.locator('td[aria-selected="true"]').count();
-    for (const name of ["Ranges", "Spreadsheet", "Data grid", "Strict"]) {
-      await b(name).click();
+    for (const name of ["Ranges", "Open an XLSX file", "Data grid", "Strict"]) {
+      await openDemo(name);
       const n = name === "Strict" ? 1 : 3;
       await drag(td(0, 0), td(n, 3));
       assert.equal(await count(), (n + 1) * 4, name);
@@ -93,7 +98,7 @@ try {
     assert.equal(await value.innerText(), "10");
     assert.equal(await table.locator("td[data-dirty]").count(), 0);
 
-    await b("Ranges").click();
+    await openDemo("Ranges");
     const host = p.getByLabel("Host", { exact: true });
     const marks = () => table.locator("td[data-dirty]").count();
     await td(1, 1).click();
@@ -179,7 +184,7 @@ try {
     );
     assert.equal(await preview.count(), 0);
     await p.getByText("Copy options", { exact: true }).click();
-    const draft = p.getByLabel("Cell value");
+    const draft = table.locator("td textarea");
     for (const key of ["Shift+Enter", "Control+Enter", "Meta+Enter"]) {
       await td(1, 0).dblclick();
       await draft.press("End");
@@ -206,15 +211,15 @@ try {
     const first = ordered.locator("tbody tr").first();
     assert.match(await first.innerText(), /Mirror/);
     await first.locator("td button").nth(1).click();
-    await draft.fill("55");
-    await draft.press("Enter");
+    await p.getByLabel("Cell value").fill("55");
+    await p.getByLabel("Cell value").press("Enter");
     assert.match(
       await ordered.locator("tbody tr").last().innerText(),
       /Mirror/,
     );
     await b("Source order").click();
     assert.equal(await td(3, 1).textContent(), "55");
-    await b("Data grid").click();
+    await openDemo("Data grid");
     const button = table.locator("thead button").first();
     await button.click();
     const next = await td(1, 0).innerText();
@@ -228,7 +233,7 @@ try {
     await button.press("Enter");
     await button.press("Space");
     assert.equal(await table.locator("th[aria-sort]").count(), 0);
-    await b("Benchmarks").click();
+    await openDemo("Benchmarks");
     await b("Large sheets").click();
     for (const rows of ["50000", "100000"]) {
       await p.getByRole("combobox", { name: "Rows" }).selectOption(rows);
@@ -247,6 +252,12 @@ try {
       await p.mouse.move(x, y);
       await p.mouse.down();
       await p.mouse.move(x + 50, y, { steps: 4 });
+      await p.waitForFunction(
+        () =>
+          document
+            .querySelector(".sheet-window tbody td")
+            ?.getBoundingClientRect().width === 200,
+      );
       await p.mouse.up();
       await row.press("ArrowDown");
       const sized = async (width: number, height: number) => {
@@ -297,7 +308,7 @@ try {
       assert.equal(await field.inputValue(), "unsaved");
       await field.press("Escape");
     }
-    await b("Presence").click();
+    await openDemo("Presence");
     const left = p.locator('[data-pane="Jo"]');
     const right = p.locator('[data-pane="Ari"]');
     const remote = left.locator("td[data-peers]");
@@ -306,7 +317,7 @@ try {
     await right.locator("td").nth(6).click();
     await left.locator('td[data-peers="Ari"]').waitFor();
     await left.locator("td").nth(5).dblclick();
-    const privateDraft = left.getByLabel("Cell value");
+    const privateDraft = left.locator("td textarea");
     await privateDraft.fill("local");
     await b("Simulate Lee").click();
     await left.locator('td[data-peers="Ari, Lee"]').waitFor();

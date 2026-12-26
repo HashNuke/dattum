@@ -207,3 +207,16 @@ cell text. Raw JSON version 1 distinguishes blank, null, empty string, zero,
 false, dates, option IDs, errors and unverified caches. Display JSON stores
 strings. Each copy is limited to 10,000 selected cells and 1 MiB of UTF-8.
 The DOM grid emits a bubbling `dattam-copy-error` event on failure.
+
+## Resize rows and columns
+
+Drag the right edge of a column heading or the bottom edge of a row heading.
+The grid follows the pointer. Release to keep the size, or press Escape to
+restore it. With a separator focused, use the matching arrow keys for 8 px
+steps. Press Home or double-click the separator to reset. These sizes belong
+to the view and leave workbook data and undo history alone.
+
+Custom windowed views using `bindGridResize` can supply `preview(size)` on
+each target. Apply provisional sizes to the same geometry used for scrolling.
+A cancelled preview receives `undefined` to restore the previous override.
+The final `set(size)` replaces the preview. Keep `set(undefined)` for reset.
