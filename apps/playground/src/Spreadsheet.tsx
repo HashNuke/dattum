@@ -1,3 +1,4 @@
+import { bindFormulaHighlights } from "@dattam/dom";
 import { StepList } from "./Contents";
 import { blankSteps, examplesByRoute } from "./routes";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -67,6 +68,7 @@ export function Spreadsheet({
         <WorksheetGrid
           presenter={presenter}
           menus={menus}
+          highlight={bindFormulaHighlights}
           rows={80}
           columns={26}
         />

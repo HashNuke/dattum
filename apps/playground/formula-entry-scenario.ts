@@ -78,6 +78,11 @@ export async function exerciseFormulaEntry(p: Page) {
     else await bar.click();
     await p.keyboard.press("Control+a");
     await p.keyboard.press("Control+v");
+    assert.equal(
+      await p.locator(".dattam-syntax").count(),
+      0,
+      "Pasted text stays literal in the " + surface,
+    );
     await p.keyboard.press("Enter");
     assert.equal(await cell("A3").innerText(), "=1+2", surface);
     await cell("A3").click();
@@ -104,6 +109,7 @@ export async function exerciseFormulaEntry(p: Page) {
     await cell("B4").click();
     await p.keyboard.type("=2+");
     await p.keyboard.press(combo);
+    assert.equal(await p.locator("td .dattam-syntax").textContent(), "=2+\n");
     await p.keyboard.type("3");
     await p.keyboard.press("Enter");
     assert.equal(await cell("B4").innerText(), "5", combo);
