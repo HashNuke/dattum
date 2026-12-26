@@ -1,3 +1,4 @@
+import { Formatting } from "./Formatting";
 import { FormulaPanel } from "./FormulaPanel";
 import { AgentTools } from "./AgentTools";
 import { Presence } from "./Presence";
@@ -118,6 +119,7 @@ function App() {
     | "presence"
     | "agents"
     | "formulas"
+    | "formatting"
     | "strict"
     | "ranges"
     | "bench"
@@ -191,9 +193,17 @@ function App() {
           >
             Formulas
           </button>
+          <button
+            aria-pressed={mode === "formatting"}
+            onClick={() => setMode("formatting")}
+          >
+            Formatting
+          </button>
         </nav>
         <WorkbookPanel active={mode === "spreadsheet"}>
-          {mode === "formulas" ? (
+          {mode === "formatting" ? (
+            <Formatting />
+          ) : mode === "formulas" ? (
             <FormulaPanel />
           ) : mode === "agents" ? (
             <AgentTools />
