@@ -134,15 +134,27 @@ main.workspace-main,
   color: #1848ab;
   border-color: #285ed5;
 }
-.workbook-picker {
-  font:
-    500 14px system-ui,
-    sans-serif;
-  color: #31415a;
-  max-width: min(40vw, 260px);
-  background-color: #fff;
-  border: 1px solid #c9d2df;
-  border-radius: 5px;
+.workspace-guide {
+  width: min(440px, calc(100vw - 32px));
+  padding: 22px;
+  color: #253449;
+  border: 1px solid #d6deea;
+  border-radius: 8px;
+  line-height: 1.55;
+}
+.workspace-guide::backdrop {
+  background: rgb(18 42 79 / 28%);
+}
+.workspace-guide form {
+  margin-top: 16px;
+  text-align: right;
+}
+.workspace-guide form button {
+  color: #fff;
+  background: #285ed5;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 4px;
 }
 @media (max-width: 540px) {
   .workspace-sheet .dattam-sheet .dattam th:first-child {
@@ -161,11 +173,6 @@ main.workspace-main,
   }
   .workspace-sheet footer span:first-of-type {
     display: none;
-  }
-  header:has(.workbook-picker) .workbook-picker {
-    order: 1;
-    flex-basis: 100%;
-    max-width: 100%;
   }
 }
 @media (max-width: 700px) {

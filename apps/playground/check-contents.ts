@@ -31,13 +31,41 @@ try {
     await p.keyboard.press("Enter");
     const cell = p.locator("tbody td").first();
     await cell.waitFor();
+    async function noHeader() {
+      assert.equal(
+        await p.getByRole("main", { name: "Sales workbook" }).count(),
+        1,
+      );
+      assert.equal(await p.locator("header, .workbook-picker").count(), 0);
+      assert.equal(
+        await p
+          .getByRole("combobox", { name: "Workbook", exact: true })
+          .count(),
+        0,
+      );
+      assert.equal(
+        await p
+          .locator(".dattam-tabs")
+          .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
+        0,
+      );
+    }
+    const showGuide = async () => {
+      await p.getByRole("menuitem", { name: "Go to", exact: true }).click();
+      await p
+        .getByRole("menuitem", { name: "Show steps", exact: true })
+        .press("Enter");
+      await p.getByRole("dialog", { name: "Spreadsheet steps" }).waitFor();
+    };
+    await noHeader();
     await exerciseStarter(p);
     assert.equal(await cell.innerText(), "");
     assert.equal(await p.getByText("State inspector").count(), 0);
     const steps = p.getByRole("button", { name: "Show steps", exact: true });
-    await steps.press("Enter");
+    await showGuide();
     await p.getByText(/B2 contains Coffee/).waitFor();
-    await p.getByRole("button", { name: "Hide steps" }).press("Enter");
+    await p.keyboard.press("Escape");
+    assert.equal(await p.getByRole("dialog").count(), 0);
     assert.equal(await cell.innerText(), "");
     await cell.click();
     for (const name of ["Tea", "Coffee"]) {
@@ -286,7 +314,9 @@ try {
       item("Download XLSX").click(),
     ]);
     const contents = () =>
-      p.getByRole("link", { name: "All playgrounds" }).click();
+      new URL(p.url()).pathname === "/spreadsheet/"
+        ? fileAction(p, "All playgrounds")
+        : p.getByRole("link", { name: "All playgrounds" }).click();
     await p.context().setOffline(true);
     for (const name of [
       "Data grid",
@@ -320,8 +350,10 @@ try {
           /^\/demos\/(workbooks|ranges|formulas|formatting|pivots|filters)\/$/,
         )
       ) {
-        assert.equal(await steps.getAttribute("aria-expanded"), "false");
+        if (path !== "/spreadsheet/")
+          assert.equal(await steps.getAttribute("aria-expanded"), "false");
         if (path === "/spreadsheet/") {
+          await noHeader();
           const selected = p.locator('td[tabindex="0"]');
           assert(
             await selected.evaluate(
@@ -348,7 +380,8 @@ try {
             "Make room for multiple data rows",
           );
         }
-        await steps.click();
+        if (path === "/spreadsheet/") await showGuide();
+        else await steps.click();
         assert((await p.locator("#task-steps li").count()) >= 2);
         assert(
           await p.evaluate(
@@ -365,7 +398,7 @@ try {
           ),
           path,
         );
-      if (path !== "/")
+      if (path !== "/" && path !== "/spreadsheet/")
         await p.getByRole("link", { name: "All playgrounds" }).waitFor();
       assert.match(await p.title(), /Dattam/);
     }

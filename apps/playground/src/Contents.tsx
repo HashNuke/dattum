@@ -37,7 +37,11 @@ export function visit(e: MouseEvent<HTMLAnchorElement>) {
   )
     return;
   e.preventDefault();
-  history.pushState(null, "", e.currentTarget.href);
+  navigate(e.currentTarget.href);
+}
+/** Use the same in-tab history for anchors and spreadsheet menu commands. */
+export function navigate(path: string) {
+  history.pushState(null, "", path);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 function entry(key: Example) {
@@ -93,14 +97,26 @@ export function TaskSteps({
       >
         {open ? "Hide steps" : "Show steps"}
       </button>
-      <div id="task-steps" hidden={!open}>
-        <ol>
-          {example.steps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-        <p>{example.expected}</p>
-      </div>
+      <StepList example={example} hidden={!open} />
     </>
+  );
+}
+
+export function StepList({
+  example,
+  hidden = false,
+}: {
+  example: Pick<Task, "steps" | "expected">;
+  hidden?: boolean;
+}) {
+  return (
+    <div id="task-steps" hidden={hidden}>
+      <ol>
+        {example.steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <p>{example.expected}</p>
+    </div>
   );
 }

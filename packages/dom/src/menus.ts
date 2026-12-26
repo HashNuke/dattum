@@ -70,7 +70,15 @@ export function bindWorksheetMenus(
     };
     tabs.prepend(toggle);
   }
-  const activeCell = () => grid.querySelector<HTMLElement>('td[tabindex="0"]');
+  const surface = grid.closest<HTMLElement>(".dattam-sheet") ?? grid;
+  // Both editors mirror the same draft, but each has its own caret.
+  let editingField: HTMLTextAreaElement | undefined;
+  const activeCell = () =>
+    p.getSnapshot().mode === "edit"
+      ? editingField?.isConnected
+        ? editingField
+        : (grid.querySelector("textarea") ?? surface.querySelector("textarea"))
+      : grid.querySelector<HTMLElement>('td[tabindex="0"]');
   let popup: HTMLElement | undefined, expanded: HTMLButtonElement | undefined;
   function close() {
     const restore =
@@ -267,24 +275,27 @@ export function bindWorksheetMenus(
     },
     { signal },
   );
-  grid.addEventListener(
+  // Capture before the in-cell editor isolates its own keyboard events.
+  // Shift+F10 remains a cell action and native text menus stay intact.
+  surface.addEventListener(
     "keydown",
     (e) => {
-      if (
-        p.getSnapshot().mode !== "navigate" ||
-        !(e.target as Element).matches("td")
-      )
-        return;
-      if (e.key === "F10" && !e.shiftKey && buttons.length) focusBar(0);
-      else if (
+      if (e.isComposing || e.defaultPrevented) return;
+      if (e.key === "F10" && !e.shiftKey && buttons.length) {
+        if (e.target instanceof win.HTMLTextAreaElement)
+          editingField = e.target;
+        focusBar(0);
+      } else if (
         (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) &&
-        model.context.length
+        model.context.length &&
+        p.getSnapshot().mode === "navigate" &&
+        (e.target as Element).matches("td")
       )
         open(-1);
       else return;
       e.preventDefault();
     },
-    { signal },
+    { signal, capture: true },
   );
   function outside(e: Event) {
     if (
@@ -301,6 +312,7 @@ export function bindWorksheetMenus(
   win.addEventListener("blur", close, { signal });
   win.addEventListener("resize", close, { signal });
   const off = p.subscribe(() => {
+    editingField = undefined;
     close();
     ribbon?.update();
     status.textContent = "";

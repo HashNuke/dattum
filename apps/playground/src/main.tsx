@@ -3,8 +3,8 @@ import { Embedding } from "./Embedding";
 import { Collaboration } from "./Collaboration";
 import { Filters } from "./Filters";
 import { Contents, visit, useExample, TaskSteps } from "./Contents";
-import { Spreadsheet, WorkbookPicker, useWorkspace } from "./Spreadsheet";
-import { examplesByRoute, blankSteps } from "./routes";
+import { Spreadsheet, useWorkspace } from "./Spreadsheet";
+import { examplesByRoute } from "./routes";
 
 import { Pivots } from "./Pivots";
 import { Formatting } from "./Formatting";
@@ -125,38 +125,33 @@ function App() {
   const example = mode && examplesByRoute[mode];
   const [presenterEditor] = useState(() => examples().table);
   const workspace = useWorkspace();
-  const current = mode === "workspace" ? workspace : undefined;
   return (
     <>
-      <header>
-        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-          <rect width="26" height="26" rx="6" fill="#285ed5" />
-          <path
-            fill="white"
-            d="M5 6h16v4H5zm0 6h4v8H5zm6 0h4v8h-4zm6 0h4v8h-4z"
-          />
-        </svg>
-        Dattam{" "}
-        {example && (
-          <>
-            {current ? (
-              <WorkbookPicker workspace={current} />
-            ) : (
+      {mode !== "workspace" && (
+        <header>
+          <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+            <rect width="26" height="26" rx="6" fill="#285ed5" />
+            <path
+              fill="white"
+              d="M5 6h16v4H5zm0 6h4v8H5zm6 0h4v8h-4zm6 0h4v8h-4z"
+            />
+          </svg>
+          Dattam{" "}
+          {example && (
+            <>
               <span>{example.title}</span>
-            )}
-            <a className="home-link" href="/" onClick={visit}>
-              All playgrounds
-            </a>
-            {example.audience === "task" && (
-              <TaskSteps
-                key={current?.active.id ?? mode}
-                example={current?.active.id ? blankSteps : example}
-              />
-            )}
-          </>
-        )}
-      </header>
+              <a className="home-link" href="/" onClick={visit}>
+                All playgrounds
+              </a>
+              {example.audience === "task" && (
+                <TaskSteps key={mode} example={example} />
+              )}
+            </>
+          )}
+        </header>
+      )}
       <main
+        aria-label={mode === "workspace" ? workspace?.active.name : undefined}
         tabIndex={-1}
         className={mode === "workspace" ? "workspace-main" : undefined}
       >
@@ -168,6 +163,7 @@ function App() {
               <Spreadsheet
                 store={workspace.store}
                 document={workspace.active}
+                documents={workspace.documents}
                 key={workspace.active.id}
               />
             )
