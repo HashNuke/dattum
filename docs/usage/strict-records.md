@@ -126,3 +126,16 @@ Change the final token to FALSE and undo the batch. Preview a label change,
 then convert the text sample, resolve the invalid row, preview again and
 undo the conversion. Choose the blank source column to see an import error.
 Run the validation benchmark separately at both row counts.
+
+## Sort from a column header
+
+Activate a header with a click, Enter or Space. Successive activations sort
+ascending, descending and then restore source order. Records with equal keys
+keep their source order. Strict fields sort by their declared types. Flexible
+fields compare strings. Editing a sort key can move the record immediately.
+
+Both record editors accept `editor.dispatchCommand(RESET_SORT_COMMAND, undefined)`.
+This restores the original ID order and retains the current values. View
+changes leave data history intact. In **Strict**, choose 50,000 or 100,000
+validation rows and **Run sorting** to time a complete cycle independently of
+rendering. The benchmark checks every ID, key and tie after each operation.

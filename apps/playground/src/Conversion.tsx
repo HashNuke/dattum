@@ -8,7 +8,7 @@ import {
   type StrictRecord,
 } from "@dattam/core";
 import { browserEnvironment, downloadJson } from "./bench/browser";
-import { schemaWorkload } from "./bench/schema";
+import { schemaWorkload, sortWorkload } from "./bench/schema";
 
 const number = { field: "stock", title: "Stock", type: "number" } as const;
 function conversion() {
@@ -258,7 +258,7 @@ function Import() {
 function Validation() {
   const [rows, change] = useState<50000 | 100000>(50000);
   const [report, set] = useState<
-    ReturnType<typeof schemaWorkload> & {
+    (ReturnType<typeof schemaWorkload> | ReturnType<typeof sortWorkload>) & {
       environment: ReturnType<typeof browserEnvironment>;
     }
   >();
@@ -297,9 +297,24 @@ function Validation() {
         >
           Run validation
         </button>
+        <button
+          onClick={() => {
+            show("");
+            set(undefined);
+            try {
+              set({ ...sortWorkload(rows), environment: browserEnvironment() });
+            } catch (e) {
+              show(String(e));
+            }
+          }}
+        >
+          Run sorting
+        </button>
         {report && (
-          <button onClick={() => downloadJson(report, "schema-" + rows)}>
-            Download validation
+          <button
+            onClick={() => downloadJson(report, report.scenario + "-" + rows)}
+          >
+            {"perRowUs" in report ? "Download validation" : "Download sorting"}
           </button>
         )}
       </div>
@@ -307,8 +322,11 @@ function Validation() {
       {report && (
         <>
           <p>
-            {report.checked} records checked · {report.perRowUs.toFixed(2)} µs
-            per row · first and last errors located · peak memory unavailable
+            {report.checked} records checked ·{" "}
+            {"perRowUs" in report
+              ? report.perRowUs.toFixed(2) +
+                " µs per row · first and last errors located · peak memory unavailable"
+              : "ascending, descending and original order verified"}
           </p>
           <dl>
             {Object.entries(report.timings).map(([stage, time]) => (

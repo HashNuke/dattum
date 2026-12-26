@@ -107,6 +107,34 @@ try {
     await td(1, 0).dblclick();
     assert.equal(await draft.inputValue(), "Lamp\nshade");
     await draft.press("Escape");
+    await p.getByText("Sort worksheet rows", { exact: true }).click();
+    const ordered = p.getByRole("table", { name: "Inventory in view order" });
+    await ordered.getByRole("button", { name: "Stock", exact: true }).click();
+    const first = ordered.locator("tbody tr").first();
+    assert.match(await first.innerText(), /Mirror/);
+    await first.locator("td button").nth(1).click();
+    await draft.fill("55");
+    await draft.press("Enter");
+    assert.match(
+      await ordered.locator("tbody tr").last().innerText(),
+      /Mirror/,
+    );
+    await b("Source order").click();
+    assert.equal(await td(3, 1).textContent(), "55");
+    await b("Data grid").click();
+    const button = table.locator("thead button").first();
+    await button.click();
+    const next = await td(1, 0).innerText();
+    await td(0, 0).dblclick();
+    await p.locator("textarea:focus").fill("ZZZZZZZ");
+    await td(1, 0).click();
+    assert.equal(
+      await table.locator("td[aria-selected=true]").innerText(),
+      next,
+    );
+    await button.press("Enter");
+    await button.press("Space");
+    assert.equal(await table.locator("th[aria-sort]").count(), 0);
     await b("Benchmarks").click();
     await b("Large sheets").click();
     for (const rows of ["50000", "100000"]) {

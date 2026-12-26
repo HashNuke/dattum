@@ -1,4 +1,8 @@
-import { createSchemaSession, validateRecords } from "@dattam/core";
+import {
+  createSchemaSession,
+  validateRecords,
+  RESET_SORT_COMMAND,
+} from "@dattam/core";
 
 /** Time validation and schema conversion independently of fixture creation and rendering. */
 export function schemaWorkload(rows: 200 | 50000 | 100000) {
@@ -89,5 +93,57 @@ export function schemaWorkload(rows: 200 | 50000 | 100000) {
     peakMemoryBytes: null,
     timings,
     perRowUs: (timings.initial * 1000) / rows,
+  };
+}
+
+/** One headless sort cycle with deterministic repeated keys and stable IDs. */
+export function sortWorkload(rows: 200 | 50000 | 100000) {
+  const source = Array.from({ length: rows }, (_, i) => ({
+    id: String(i),
+    stock: (i * 37) % 101,
+  }));
+  const grid = createSchemaSession({
+    strict: true,
+    columns: [{ field: "stock", title: "Stock", type: "number" }],
+    rows: source,
+  });
+  function run(direction: "ascending" | "descending" | "reset") {
+    const start = performance.now();
+    if (direction === "reset")
+      grid.dispatchCommand(RESET_SORT_COMMAND, undefined);
+    else grid.sort("stock", direction === "descending");
+    const elapsed = performance.now() - start;
+    const state = grid.getState();
+    if (state.revision !== 0 || state.rows.length !== rows)
+      throw Error("Sort changed data");
+    const seen = new Set<string>();
+    state.rows.forEach((r, i) => {
+      const previous = state.rows[i - 1];
+      const delta = previous ? Number(r.stock) - Number(previous.stock) : 0;
+      if (
+        seen.has(r.id) ||
+        r.stock !== source[Number(r.id)].stock ||
+        (direction === "reset"
+          ? r.id !== String(i)
+          : direction === "ascending"
+            ? delta < 0
+            : delta > 0) ||
+        (previous && !delta && Number(previous.id) > Number(r.id))
+      )
+        throw Error("Record order mismatch");
+      seen.add(r.id);
+    });
+    return elapsed;
+  }
+  return {
+    scenario: "records.sort",
+    version: 1,
+    rows,
+    checked: rows,
+    timings: {
+      ascending: run("ascending"),
+      descending: run("descending"),
+      reset: run("reset"),
+    },
   };
 }

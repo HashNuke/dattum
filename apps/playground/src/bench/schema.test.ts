@@ -20,3 +20,10 @@ it("validates the first and last failures and measures conversion without commit
     "commit",
   ]);
 });
+import { sortWorkload } from "./schema";
+it("checks source IDs, ties and revision after strict sort and reset", () => {
+  const r = sortWorkload(200);
+  expect(r.scenario).toBe("records.sort");
+  expect(r.checked).toBe(200);
+  expect(Object.keys(r.timings)).toEqual(["ascending", "descending", "reset"]);
+});
