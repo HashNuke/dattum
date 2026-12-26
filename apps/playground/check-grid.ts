@@ -297,6 +297,32 @@ try {
       assert.equal(await field.inputValue(), "unsaved");
       await field.press("Escape");
     }
+    await b("Presence").click();
+    const left = p.locator('[data-pane="Jo"]');
+    const right = p.locator('[data-pane="Ari"]');
+    const remote = left.locator("td[data-peers]");
+    await right.locator("td").nth(4).click();
+    assert.equal(await remote.count(), 0);
+    await right.locator("td").nth(6).click();
+    await left.locator('td[data-peers="Ari"]').waitFor();
+    await left.locator("td").nth(5).dblclick();
+    const privateDraft = left.getByLabel("Cell value");
+    await privateDraft.fill("local");
+    await b("Simulate Lee").click();
+    await left.locator('td[data-peers="Ari, Lee"]').waitFor();
+    assert.equal(await privateDraft.inputValue(), "local");
+    assert(await privateDraft.evaluate((el) => el === document.activeElement));
+    await privateDraft.press("Escape");
+    await b("Disconnect Ari").click();
+    assert.equal(await left.locator('[data-peers*="Ari"]').count(), 0);
+    await remote.first().waitFor({ state: "detached" });
+    await b("Reconnect Ari").click();
+    await right.locator("td").first().click();
+    await left.locator("td").nth(20).click();
+    await p.keyboard.press("ArrowDown");
+    assert.equal(await remote.count(), 0);
+    for (let i = 0; i < 5; i++) await p.keyboard.press("ArrowUp");
+    await left.locator('td[data-peers="Ari"]').waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
