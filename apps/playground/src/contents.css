@@ -167,3 +167,40 @@ main.blank-main {
     height: calc(100dvh - 324px);
   }
 }
+
+header:has(.steps-toggle) {
+  flex-wrap: wrap;
+}
+.steps-toggle {
+  font-size: 14px;
+  color: #1848ab;
+  border-color: #b7c8e8;
+}
+#task-steps {
+  order: 2;
+  flex: 1 0 100%;
+  color: #35435a;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+#task-steps ol {
+  margin: 4px 0;
+  padding-left: 1.5em;
+}
+#task-steps p {
+  margin: 6px 0 0;
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  header:has(.steps-toggle) span {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+  .steps-toggle {
+    font-size: 13px;
+  }
+}

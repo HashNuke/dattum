@@ -37,7 +37,12 @@ try {
       await p.mouse.up();
     };
     const count = () => table.locator('td[aria-selected="true"]').count();
-    for (const name of ["Ranges", "Open an XLSX file", "Data grid", "Strict"]) {
+    for (const name of [
+      "Paste a range",
+      "Open an XLSX file",
+      "Data grid",
+      "Strict",
+    ]) {
       await openDemo(name);
       const n = name === "Strict" ? 1 : 3;
       await drag(td(0, 0), td(n, 3));
@@ -98,7 +103,7 @@ try {
     assert.equal(await value.innerText(), "10");
     assert.equal(await table.locator("td[data-dirty]").count(), 0);
 
-    await openDemo("Ranges");
+    await openDemo("Paste a range");
     const host = p.getByLabel("Host", { exact: true });
     const marks = () => table.locator("td[data-dirty]").count();
     await td(1, 1).click();

@@ -1,6 +1,6 @@
 # Display numeric cells
 
-In the playground, open **Formatting**. A2 shows 12.5% and the edit field
+In the playground, open **Format percentages**. A2 shows 12.5% and the edit field
 contains 0.125. Drag across a range, select a code and try undo. Switch the
 date system to reset the sample. The final populated row demonstrates literal
 text such as `15%`. Type numeric values directly. Dates, currency symbols,
@@ -95,7 +95,7 @@ Open **Open an XLSX file** and load `packages/xlsx/fixtures/calc-numbers.xlsx`.
 LibreOffice Calc 26.2.7.3 created the five input cells. Dattam matched the
 en-US displays and raw values for percentage, USD, date, time and decimal.
 
-For the other direction, use **Formatting → Download formatted XLSX**.
+For the other direction, use **Format percentages → Download formatted XLSX**.
 The playground reopens the bytes locally before download. Calc opened the
 two unedited sample downloads without interaction. It displayed 12.5%,
 $1,234.50 and 12:00:00 and preserved the numeric values. It displayed
@@ -125,7 +125,7 @@ editor.applyFormats(editor.getChangeRevision(), [
 ]);
 ```
 
-**Formatting** changes individual attributes on the selection. To preserve
+**Format percentages** changes individual attributes on the selection. To preserve
 existing properties, editing an already styled area is limited to 1,024
 cells in this demo. **Copy style** takes the anchor's appearance and numeric
 code. **Paste style** replaces both on the selection, including blanks,
@@ -138,7 +138,7 @@ The report excludes heap, DOM and undo history memory.
 
 ## Merges and widths
 
-In **Formatting**, drag over A6:B7 and choose **Merge cells**. Choose a stored
+In **Format percentages**, drag over A6:B7 and choose **Merge cells**. Choose a stored
 width, undo, redo and unmerge. A2:B2 cannot merge because B2 contains data.
 Only the upper-left cell may hold a value. Even an empty string in a covered
 cell prevents merging.
@@ -182,7 +182,7 @@ the pinned Transitional and packaging schema checks.
 
 ## Conditional formatting
 
-In **Formatting**, select A2 and enable rules. Reverse priority, enable
+In **Format percentages**, select A2 and enable rules. Reverse priority, enable
 **Stop after first match**, then change B4 to 2000. The fill changes
 as conditions are evaluated against the current stored values. Undo the
 change, or clear all rules before exporting.

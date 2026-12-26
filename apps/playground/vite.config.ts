@@ -13,7 +13,7 @@ export default defineConfig(({ command }) => ({
       generateBundle(_, bundle) {
         const index = bundle["index.html"];
         if (index?.type !== "asset") throw Error("Missing playground index");
-        for (const [path] of Object.values(examplesByRoute))
+        for (const { path } of Object.values(examplesByRoute))
           this.emitFile({
             type: "asset",
             fileName: path.slice(1) + "index.html",

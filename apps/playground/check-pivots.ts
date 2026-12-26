@@ -24,7 +24,12 @@ try {
     await see("Ready for offline use");
     await p.context().setOffline(true);
     await p.getByRole("link", { name: "All playgrounds" }).click();
-    await p.getByRole("link", { name: "Pivots", exact: true }).click();
+    await p
+      .getByRole("link", {
+        name: "Summarize sales with a pivot table",
+        exact: true,
+      })
+      .click();
     await see("SalesData · A1:E5");
     await see("Table $40.50");
     await b("Try duplicate headers").click();

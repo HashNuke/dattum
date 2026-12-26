@@ -1,6 +1,6 @@
 # Calculate local worksheet formulas
 
-Open **Formulas** and choose **Set C2 to 4**. E2 changes from 9 to 18
+Open **Calculate a sales total** and choose **Set C2 to 4**. E2 changes from 9 to 18
 and the E6 total becomes 49.5. **Introduce cycle** makes E2 read the total
 that includes it. Check the cycle error and undo. **Copy F2 down** changes
 the relative row and preserves the fixed axes. The new F3 source is
@@ -54,7 +54,7 @@ not extend the XLSX export subset.
 
 ## Find dependents
 
-In **Formulas → Dependencies**, select B5. D2 has two direct occurrences
+In **Calculate a sales total → Dependencies**, select B5. D2 has two direct occurrences
 and D3 and D4 each have one range occurrence. Choose **Column B** or
 **B2:B10** to change the query. Include downstream results to see E1
 through D2. **Observe B5** changes the address read by A2 through
@@ -106,7 +106,7 @@ first page, full enumeration and a changed runtime edge.
 
 ## Insert a row or column and retarget references
 
-Open **Formulas → Reference edits**. Preview insertion before row 5.
+Open **Calculate a sales total → Reference edits**. Preview insertion before row 5.
 The owner D8 moves to D9 while the range on Summary expands. Commit,
 undo and redo. Reset before trying column B or retargeting. Use **Change
 A1** between preview and commit to see a stale proposal rejected.

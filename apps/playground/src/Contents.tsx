@@ -11,6 +11,7 @@ import {
   examplesByRoute,
   routes,
   type Example,
+  type Task,
 } from "./routes";
 import "./contents.css";
 
@@ -25,7 +26,7 @@ export function useExample() {
   }, []);
   useLayoutEffect(() => {
     document.title =
-      (mode ? examplesByRoute[mode][1] : "Playgrounds") + " · Dattam";
+      (mode ? examplesByRoute[mode].title : "Playgrounds") + " · Dattam";
     document.querySelector<HTMLElement>("main")?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [mode]);
@@ -46,7 +47,7 @@ export function visit(e: MouseEvent<HTMLAnchorElement>) {
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 function entry(key: Example) {
-  const [path, name, description] = examplesByRoute[key];
+  const { path, title: name, summary: description } = examplesByRoute[key];
   return (
     <a key={key} href={path} aria-label={name} onClick={visit}>
       <div>
@@ -73,10 +74,17 @@ export function Contents() {
       <h1>Playgrounds</h1>
       {entry("blank")}
       <div className="catalog">
-        {["Spreadsheet demos", "Developer demos"].map((title, i) => (
-          <div key={title}>
-            <h2>{title}</h2>
-            {(i ? routes.slice(6) : routes.slice(1, 6)).map(entry)}
+        {(["task", "developer"] as const).map((audience) => (
+          <div key={audience}>
+            <h2>
+              {audience === "task" ? "Spreadsheet tasks" : "Developer demos"}
+            </h2>
+            {routes
+              .filter(
+                (key) =>
+                  key !== "blank" && examplesByRoute[key].audience === audience,
+              )
+              .map(entry)}
           </div>
         ))}
       </div>
@@ -105,5 +113,30 @@ export function Blank({ editor }: { editor: WorkbookEditor }) {
         <span>Changes stay in this tab until reload</span>
       </footer>
     </div>
+  );
+}
+
+/** Keep instructions in document flow so they never cover the selection. */
+export function TaskSteps({ example }: { example: Task }) {
+  const [open, toggle] = useState(false);
+  return (
+    <>
+      <button
+        className="steps-toggle"
+        aria-expanded={open}
+        aria-controls="task-steps"
+        onClick={() => toggle(!open)}
+      >
+        {open ? "Hide steps" : "Show steps"}
+      </button>
+      <div id="task-steps" hidden={!open}>
+        <ol>
+          {example.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+        <p>{example.expected}</p>
+      </div>
+    </>
   );
 }
