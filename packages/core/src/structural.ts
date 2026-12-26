@@ -138,6 +138,11 @@ function transform(
   request: Insertion | Retarget,
   policy?: ReferencePolicy,
 ) {
+  if (
+    request.kind === "insert" &&
+    book.conditions?.some((r) => r.sheetId === request.sheetId)
+  )
+    throw Error("Remove conditional rules before insertion");
   const changes = new Map<string, Write>(),
     cleared = new Map<string, Write>();
   const formulas: FormulaDiff[] = [];

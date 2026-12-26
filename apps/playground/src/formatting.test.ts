@@ -87,3 +87,18 @@ it("merges blank cells, adjusts column width and unmerges without losing data", 
   expect(m.inspect().merged).toBe(false);
   m.dispose();
 });
+it("changes rule priority and threshold and clears conditional export blocks", () => {
+  const m = formatDemo(1900);
+  m.rules("enable");
+  expect(m.inspect().condition.matches).toEqual([0, 1]);
+  expect(m.inspect().condition.appearance?.fill).toBe("#C6F3E2");
+  m.rules("reverse");
+  expect(m.inspect().condition.appearance?.fill).toBe("#FFE1A8");
+  m.rules("stop");
+  expect(m.inspect().condition.matches).toEqual([0]);
+  m.rules("threshold");
+  expect(m.inspect().condition.matches).toEqual([1]);
+  m.rules("clear");
+  expect(m.inspect().condition.matches).toEqual([]);
+  m.dispose();
+});

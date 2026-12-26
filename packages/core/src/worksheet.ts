@@ -1,3 +1,4 @@
+import { conditionalStyle } from "./conditions.js";
 import { mergeAt, intersects } from "./layout.js";
 import { appearanceAt } from "./appearance.js";
 import { numericText } from "./styles.js";
@@ -112,8 +113,12 @@ export function projectWorksheet(
             row,
             column,
             ...(m ? { covered, span } : {}),
-            ...(book.formats?.length
-              ? { appearance: appearanceAt(book, at) }
+            ...(book.formats?.length || book.conditions?.length
+              ? {
+                  appearance: book.conditions?.length
+                    ? conditionalStyle(book, at).appearance
+                    : appearanceAt(book, at),
+                }
               : {}),
             selected: row === selection.row && column === selection.column,
             text: covered ? "" : format ? format(at, raw, fallback) : fallback,

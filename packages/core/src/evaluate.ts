@@ -53,7 +53,7 @@ function finite(n: number) {
 function string(v: Value) {
   return typeof v === "boolean" ? String(v).toUpperCase() : String(v ?? "");
 }
-function binary(op: string, a: Value, b: Value): Scalar {
+export function binary(op: string, a: Value, b: Value): Scalar {
   if (typeof a === "object") return a;
   if (typeof b === "object") return b;
   if (op === "&") {

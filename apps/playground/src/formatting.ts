@@ -3,6 +3,7 @@ import {
   createSpreadsheet,
   createWorkbookPresenter,
   numberFormatAt,
+  conditionalStyle,
   mergeAt,
   columnWidthAt,
   appearanceAt,
@@ -64,6 +65,31 @@ export function formatDemo(system: 1900 | 1904) {
     editor: live,
     presenter: view,
     dispose: () => view.dispose(),
+    rules(action: "enable" | "clear" | "reverse" | "stop" | "threshold") {
+      const { book, revision } = view.getSnapshot();
+      const area = { sheetId, row: 1, column: 0, rows: 3, columns: 2 };
+      const current = book.conditions ?? [];
+      if (action === "threshold")
+        return live.apply(revision, [
+          { sheetId, row: 3, column: 1, value: 2000 },
+        ]);
+      if (action === "enable")
+        return live.setConditions(revision, [
+          { ...area, expression: "$A2>0.1", appearance: { fill: "#C6F3E2" } },
+          {
+            ...area,
+            expression: "$B2>$B$4",
+            appearance: { fill: "#FFE1A8", bold: true },
+          },
+        ]);
+      if (action === "clear") return live.setConditions(revision, []);
+      if (action === "reverse")
+        return live.setConditions(revision, [...current].reverse());
+      return live.setConditions(
+        revision,
+        current.map((r, i) => (i === 0 ? { ...r, stop: !r.stop } : r)),
+      );
+    },
     layout(action: "merge" | "unmerge" | number | null) {
       const { selection, range, revision } = view.getSnapshot();
       live.applyLayout(revision, [
@@ -151,6 +177,7 @@ export function formatDemo(system: 1900 | 1904) {
     inspect() {
       const { book, selection } = view.getSnapshot();
       return {
+        condition: conditionalStyle(book, { sheetId, ...selection }),
         merged: !!mergeAt(book, { sheetId, ...selection }),
         width: columnWidthAt(book, sheetId, selection.column),
         raw:

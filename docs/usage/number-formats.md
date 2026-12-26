@@ -179,3 +179,37 @@ and a thin border. Setting them independently to 11 and 22 worked. Calc
 recognized A6:B7 and reported column A as 77.61 mm. This confirms a custom
 width but does not establish pixel equivalence. All six XML parts passed
 the pinned Transitional and packaging schema checks.
+
+## Conditional formatting
+
+In **Formatting**, select A2 and enable rules. Reverse priority, enable
+**Stop after first match**, then change B4 to 2000. The fill changes
+as conditions are evaluated against the current stored values. Undo the
+change, or clear all rules before exporting.
+
+```ts
+editor.setConditions(editor.getChangeRevision(), [
+  {
+    sheetId: "s",
+    row: 1,
+    column: 0,
+    rows: 3,
+    columns: 2,
+    expression: "$A2>0.1",
+    appearance: { fill: "#C6F3E2" },
+    stop: true,
+  },
+]);
+```
+
+This replaces all workbook rules in priority order, up to 32. Each condition
+compares one same-sheet A1 reference to another reference or a literal using
+`=`, `<>`, `<`, `<=`, `>` or `>=`. Omit the leading equals sign. Relative axes
+move from the range origin. Earlier matches win per property. A matching
+stop rule suppresses all later rules. Error and formula operands skip the rule.
+`conditionalStyle(book, position)` reports the resolved style and zero-based
+matching and failed rule indexes. Stored appearance and values remain intact.
+
+Dependents report incomplete coverage with rules. Precedents remain formula-only.
+Insertions on affected sheets and both XLSX export modes are blocked while
+rules exist. Imported conditional formatting is omitted with a warning.

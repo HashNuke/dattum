@@ -93,6 +93,7 @@ export function encodeXlsx(
   book: Workbook,
   mode: "data-only" | "formatted" = "data-only",
 ) {
+  if (book.conditions?.length) throw Error("Cannot export conditional rules");
   if (!book.sheets.length || book.sheets.length > 128)
     throw Error("Invalid worksheet count");
   const files: Record<string, Uint8Array> = {};

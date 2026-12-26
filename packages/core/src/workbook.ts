@@ -1,3 +1,4 @@
+import { checkConditions, type Conditions } from "./conditions.js";
 import { patchLayout, type Layout } from "./layout.js";
 import { patchFormats, type Formats } from "./styles.js";
 import type { Cell } from "./index.js";
@@ -26,6 +27,7 @@ export type Workbook = Readonly<{
   dateSystem: 1900 | 1904;
   formats?: Formats;
   layout?: Layout;
+  conditions?: Conditions;
 }>;
 /** Input for one worksheet. Omit cells for an empty sheet. */
 export type SheetSource = Readonly<{
@@ -204,6 +206,9 @@ export function ownWorkbook(book: Workbook) {
   return sealWorkbook({
     ...copy,
     revision: book.revision,
+    ...(book.conditions === undefined
+      ? {}
+      : { conditions: checkConditions(copy, book.conditions) }),
     ...(book.layout === undefined
       ? {}
       : { layout: patchLayout(copy, book.layout, true) }),

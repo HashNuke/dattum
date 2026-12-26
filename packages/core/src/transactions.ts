@@ -1,4 +1,9 @@
 import {
+  checkConditions,
+  emptyConditions,
+  type Conditions,
+} from "./conditions.js";
+import {
   emptyLayout,
   patchLayout,
   mergeAt,
@@ -48,6 +53,7 @@ export type WorkbookValidator = (
   current: Workbook,
   nextFormats?: Formats,
   nextLayout?: Layout,
+  nextConditions?: Conditions,
 ) => readonly Diagnostic[];
 
 /** A local workbook session. Selection and draft text belong to the presenter. */
@@ -67,6 +73,8 @@ export interface WorkbookEditor
    * @throws Error on stale revision, duplicate targets, invalid coordinates or type errors.
    */
   apply(baseRevision: number, writes: readonly CellWrite[]): number;
+  /** Replace the complete ordered set of conditional rules. Pass an empty array to clear. */
+  setConditions(baseRevision: number, rules: Conditions): number;
   /** Validate and commit merges, unmerges and persistent column widths atomically. */
   applyLayout(baseRevision: number, edits: readonly LayoutEdit[]): number;
   /** Apply numeric codes or complete appearance ranges atomically. Stale revisions and unsupported codes throw. */
@@ -187,6 +195,10 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     Batch,
     Readonly<{ previous: Layout; value: Layout }>
   >();
+  const conditions = new WeakMap<
+    Batch,
+    Readonly<{ previous: Conditions; value: Conditions }>
+  >();
   let structureRevision = 0;
   const protections = new WeakMap<
     Batch,
@@ -225,11 +237,12 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     mode: "scalar" | "formula" | "history" = "scalar",
     formats?: Formats,
     layout?: Layout,
+    next?: Conditions,
   ): Batch {
     guard();
     preparing = true;
     try {
-      return validate(baseRevision, writes, mode, formats, layout);
+      return validate(baseRevision, writes, mode, formats, layout, next);
     } finally {
       preparing = false;
     }
@@ -240,6 +253,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     mode: "scalar" | "formula" | "history" = "scalar",
     formats?: Formats,
     layout?: Layout,
+    next?: Conditions,
   ): Batch {
     const indices: number[] = [];
     if (baseRevision !== current.revision)
@@ -339,14 +353,22 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       if (JSON.stringify(previous) !== JSON.stringify(layout))
         layouts.set(changes, Object.freeze({ previous, value: layout }));
     }
+    if (next) {
+      const previous = current.conditions ?? emptyConditions;
+      if (JSON.stringify(previous) !== JSON.stringify(next))
+        conditions.set(changes, Object.freeze({ previous, value: next }));
+    }
     const changed =
-      changes.length || formatting.has(changes) || layouts.has(changes);
+      changes.length ||
+      formatting.has(changes) ||
+      layouts.has(changes) ||
+      conditions.has(changes);
     if (changed && current.revision === Number.MAX_SAFE_INTEGER)
       throw new RangeError("Revision exhausted");
     Object.freeze(changes);
     if (changed)
       for (const rule of rules) {
-        const diagnostics = rule(changes, current, formats, layout);
+        const diagnostics = rule(changes, current, formats, layout, next);
         if (!Array.isArray(diagnostics))
           throw Error("Expected synchronous validation diagnostics");
         if (diagnostics.length) {
@@ -370,7 +392,8 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
   ) {
     const style = formatting.get(changes);
     const layout = layouts.get(changes);
-    if (!changes.length && !style && !layout) {
+    const conditional = conditions.get(changes);
+    if (!changes.length && !style && !layout && !conditional) {
       accept?.(current.revision);
       return current.revision;
     }
@@ -388,6 +411,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       ...current,
       ...(style ? { formats: style.value } : {}),
       ...(layout ? { layout: layout.value } : {}),
+      ...(conditional ? { conditions: conditional.value } : {}),
       revision,
       sheets: Object.freeze(sheets),
     });
@@ -407,6 +431,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       changes,
       ...(style ? { formatting: style } : {}),
       ...(layout ? { layout } : {}),
+      ...(conditional ? { conditions: conditional } : {}),
     });
     // A listener cannot roll back an accepted write or starve later subscribers.
     for (const notify of [...listeners]) {
@@ -465,8 +490,8 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     },
     registerValidator(validate) {
       guard();
-      const rule: WorkbookValidator = (changes, book, formats, layout) =>
-        validate(changes, book, formats, layout);
+      const rule: WorkbookValidator = (changes, book, formats, layout, next) =>
+        validate(changes, book, formats, layout, next);
       rules.add(rule);
       return () => {
         guard();
@@ -506,6 +531,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         "history",
         formatting.get(last)?.previous,
         layouts.get(last)?.previous,
+        conditions.get(last)?.previous,
       );
       const hooks = protections.get(last);
       if (hooks) {
@@ -525,6 +551,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         "history",
         formatting.get(next)?.value,
         layouts.get(next)?.value,
+        conditions.get(next)?.value,
       );
       const hooks = protections.get(next);
       if (hooks) {
@@ -533,6 +560,24 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       }
       publish(changes, "redo");
       return true;
+    },
+    setConditions(baseRevision, input) {
+      guard();
+      preparing = true;
+      let batch: Batch;
+      try {
+        batch = validate(
+          baseRevision,
+          [],
+          "history",
+          undefined,
+          undefined,
+          checkConditions(current, input),
+        );
+      } finally {
+        preparing = false;
+      }
+      return publish(batch, "apply");
     },
     applyLayout(baseRevision, edits) {
       guard();
