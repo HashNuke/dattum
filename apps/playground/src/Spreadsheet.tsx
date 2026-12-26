@@ -120,7 +120,7 @@ export function Spreadsheet({
   return (
     <div className="workspace-body">
       <div
-        className="workspace-sheet"
+        className="workspace-sheet dattam-compact"
         inert={!!list}
         ref={host}
         onFocusCapture={(event) => {

@@ -209,11 +209,3 @@ button.pane-primary:hover {
     padding: 10px 12px;
   }
 }
-.workspace-body .workspace-sheet td {
-  scroll-margin: 36px 0 0 84px;
-}
-@media (max-width: 540px) {
-  .workspace-body .workspace-sheet td {
-    scroll-margin-left: 48px;
-  }
-}

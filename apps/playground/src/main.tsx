@@ -31,6 +31,7 @@ import { Grid, DattamProvider, useEditor, useEditorState } from "@dattam/react";
 import "@dattam/dom/style.css";
 import "@dattam/dom/formula.css";
 import "@dattam/dom/toolbar.css";
+import "@dattam/dom/compact.css";
 import "./style.css";
 import { Presentation } from "./Presentation";
 

@@ -18,8 +18,40 @@ function controls(p: Page) {
   return { row, cell, label, scroll, action };
 }
 
+async function checkSpacing(p: Page) {
+  const result = await p
+    .locator(".workspace-sheet .dattam-viewport")
+    .evaluate((el) => {
+      const t = el.querySelector("table")!,
+        head = t.tHead!.rows[0].cells,
+        cells = t.tBodies[0].rows[1].cells;
+      const touch = matchMedia("(pointer:coarse),(max-width:540px)").matches;
+      return {
+        gutter: head[0].offsetWidth,
+        col: head[1].offsetWidth,
+        header: head[0].offsetHeight,
+        row: cells[0].offsetHeight,
+        aligned:
+          cells[0].offsetWidth === head[0].offsetWidth &&
+          cells[1].offsetWidth === head[1].offsetWidth,
+        touch,
+        labels: Array.from(t.tBodies[0].rows)
+          .slice(0, 10)
+          .every((r) =>
+            Array.from(r.cells).every((c) => c.clientWidth >= c.scrollWidth),
+          ),
+      };
+    });
+  assert.equal(result.gutter, result.touch ? 44 : 36);
+  assert.equal(result.row, result.touch ? 28 : 24);
+  assert.equal(result.header, result.row);
+  assert(result.aligned && result.labels);
+  if (!result.touch) assert.equal(result.col, 108);
+}
+
 /** Stay aligned when a header is clicked far from the original focus. */
 export async function exerciseSalesRows(p: Page) {
+  await checkSpacing(p);
   const { row, cell, label, scroll, action } = controls(p);
   await cell(2, 2).click();
   await p.keyboard.press("Shift+Space");
@@ -39,7 +71,8 @@ export async function exerciseSalesRows(p: Page) {
   await draft.press("Escape");
   await scroll.evaluate((el) => {
     el.scrollLeft = 1500;
-    el.scrollTop = 1370;
+    const height = el.querySelector("tbody tr")!.getBoundingClientRect().height;
+    el.scrollTop = height * 38;
   });
   const before = await scroll.evaluate((el) => el.scrollLeft);
   assert(before > 800);
@@ -110,6 +143,7 @@ export async function exerciseSalesRows(p: Page) {
 
 /** Exercise keyboard selection, then style and download 50 whole rows. */
 export async function exerciseBlankRows(p: Page) {
+  await checkSpacing(p);
   const { cell, label, row, action } = controls(p);
   await cell(1, 0).click();
   await p.keyboard.press("ArrowRight");
@@ -186,6 +220,7 @@ export async function exerciseTouchRows(
   try {
     page.setDefaultTimeout(4000);
     await page.goto(new URL("spreadsheet/", base).href);
+    await checkSpacing(page);
     const { row, label, scroll } = controls(page);
     await row(2).tap();
     await page.waitForFunction(

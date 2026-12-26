@@ -37,9 +37,9 @@ export function bindWorksheetMenus(
   const bar = doc.createElement("div"),
     status = doc.createElement("div");
   bar.className = "dattam-menubar";
-  bar.setAttribute("role", "menubar");
-  bar.setAttribute("aria-label", "Worksheet");
-  status.setAttribute("role", "status");
+  bar.role = "menubar";
+  bar.ariaLabel = "Worksheet";
+  status.role = "status";
   const tabs = doc.createElement("div");
   tabs.className = "dattam-tabs";
   if (model.bar.length) tabs.append(bar);
@@ -101,12 +101,12 @@ export function bindWorksheetMenus(
     toggle.className = "dattam-home";
     toggle.type = "button";
     toggle.textContent = "Home";
-    toggle.setAttribute("aria-expanded", "true");
+    toggle.ariaExpanded = "true";
     toggle.title = "Show or hide the Home ribbon";
     toggle.onclick = () => {
       close();
       ribbon.root.hidden = !ribbon.root.hidden;
-      toggle.setAttribute("aria-expanded", String(!ribbon.root.hidden));
+      toggle.ariaExpanded = String(!ribbon.root.hidden);
     };
     tabs.prepend(toggle);
   }
@@ -174,7 +174,7 @@ export function bindWorksheetMenus(
       })) ?? items;
     const menu = doc.createElement("div");
     menu.className = "dattam-popup";
-    menu.setAttribute("role", "menu");
+    menu.role = "menu";
     menu.setAttribute(
       "aria-label",
       control?.label ?? (i < 0 ? "Selection" : model.bar[i].label),
@@ -187,7 +187,7 @@ export function bindWorksheetMenus(
     for (const { id, label, disabled, key, swatch, pressed } of entries) {
       if (id === null) {
         const line = doc.createElement("div");
-        line.setAttribute("role", "separator");
+        line.role = "separator";
         menu.append(line);
         continue;
       }
@@ -203,12 +203,11 @@ export function bindWorksheetMenus(
             : "menuitemcheckbox",
       );
       const checked = key ? key === control?.current : pressed;
-      if (checked !== undefined)
-        b.setAttribute("aria-checked", String(checked));
-      b.setAttribute("aria-label", label);
+      if (checked !== undefined) b.ariaChecked = String(checked);
+      b.ariaLabel = label;
       if (key && checked) selected = actions.length;
       if (swatch) b.style.setProperty("--swatch", swatch);
-      b.setAttribute("aria-disabled", String(disabled));
+      b.ariaDisabled = String(disabled);
       b.textContent = label;
       b.onclick = () => {
         if (disabled || popup !== menu) return;
@@ -262,9 +261,9 @@ export function bindWorksheetMenus(
     b.type = "button";
     b.textContent = label;
     b.tabIndex = i === 0 ? 0 : -1;
-    b.setAttribute("role", "menuitem");
-    b.setAttribute("aria-haspopup", "menu");
-    b.setAttribute("aria-expanded", "false");
+    b.role = "menuitem";
+    b.ariaHasPopup = "menu";
+    b.ariaExpanded = "false";
     b.onclick = () => {
       focusBar(i);
       if (expanded === b) close();
@@ -303,7 +302,7 @@ export function bindWorksheetMenus(
       )
         return;
       e.preventDefault();
-      if (cell.getAttribute("aria-selected") !== "true")
+      if (cell.ariaSelected !== "true")
         p.select({
           row: Number(cell.dataset.row),
           column: Number(cell.dataset.column),
@@ -377,7 +376,7 @@ export function bindWorksheetMenus(
       if (
         current !== undefined &&
         (expanded?.dataset.current !== current ||
-          expanded.getAttribute("aria-disabled") === "true")
+          expanded.ariaDisabled === "true")
       )
         close();
     },
