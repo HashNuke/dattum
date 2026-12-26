@@ -143,6 +143,11 @@ function transform(
     book.conditions?.some((r) => r.sheetId === request.sheetId)
   )
     throw Error("Remove conditional rules before insertion");
+  if (
+    request.kind === "insert" &&
+    book.tables?.some((t) => t.sheetId === request.sheetId)
+  )
+    throw Error("Cannot insert on a table sheet");
   const changes = new Map<string, Write>(),
     cleared = new Map<string, Write>();
   const formulas: FormulaDiff[] = [];

@@ -61,6 +61,7 @@ function index() {
   >();
   const sheets = new Map<string | undefined, number>();
   const rows = new Map<string, number>();
+  let tables: string | undefined;
   let conditions: string | undefined;
   let layout: string | undefined;
   let formatting: string | undefined;
@@ -79,6 +80,10 @@ function index() {
       const delta = entry ? -1 : 1;
       count(rows, rowKey(change), delta);
       if (!("id" in change)) count(sheets, change.sheetId, delta);
+    }
+    if (batch.tables) {
+      tables ??= JSON.stringify(batch.tables.previous);
+      if (tables === JSON.stringify(batch.tables.value)) tables = undefined;
     }
     if (batch.conditions) {
       conditions ??= JSON.stringify(batch.conditions.previous);
@@ -104,6 +109,9 @@ function index() {
     rows,
     sheets,
     apply,
+    get tables() {
+      return tables !== undefined;
+    },
     get conditions() {
       return conditions !== undefined;
     },
@@ -152,6 +160,7 @@ export function createDirtyTracker(editor: ChangeSource) {
       revision,
       count,
       schema,
+      tables: current.tables,
       conditions: current.conditions,
       layout: current.layout,
       formatting: current.formatting,
@@ -160,7 +169,8 @@ export function createDirtyTracker(editor: ChangeSource) {
         schema ||
         current.formatting ||
         current.layout ||
-        current.conditions,
+        current.conditions ||
+        current.tables,
       saving: !!pending,
     });
   }

@@ -1,4 +1,12 @@
 import {
+  append,
+  define,
+  emptyTables,
+  type Tables,
+  type TableDefinition,
+} from "./tables.js";
+import { intersects } from "./layout.js";
+import {
   checkConditions,
   emptyConditions,
   type Conditions,
@@ -54,6 +62,7 @@ export type WorkbookValidator = (
   nextFormats?: Formats,
   nextLayout?: Layout,
   nextConditions?: Conditions,
+  nextTables?: Tables,
 ) => readonly Diagnostic[];
 
 /** A local workbook session. Selection and draft text belong to the presenter. */
@@ -73,6 +82,14 @@ export interface WorkbookEditor
    * @throws Error on stale revision, duplicate targets, invalid coordinates or type errors.
    */
   apply(baseRevision: number, writes: readonly CellWrite[]): number;
+  /** Define a named worksheet source and fill its optional product column. */
+  defineTable(baseRevision: number, definition: TableDefinition): number;
+  /** Append one row of literals, omitting the derived product. Throws on occupied targets. */
+  appendTable(
+    baseRevision: number,
+    name: string,
+    values: readonly (string | boolean | number)[],
+  ): number;
   /** Replace the complete ordered set of conditional rules. Pass an empty array to clear. */
   setConditions(baseRevision: number, rules: Conditions): number;
   /** Validate and commit merges, unmerges and persistent column widths atomically. */
@@ -199,6 +216,10 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     Batch,
     Readonly<{ previous: Conditions; value: Conditions }>
   >();
+  const tableHistory = new WeakMap<
+    Batch,
+    Readonly<{ previous: Tables; value: Tables }>
+  >();
   let structureRevision = 0;
   const protections = new WeakMap<
     Batch,
@@ -238,11 +259,20 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     formats?: Formats,
     layout?: Layout,
     next?: Conditions,
+    tables?: Tables,
   ): Batch {
     guard();
     preparing = true;
     try {
-      return validate(baseRevision, writes, mode, formats, layout, next);
+      return validate(
+        baseRevision,
+        writes,
+        mode,
+        formats,
+        layout,
+        next,
+        tables,
+      );
     } finally {
       preparing = false;
     }
@@ -254,6 +284,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     formats?: Formats,
     layout?: Layout,
     next?: Conditions,
+    tables?: Tables,
   ): Batch {
     const indices: number[] = [];
     if (baseRevision !== current.revision)
@@ -282,6 +313,39 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         previous = readStoredCell(sheet, { row, column });
       } catch {
         return reject("bounds", "position", "Invalid worksheet position");
+      }
+      if (!tables) {
+        const owner = current.tables?.find(
+          (t) =>
+            t.sheetId === sheetId &&
+            row >= t.row &&
+            row < t.row + t.rows &&
+            column >= t.column &&
+            column < t.column + t.columns,
+        );
+        if (owner) {
+          if (
+            row === owner.row ||
+            (owner.product && column === owner.column + owner.columns - 1)
+          )
+            return reject(
+              "table",
+              "position",
+              "Protected table header or calculated field",
+            );
+          if (
+            owner.product &&
+            [owner.product.left, owner.product.right].includes(
+              owner.fields[column - owner.column],
+            ) &&
+            typeof value !== "number"
+          )
+            return reject(
+              "table",
+              "value",
+              "Expected a numeric product operand",
+            );
+        }
       }
       const merged = mergeAt(layout ? { ...current, layout } : current, {
         sheetId,
@@ -358,17 +422,43 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       if (JSON.stringify(previous) !== JSON.stringify(next))
         conditions.set(changes, Object.freeze({ previous, value: next }));
     }
+    if (
+      layout?.some(
+        (m) =>
+          m.kind === "merge" &&
+          current.tables?.some(
+            (t) => m.sheetId === t.sheetId && intersects(m, t),
+          ),
+      )
+    )
+      throw Error("Merge overlaps a table");
+    if (tables)
+      tableHistory.set(
+        changes,
+        Object.freeze({
+          previous: current.tables ?? emptyTables,
+          value: tables,
+        }),
+      );
     const changed =
       changes.length ||
       formatting.has(changes) ||
       layouts.has(changes) ||
-      conditions.has(changes);
+      conditions.has(changes) ||
+      tableHistory.has(changes);
     if (changed && current.revision === Number.MAX_SAFE_INTEGER)
       throw new RangeError("Revision exhausted");
     Object.freeze(changes);
     if (changed)
       for (const rule of rules) {
-        const diagnostics = rule(changes, current, formats, layout, next);
+        const diagnostics = rule(
+          changes,
+          current,
+          formats,
+          layout,
+          next,
+          tables,
+        );
         if (!Array.isArray(diagnostics))
           throw Error("Expected synchronous validation diagnostics");
         if (diagnostics.length) {
@@ -384,6 +474,30 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       }
     return changes;
   }
+  function changeTable(
+    revision: number,
+    plan: () => { tables: Tables; writes: readonly Replacement[] },
+  ) {
+    guard();
+    if (revision !== current.revision) throw Error("Stale workbook revision");
+    preparing = true;
+    let batch: Batch;
+    try {
+      const { tables, writes } = plan();
+      batch = validate(
+        revision,
+        writes,
+        "history",
+        undefined,
+        undefined,
+        undefined,
+        tables,
+      );
+    } finally {
+      preparing = false;
+    }
+    return publish(batch, "apply");
+  }
   function publish(
     changes: Batch,
     kind: "apply" | "undo" | "redo",
@@ -393,7 +507,8 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     const style = formatting.get(changes);
     const layout = layouts.get(changes);
     const conditional = conditions.get(changes);
-    if (!changes.length && !style && !layout && !conditional) {
+    const table = tableHistory.get(changes);
+    if (!changes.length && !style && !layout && !conditional && !table) {
       accept?.(current.revision);
       return current.revision;
     }
@@ -412,10 +527,11 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       ...(style ? { formats: style.value } : {}),
       ...(layout ? { layout: layout.value } : {}),
       ...(conditional ? { conditions: conditional.value } : {}),
+      ...(table ? { tables: table.value } : {}),
       revision,
       sheets: Object.freeze(sheets),
     });
-    if (protections.get(changes)?.insertion) structureRevision++;
+    if (table || protections.get(changes)?.insertion) structureRevision++;
     if (kind === "apply") {
       future.length = 0;
       past.push(changes);
@@ -432,6 +548,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       ...(style ? { formatting: style } : {}),
       ...(layout ? { layout } : {}),
       ...(conditional ? { conditions: conditional } : {}),
+      ...(table ? { tables: table } : {}),
     });
     // A listener cannot roll back an accepted write or starve later subscribers.
     for (const notify of [...listeners]) {
@@ -490,8 +607,14 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     },
     registerValidator(validate) {
       guard();
-      const rule: WorkbookValidator = (changes, book, formats, layout, next) =>
-        validate(changes, book, formats, layout, next);
+      const rule: WorkbookValidator = (
+        changes,
+        book,
+        formats,
+        layout,
+        next,
+        tables,
+      ) => validate(changes, book, formats, layout, next, tables);
       rules.add(rule);
       return () => {
         guard();
@@ -532,6 +655,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         formatting.get(last)?.previous,
         layouts.get(last)?.previous,
         conditions.get(last)?.previous,
+        tableHistory.get(last)?.previous,
       );
       const hooks = protections.get(last);
       if (hooks) {
@@ -552,6 +676,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         formatting.get(next)?.value,
         layouts.get(next)?.value,
         conditions.get(next)?.value,
+        tableHistory.get(next)?.value,
       );
       const hooks = protections.get(next);
       if (hooks) {
@@ -561,6 +686,10 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       publish(changes, "redo");
       return true;
     },
+    defineTable: (revision, input) =>
+      changeTable(revision, () => define(current, input)),
+    appendTable: (revision, name, values) =>
+      changeTable(revision, () => append(current, name, values)),
     setConditions(baseRevision, input) {
       guard();
       preparing = true;

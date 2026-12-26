@@ -1,3 +1,4 @@
+import { Pivots } from "./Pivots";
 import { Formatting } from "./Formatting";
 import { FormulaPanel } from "./FormulaPanel";
 import { AgentTools } from "./AgentTools";
@@ -120,6 +121,7 @@ function App() {
     | "agents"
     | "formulas"
     | "formatting"
+    | "pivots"
     | "strict"
     | "ranges"
     | "bench"
@@ -199,9 +201,17 @@ function App() {
           >
             Formatting
           </button>
+          <button
+            aria-pressed={mode === "pivots"}
+            onClick={() => setMode("pivots")}
+          >
+            Pivots
+          </button>
         </nav>
         <WorkbookPanel active={mode === "spreadsheet"}>
-          {mode === "formatting" ? (
+          {mode === "pivots" ? (
+            <Pivots />
+          ) : mode === "formatting" ? (
             <Formatting />
           ) : mode === "formulas" ? (
             <FormulaPanel />
