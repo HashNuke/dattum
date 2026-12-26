@@ -1,6 +1,6 @@
 # Edit a worksheet range
 
-Select **Ranges** in the playground. B2 starts selected. Shift-click C3 or
+Select **Paste a range** in the playground. B2 starts selected. Shift-click C3 or
 use Shift with the arrow keys. Choose **Preview paste** to review four
 numeric changes. Press Escape to cancel or Enter to confirm. Undo and redo
 each change all four cells in one revision.
@@ -154,7 +154,7 @@ after you jump to the last row and back.
 
 ## Sort a worksheet view
 
-In **Ranges**, open **Sort worksheet rows** below the grid. Click Stock to
+In **Paste a range**, open **Sort worksheet rows** below the grid. Click Stock to
 see Mirror first. Choose its value, enter 55 in the value bar and press Enter.
 Mirror moves to the bottom of the view. **Source order** shows the edited
 value at B4. Undo restores 8.

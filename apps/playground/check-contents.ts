@@ -1,3 +1,4 @@
+import { exerciseTasks } from "./task-scenario.js";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";
@@ -29,6 +30,60 @@ try {
     await cell.waitFor();
     assert.equal(await cell.innerText(), "");
     assert.equal(await p.getByText("State inspector").count(), 0);
+    const steps = p.getByRole("button", { name: "Show steps", exact: true });
+    await steps.press("Enter");
+    await p.getByText(/B2 contains Coffee/).waitFor();
+    await p.getByRole("button", { name: "Hide steps" }).press("Enter");
+    assert.equal(await cell.innerText(), "");
+    await cell.click();
+    for (const name of ["Tea", "Coffee"]) {
+      await p.keyboard.type(name);
+      await p.keyboard.press("Enter");
+    }
+    await cell.click();
+    await p.keyboard.press("Shift+ArrowDown");
+    // Native clipboard events work on HTTP even when navigator.clipboard is unavailable.
+    const clipboard = await p.locator("td:focus").evaluate((td) => {
+      const data = new DataTransfer();
+      const e = new ClipboardEvent("copy", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      });
+      td.dispatchEvent(e);
+      return data.getData("text/plain");
+    });
+    assert.equal(clipboard, "Tea\r\nCoffee");
+    const destination = p.locator("td").nth(1);
+    const paste = () =>
+      destination.evaluate((td, text) => {
+        const data = new DataTransfer();
+        data.setData("text/plain", text);
+        td.dispatchEvent(
+          new ClipboardEvent("paste", {
+            clipboardData: data,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }, clipboard);
+    await destination.click();
+    await paste();
+    await p.getByRole("button", { name: "Cancel", exact: true }).click();
+    assert.equal(await destination.innerText(), "");
+    await paste();
+    await p.getByRole("button", { name: "Confirm paste" }).click();
+    const last = p.locator("tbody tr").nth(1).locator("td").nth(1);
+    assert.equal(await last.innerText(), "Coffee");
+    await p.keyboard.press("Control+z");
+    assert.equal(await destination.innerText(), "");
+    assert.equal(await last.innerText(), "");
+    await p.keyboard.press("Control+y");
+    assert.equal(await destination.innerText(), "Tea");
+    assert.equal(await last.innerText(), "Coffee");
+    // Start the independent sizing and menu checks with a fresh document.
+    await p.reload();
+    await cell.waitFor();
     // The tooltip alone cannot prove that the rendered grid follows the pointer.
     for (const axis of ["column", "row"] as const) {
       const horizontal = axis === "column";
@@ -230,7 +285,7 @@ try {
     await p.context().setOffline(true);
     for (const name of [
       "Data grid",
-      "Ranges",
+      "Paste a range",
       "Benchmarks",
       "Blank spreadsheet",
     ]) {
@@ -249,10 +304,28 @@ try {
     await p.goForward();
     await cell.waitFor();
     await p.context().setOffline(false);
-    await p.setViewportSize({ width: 375, height: 760 });
+    await exerciseTasks(p, base);
+    await p.setViewportSize({ width: 375, height: 800 });
     for (const path of ["/", ...paths]) {
       await p.goto(new URL(path!, base).href);
       await p.locator("main").waitFor();
+      if (
+        path === "/spreadsheet/" ||
+        path?.match(
+          /^\/demos\/(workbooks|ranges|formulas|formatting|pivots|filters)\/$/,
+        )
+      ) {
+        assert.equal(await steps.getAttribute("aria-expanded"), "false");
+        await steps.click();
+        assert((await p.locator("#task-steps li").count()) >= 2);
+        assert(
+          await p.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          path,
+        );
+        await p.getByRole("button", { name: "Hide steps" }).click();
+      }
       if (path === "/" || path === "/spreadsheet/")
         assert(
           await p.evaluate(

@@ -1,6 +1,6 @@
 # Named worksheet sources
 
-Open **Pivots** in the playground. Sort by units and filter to Tea.
+Open **Summarize sales with a pivot table** in the playground. Sort by units and filter to Tea.
 Change C2 to 4, save, then append West Tea. The table total goes from
 40.50 to 49.50 to 54.00. The original E2:E5 total stays at 49.50 after append.
 Undo removes the entire new row including its calculated amount. Try duplicate
@@ -79,7 +79,7 @@ Desktop Excel behavior remains unverified.
 
 ## Filter a sales list and refresh a summary
 
-1. Open **Pivots**. Choose the filter button beside Product. Set **Equals**
+1. Open **Summarize sales with a pivot table**. Choose the filter button beside Product. Set **Equals**
    to Tea and apply. The sidebar can combine conditions across fields.
    Two of four rows remain visible. Clear filters to restore all four.
 2. Change C2 to 4. The summary keeps its previous result until you choose
@@ -119,7 +119,7 @@ are single runs, excluding setup, rendering and verification.
 
 ## Export an editable PivotTable
 
-In **Pivots**, open the Calc example to replace the current sample. The demo reads the bundled workbook locally, copies four Sales rows into a new table and turns the literal Amount values into calculated products. Change Units, refresh the report and swap Region and Product. Download PivotTable creates a new file with the source, report cells, report definition and cache.
+In **Summarize sales with a pivot table**, open the Calc example to replace the current sample. The demo reads the bundled workbook locally, copies four Sales rows into a new table and turns the literal Amount values into calculated products. Change Units, refresh the report and swap Region and Product. Download PivotTable creates a new file with the source, report cells, report definition and cache.
 
 ```ts
 const book = editor.getWorkbook();
