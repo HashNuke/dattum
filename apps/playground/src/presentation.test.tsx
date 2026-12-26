@@ -219,3 +219,28 @@ it.each(["ctrlKey", "metaKey"])(
     }
   },
 );
+it("removes sorting handlers without disposing a supplied presenter", () => {
+  const { host, editor, view } = setup();
+  const detach = mountGrid(host, editor, view);
+  const button = host.querySelector("th button") as HTMLButtonElement;
+  detach();
+  button.click();
+  expect(view.getSnapshot().sort).toBeUndefined();
+  view.dispose();
+  host.remove();
+});
+it("detached textarea events cannot commit to a remounted grid", () => {
+  const { host, editor, view } = setup();
+  const detach = mountGrid(host, editor, view);
+  view.send({ type: "beginEdit" });
+  const old = host.querySelector("textarea")!;
+  detach();
+  const cleanup = mountGrid(host, editor, view);
+  old.value = "obsolete";
+  old.dispatchEvent(new Event("input"));
+  press(old, "Enter");
+  expect(view.getSnapshot().draft?.text).toBe("Tea");
+  cleanup();
+  view.dispose();
+  host.remove();
+});

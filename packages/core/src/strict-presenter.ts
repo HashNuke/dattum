@@ -1,5 +1,5 @@
 import { selectionBand, reorder, type SelectionBand } from "./selection.js";
-import type { Field } from "./index.js";
+import { RESET_SORT_COMMAND, type Field } from "./index.js";
 import { measure } from "./paste.js";
 import {
   parseField,
@@ -269,7 +269,9 @@ export function createRecordPresenter(grid: RecordSession) {
     /** Sort by field while retaining the current record target. */
     sort(field: string) {
       active();
-      grid.sort(
+      if (view.state.sort?.field === field && view.state.sort.descending)
+        return grid.dispatchCommand(RESET_SORT_COMMAND, undefined);
+      return grid.sort(
         field,
         view.state.sort?.field === field && !view.state.sort.descending,
       );

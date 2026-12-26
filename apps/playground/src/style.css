@@ -369,3 +369,19 @@ aside p {
   box-sizing: border-box;
   tab-size: 4;
 }
+.ordered {
+  padding: 14px 20px;
+  overflow: auto;
+}
+.ordered summary {
+  cursor: pointer;
+  color: #204fb5;
+}
+.ordered .typed-records :is(td, th) {
+  padding: 4px;
+}
+.ordered button[aria-pressed="true"] {
+  background: #e2edff;
+  color: #163d93;
+  border-color: #285ed5;
+}

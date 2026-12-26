@@ -91,3 +91,93 @@ export function projectWorksheet(
 
 /** Projected headers, display cells and selected cell details for one view. */
 export type WorksheetView = ReturnType<typeof projectWorksheet>;
+
+/** An explicit data rectangle. A header consumes the first row and stays fixed. */
+export type WorksheetArea = WorksheetWindow & Readonly<{ header: boolean }>;
+/** A zero-based source column within the area and its requested view direction. */
+export type WorksheetOrder = Readonly<{ column: number; descending: boolean }>;
+
+/**
+ * Project a sortable worksheet rectangle with original addresses for editing.
+ * Pass cells back to presenter.select. Never use a display rank for a write.
+ * Omit order to reset. Blanks stay last and ties follow source order. Mixed
+ * types, formulas and errors disable the affected key. Source cells, caches,
+ * selection and history are untouched. Limited to 10,000 projected cells.
+ * @throws RangeError for a clipped rectangle, invalid header or out-of-area key.
+ */
+export function projectWorksheetOrder(
+  state: ReturnType<
+    import("./workbook-presenter.js").WorkbookPresenter["getSnapshot"]
+  >,
+  area: WorksheetArea,
+  order?: WorksheetOrder,
+) {
+  if (
+    typeof area.header !== "boolean" ||
+    area.rows <= Number(area.header) ||
+    area.column + area.columns > 16384 ||
+    area.row + area.rows > 1048576 ||
+    (order &&
+      (!Number.isInteger(order.column) ||
+        order.column < area.column ||
+        order.column >= area.column + area.columns ||
+        typeof order.descending !== "boolean"))
+  )
+    throw RangeError("Invalid worksheet order");
+  const view = projectWorksheet(
+    state.book,
+    state.sheetId,
+    state.selection,
+    area,
+  );
+  const sheet = state.book.sheets.find((s) => s.id === state.sheetId)!;
+  const body = view.rows.slice(Number(area.header));
+  const rows = body.map((r) => ({
+    ...r,
+    cells: r.cells.map((c) => ({
+      ...c,
+      selected: state.band.edges(c) !== undefined,
+    })),
+  }));
+  const headers = view.headers.map((letter, i) => {
+    const column = area.column + i;
+    const values = body.map((r) =>
+      readStoredCell(sheet, { row: r.row, column }),
+    );
+    const types = new Set(
+      values.filter((v) => v !== undefined).map((v) => typeof v),
+    );
+    const disabled = types.has("object")
+      ? "Cannot order by formula caches or errors"
+      : types.size > 1
+        ? "Mixed column types"
+        : !types.size
+          ? "Empty column"
+          : undefined;
+    const title = area.header ? view.rows[0].cells[i].text || letter : letter;
+    return { column, title, disabled };
+  });
+  const reason = order
+    ? headers[order.column - area.column].disabled
+    : undefined;
+  if (order && !reason) {
+    const keys = new Map(
+      rows.map((r) => [
+        r.row,
+        readStoredCell(sheet, { row: r.row, column: order.column }),
+      ]),
+    );
+    rows.sort((a, b) => {
+      const x = keys.get(a.row),
+        y = keys.get(b.row);
+      if (x === undefined || y === undefined)
+        return Number(x === undefined) - Number(y === undefined);
+      const cmp =
+        typeof x === "string"
+          ? x.localeCompare(String(y))
+          : Number(x) - Number(y);
+      return order.descending ? -cmp : cmp;
+    });
+  }
+  return { rows, headers, reason, order: reason ? undefined : order };
+}

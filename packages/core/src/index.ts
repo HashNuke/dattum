@@ -97,6 +97,8 @@ export function createCommand<T>(name: string): Command<T> {
 }
 /** Select a valid position in either editor mode. */
 export const SELECT_CELL_COMMAND = createCommand<Cell>("selectCell");
+/** Restore record source order without discarding changes or moving the selected ID. */
+export const RESET_SORT_COMMAND = createCommand<void>("resetSort");
 /** Sort table strings using locale comparison and follow the selected record by ID. */
 export const SORT_COMMAND = createCommand<{
   field: string;
@@ -279,23 +281,40 @@ function createEditor(
       publish({ selection: Object.freeze({ row, column }) });
     return true;
   });
-  editor.registerCommand(SORT_COMMAND, ({ field, descending }) => {
-    const { data, selection } = state;
-    if (
-      data.kind !== "table" ||
-      !data.columns.some((column) => column.field === field)
-    )
-      return false;
-    const selected = data.rows[selection.row];
-    const rows = [...data.rows].sort(
-      (a, b) => a[field].localeCompare(b[field]) * (descending ? -1 : 1),
-    );
+  // Store only ranks. Reset must retain current field values after a sort.
+  const rank = new Map(
+    data.kind === "table" ? data.rows.map((r, i) => [r.id, i] as const) : [],
+  );
+  function ordered(data: TableData, sort: EditorState["sort"]) {
+    const selected = data.rows[state.selection.row];
+    const rows = [...data.rows].sort((a, b) => {
+      const order = sort
+        ? a[sort.field].localeCompare(b[sort.field]) *
+          (sort.descending ? -1 : 1)
+        : 0;
+      return order || rank.get(a.id)! - rank.get(b.id)!;
+    });
     publish({
       data: Object.freeze({ ...data, rows: Object.freeze(rows) }),
-      selection: Object.freeze({ ...selection, row: rows.indexOf(selected) }),
-      sort: Object.freeze({ field, descending }),
+      selection: Object.freeze({
+        ...state.selection,
+        row: rows.indexOf(selected),
+      }),
+      sort,
     });
     return true;
+  }
+  editor.registerCommand(
+    RESET_SORT_COMMAND,
+    () =>
+      state.data.kind === "table" &&
+      (!state.sort || ordered(state.data, undefined)),
+  );
+  editor.registerCommand(SORT_COMMAND, ({ field, descending }) => {
+    const { data } = state;
+    if (data.kind !== "table" || !data.columns.some((c) => c.field === field))
+      return false;
+    return ordered(data, Object.freeze({ field, descending }));
   });
   editor.registerCommand(SET_FIELD_COMMAND, ({ id, field, value }) => {
     const { data } = state;
@@ -309,6 +328,8 @@ function createEditor(
     if (data.rows[index][field] !== value) {
       const next = [...data.rows];
       next[index] = Object.freeze({ ...next[index], [field]: value });
+      if (state.sort?.field === field)
+        return ordered({ ...data, rows: next }, state.sort);
       publish({ data: Object.freeze({ ...data, rows: Object.freeze(next) }) });
     }
     return true;
@@ -347,6 +368,9 @@ export {
 } from "./workbook.js";
 export {
   projectWorksheet,
+  projectWorksheetOrder,
+  type WorksheetArea,
+  type WorksheetOrder,
   type WorksheetWindow,
   type WorksheetView,
 } from "./worksheet.js";
