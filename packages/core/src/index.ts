@@ -500,3 +500,8 @@ export type {
   ReferencePreview,
   ReferenceActions,
 } from "./structural.js";
+export {
+  formatNumber,
+  numberFormats,
+  type NumberFormatCode,
+} from "./numbers.js";
