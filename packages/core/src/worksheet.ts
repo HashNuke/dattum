@@ -49,6 +49,7 @@ export function describe(value?: StoredValue) {
  * Present a bounded worksheet window independently of the selected cell.
  * Selection may be off screen. Cached formula results are unverified.
  * @param calculated - Optional live formula reader for the same trusted revision. The inspector retains stored metadata.
+ * @param showFormulas - Show stored source in the grid for a trusted source view.
  * @throws RangeError for an unknown sheet, invalid position or oversized request.
  */
 export function projectWorksheet(
@@ -58,6 +59,7 @@ export function projectWorksheet(
   window: WorksheetWindow,
   format?: import("./formatters.js").FormatText,
   calculated?: import("./calculation.js").Calculation["read"],
+  showFormulas = false,
 ) {
   const sheet = book.sheets.find((s) => s.id === sheetId);
   if (!sheet) throw new RangeError("Unknown worksheet");
@@ -138,7 +140,13 @@ export function projectWorksheet(
                 }
               : {}),
             selected: row === selection.row && column === selection.column,
-            text: covered ? "" : format ? format(at, raw, fallback) : fallback,
+            text: covered
+              ? ""
+              : showFormulas && formula
+                ? "=" + value.formula
+                : format
+                  ? format(at, raw, fallback)
+                  : fallback,
           };
         }),
       };
@@ -199,6 +207,7 @@ export function projectWorksheetOrder(
     area,
     state.format,
     state.calculated,
+    state.showFormulas,
   );
   const sheet = state.book.sheets.find((s) => s.id === state.sheetId)!;
   const body = view.rows.slice(Number(area.header));
