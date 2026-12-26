@@ -1,3 +1,4 @@
+import { Ranges } from "./Ranges";
 import { WorkbookPanel } from "./WorkbookPanel";
 import { StrictMode, useState, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
@@ -106,7 +107,7 @@ function Sort() {
 function App() {
   const [editors] = useState(examples);
   const [mode, setMode] = useState<
-    keyof typeof editors | "bench" | "presenter"
+    keyof typeof editors | "ranges" | "bench" | "presenter"
   >("spreadsheet");
   return (
     <>
@@ -146,9 +147,17 @@ function App() {
           >
             Presenter
           </button>
+          <button
+            aria-pressed={mode === "ranges"}
+            onClick={() => setMode("ranges")}
+          >
+            Ranges
+          </button>
         </nav>
         <WorkbookPanel active={mode === "spreadsheet"}>
-          {mode === "presenter" ? (
+          {mode === "ranges" ? (
+            <Ranges />
+          ) : mode === "presenter" ? (
             <Presentation editor={editors.table} />
           ) : mode === "bench" ? (
             <Suspense fallback="Loading benchmarks…">

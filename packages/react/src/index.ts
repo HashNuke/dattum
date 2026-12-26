@@ -77,3 +77,14 @@ export function DataGrid({ initialConfig }: { initialConfig: DataGridConfig }) {
     children: createElement(Grid),
   });
 }
+
+import { mountWorksheet, type WorksheetOptions } from "@dattam/dom";
+/** Render the shared worksheet controls. The host owns the supplied presenter. */
+export function WorksheetGrid({ presenter, rows, columns }: WorksheetOptions) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(
+    () => mountWorksheet(ref.current!, { presenter, rows, columns }),
+    [presenter, rows, columns],
+  );
+  return createElement("div", { ref });
+}

@@ -88,3 +88,65 @@ it("never changes history on exhausted revisions", () => {
   expect(() => last.undo()).toThrow();
   expect(last.canUndo()).toBe(true);
 });
+it("replays batches as new revisions and branches only after a real edit", () => {
+  const editor = createSpreadsheet({ workbook });
+  const notify = vi.fn();
+  editor.subscribe(notify);
+  editor.apply(0, [
+    { ...a, value: undefined },
+    { ...a, sheetId: "b", value: "" },
+  ]);
+  const changed = editor.getWorkbook();
+  expect(editor.history()).toEqual({ undo: 1, redo: 0, cells: 2 });
+  expect(editor.undo()).toBe(true);
+  expect(editor.getWorkbook()).toEqual({ ...workbook, revision: 2 });
+  editor.apply(2, [{ ...a, value: 1 }]);
+  expect(() => editor.apply(2, [{ ...a, column: 1 }])).toThrow();
+  expect(editor.canRedo()).toBe(true);
+  expect(editor.redo()).toBe(true);
+  expect(editor.getWorkbook()).toEqual({ ...changed, revision: 3 });
+  expect(editor.redo()).toBe(false);
+  editor.undo();
+  editor.apply(4, [a]);
+  expect(editor.history()).toEqual({ undo: 1, redo: 0, cells: 1 });
+  expect(editor.redo()).toBe(false);
+  expect(notify).toHaveBeenCalledTimes(5);
+});
+it("evicts oldest history, prevents oversized changes and preserves redo at exhaustion", () => {
+  const editor = createSpreadsheet({ workbook });
+  for (let n = 0; n < 101; n++) editor.apply(n, [{ ...a, value: n + 2 }]);
+  expect(editor.history()).toEqual({ undo: 100, redo: 0, cells: 100 });
+  for (let n = 0; n < 100; n++) expect(editor.undo()).toBe(true);
+  expect(editor.undo()).toBe(false);
+  expect(readStoredCell(editor.getWorkbook().sheets[0], a)).toBe(2);
+  expect(() => editor.apply(201, Array(100001).fill(a))).toThrow(/100000/);
+  const end = Number.MAX_SAFE_INTEGER;
+  const last = createSpreadsheet({
+    workbook: { ...workbook, revision: end - 2 },
+  });
+  last.apply(end - 2, [a]);
+  last.undo();
+  expect(() => last.redo()).toThrow(/exhausted/);
+  expect(last.canRedo()).toBe(true);
+});
+it("checks actual iterations and restores wide sparse rows without empty blocks", () => {
+  const editor = createSpreadsheet({ workbook });
+  const writes = [a];
+  writes[Symbol.iterator] = function* () {
+    for (let column = 0; column < 100001; column++)
+      yield {
+        ...a,
+        row: 10 + Math.floor(column / 10000),
+        column: column % 10000,
+      };
+  } as (typeof writes)[typeof Symbol.iterator];
+  expect(() => editor.apply(0, writes)).toThrow(/100000/);
+  const wide = Array.from({ length: 10000 }, (_, column) => ({
+    ...a,
+    sheetId: "b",
+    column,
+  }));
+  editor.apply(0, wide);
+  editor.undo();
+  expect(editor.getWorkbook().sheets[1]).toEqual(workbook.sheets[1]);
+});

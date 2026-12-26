@@ -1,7 +1,12 @@
-import type { Cell } from "./index.js";
+import { address, type Cell } from "./index.js";
 import { readStoredCell } from "./workbook.js";
 import { parseCellEdit, type WorkbookEditor } from "./transactions.js";
 
+import { previewPaste, rectangle } from "./paste.js";
+import type { TransactionPreview } from "./proposals.js";
+
+import { projectWorksheet } from "./worksheet.js";
+let nextPaste = 0;
 /**
  * Share worksheet selection, draft validation and undo controls across views.
  * Switching sheets or selecting another cell discards an uncommitted draft.
@@ -17,7 +22,14 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
   const listeners = new Set<() => void>();
   let draft: { base: number; text: string } | undefined;
   let error = "";
+  const extents = new Map<string, Cell>();
+  let proposal: Extract<TransactionPreview, { ok: true }> | undefined;
+  function discard() {
+    if (proposal) editor.cancelPreview(proposal.previewId);
+    proposal = undefined;
+  }
   function snapshot() {
+    const extent = extents.get(sheetId);
     const book = editor.getWorkbook();
     const sheet = book.sheets.find((s) => s.id === sheetId)!;
     const selection =
@@ -31,6 +43,15 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     return Object.freeze({
       sheetId,
       selection,
+      extent: extent ?? selection,
+      range: rectangle(selection, extent ?? selection),
+      paste: proposal?.changes,
+      mode: proposal
+        ? ("review" as const)
+        : draft
+          ? ("edit" as const)
+          : ("navigate" as const),
+      canRedo: editor.canRedo(),
       book,
       revision: book.revision,
       canUndo: editor.canUndo(),
@@ -51,13 +72,103 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     for (const listener of listeners) listener();
   }
   const stop = editor.subscribe(refresh);
+  function history(direction: "undo" | "redo") {
+    active();
+    if (proposal) return;
+    draft = undefined;
+    error = "";
+    try {
+      if (!editor[direction]()) refresh();
+    } catch (e) {
+      error = e instanceof Error ? e.message : "History blocked";
+      refresh();
+    }
+  }
   function cancel() {
+    discard();
     active();
     draft = undefined;
     error = "";
     refresh();
   }
   return {
+    /** Project a bounded worksheet following the moving end of the range. */
+    project(
+      rows: number,
+      columns: number,
+      origin: Cell = { row: 0, column: 0 },
+    ) {
+      active();
+      const {
+        extent,
+        range,
+        book,
+        selection,
+        mode,
+        canUndo,
+        canRedo,
+        readOnly,
+      } = state;
+      const window = {
+        row: Math.max(
+          0,
+          Math.min(origin.row, extent.row),
+          extent.row - rows + 1,
+        ),
+        column: Math.max(
+          0,
+          Math.min(origin.column, extent.column),
+          extent.column - columns + 1,
+        ),
+        rows,
+        columns,
+      };
+      const sheet = projectWorksheet(book, sheetId, selection, window);
+      const single = range.rows === 1 && range.columns === 1;
+      const label = single
+        ? address(selection)
+        : address(range) +
+          ":" +
+          address({
+            row: range.row + range.rows - 1,
+            column: range.column + range.columns - 1,
+          });
+      return {
+        ...sheet,
+        origin: { row: window.row, column: window.column },
+        label,
+        actions: {
+          undo: canUndo && mode === "navigate",
+          redo: canRedo && mode === "navigate",
+          edit: !readOnly && mode !== "review",
+          apply: mode === "edit",
+          confirm: mode === "review",
+        },
+        rows: sheet.rows.map((r) => ({
+          ...r,
+          cells: r.cells.map((c) => ({
+            ...c,
+            active: c.row === extent.row && c.column === extent.column,
+            selected:
+              c.row >= range.row &&
+              c.row < range.row + range.rows &&
+              c.column >= range.column &&
+              c.column < range.column + range.columns,
+          })),
+        })),
+      };
+    },
+    /** Move or extend the active selection within worksheet bounds. Resolve edits first. */
+    move(rows: number, columns: number, extend: boolean) {
+      active();
+      if (state.mode !== "navigate") return;
+      const target = {
+        row: Math.min(1048575, Math.max(0, state.extent.row + rows)),
+        column: Math.min(16383, Math.max(0, state.extent.column + columns)),
+      };
+      if (extend) this.extend(target);
+      else this.select(target);
+    },
     /** Read the current display state. */
     getSnapshot: () => state,
     /** Listen until unsubscribe or disposal. */
@@ -85,20 +196,69 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
         position,
       );
       if (
+        !extents.has(sheetId) &&
         position.row === state.selection.row &&
         position.column === state.selection.column
       )
         return;
+      extents.delete(sheetId);
       positions.set(
         sheetId,
         Object.freeze({ row: position.row, column: position.column }),
       );
       cancel();
     },
+    /** Extend from the selection anchor, leaving a draft or review behind. */
+    extend(position: Cell) {
+      active();
+      readStoredCell(
+        state.book.sheets.find((s) => s.id === sheetId)!,
+        position,
+      );
+      extents.set(
+        sheetId,
+        Object.freeze({ row: position.row, column: position.column }),
+      );
+      cancel();
+    },
+    /** Preview a plain TSV paste. Resolve pending drafts before pasting. */
+    previewPaste(text: string) {
+      active();
+      if (draft || proposal) return false;
+      const result = previewPaste(editor, {
+        sheetId,
+        anchor: state.selection,
+        extent: state.extent,
+        text,
+        transactionId: "dattam:paste:" + ++nextPaste,
+      });
+      proposal = result.ok ? result : undefined;
+      error = result.ok ? "" : result.error.message;
+      refresh();
+      return result.ok;
+    },
+    /** Apply exactly the proposed edit, refusing stale previews. */
+    confirmPaste() {
+      active();
+      if (!proposal) return false;
+      const token = proposal.previewId;
+      proposal = undefined;
+      const revision = state.revision;
+      try {
+        const receipt = editor.commit(token);
+        if (revision === receipt.revision) refresh();
+        return true;
+      } catch (e) {
+        editor.cancelPreview(token);
+        error = e instanceof Error ? e.message : "Paste failed";
+        refresh();
+        return false;
+      }
+    },
     /** Replace the draft while retaining the original revision for conflict checks. */
     draft(text: string) {
       active();
-      if (state.readOnly) return;
+      if (state.readOnly || proposal) return;
       draft = { base: draft?.base ?? state.revision, text };
       error = "";
       refresh();
@@ -106,6 +266,7 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     /** Apply a pending edit. On rejection the draft and reason remain available. */
     commit() {
       active();
+      if (proposal) return false;
       if (!draft) return !state.readOnly;
       const pending = draft;
       try {
@@ -132,13 +293,15 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     cancel,
     /** Undo the last committed edit and discard the current draft. */
     undo() {
-      active();
-      draft = undefined;
-      error = "";
-      if (!editor.undo()) refresh();
+      history("undo");
+    },
+    /** Restore the latest undone batch unless reviewing a paste. */
+    redo() {
+      history("redo");
     },
     /** Detach the editor subscription and clear listeners. */
     dispose() {
+      discard();
       disposed = true;
       stop();
       listeners.clear();

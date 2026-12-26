@@ -314,3 +314,22 @@ aside p {
   margin: 8px 0;
   font-size: 13px;
 }
+.ranges :is(label, button, dl) {
+  display: block;
+  margin: 16px 20px;
+}
+.ranges textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  tab-size: 5;
+}
+.ranges p {
+  margin: 16px 20px;
+}
+.ranges button:disabled,
+.dattam-sheet button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

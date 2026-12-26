@@ -1,0 +1,183 @@
+import { address, type WorkbookPresenter } from "@dattam/core";
+
+/** Size of the visible window and the host-owned controller. At most 10,000 visible cells. */
+export type WorksheetOptions = {
+  presenter: WorkbookPresenter;
+  rows: number;
+  columns: number;
+};
+
+/**
+ * Mount a worksheet with a value editor, rectangular clipboard review and history.
+ * Import @dattam/dom/style.css for the default styles.
+ * @returns A cleanup function. The caller retains ownership of the presenter.
+ */
+export function mountWorksheet(
+  host: HTMLElement,
+  { presenter: p, rows, columns }: WorksheetOptions,
+) {
+  const doc = host.ownerDocument;
+  const root = doc.createElement("div");
+  root.className = "dattam-sheet";
+  const bar = doc.createElement("div");
+  const label = doc.createElement("strong");
+  const field = doc.createElement("textarea");
+  field.rows = 1;
+  field.setAttribute("aria-label", "Cell value");
+  bar.append(label, field);
+  function button(text: string, click: () => void) {
+    const node = doc.createElement("button");
+    node.type = "button";
+    node.textContent = text;
+    node.onclick = () => {
+      click();
+      if (p.getSnapshot().mode === "edit") field.focus();
+      else focusCell();
+    };
+    bar.append(node);
+    return node;
+  }
+  const apply = button("Apply", () => p.commit());
+  const undo = button("Undo", p.undo);
+  const redo = button("Redo", p.redo);
+  const confirm = button("Confirm paste", p.confirmPaste);
+  const cancel = button("Cancel", p.cancel);
+  const error = doc.createElement("div");
+  error.setAttribute("role", "alert");
+  const preview = doc.createElement("div");
+  preview.setAttribute("role", "status");
+  const viewport = doc.createElement("div");
+  viewport.className = "dattam-viewport";
+  const grid = doc.createElement("table");
+  grid.className = "dattam";
+  grid.setAttribute("role", "grid");
+  grid.setAttribute("aria-multiselectable", "true");
+  viewport.append(grid);
+  root.append(bar, error, preview, viewport);
+  const head = grid.createTHead().insertRow();
+  head.append(doc.createElement("th"));
+  const body = grid.createTBody();
+  function focusCell() {
+    body.querySelector<HTMLElement>('td[tabindex="0"]')?.focus();
+  }
+  let origin = { row: 0, column: 0 };
+  function render() {
+    const state = p.getSnapshot(),
+      view = p.project(rows, columns, origin);
+    origin = view.origin;
+    label.textContent = view.label;
+    field.readOnly = !view.actions.edit;
+    if (field.value !== state.draft) field.value = state.draft;
+    undo.disabled = !view.actions.undo;
+    redo.disabled = !view.actions.redo;
+    apply.disabled = !view.actions.apply;
+    confirm.hidden = !view.actions.confirm;
+    cancel.hidden = state.mode === "navigate";
+    error.textContent = state.error;
+    const show = (v: unknown) =>
+      v === undefined ? "blank" : JSON.stringify(v);
+    preview.textContent = state.paste
+      ? state.paste.length +
+        " changes · " +
+        state.paste
+          .slice(0, 8)
+          .map(
+            (c) => address(c) + " " + show(c.previous) + " → " + show(c.value),
+          )
+          .join(" · ") +
+        (state.paste.length > 8 ? " …" : "")
+      : "";
+    grid.setAttribute("aria-label", view.name);
+    while (head.cells.length > view.headers.length + 1) head.deleteCell(-1);
+    view.headers.forEach((text, i) => {
+      const th = head.cells[i + 1] ?? head.appendChild(doc.createElement("th"));
+      th.textContent = text;
+    });
+    while (body.rows.length > view.rows.length) body.deleteRow(-1);
+    view.rows.forEach(({ row, cells }, i) => {
+      const tr = body.rows[i] ?? body.insertRow();
+      const th = tr.cells[0] ?? tr.appendChild(doc.createElement("th"));
+      th.textContent = String(row + 1);
+      while (tr.cells.length > cells.length + 1) tr.deleteCell(-1);
+      cells.forEach(({ column, text, selected, active }, j) => {
+        const cell = tr.cells[j + 1] ?? tr.insertCell();
+        cell.tabIndex = active ? 0 : -1;
+        cell.setAttribute("aria-selected", String(selected));
+        if (cell.textContent !== text) cell.textContent = text;
+        cell.onclick = (e) => {
+          if (state.mode !== "navigate") {
+            if (state.mode === "edit") field.focus();
+            else focusCell();
+            return;
+          }
+          if (e.shiftKey) p.extend({ row, column });
+          else p.select({ row, column });
+          focusCell();
+        };
+        cell.ondblclick = () => {
+          if (!field.readOnly) field.select();
+        };
+      });
+    });
+  }
+  field.oninput = () => p.draft(field.value);
+  field.onkeydown = (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      p.cancel();
+      focusCell();
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (p.commit()) focusCell();
+    }
+  };
+  grid.onpaste = (e) => {
+    const data = e.clipboardData;
+    if (!data?.types.includes("text/plain")) return;
+    e.preventDefault();
+    p.previewPaste(data.getData("text/plain"));
+  };
+  grid.onkeydown = (e) => {
+    if (e.isComposing) return;
+    const key = e.key.toLowerCase(),
+      state = p.getSnapshot();
+    const arrow: Record<string, [number, number]> = {
+      arrowleft: [0, -1],
+      arrowright: [0, 1],
+      arrowup: [-1, 0],
+      arrowdown: [1, 0],
+    };
+    if (key === "escape") p.cancel();
+    else if (state.mode === "review" && key === "enter") p.confirmPaste();
+    else if (state.mode !== "navigate") return;
+    else if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
+      if (key === "y" || e.shiftKey) p.redo();
+      else p.undo();
+    } else if (Object.hasOwn(arrow, key)) p.move(...arrow[key], e.shiftKey);
+    else if (key === "enter" && !field.readOnly) {
+      e.preventDefault();
+      field.focus();
+      field.select();
+      return;
+    } else return;
+    e.preventDefault();
+    focusCell();
+  };
+  render();
+  host.append(root);
+  const stop = p.subscribe(render);
+  return () => {
+    stop();
+    field.oninput = null;
+    field.onkeydown = null;
+    grid.onkeydown = null;
+    grid.onpaste = null;
+    root.querySelectorAll<HTMLElement>("button,td").forEach((node) => {
+      node.onclick = null;
+      node.ondblclick = null;
+    });
+    root.remove();
+  };
+}

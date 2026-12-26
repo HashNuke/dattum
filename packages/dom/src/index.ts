@@ -182,3 +182,4 @@ export function mountGrid(
     if (!supplied) view.dispose();
   };
 }
+export { mountWorksheet, type WorksheetOptions } from "./worksheet.js";

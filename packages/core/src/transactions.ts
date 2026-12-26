@@ -1,3 +1,11 @@
+import { commands } from "./commands.js";
+import type { Editor } from "./index.js";
+import {
+  localTransactions,
+  Rejection,
+  type Transactions,
+  type Diagnostic,
+} from "./proposals.js";
 import {
   blockIndex,
   ownWorkbook,
@@ -13,8 +21,20 @@ import type { Cell } from "./index.js";
 export type CellWrite = Cell &
   Readonly<{ sheetId: string; value: string | boolean | number | undefined }>;
 
+/** A validated scalar replacement and the previous value used for undo. */
+export type CellChange = CellWrite & Readonly<{ previous: CellWrite["value"] }>;
+
+/** A synchronous rule on actual changes. Return an empty array to accept, or diagnostics indexed by change. */
+export type WorkbookValidator = (
+  changes: readonly CellChange[],
+  current: Workbook,
+) => readonly Diagnostic[];
+
 /** A local workbook session. Selection and draft text belong to the presenter. */
-export interface WorkbookEditor {
+export interface WorkbookEditor
+  extends Transactions, Pick<Editor, "registerCommand" | "dispatchCommand"> {
+  /** Register a local rule for all changes, including preview and history. Call the returned cleanup to remove it. */
+  registerValidator(validate: WorkbookValidator): () => void;
   /** Return the current immutable revision. */
   getWorkbook(): Workbook;
   /** Commit a batch atomically. Returns the resulting revision, unchanged for a no-op.
@@ -25,6 +45,12 @@ export interface WorkbookEditor {
   undo(): boolean;
   /** Whether an undo is available. */
   canUndo(): boolean;
+  /** Restore an undone batch as a new revision. A new edit discards redo. */
+  redo(): boolean;
+  /** Whether there is a batch available to redo. */
+  canRedo(): boolean;
+  /** Retained batches and their combined cell count. Oldest entries expire beyond 100 batches or 100,000 cells. */
+  history(): Readonly<{ undo: number; redo: number; cells: number }>;
   /** Listen for successful changes. Call the returned function to unsubscribe. */
   subscribe(listener: () => void): () => void;
 }
@@ -71,8 +97,7 @@ function replace(sheet: Worksheet, writes: CellWrite[]): Worksheet {
       group[row] = { ...group[row] };
     if (value === undefined) {
       delete group[row][column];
-      if (!Object.keys(group[row]).length) delete group[row];
-      if (!Object.keys(group).length) delete blocks[key];
+
       shrink ||= columns === column + 1 || rows === row + 1;
     } else {
       group[row][column] = value;
@@ -84,16 +109,24 @@ function replace(sheet: Worksheet, writes: CellWrite[]): Worksheet {
     rows = 0;
     columns = 0;
   }
-  for (const group of Object.values(blocks)) {
+  for (const index in blocks) {
+    const group = blocks[index];
     if (!shrink && Object.isFrozen(group)) continue;
     for (const key in group) {
       const line = group[key];
+      // Clean a cleared row once, even when undoing thousands of adjacent writes.
+      if (!Object.isFrozen(line) && !Object.keys(line).length) {
+        delete group[key];
+        continue;
+      }
       if (shrink) {
         rows = Math.max(rows, Number(key) + 1);
         columns = Math.max(columns, Number(Object.keys(line).at(-1)) + 1);
       }
       Object.freeze(line);
     }
+    if (!Object.isFrozen(group) && !Object.keys(group).length)
+      delete blocks[index];
     Object.freeze(group);
   }
   return Object.freeze({
@@ -106,68 +139,209 @@ function replace(sheet: Worksheet, writes: CellWrite[]): Worksheet {
 
 export function workbookEditor(initial: Workbook): WorkbookEditor {
   let current = ownWorkbook(initial);
-  const history: Workbook[] = [];
+  type Batch = readonly CellChange[];
+  const past: Batch[] = [],
+    future: Batch[] = [];
   const listeners = new Set<() => void>();
-  function publish(sheets: Workbook["sheets"]) {
+  function retained() {
+    return [...past, ...future].reduce((n, batch) => n + batch.length, 0);
+  }
+  const rules = new Set<WorkbookValidator>();
+  let preparing = false;
+  function guard() {
+    if (preparing) throw Error("Cannot change the editor during validation");
+  }
+  function prepare(baseRevision: number, writes: readonly CellWrite[]): Batch {
+    guard();
+    preparing = true;
+    try {
+      return validate(baseRevision, writes);
+    } finally {
+      preparing = false;
+    }
+  }
+  function validate(baseRevision: number, writes: readonly CellWrite[]): Batch {
+    const indices: number[] = [];
+    if (baseRevision !== current.revision)
+      throw new Rejection({
+        code: "stale",
+        field: "baseRevision",
+        message: "Stale workbook revision",
+      });
+    if (writes.length > 100000) throw RangeError("At most 100000 writes");
+    const changes: CellChange[] = [];
+    const seen = new Set<string>();
+    for (const write of writes) {
+      if (seen.size === 100000) throw RangeError("At most 100000 writes");
+      const operationIndex = seen.size;
+      function reject(code: string, field: string, message: string): never {
+        throw new Rejection({ code, field, message, operationIndex });
+      }
+      const { sheetId, row, column, value } = write;
+      const sheet = current.sheets.find((s) => s.id === sheetId);
+      if (!sheet) return reject("bounds", "sheetId", "Unknown sheet");
+      let previous;
+      try {
+        previous = readStoredCell(sheet, { row, column });
+      } catch {
+        return reject("bounds", "position", "Invalid worksheet position");
+      }
+      const id = JSON.stringify([sheetId, row, column]);
+      if (seen.has(id))
+        return reject("duplicate", "position", "Duplicate write");
+      seen.add(id);
+      if (typeof previous === "object")
+        return reject("readOnly", "value", "Read-only cell");
+      if ("expected" in write && write.expected !== previous)
+        return reject("expected", "expected", "Unexpected existing value");
+      if (
+        !Object.hasOwn(write, "value") ||
+        (value !== undefined &&
+          (!["string", "number", "boolean"].includes(typeof value) ||
+            (typeof value === "number" && !Number.isFinite(value)) ||
+            (previous !== undefined && typeof previous !== typeof value)))
+      )
+        return reject("type", "value", "Invalid cell type");
+      if (value === previous) continue;
+
+      indices.push(operationIndex);
+      changes.push(
+        Object.freeze({
+          sheetId,
+          row,
+          column,
+          previous,
+          value: value === 0 ? 0 : value,
+        }),
+      );
+    }
+    if (changes.length && current.revision === Number.MAX_SAFE_INTEGER)
+      throw new RangeError("Revision exhausted");
+    Object.freeze(changes);
+    if (changes.length)
+      for (const rule of rules) {
+        const diagnostics = rule(changes, current);
+        if (!Array.isArray(diagnostics))
+          throw Error("Expected synchronous validation diagnostics");
+        if (diagnostics.length) {
+          const issue: Diagnostic = diagnostics[0];
+          throw new Rejection({
+            ...issue,
+            operationIndex:
+              issue.operationIndex === undefined
+                ? undefined
+                : indices[issue.operationIndex],
+          });
+        }
+      }
+    return changes;
+  }
+  function publish(
+    changes: Batch,
+    kind: "apply" | "undo" | "redo",
+    accept?: (revision: number) => void,
+  ) {
+    if (!changes.length) {
+      accept?.(current.revision);
+      return current.revision;
+    }
+    const grouped = new Map<string, CellWrite[]>();
+    for (const change of changes) {
+      if (!grouped.has(change.sheetId)) grouped.set(change.sheetId, []);
+      grouped.get(change.sheetId)!.push(change);
+    }
+    const sheets = current.sheets.map((sheet) => {
+      const batch = grouped.get(sheet.id);
+      return batch ? replace(sheet, batch) : sheet;
+    });
     const revision = current.revision + 1;
-    current = sealWorkbook({ ...current, revision, sheets });
-    for (const notify of [...listeners]) notify();
+    current = sealWorkbook({
+      ...current,
+      revision,
+      sheets: Object.freeze(sheets),
+    });
+    if (kind === "apply") {
+      future.length = 0;
+      past.push(changes);
+      while (past.length > 100 || retained() > 100000) past.shift();
+    } else if (kind === "undo") future.push(past.pop()!);
+    else past.push(future.pop()!);
+    accept?.(revision);
+    // A listener cannot roll back an accepted write or starve later subscribers.
+    for (const notify of [...listeners]) {
+      try {
+        notify();
+      } catch (error) {
+        console.error("Workbook subscription failed", error);
+      }
+    }
     return revision;
   }
+  const transactions = localTransactions(prepare, (batch, accept) =>
+    publish(batch, "apply", accept),
+  );
   return {
+    ...commands(guard),
+    preview(request) {
+      guard();
+      return transactions.preview(request);
+    },
+    commit(id) {
+      guard();
+      return transactions.commit(id);
+    },
+    cancelPreview(id) {
+      guard();
+      transactions.cancelPreview(id);
+    },
+    registerValidator(validate) {
+      guard();
+      const rule: WorkbookValidator = (changes, book) =>
+        validate(changes, book);
+      rules.add(rule);
+      return () => {
+        guard();
+        rules.delete(rule);
+      };
+    },
     getWorkbook: () => current,
     subscribe(listener) {
+      guard();
       listeners.add(listener);
       return () => {
+        guard();
         listeners.delete(listener);
       };
     },
-    canUndo: () => history.length > 0,
+    canUndo: () => past.length > 0,
+    canRedo: () => future.length > 0,
+    history: () =>
+      Object.freeze({
+        undo: past.length,
+        redo: future.length,
+        cells: retained(),
+      }),
     undo() {
-      if (history.length && current.revision === Number.MAX_SAFE_INTEGER)
-        throw new RangeError("Revision exhausted");
-      const previous = history.pop();
-      if (!previous) return false;
-      publish(previous.sheets);
+      guard();
+      const last = past.at(-1);
+      if (!last) return false;
+      // Revalidate the inverse before moving either stack, including newly installed rules.
+      const inverse = last.map((change) => ({
+        ...change,
+        value: change.previous,
+      }));
+      publish(prepare(current.revision, inverse), "undo");
+      return true;
+    },
+    redo() {
+      guard();
+      const next = future.at(-1);
+      if (!next) return false;
+      publish(prepare(current.revision, next), "redo");
       return true;
     },
     apply(baseRevision, writes) {
-      if (baseRevision !== current.revision)
-        throw Error("Stale workbook revision");
-      const grouped = new Map<Worksheet, CellWrite[]>();
-      const seen = new Set<string>();
-      for (const write of writes) {
-        const { sheetId, row, column, value } = write;
-        const sheet = current.sheets.find((s) => s.id === sheetId);
-        if (!sheet) throw Error("Unknown sheet");
-        const previous = readStoredCell(sheet, { row, column });
-        const id = JSON.stringify([sheetId, row, column]);
-        if (seen.has(id)) throw Error("Duplicate write");
-        seen.add(id);
-        if (typeof previous === "object") throw Error("Read-only cell");
-        if (
-          !Object.hasOwn(write, "value") ||
-          (value !== undefined &&
-            (!["string", "number", "boolean"].includes(typeof value) ||
-              (typeof value === "number" && !Number.isFinite(value)) ||
-              (previous !== undefined && typeof previous !== typeof value)))
-        )
-          throw Error("Invalid cell type");
-        if (value === previous) continue;
-        if (!grouped.has(sheet)) grouped.set(sheet, []);
-        grouped
-          .get(sheet)!
-          .push({ sheetId, row, column, value: value === 0 ? 0 : value });
-      }
-      if (!grouped.size) return current.revision;
-      const sheets = current.sheets.map((sheet) => {
-        const batch = grouped.get(sheet);
-        return batch ? replace(sheet, batch) : sheet;
-      });
-      if (current.revision === Number.MAX_SAFE_INTEGER)
-        throw new RangeError("Revision exhausted");
-      history.push(current);
-      return publish(Object.freeze(sheets));
+      return publish(prepare(baseRevision, writes), "apply");
     },
   };
 }
