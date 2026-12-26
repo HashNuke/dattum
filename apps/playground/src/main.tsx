@@ -1,7 +1,7 @@
 import { Embedding } from "./Embedding";
 import { Collaboration } from "./Collaboration";
 import { Filters } from "./Filters";
-import { Contents, Blank, visit, useExample } from "./Contents";
+import { Contents, Blank, visit, useExample, TaskSteps } from "./Contents";
 import { examplesByRoute } from "./routes";
 import { createWorkbook } from "@dattam/core";
 import { Pivots } from "./Pivots";
@@ -120,6 +120,7 @@ function Sort() {
 function App() {
   const [editors] = useState(examples);
   const mode = useExample();
+  const example = mode && examplesByRoute[mode];
   const [presenterEditor] = useState(() => examples().table);
   const [blank] = useState(() =>
     createSpreadsheet({
@@ -137,12 +138,15 @@ function App() {
           />
         </svg>
         Dattam{" "}
-        {mode && (
+        {example && (
           <>
-            <span>{examplesByRoute[mode][1]}</span>
+            <span>{example.title}</span>
             <a className="home-link" href="/" onClick={visit}>
               All playgrounds
             </a>
+            {example.audience === "task" && (
+              <TaskSteps key={mode} example={example} />
+            )}
           </>
         )}
       </header>
