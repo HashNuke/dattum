@@ -55,8 +55,6 @@
   border: 0;
   box-shadow: inset -1px -1px var(--line);
   position: relative;
-}
-.dattam td {
   user-select: none;
   -webkit-user-select: none;
 }
@@ -139,9 +137,7 @@
 .dattam-sheet td[tabindex="0"] {
   outline-width: 3px;
 }
-.dattam-sheet .dattam th:first-child {
-  width: 84px;
-}
+
 .dattam-records > div:first-child,
 .dattam-records label {
   display: flex;
@@ -166,7 +162,7 @@
   padding: 8px 16px;
   color: #a52518;
 }
-.dattam-records .dattam th:first-child {
+:is(.dattam-records, .dattam-sheet) .dattam th:first-child {
   width: 84px;
 }
 .dattam-records button:disabled {
@@ -182,26 +178,29 @@
   }
 }
 
-/* Hosts can opt in for their toolbar. List boxes keep the platform UI. */
+/* Lucide ChevronDown 1.96.0. See THIRD_PARTY_NOTICES. Use the same
+   geometry for native fields and the menu triggers in both layouts. */
+:is(.dattam-controls, .dattam-records, .dattam-filter, .dattam-tools) {
+  --dattam-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' stroke='%23445a72' fill='none' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/%3E%3C/svg%3E");
+}
+/* Hosts can opt in. Keep list boxes and forced-color selects native. */
 @media (forced-colors: none) {
-  :is(.dattam-controls, .dattam-records) select:not([multiple]):not([size]) {
+  :is(.dattam-controls, .dattam-records, .dattam-filter)
+    select:not([multiple]):not([size]) {
     appearance: none;
-    padding-left: 10px;
-    padding-right: 32px;
+    padding-inline: 10px 32px;
     min-height: 32px;
     box-sizing: border-box;
     max-width: 100%;
     text-overflow: ellipsis;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' stroke='%23445a72' fill='none' stroke-linecap='round' stroke-width='1.5'/%3E%3C/svg%3E");
-    background-position: right 10px center;
+    background-image: var(--dattam-chevron);
+    background-position: right 4px center;
     background-repeat: no-repeat;
-    background-size: 12px 8px;
+    background-size: 24px;
   }
-  :is(.dattam-controls, .dattam-records)
+  :is(.dattam-controls, .dattam-records, .dattam-filter)
     select:not([multiple]):not([size]):dir(rtl) {
-    padding-left: 32px;
-    padding-right: 10px;
-    background-position: left 10px center;
+    background-position: left 4px center;
   }
 }
 .dattam tbody :is(td, th) {
@@ -278,10 +277,12 @@
   color: var(--accent);
   text-decoration: underline;
 }
-.dattam th[aria-sort="ascending"] .dattam-sort::after {
+.dattam th[aria-sort="ascending"] .dattam-sort::after,
+.dattam-filter th[aria-sort="ascending"] button:first-child::after {
   content: " ↑";
 }
-.dattam th[aria-sort="descending"] .dattam-sort::after {
+.dattam th[aria-sort="descending"] .dattam-sort::after,
+.dattam-filter th[aria-sort="descending"] button:first-child::after {
   content: " ↓";
 }
 
@@ -558,12 +559,6 @@
   color: #1543a2;
   background: #dce9ff;
 }
-.dattam-filter th[aria-sort="ascending"] button:first-child::after {
-  content: " ↑";
-}
-.dattam-filter th[aria-sort="descending"] button:first-child::after {
-  content: " ↓";
-}
 @media (max-width: 680px) {
   .dattam-filter-area {
     flex-direction: column-reverse;
@@ -576,11 +571,16 @@
 .dattam-tools button[aria-haspopup] {
   justify-content: space-between;
   border-color: #cdd8ea;
-  padding-inline: 8px 10px;
+  padding-inline: 8px 2px;
 }
 .dattam-tools button[aria-haspopup]::after {
-  content: "▾";
-  font-size: 12px;
+  content: "";
+  flex: none;
+  width: 24px;
+  height: 24px;
+  mask: var(--dattam-chevron);
+  background: currentColor;
+  forced-color-adjust: preserve-parent-color;
 }
 .dattam-popup [aria-checked][style]::before {
   content: "";
@@ -600,8 +600,8 @@
     [data-command="bold"]
   ) {
   grid-template-columns:
-    repeat(5, minmax(34px, auto)) minmax(22px, auto)
-    minmax(34px, auto) minmax(22px, auto);
+    repeat(5, minmax(34px, auto)) minmax(30px, auto)
+    minmax(34px, auto) minmax(30px, auto);
 }
 .dattam-tools
   > div:has([data-command="bold"])
@@ -617,7 +617,7 @@
 .dattam-tools [data-command="fill"] + [data-command="fillColor"],
 .dattam-tools [data-command="fontColor"] + [data-command="textColor"] {
   min-width: 0;
-  padding: 3px;
+  padding: 0;
   font-size: 0;
   gap: 0;
   justify-content: center;

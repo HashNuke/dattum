@@ -300,6 +300,29 @@ async function browserFixture(
     });
     await page.goto("https://example.test/");
     const firstEdit = await exerciseHost(page);
+    if (kind === "plain") {
+      // Match the chevron in the packaged CSS without restyling a host's
+      // unrelated fields, list boxes or multiselects.
+      const fields = await page.evaluate(() => {
+        const host = document.createElement("div");
+        const select = host.appendChild(document.createElement("select"));
+        document.body.append(host);
+        const outside = getComputedStyle(select).backgroundImage;
+        host.className = "dattam-controls";
+        const inside = getComputedStyle(select).backgroundImage;
+        select.multiple = true;
+        const multiple = getComputedStyle(select).backgroundImage;
+        select.multiple = false;
+        select.size = 3;
+        const list = getComputedStyle(select).backgroundImage;
+        host.remove();
+        return { outside, inside, multiple, list };
+      });
+      assert.match(fields.inside, /svg/);
+      assert.equal(fields.outside, "none");
+      assert.equal(fields.multiple, "none");
+      assert.equal(fields.list, "none");
+    }
     // Exercise the default menu projection on each installed package.
     await page.evaluate(() => {
       Object.defineProperty(navigator, "clipboard", {

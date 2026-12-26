@@ -15,9 +15,12 @@ stored newline as `\n`. Undo and redo the edit, then reopen A2. Number and
 boolean fields stay single-line. Text undo for modified Enter depends on
 browser editing command support.
 
-The default stylesheet in `@dattam/dom/style.css` insets the arrow on
-single-choice record dropdowns. Add the `dattam-controls` class to a toolbar
-to opt its selects into the same style. Forced colors use native indicators.
+The default stylesheet in `@dattam/dom/style.css` uses Lucide's ChevronDown
+for ribbon choices and single-choice record and filter dropdowns. Add the
+`dattam-controls` class to a toolbar to opt its native selects into the same
+style. The 24 px icon box sits inside the trailing edge and mirrors in
+right-to-left fields. Multiple selects, list boxes and forced-color selects
+keep the browser's own indicators.
 
 Paste tab-separated plain text directly into the grid to review it. While
 editing in the value bar, the browser handles clipboard, selection and text

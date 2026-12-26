@@ -84,6 +84,10 @@ try {
     assert.deepEqual(await order(), ["12.5%", "5.0%", "100.0%", ""]);
     const recordHost = p.getByLabel("Record host");
     const formatRate = p.getByLabel("Rate display");
+    assert.equal(
+      await formatRate.evaluate((e) => getComputedStyle(e).paddingInlineEnd),
+      "32px",
+    );
     const records = p.locator(".dattam-records");
     const raw = records.getByRole("textbox", { name: "Rate", exact: true });
     await rate.click();
@@ -174,10 +178,21 @@ try {
       await host.evaluate((e) => getComputedStyle(e).paddingInlineEnd),
       "32px",
     );
+    const arrow = await host.evaluate((e) => {
+      const style = getComputedStyle(e);
+      return [
+        style.backgroundImage,
+        style.backgroundSize,
+        style.backgroundPosition,
+      ];
+    });
+    assert.match(arrow[0], /svg/);
+    assert.equal(arrow[1], "24px auto");
+    assert.match(arrow[2], /100% - 4px/);
     await host.evaluate((e) => e.setAttribute("dir", "rtl"));
     assert.match(
       await host.evaluate((e) => getComputedStyle(e).backgroundPosition),
-      /^10px/,
+      /^4px/,
     );
     await p.emulateMedia({ forcedColors: "active" });
     assert.equal(
