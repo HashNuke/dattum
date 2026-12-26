@@ -90,3 +90,17 @@ it("blocks export and marks unsupported ranges on import", async () => {
     expect(blocked.join(" "), source).toMatch(/formula/i);
   }
 });
+
+it("identifies an unsupported formula on another worksheet by name and address", () => {
+  const workbook = createWorkbook([
+    {
+      id: "a",
+      name: "West sales",
+      cells: [{ row: 1, column: 1, value: { formula: "IF(A2,1,0)" } }],
+    },
+    { id: "b", name: "Inventory", cells: [{ row: 1, column: 1, value: 24 }] },
+  ]);
+  expect(() => encodeXlsx(workbook, "formatted")).toThrow(
+    /Cannot safely export cell B2 on .*West sales.*formula.*SUM/i,
+  );
+});
