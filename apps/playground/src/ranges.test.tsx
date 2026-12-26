@@ -77,7 +77,7 @@ for (const hostType of ["plain", "react"])
         columns: 2,
       });
       key(cell(8), "Enter");
-      const input = host.querySelector("textarea")!;
+      const input = host.querySelector<HTMLTextAreaElement>("td textarea")!;
       expect(document.activeElement).toBe(input);
       for (const k of ["z", "y", "Z", "ArrowDown"])
         expect(
@@ -244,4 +244,23 @@ it("renders one accessible merged cell and persistent width with reversible geom
   expect(table.querySelector("td")?.rowSpan).toBe(1);
   stop();
   p.dispose();
+});
+it("reveals the anchor instead of losing replacement text outside a projection", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const p = createWorkbookPresenter(
+    createSpreadsheet({
+      workbook: createWorkbook([{ name: "Sheet", id: "s" }]),
+    }),
+  );
+  const off = mountWorksheet(host, { rows: 2, columns: 2, presenter: p });
+  try {
+    p.extend({ row: 0, column: 7 });
+    key(host.querySelector('td[tabindex="0"]')!, "C");
+    expect(p.getSnapshot().draft).toBe("C");
+    expect(document.activeElement).toBe(host.querySelector("td textarea"));
+  } finally {
+    off();
+    p.dispose();
+    host.remove();
+  }
 });

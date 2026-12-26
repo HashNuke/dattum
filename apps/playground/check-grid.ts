@@ -184,7 +184,7 @@ try {
     );
     assert.equal(await preview.count(), 0);
     await p.getByText("Copy options", { exact: true }).click();
-    const draft = p.getByLabel("Cell value");
+    const draft = table.locator("td textarea");
     for (const key of ["Shift+Enter", "Control+Enter", "Meta+Enter"]) {
       await td(1, 0).dblclick();
       await draft.press("End");
@@ -211,8 +211,8 @@ try {
     const first = ordered.locator("tbody tr").first();
     assert.match(await first.innerText(), /Mirror/);
     await first.locator("td button").nth(1).click();
-    await draft.fill("55");
-    await draft.press("Enter");
+    await p.getByLabel("Cell value").fill("55");
+    await p.getByLabel("Cell value").press("Enter");
     assert.match(
       await ordered.locator("tbody tr").last().innerText(),
       /Mirror/,
@@ -317,7 +317,7 @@ try {
     await right.locator("td").nth(6).click();
     await left.locator('td[data-peers="Ari"]').waitFor();
     await left.locator("td").nth(5).dblclick();
-    const privateDraft = left.getByLabel("Cell value");
+    const privateDraft = left.locator("td textarea");
     await privateDraft.fill("local");
     await b("Simulate Lee").click();
     await left.locator('td[data-peers="Ari, Lee"]').waitFor();

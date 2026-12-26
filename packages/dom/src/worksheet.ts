@@ -1,3 +1,4 @@
+import { bindCellEditing } from "./cell-edit.js";
 import { bindWorksheetMenus } from "./menus.js";
 import type { WorksheetMenuConfig } from "@dattam/core";
 import { bindGridCopy } from "./copy.js";
@@ -145,7 +146,8 @@ export function mountWorksheet(
           else delete cell.dataset.edges;
           cell.tabIndex = active ? 0 : -1;
           cell.setAttribute("aria-selected", String(selected));
-          if (cell.textContent !== text) cell.textContent = text;
+          if (cell.textContent !== text && !cell.firstElementChild)
+            cell.textContent = text;
           cell.onclick = (e) => {
             if (state.mode !== "navigate") {
               if (state.mode === "edit") field.focus();
@@ -155,9 +157,6 @@ export function mountWorksheet(
             if (e.shiftKey) p.extend({ row, column });
             else p.select({ row, column });
             focusCell();
-          };
-          cell.ondblclick = () => {
-            if (!field.readOnly) field.select();
           };
         },
       );
@@ -214,17 +213,13 @@ export function mountWorksheet(
       if (key === "y" || e.shiftKey) p.redo();
       else p.undo();
     } else if (Object.hasOwn(arrow, key)) p.move(...arrow[key], e.shiftKey);
-    else if (key === "enter" && !field.readOnly) {
-      e.preventDefault();
-      field.focus();
-      field.select();
-      return;
-    } else return;
+    else return;
     e.preventDefault();
     focusCell();
   };
   host.append(root);
   render();
+  const releaseEditing = bindCellEditing(grid, p, undefined, field);
   const stop = p.subscribe(render);
   const releaseCopy = bindGridCopy(grid, p);
   const releaseDrag = bindRangeDrag(
@@ -249,6 +244,7 @@ export function mountWorksheet(
     },
   );
   return () => {
+    releaseEditing();
     releaseMenus?.();
     sizing.dispose();
     releaseCopy();
