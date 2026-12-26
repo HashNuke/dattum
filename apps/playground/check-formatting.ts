@@ -76,6 +76,25 @@ try {
     );
     const start = p.locator('td[data-row="5"][data-column="0"]:visible'),
       end = p.locator('td[data-row="6"][data-column="1"]:visible');
+    const c6 = p.locator('td[data-row="5"][data-column="2"]:visible'),
+      d6 = p.locator('td[data-row="5"][data-column="3"]:visible');
+    await c6.dragTo(d6);
+    await b("Bold").click();
+    await b("Wrap").click();
+    await p.getByLabel("Alignment").selectOption("center");
+    for (const [name, value] of [
+      ["Fill", "#e5f0ff"],
+      ["Border", "#225588"],
+      ["Text", "#223344"],
+    ]) {
+      await p.getByLabel(name, { exact: true }).evaluate((input, value) => {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )!.set!.call(input, value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }, value);
+    }
     await start.dragTo(end);
     await b("Merge cells").click();
     assert.equal(await start.getAttribute("colspan"), "2");
@@ -83,6 +102,12 @@ try {
     await p.getByLabel("Stored width").selectOption("220");
     await b("Undo").click();
     await b("Redo").click();
+    const styled = p.waitForEvent("download");
+    await b("Download formatted XLSX").click();
+    const artifact = await styled;
+    if (process.env.DATTAM_OUTPUT)
+      await artifact.saveAs(process.env.DATTAM_OUTPUT + "/styles.xlsx");
+    await see("Reopened values only · inspect styles and layout in Calc");
     await b("Unmerge").click();
     await end.waitFor();
     for (const unique of [1, 32])

@@ -130,7 +130,7 @@ existing properties, editing an already styled area is limited to 1,024
 cells in this demo. **Copy style** takes the anchor's appearance and numeric
 code. **Paste style** replaces both on the selection, including blanks,
 without touching values or the system clipboard. **Clear style** removes
-appearance only. The formatted XLSX writer currently refuses visual styles.
+appearance only. Formatted XLSX copies include visual styles.
 
 The benchmark compares one shared style with 32 different fills across
 row bands. Metadata bytes count UTF-8 encoded JSON for stored ranges.
@@ -160,3 +160,22 @@ Clipboard transfer of merged selections is unsupported. Use the presenter's
 `formatRange` to style whole merges. Its selection points to the anchor.
 Validators receive proposed layout as their fourth argument. A separate
 `layout` flag tracks unsaved geometry changes.
+
+## Visual XLSX evidence
+
+The formatted writer includes supported appearances, merges and stored
+column widths. It converts pixels to character units assuming a seven-pixel
+digit width, rounded down to 1/256 of a character. Widths depend on the
+target application's fonts. Drag-only view overrides are local.
+
+In the 1904 example, style blank C6:D6, merge A6:B7, set the stored width of
+column A to 220 px and download. The playground checks values locally.
+**The reader omits visual styles, merges and widths** and reports this loss.
+Inspect the exported layout in a separate application.
+
+LibreOffice Calc 26.2.7.3 opened `packages/xlsx/fixtures/styles.xlsx` without
+interaction. C6 and D6 shared bold, centered, wrapped text, a solid fill
+and a thin border. Setting them independently to 11 and 22 worked. Calc
+recognized A6:B7 and reported column A as 77.61 mm. This confirms a custom
+width but does not establish pixel equivalence. All six XML parts passed
+the pinned Transitional and packaging schema checks.

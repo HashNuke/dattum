@@ -1,4 +1,4 @@
-import { outputCells, styleTable } from "./style-table.js";
+import { layoutXml, outputCells, styleTable } from "./style-table.js";
 import {
   address,
   type Workbook,
@@ -61,8 +61,10 @@ function worksheet(
   sheet: Worksheet,
   budget: { cells: number; text: number },
   styles?: Map<number, number>,
+  layout?: import("@dattam/core").Layout,
 ) {
-  const xml = ['<worksheet xmlns="' + sheetNS + '"><sheetData>'];
+  const { cols, merges } = layoutXml(sheet.id, layout);
+  const xml = ['<worksheet xmlns="' + sheetNS + '">' + cols + "<sheetData>"];
   let last = -1;
   for (const cell of outputCells(sheet, styles)) {
     if (++budget.cells > 1000000) throw Error("Too many cells");
@@ -82,7 +84,7 @@ function worksheet(
     );
   }
   if (last !== -1) xml.push("</row>");
-  xml.push("</sheetData></worksheet>");
+  xml.push("</sheetData>" + merges + "</worksheet>");
   return strToU8(xml.join(""));
 }
 
@@ -127,7 +129,12 @@ export function encodeXlsx(
   for (const [index, sheet] of book.sheets.entries()) {
     const id = index + 1;
     const path = "worksheets/sheet" + id + ".xml";
-    const bytes = worksheet(sheet, budget, table?.sheets.get(sheet.id));
+    const bytes = worksheet(
+      sheet,
+      budget,
+      table?.sheets.get(sheet.id),
+      table?.layout,
+    );
     total += bytes.length;
     if (bytes.length > 96 * 1024 * 1024 || total > 127 * 1024 * 1024)
       throw Error("Expanded workbook exceeds size limit");
