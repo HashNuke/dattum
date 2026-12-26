@@ -254,3 +254,15 @@ it("shares calculated and custom displays while keeping missing formula caches p
   }
   p.dispose();
 });
+
+it("measures multi-byte selections at the exact 1 MiB boundary", () => {
+  for (const extra of ["", "!"]) {
+    const value = "🥭".repeat(262144) + extra;
+    const view = createGridPresenter(
+      createSpreadsheet({ rows: 1, columns: 1, initialData: [[value]] }),
+    );
+    if (extra) expect(() => copySelection(view)).toThrow(/1 MiB/);
+    else expect(copySelection(view).text).toBe(value);
+    view.dispose();
+  }
+});

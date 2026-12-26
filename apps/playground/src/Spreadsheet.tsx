@@ -1,3 +1,5 @@
+import { WorksheetCopy, ClipboardNotice } from "./WorksheetCopy";
+import { GoToCell } from "./GoToCell";
 import { focusWorkbook } from "./worksheet-files";
 import { ImportedWorksheet } from "./ImportedWorksheet";
 import "./worksheet-files.css";
@@ -86,6 +88,9 @@ export function Spreadsheet({
           if (file) void store.openXlsx(file);
         }}
       />
+      <ClipboardNotice
+        resume={() => focusWorkbook(picker.current!.parentElement!, doc)}
+      />
       {notice && (
         <div className="worksheet-notice">
           <span role={notice.kind === "error" ? "alert" : "status"}>
@@ -151,6 +156,7 @@ function AuthoredWorksheet({
   const host = useRef<HTMLDivElement>(null);
   const lastField = useRef<HTMLTextAreaElement | null>(null);
   const guide = useRef<HTMLDialogElement>(null);
+  const [jumping, setJumping] = useState(false);
   const [guiding, setGuiding] = useState(false);
   const [deletion, setDeletion] = useState<DeletionRequest>();
   const [menus, setMenus] = useState<ReturnType<typeof sheetMenus>>();
@@ -160,7 +166,7 @@ function AuthoredWorksheet({
     kind: WorksheetTool;
     visit: number;
   }>();
-  const held = !!(tool || list || deletion || guiding);
+  const held = !!(tool || list || deletion || guiding || jumping);
   useLayoutEffect(
     () => (held ? store.holdActivation(doc) : undefined),
     [store, doc, held],
@@ -191,6 +197,7 @@ function AuthoredWorksheet({
           setGuiding(true);
           guide.current?.showModal();
         },
+        () => setJumping(true),
         (kind) =>
           setTool((current) => ({
             kind,
@@ -263,6 +270,15 @@ function AuthoredWorksheet({
           />
         )}
         <SheetStatus document={doc} />
+        {jumping && (
+          <GoToCell
+            presenter={presenter}
+            close={() => {
+              setJumping(false);
+              focusSelection();
+            }}
+          />
+        )}
         {deletion && <DeletionDialog {...deletion} />}
         <dialog
           ref={guide}
@@ -289,7 +305,9 @@ function AuthoredWorksheet({
         />
       )}
       {tool &&
-        (tool.kind === "list" ? (
+        (tool.kind === "copy" ? (
+          <WorksheetCopy key={tool.visit} doc={doc} close={closeTool} />
+        ) : tool.kind === "list" ? (
           <ListPane
             key={tool.visit}
             presenter={presenter}

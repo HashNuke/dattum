@@ -20,7 +20,7 @@ import {
 import { save } from "./save";
 
 export type WorksheetTool =
-  TraceDirection | "list" | "createTable" | "tables" | "pivot";
+  TraceDirection | "copy" | "list" | "createTable" | "tables" | "pivot";
 
 /** The example host adds a download and formatting to the built-in Edit and Go to menus. */
 export function sheetMenus(
@@ -32,6 +32,7 @@ export function sheetMenus(
   pick: () => void,
   confirm: DeletionOptions["confirm"],
   showSteps: () => void,
+  goTo: () => void,
   tool: (kind: WorksheetTool) => void,
 ): WorksheetMenuOptions {
   const cells = cellTools(),
@@ -75,6 +76,7 @@ export function sheetMenus(
         ...worksheetMenus.bar[0],
         items: [
           ...worksheetMenus.bar[0].items,
+          "sheet:copyOptions",
           null,
           ...cells.group.items,
           null,
@@ -107,7 +109,7 @@ export function sheetMenus(
       },
       {
         ...worksheetMenus.bar[1],
-        items: [...worksheetMenus.bar[1].items, null, "app:steps"],
+        items: [...worksheetMenus.bar[1].items, "app:goto", null, "app:steps"],
       },
     ],
     context: [
@@ -121,6 +123,11 @@ export function sheetMenus(
     ],
     commands: [
       ...files.commands,
+      {
+        id: "sheet:copyOptions",
+        label: "Copy options",
+        run: () => tool("copy"),
+      },
       ...cells.commands,
       ...inserts.commands,
       ...deletions.commands,
@@ -144,6 +151,7 @@ export function sheetMenus(
         label: "Trace Dependents",
         run: () => tool("dependents"),
       },
+      { id: "app:goto", label: "Go to cell", run: goTo },
       { id: "app:steps", label: "Show steps", run: showSteps },
       ...fonts.commands,
       ...numbers.commands,

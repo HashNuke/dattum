@@ -1,3 +1,4 @@
+import { clipboardJob } from "./clipboard-job";
 import { useSyncExternalStore, useLayoutEffect, useRef, useState } from "react";
 import {
   columnName,
@@ -6,27 +7,36 @@ import {
   type CopyView,
 } from "@dattam/core";
 
-// The browser cannot cancel a submitted write. Serialize submissions even
-// when the originating panel is closed or replaced during a permission prompt.
-let writing = false;
-const listeners = new Set<() => void>();
-function watch(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-function busy(value: boolean) {
-  writing = value;
-  for (const listener of listeners) listener();
-}
 type Output = ReturnType<typeof copySelection>;
+type Delivery = { current: ((copied: boolean) => void) | null };
+
+// Permission prompts can outlive a closed workbook. The browser's pending
+// promise must retain neither the render scope nor the submitted snapshot.
+function settle(
+  write: Promise<void>,
+  finish: (copied: boolean) => void,
+  result: Delivery,
+) {
+  function complete(copied: boolean) {
+    const deliver = result.current;
+    result.current = null;
+    finish(copied);
+    deliver?.(copied);
+  }
+  void write.then(
+    () => complete(true),
+    () => complete(false),
+  );
+}
+
 export function CopyPanel({
   view,
   source = false,
+  docked,
 }: {
   view: CopyView;
   source?: boolean;
+  docked?: { label: string; disabled: boolean };
 }) {
   const [format, choose] = useState<Output["format"]>("tsv");
   const [raw, setRaw] = useState(false);
@@ -36,8 +46,12 @@ export function CopyPanel({
   const [preview, setPreview] = useState<Output>();
   const [message, setMessage] = useState("");
   const [sample, read] = useState<string[][]>();
-  const pending = useSyncExternalStore(watch, () => writing);
+  const pending =
+    useSyncExternalStore(clipboardJob.watch, clipboardJob.read)?.status ===
+    "pending";
+  const disabled = docked?.disabled ?? false;
   const task = useRef(0);
+  const delivery = useRef<Delivery["current"]>(null);
   function fields() {
     const snapshot = view.getSnapshot();
     const { anchor, extent } = snapshot.band;
@@ -57,6 +71,7 @@ export function CopyPanel({
   const box = useRef<HTMLTextAreaElement>(null);
   function clear() {
     task.current++;
+    delivery.current = null;
     setPreview(undefined);
     setMessage("");
     read(undefined);
@@ -66,10 +81,17 @@ export function CopyPanel({
     const stop = view.subscribe(clear);
     return () => {
       task.current++;
+      delivery.current = null;
       stop();
     };
   }, [view]);
-  async function run(write: boolean) {
+  const expanded = !!docked;
+  useLayoutEffect(() => {
+    // Keep the result beside the buttons on a short bottom pane.
+    if (expanded && preview) box.current?.scrollIntoView({ block: "nearest" });
+  }, [expanded, preview]);
+  function run(write: boolean) {
+    if (disabled) return;
     clear();
     const id = task.current;
     const options: CopyOptions = {
@@ -87,26 +109,59 @@ export function CopyPanel({
       setMessage(e instanceof Error ? e.message : "Copy unavailable");
       return;
     }
-    if (!write || writing) return;
-    busy(true);
-    try {
-      if (format === "html") {
-        const html = new Blob([output.text], { type: "text/html" });
-        await navigator.clipboard.write([
-          new ClipboardItem({ "text/html": html }),
-        ]);
-      } else await navigator.clipboard.writeText(output.text);
-      if (id === task.current)
-        setMessage("Copied " + format.toUpperCase() + " to the clipboard.");
-    } catch {
+    if (
+      !write ||
+      clipboardJob.read()?.status === "pending" ||
+      task.current !== id
+    )
+      return;
+    let plain: string | undefined;
+    if (format === "html") {
+      // A separate authorization pass protects the text representation.
+      try {
+        plain = copySelection(view, { ...options, format: "tsv" }).text;
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : "Copy unavailable");
+        return;
+      }
+      if (task.current !== id) return;
+    }
+    const finish = clipboardJob.begin(docked?.label);
+    if (task.current !== id) {
+      finish(false);
+      return;
+    }
+    delivery.current = (copied) => {
       if (id !== task.current) return;
+      if (docked) clipboardJob.dismiss();
+      if (copied) {
+        setMessage("Copied " + format.toUpperCase() + " to the clipboard.");
+        return;
+      }
       setMessage("Clipboard unavailable. Select the preview for manual copy.");
       requestAnimationFrame(() => {
-        if (task.current === id) box.current?.select();
+        if (
+          task.current === id &&
+          (!docked || document.activeElement === document.body)
+        )
+          box.current?.select();
       });
-    } finally {
-      busy(false);
+    };
+    let request: Promise<void>;
+    try {
+      request =
+        plain === undefined
+          ? navigator.clipboard.writeText(output.text)
+          : navigator.clipboard.write([
+              new ClipboardItem({
+                "text/html": new Blob([output.text], { type: "text/html" }),
+                "text/plain": new Blob([plain], { type: "text/plain" }),
+              }),
+            ]);
+    } catch (error) {
+      request = Promise.reject(error);
     }
+    settle(request, finish, delivery);
   }
   function inspect() {
     if (!preview || preview.format !== "json") return;
@@ -118,14 +173,9 @@ export function CopyPanel({
       rows.length + " rows read · showing up to five rows and six columns",
     );
   }
-  return (
-    <details
-      className="copy-options dattam-controls"
-      onToggle={(e) => {
-        if (!e.currentTarget.open) clear();
-      }}
-    >
-      <summary>Copy options</summary>
+  const body = (
+    <>
+      {docked && <p className="copy-destination">{docked.label}</p>}
       <div onChange={clear}>
         <label>
           Copy format{" "}
@@ -180,20 +230,24 @@ export function CopyPanel({
         )}
       </div>
       <div>
-        <button onClick={() => run(false)}>Preview copy</button>
-        <button disabled={pending} onClick={() => run(true)}>
+        <button disabled={disabled} onClick={() => run(false)}>
+          Preview copy
+        </button>
+        <button disabled={pending || disabled} onClick={() => run(true)}>
           Copy selection
         </button>
         {preview && <button onClick={clear}>Clear preview</button>}
       </div>
-      <p>
-        Raw JSON retains types. Cached formula results are unverified. Quoted
-        multiline fields need a compatible reader.
-      </p>
+      {disabled && (
+        <p role="status">
+          Finish editing or reviewing the paste to copy this selection.
+        </p>
+      )}
       {preview && (
         <>
           <p>
-            {preview.rows} rows × {preview.columns} columns ·{" "}
+            {preview.rows} {preview.rows === 1 ? "row" : "rows"} ×{" "}
+            {preview.columns} {preview.columns === 1 ? "column" : "columns"} ·{" "}
             {raw ? "Raw" : "Displayed"} {format.toUpperCase()} · {fields()}
           </p>
           <textarea
@@ -209,6 +263,21 @@ export function CopyPanel({
       )}
       {pending && <p role="status">Waiting for the clipboard…</p>}
       {message && <p role="status">{message}</p>}
+      <p>
+        {format === "json" ? (
+          "Raw JSON retains types. JSON preserves text without a prefix."
+        ) : (
+          <>
+            {format === "html"
+              ? "The preview contains HTML markup. Copy also includes tab-separated text. "
+              : "Quoted multiline fields need a compatible reader. "}
+            {safe
+              ? "An apostrophe protects formula-like text, including copied source."
+              : "Some apps may run formula-like text when pasted."}
+          </>
+        )}
+        {!source && " Cached formula results are unverified."}
+      </p>
       {sample && (
         <div className="typed-records">
           <table aria-label="Parsed JSON">
@@ -224,6 +293,19 @@ export function CopyPanel({
           </table>
         </div>
       )}
+    </>
+  );
+  return docked ? (
+    <div className="copy-options dattam-controls">{body}</div>
+  ) : (
+    <details
+      className="copy-options dattam-controls"
+      onToggle={(e) => {
+        if (!e.currentTarget.open) clear();
+      }}
+    >
+      <summary>Copy options</summary>
+      {body}
     </details>
   );
 }

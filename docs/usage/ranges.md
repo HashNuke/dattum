@@ -188,6 +188,27 @@ the affected sort key. Worksheet coordinates and formula references stay fixed.
 
 ## Copy a selection
 
+On Sales, select F2 and choose **Edit → Copy options**. Choose **Preview copy**.
+The displayed value is 12.5%. Change **Copy values** to **Raw values** and
+preview again to see 0.125. Select E2 to see the calculated amount. Choose
+**Include formula source** to copy its expression. With the default text
+prefix you get `'=C2*D2`. Disabling the prefix can cause the receiving
+spreadsheet to execute formula-like text. JSON preserves text without a prefix.
+
+You can leave the pane open while moving around. Changing the selection,
+worksheet, revision or options clears the preview. Commit or cancel a draft
+or paste review before copying. Imported files omit the formula source
+option. Their cached results can be unverified, missing or stale.
+
+The pane submits HTML with tab-separated text for plain text targets.
+Manual copying from an HTML preview gives you the markup. On a private
+HTTP connection your browser may require manual copying. If a browser
+permission prompt is pending, the status message names the original
+workbook, sheet and range. New pane writes wait for the first operation.
+Keyboard or menu copies can still run, and the pending write may finish
+after them. Switching workbooks or closing the original leaves a submitted
+write in progress. A late result names the original selection.
+
 Select C3 and Shift-click B2. Copy with Ctrl+C or Command+C to get displayed
 TSV. Text editors keep native copy. Open **Copy options** and choose CSV,
 HTML, TSV or JSON. **Preview copy** leaves the clipboard unchanged.
