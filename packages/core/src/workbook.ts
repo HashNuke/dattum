@@ -1,0 +1,179 @@
+import type { Cell } from "./index.js";
+
+/** A stored scalar. Missing coordinates are blank, distinct from an empty string. */
+export type Scalar = string | number | boolean | Readonly<{ error: string }>;
+/** Formula source omits the leading equals sign. Imported caches may be stale. */
+export type StoredValue =
+  Scalar | Readonly<{ formula: string; cached?: Scalar }>;
+/** A populated zero-based position within one sheet. */
+export type StoredCell = Cell & Readonly<{ value: StoredValue }>;
+type Row = Readonly<Record<number, StoredValue>>;
+type Block = Readonly<Record<number, Row>>;
+/** Sparse immutable worksheet. Dimensions cover populated cells only. Use readStoredCell and storedCells to access values. */
+export type Worksheet = Readonly<{
+  id: string;
+  name: string;
+  rows: number;
+  columns: number;
+  blocks: Readonly<Record<number, Block>>;
+}>;
+/** Revisioned document without session state. Sheet IDs are local to the workbook. */
+export type Workbook = Readonly<{
+  revision: number;
+  sheets: readonly Worksheet[];
+  dateSystem: 1900 | 1904;
+}>;
+/** Input for one worksheet. Omit cells for an empty sheet. */
+export type SheetSource = Readonly<{
+  id: string;
+  name: string;
+  cells?: Iterable<StoredCell>;
+}>;
+
+// Limit row-map copies during an edit, even for long, narrow worksheets.
+export function blockIndex(row: number) {
+  return Math.floor(row / 256);
+}
+function check({ row, column }: Cell) {
+  if (
+    !Number.isInteger(row) ||
+    row < 0 ||
+    row >= 1048576 ||
+    !Number.isInteger(column) ||
+    column < 0 ||
+    column >= 16384
+  )
+    throw new RangeError("Invalid worksheet position");
+}
+
+/** Parse an uppercase, unqualified A1 address. Throws RangeError outside A1 through XFD1048576. */
+export function parseAddress(text: string): Cell {
+  const match = /^([A-Z]{1,3})([1-9]\d{0,6})$/.exec(text);
+  if (!match) throw new RangeError("Invalid cell address");
+  let n = 0;
+  for (const c of match[1]) n = n * 26 + c.charCodeAt(0) - 64;
+  const position = { row: Number(match[2]) - 1, column: n - 1 };
+  check(position);
+  return position;
+}
+
+/** Read one stored value without converting types. Returns undefined for a blank cell. */
+export function readStoredCell(
+  sheet: Worksheet,
+  position: Cell,
+): StoredValue | undefined {
+  check(position);
+  return sheet.blocks[blockIndex(position.row)]?.[position.row]?.[
+    position.column
+  ];
+}
+
+/** Iterate only populated coordinates in row-major order. */
+export function* storedCells(sheet: Worksheet): Generator<StoredCell> {
+  for (const block of Object.values(sheet.blocks)) {
+    for (const r in block) {
+      const row = Number(r);
+      for (const c in block[row]) {
+        const column = Number(c);
+        yield { row, column, value: block[row][column] };
+      }
+    }
+  }
+}
+
+function scalar(value: Scalar): Scalar {
+  if (typeof value === "number" && Number.isFinite(value))
+    return value === 0 ? 0 : value;
+  if (typeof value === "boolean" || typeof value === "string") return value;
+  if (
+    value &&
+    typeof value === "object" &&
+    typeof value.error === "string" &&
+    value.error
+  )
+    return Object.freeze({ error: value.error });
+  throw new TypeError("Invalid cell value");
+}
+export function copyValue(value: StoredValue): StoredValue {
+  if (value && typeof value === "object" && "formula" in value) {
+    if (
+      typeof value.formula !== "string" ||
+      !value.formula.trim() ||
+      value.formula.trimStart().startsWith("=")
+    )
+      throw new TypeError(
+        "Expected formula source without a leading equals sign",
+      );
+    return Object.freeze({
+      formula: value.formula,
+      ...(value.cached === undefined ? {} : { cached: scalar(value.cached) }),
+    });
+  }
+  return scalar(value);
+}
+
+/**
+ * Construct a detached, immutable document at revision zero.
+ * @throws Error if identities, coordinates or stored values are invalid or duplicated.
+ * @example
+ * ```ts
+ * const book = createWorkbook([{ id: "s1", name: "Stock", cells: [
+ *   { row: 0, column: 0, value: 0 }
+ * ] }]);
+ * ```
+ */
+export function createWorkbook(
+  sources: readonly SheetSource[],
+  dateSystem: 1900 | 1904 = 1900,
+): Workbook {
+  if (!sources.length || !(dateSystem === 1900 || dateSystem === 1904))
+    throw Error("Invalid workbook");
+  const ids = new Set<string>(),
+    names = new Set<string>();
+  const sheets = Array.from(sources, ({ id, name, cells = [] }) => {
+    const key = name.toUpperCase();
+    if (
+      !id.trim() ||
+      !name.trim() ||
+      name.length > 31 ||
+      /[\\/?*:[\]]|^'|'$/.test(name) ||
+      names.has(key) ||
+      ids.has(id)
+    )
+      throw Error("Invalid or duplicate sheet");
+    ids.add(id);
+    names.add(key);
+    const blocks: Record<
+      number,
+      Record<number, Record<number, StoredValue>>
+    > = {};
+    let rows = 0,
+      columns = 0;
+    for (const cell of cells) {
+      check(cell);
+      const { row, column, value } = cell;
+      const block = (blocks[blockIndex(row)] ??= {});
+      const line = (block[row] ??= {});
+      if (Object.hasOwn(line, column)) throw Error("Duplicate cell");
+      line[column] = copyValue(value);
+      rows = Math.max(rows, row + 1);
+      columns = Math.max(columns, column + 1);
+    }
+    for (const block of Object.values(blocks)) {
+      for (const row of Object.values(block)) Object.freeze(row);
+      Object.freeze(block);
+    }
+    return Object.freeze({
+      id,
+      name,
+      rows,
+      columns,
+      blocks: Object.freeze(blocks),
+    });
+  });
+  return Object.freeze({
+    revision: 0,
+    dateSystem,
+    sheets: Object.freeze(sheets),
+  });
+}

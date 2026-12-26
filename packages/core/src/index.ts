@@ -301,3 +301,15 @@ function createEditor(
 }
 
 export * from "./presenter.js";
+export {
+  createWorkbook,
+  readStoredCell,
+  storedCells,
+  parseAddress,
+  type Scalar,
+  type StoredValue,
+  type StoredCell,
+  type Worksheet,
+  type Workbook,
+  type SheetSource,
+} from "./workbook.js";
