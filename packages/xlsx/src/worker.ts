@@ -5,11 +5,13 @@ import { encodeXlsx } from "./export.js";
 self.onmessage = async ({
   data,
 }: {
-  data: { bytes: ArrayBuffer } | { workbook: Workbook };
+  data:
+    | { bytes: ArrayBuffer }
+    | { workbook: Workbook; mode: "data-only" | "formatted" };
 }) => {
   try {
     if ("workbook" in data) {
-      const bytes = encodeXlsx(data.workbook);
+      const bytes = encodeXlsx(data.workbook, data.mode);
       self.postMessage({ result: bytes.buffer }, { transfer: [bytes.buffer] });
     } else {
       const start = performance.now();

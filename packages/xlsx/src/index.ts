@@ -68,19 +68,19 @@ export async function importXlsx(
         cells: storedCells(sheet),
       })),
       workbook.dateSystem,
+      workbook.formats,
     ),
   });
 }
 
-/** An explicit data-only export. Pass the blocked reasons returned by importXlsx. */
+/** Pass importXlsx blocked reasons for data-only copies. Formatted export requires an explicit declaration of a newly authored source. */
 export type ExportOptions = XlsxOptions & {
-  mode: "data-only";
   blocked: readonly string[];
-};
+} & ({ mode: "data-only" } | { mode: "formatted"; source: "new" });
 
 /**
- * Write a new data-only XLSX package with literal values and supported arithmetic formulas.
- * Styles, metadata and caches are omitted. Use original bytes for an unchanged download.
+ * Write a fresh XLSX package with literal values and supported arithmetic formulas.
+ * Formatted mode includes supported numeric cell formats. Data-only drops styles. Both omit other metadata and caches. Use original bytes for an unchanged download.
  * @throws XlsxError for blocked, unsupported or cancelled jobs. Invalid timeouts throw RangeError.
  * @example
  * ```ts
@@ -93,20 +93,22 @@ export async function exportXlsx(
   workbook: Workbook,
   options: ExportOptions,
 ): Promise<ArrayBuffer> {
+  const mode = options?.mode,
+    blocked = options?.blocked;
   if (
-    options?.mode !== "data-only" ||
-    !Array.isArray(options.blocked) ||
-    options.blocked.length
+    (mode !== "data-only" &&
+      !(mode === "formatted" && options.source === "new")) ||
+    !Array.isArray(blocked) ||
+    blocked.length
   )
-    throw new XlsxError(
-      "invalid",
-      "Data-only export must be explicitly permitted",
-    );
-  return runJob<ArrayBuffer>({ workbook }, options);
+    throw new XlsxError("invalid", "Export must be explicitly permitted");
+  return runJob<ArrayBuffer>({ workbook, mode }, options);
 }
 
 async function runJob<T>(
-  job: { bytes: ArrayBuffer } | { workbook: Workbook },
+  job:
+    | { bytes: ArrayBuffer }
+    | { workbook: Workbook; mode: "data-only" | "formatted" },
   { signal, timeoutMs = 60000 }: XlsxOptions,
 ): Promise<T> {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647)

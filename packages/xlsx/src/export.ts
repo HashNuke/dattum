@@ -1,6 +1,6 @@
+import { outputCells, styleTable } from "./style-table.js";
 import {
   address,
-  storedCells,
   type Workbook,
   type Worksheet,
   type StoredValue,
@@ -29,8 +29,9 @@ function string(text: string) {
   // Quoting a literal escape prefix prevents Excel interpreting it as an encoded character.
   return escape(text).replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_");
 }
-function record(ref: string, value: StoredValue) {
-  const start = '<c r="' + ref + '"';
+function record(ref: string, value: StoredValue | undefined, style?: number) {
+  const start = '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : "");
+  if (value === undefined) return start + "/>";
   if (typeof value === "string")
     return start + ' t="inlineStr"><is><t>' + string(value) + "</t></is></c>";
   if (typeof value === "boolean")
@@ -56,10 +57,14 @@ function record(ref: string, value: StoredValue) {
   }
   throw Error("Cannot safely export cell " + ref);
 }
-function worksheet(sheet: Worksheet, budget: { cells: number; text: number }) {
+function worksheet(
+  sheet: Worksheet,
+  budget: { cells: number; text: number },
+  styles?: Map<number, number>,
+) {
   const xml = ['<worksheet xmlns="' + sheetNS + '"><sheetData>'];
   let last = -1;
-  for (const cell of storedCells(sheet)) {
+  for (const cell of outputCells(sheet, styles)) {
     if (++budget.cells > 1000000) throw Error("Too many cells");
     if (typeof cell.value === "string") budget.text += cell.value.length;
     if (budget.text > 32 * 1024 * 1024) throw Error("Too much cell text");
@@ -68,15 +73,24 @@ function worksheet(sheet: Worksheet, budget: { cells: number; text: number }) {
       last = cell.row;
       xml.push('<row r="' + (last + 1) + '">');
     }
-    xml.push(record(address(cell), cell.value));
+    xml.push(
+      record(
+        address(cell),
+        cell.value,
+        styles?.get(cell.row * 16384 + cell.column),
+      ),
+    );
   }
   if (last !== -1) xml.push("</row>");
   xml.push("</sheetData></worksheet>");
   return strToU8(xml.join(""));
 }
 
-/** Serialize a fresh data-only package. Deliberately omit cached formula values. */
-export function encodeXlsx(book: Workbook) {
+/** Serialize a fresh package. Deliberately omit cached formula values. */
+export function encodeXlsx(
+  book: Workbook,
+  mode: "data-only" | "formatted" = "data-only",
+) {
   if (!book.sheets.length || book.sheets.length > 128)
     throw Error("Invalid worksheet count");
   const files: Record<string, Uint8Array> = {};
@@ -97,11 +111,23 @@ export function encodeXlsx(book: Workbook) {
     '"><workbookPr date1904="' +
     Number(book.dateSystem === 1904) +
     '"/><sheets>';
-  let total = 0;
+  const table = mode === "formatted" ? styleTable(book) : undefined;
+  if (table) {
+    files["xl/styles.xml"] = strToU8(table.xml);
+    types +=
+      '<Override PartName="/xl/styles.xml" ContentType="' +
+      mime +
+      'styles+xml"/>';
+    rels +=
+      '<Relationship Id="styles" Type="' +
+      relNS +
+      '/styles" Target="styles.xml"/>';
+  }
+  let total = files["xl/styles.xml"]?.length ?? 0;
   for (const [index, sheet] of book.sheets.entries()) {
     const id = index + 1;
     const path = "worksheets/sheet" + id + ".xml";
-    const bytes = worksheet(sheet, budget);
+    const bytes = worksheet(sheet, budget, table?.sheets.get(sheet.id));
     total += bytes.length;
     if (bytes.length > 96 * 1024 * 1024 || total > 127 * 1024 * 1024)
       throw Error("Expanded workbook exceeds size limit");

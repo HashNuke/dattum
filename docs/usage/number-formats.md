@@ -66,3 +66,39 @@ Data-only XLSX export discards formats. Keep the original file for unchanged
 downloads. The playground benchmark measures a shared rectangular update,
 synchronous mount, 13 one-row window steps and 13 jumps to the next animation
 frame. It excludes fixture setup, memory use and OS input latency.
+
+## Numeric XLSX copies
+
+For a workbook you created from scratch, use the optional browser worker
+to write a fresh package. The host declares its origin. Never pass an
+imported workbook as new. Dattam cannot reconstruct all source parts.
+
+```ts
+import { exportXlsx } from "@dattam/xlsx";
+
+const bytes = await exportXlsx(editor.getWorkbook(), {
+  mode: "formatted",
+  source: "new",
+  blocked: [],
+});
+```
+
+This format writes supported numeric codes into a new style table, including
+explicit blank cells. It allows up to 500,000 expanded style positions
+including overlaps and 1,024 vertical runs after resolving overlaps.
+The reader warns if an unknown cell format falls back to General. More than
+1,024 runs cause all numeric styles to be dropped with a warning. Built-in
+IDs 0, 2, 4, 9 and 10 have explicit mappings. Locale-sensitive short date
+14 and arbitrary custom code syntax remain unsupported.
+
+Open **Spreadsheet** and load `packages/xlsx/fixtures/calc-numbers.xlsx`.
+LibreOffice Calc 26.2.7.3 created the five input cells. Dattam matched the
+en-US displays and raw values for percentage, USD, date, time and decimal.
+
+For the other direction, use **Formatting → Download formatted XLSX**.
+The playground reopens the bytes locally before download. Calc opened the
+two unedited sample downloads without interaction. It displayed 12.5%,
+$1,234.50 and 12:00:00 and preserved the numeric values. It displayed
+1904-01-01 for serial zero in the 1904 file. **Serial 60 in the 1900 file
+differs**. Calc showed 1900-02-28 and Dattam showed 1900-02-29. Both retained 60. All six XML parts per sample passed the pinned ECMA-376 fifth edition
+Transitional and package schema checks. Desktop Excel remains unverified.
