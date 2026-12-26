@@ -1,3 +1,4 @@
+import { PivotPane } from "./PivotPane";
 import { TablePane } from "./TablePane";
 import { bindFormulaHighlights } from "@dattam/dom";
 import { TracePane } from "./TracePane";
@@ -164,6 +165,14 @@ export function Spreadsheet({
               setTool(undefined);
               setList(session);
             }}
+          />
+        ) : tool.kind === "pivot" ? (
+          <PivotPane
+            key={tool.visit}
+            presenter={presenter}
+            close={closeTool}
+            sample={doc.id === 0}
+            reveal={focusSelection}
           />
         ) : tool.kind === "createTable" || tool.kind === "tables" ? (
           <TablePane
