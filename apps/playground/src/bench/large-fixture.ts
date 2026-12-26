@@ -1,0 +1,30 @@
+import { readFileSync } from "node:fs";
+import { strToU8, unzipSync, zipSync } from "fflate";
+
+/** Substitute only Stock in the independently authored package. Columns A, B, C and AZ. */
+export function largeFixture(rows: number) {
+  if (!Number.isSafeInteger(rows) || rows < 1 || rows > 100000)
+    throw RangeError("Expected 1 to 100000 rows");
+  const parts = unzipSync(
+    new Uint8Array(
+      readFileSync(
+        new URL(
+          "../../../../packages/xlsx/fixtures/stock.xlsx",
+          import.meta.url,
+        ),
+      ),
+    ),
+  );
+  const xml = [
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>',
+  ];
+  for (let n = 1; n <= rows; n++) {
+    xml.push(
+      `<row r="${n}"><c r="A${n}" t="inlineStr"><is><t>item-${n}</t></is></c><c r="B${n}"><v>${n}</v></c><c r="C${n}" t="b"><v>${n % 2}</v></c><c r="AZ${n}"><v>${n * 3}</v></c></row>`,
+    );
+  }
+  xml.push("</sheetData></worksheet>");
+  parts["xl/worksheets/sheet1.xml"] = strToU8(xml.join(""));
+  const mtime = new Date(2000, 0, 1);
+  return zipSync(parts, { mtime, level: 3 });
+}

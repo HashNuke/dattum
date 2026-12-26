@@ -24,6 +24,8 @@ type Codec = Pick<
 >;
 type Session = XlsxImport & {
   write: Codec["exportXlsx"];
+  started: number;
+  firstGridMs?: number;
   name: string;
   original: ArrayBuffer;
   presenter: WorkbookPresenter;
@@ -63,6 +65,7 @@ function useFile(codec?: Codec) {
   async function open(file: File) {
     if (!ready) return;
     pending.current?.abort();
+    const started = performance.now();
     const job = new AbortController();
     pending.current = job;
     setBusy(true);
@@ -78,6 +81,7 @@ function useFile(codec?: Codec) {
       if (pending.current !== job) return;
       setSession({
         ...result,
+        started,
         original,
         write: ready.exportXlsx,
         name: file.name,
@@ -161,6 +165,12 @@ export function WorkbookPanel({
 }
 function WorkbookView({ session }: { session: Session }) {
   const { presenter } = session;
+  const [firstGridMs, setFirstGridMs] = useState(session.firstGridMs);
+  useLayoutEffect(() => {
+    // The first committed grid can accept interaction at this point, before paint.
+    session.firstGridMs ??= performance.now() - session.started;
+    setFirstGridMs(session.firstGridMs);
+  }, [session]);
   const state = useSyncExternalStore(
     presenter.subscribe,
     presenter.getSnapshot,
@@ -456,9 +466,15 @@ function WorkbookView({ session }: { session: Session }) {
           · {layout.window.rows * layout.window.columns} cells. Shift+Enter
           inserts a line break.
         </p>
-        <p>
+        <p
+          data-decode-ms={session.decodeMs}
+          data-delivery-ms={session.deliveryMs}
+          data-first-grid-ms={firstGridMs}
+        >
           {session.workbook.sheets.length} sheets ·{" "}
-          {session.decodeMs.toFixed(1)} ms to decode
+          {session.decodeMs.toFixed(1)} ms to decode ·{" "}
+          {session.deliveryMs.toFixed(1)} ms delivery ·{" "}
+          {firstGridMs?.toFixed(1)} ms to first grid
         </p>
         <p>
           Revision {state.revision} · {view.name}
@@ -489,6 +505,7 @@ function save(bytes: ArrayBuffer, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function Downloads({ session }: { session: Session }) {
+  const [exportMs, setExportMs] = useState<number>();
   const [review, setReview] = useState(false);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -496,6 +513,7 @@ function Downloads({ session }: { session: Session }) {
   const { book, dirty } = session.presenter.getSnapshot();
   useEffect(() => {
     setReview(false);
+    setExportMs(undefined);
     setBusy(false);
     setStatus("");
     return () => {
@@ -507,14 +525,17 @@ function Downloads({ session }: { session: Session }) {
     const job = new AbortController();
     pending.current = job;
     setBusy(true);
+    setExportMs(undefined);
     setStatus("Writing copy…");
     try {
+      const start = performance.now();
       const bytes = await session.write(book, {
         mode: "data-only",
         blocked: session.blocked,
         signal: job.signal,
       });
       if (job.signal.aborted) return;
+      setExportMs(performance.now() - start);
       save(bytes, "workbook-data.xlsx");
       setStatus("Downloaded revision " + book.revision);
       setReview(false);
@@ -535,7 +556,7 @@ function Downloads({ session }: { session: Session }) {
     }
   }
   return (
-    <div className="downloads">
+    <div className="downloads" data-export-ms={exportMs}>
       <button onClick={() => save(session.original, "original.xlsx")}>
         Download original
       </button>
@@ -571,6 +592,9 @@ function Downloads({ session }: { session: Session }) {
         </>
       )}
       {status && <span role="status">{status}</span>}
+      {exportMs !== undefined && (
+        <span>{exportMs.toFixed(1)} ms to export</span>
+      )}
     </div>
   );
 }

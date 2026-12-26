@@ -31,3 +31,16 @@ Choose `core`, `presenter`, `dom`, `react` or `all`. Smoke takes one sample. Sta
 Open **Benchmarks → Presentation** and choose **Run comparison**. Each path selects a record, sets its quantity to 502 and sorts by label. The presenter and rendered views also try a draft of 999 and cancel it. Verify the same digest across columns, then change **Action** to inspect another stage. Keep the tab visible and leave focus on the grid. Press Escape or choose **Cancel** to stop. Partial reports include sample counts. The CLI exits nonzero on incomplete or incorrect results.
 
 JSON reports use `presentation.replay` version 1. Setup, mount and disposal are separate durations. For each action, dispatch return, model publication, presenter emission, first DOM mutation observer callback and next animation frame are elapsed milliseconds from the same start. Adding them would double count work. The frame callback approximates presentation and can precede paint. Input value changes may produce no observable mutation. A null means unavailable or inapplicable. Zero can reflect clock resolution. Listener checks count live subscriptions and callbacks after a real cleanup write. The browser does not expose a total DOM listener count.
+
+## Local XLSX round trip
+
+Use the same Chromium setup as the presentation benchmark. Run one fresh browser per size.
+
+```sh
+npm run bench:xlsx -- --rows 50000 --out ../xlsx-50k.json
+npm run bench:xlsx -- --rows 100000 --out ../xlsx-100k.json
+```
+
+The deterministic Stock worksheet spans 52 columns. A, B, C and AZ hold text, a row number, a Boolean and three times the row number. Orders adds three populated cells. The script opens the file offline, jumps to the last AZ value, applies -7, scrolls to the top left, returns to the edited cell, downloads a data-only copy and reopens it. At both large presets it cancels another export and another import and checks the previous edit.
+
+The worker decode and reply delivery fields are components of the time to the first interactive grid. Delivery includes structured cloning and scheduling. First grid measures file selection through the first grid layout effect, before paint. Edit measures Apply to the first animation frame with the expected new value. Scroll measures a diagonal jump to the first frame with the expected top-left cell. Export measures the worker request through receipt of new bytes. Peak process memory is unavailable. Each report is a single observation. Run repeated trials under matching conditions before drawing regression conclusions.

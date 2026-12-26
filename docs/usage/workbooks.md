@@ -23,3 +23,5 @@ The importer enforces limits including 32 MiB compressed, 128 MiB expanded total
 Run `npm test -- packages/xlsx` for fixture tests. For the offline browser walkthrough, install Chromium with `npx playwright install chromium` or point `DATTAM_CHROMIUM` at its executable, then run `npm run test:xlsx`. Set `DATTAM_COPY` to an output path to retain the edited file for independent verification.
 
 The browser check also opens `typed-calc.xlsx`, authored in Calc 26.2.7.3, and inspects text, a number, a formula and its cached result by address. When Calc re-saved the separate Dattam export, it converted false and the error to formulas and dropped the empty text cell. The re-saved file is a different artifact from the Dattam download.
+
+Use **Go to cell** to jump to a distant address, for example AZ50000. The inspector shows the rendered range and mounted cell count. Scrolling moves the window without changing the selection. The value bar keeps literal line breaks and the grid displays a ↵ marker for each one.
