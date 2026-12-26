@@ -81,3 +81,35 @@ it("reads the independent Calc typed workbook at the expected coordinates", asyn
   ]);
   expect([...storedCells(workbook.sheets[1])]).toEqual([]);
 });
+it("preserves typed caches and refuses grouped formulas without dropping group metadata", async () => {
+  const entries = unzipSync(fixture()),
+    part = "xl/worksheets/sheet2.xml";
+  const original = strFromU8(entries[part]);
+  for (const attr of [
+    't="shared" si="1"',
+    't="array" ref="C2:C3"',
+    'ref="C2:C3"',
+    'si="1"',
+  ]) {
+    entries[part] = strToU8(original.replace("<f>", "<f " + attr + ">"));
+    await expect(decodeXlsx(zipSync(entries))).rejects.toThrow();
+  }
+  for (const [type, raw, cached] of [
+    ["str", "text", "text"],
+    ["b", "0", false],
+    ["e", "#N/A", { error: "#N/A" }],
+  ] as const) {
+    entries[part] = strToU8(
+      original.replace(
+        '<c r="C2"><f>B2*2</f><v>10',
+        '<c r="C2" t="' + type + '"><f>_xlfn.FILTER(A1:B2,B1:B2)</f><v>' + raw,
+      ),
+    );
+    const result = await decodeXlsx(zipSync(entries));
+    expect(result.blocked.length).toBeGreaterThan(0);
+    expect([...storedCells(result.workbook.sheets[1])][1].value).toEqual({
+      formula: "_xlfn.FILTER(A1:B2,B1:B2)",
+      cached,
+    });
+  }
+});

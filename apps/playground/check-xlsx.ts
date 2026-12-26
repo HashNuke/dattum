@@ -167,6 +167,35 @@ try {
       await page.evaluate(() => document.documentElement.scrollWidth),
       390,
     );
+    await button("Return to sample").click();
+    await button("Open formula sample").click();
+    await button("Orders").click();
+    const status = page.locator("[data-expression]");
+    const select = async (a: string) => {
+      await page.getByLabel("Go to cell").fill(a);
+      await button("Go").click();
+    };
+    await select("C2");
+    await status.waitFor();
+    assert.match(await status.innerText(), /unverified · 10/);
+    await page.keyboard.press("Shift+ArrowRight");
+    assert.match(await status.innerText(), /unverified · 10/);
+    await select("D2");
+    assert.match(await status.innerText(), /missing/);
+    await select("E2");
+    assert.match(await status.innerText(), /unsupported/);
+    await select("F2");
+    assert.match(await status.innerText(), /Literal text/);
+    await select("B2");
+    await edit("8");
+    await select("C2");
+    assert.match(await status.innerText(), /stale · 10/);
+    assert(await button("Download data-only copy").isDisabled());
+    assert.deepEqual(
+      await readFile(await download("Download original")),
+      await readFile("packages/xlsx/fixtures/formulas.xlsx"),
+    );
+    await button("Return to sample").click();
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     console.log(

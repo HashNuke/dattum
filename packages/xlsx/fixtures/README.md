@@ -8,3 +8,5 @@ Both files are independent of the Dattam writer. Expect typed values in tests an
 - `typed-calc.xlsx` was created through LibreOffice Calc 26.2.7.3's UNO API using the Calc Office Open XML filter. The independent inputs are Items A1 text Café, C2 number 12 and D2 formula =C2*2, plus an empty sheet Spare. Expect 24 as the formula cache. SHA-256 is `a18f083ea1c2635a56939f8324697cb781ab2ce2570e8ed0947871b8d5315d71`.
 
 - `edited-output.xlsx` is a saved Dattam output from the offline walkthrough. It is the artifact inspected independently in LibreOffice Calc, openpyxl and the Transitional schema checks. Do not use this output as the source of expected results. The usage guide and browser assertions describe the independent expectations.
+
+- `formulas.xlsx` extends the hand-authored stock workbook with Orders E2 containing UNKNOWN(B2) and a cached #NAME? error, and F2 containing literal text =B2*2. Use it to verify offline source inspection and blocked data-only export. It has no desktop Excel verification.

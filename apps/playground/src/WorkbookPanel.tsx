@@ -1,3 +1,5 @@
+import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
+import { inspectExpression, readStoredCell } from "@dattam/core";
 import { CopyPanel } from "./CopyPanel";
 import { bindGridCopy } from "@dattam/dom";
 import { dimensions, useResizeHandles } from "./sizing";
@@ -157,6 +159,20 @@ export function WorkbookPanel({
         <button disabled={!model.ready} onClick={() => picker.current?.click()}>
           Open XLSX
         </button>
+        {!session && (
+          <button
+            disabled={!model.ready || model.busy}
+            onClick={() => {
+              const bytes = Uint8Array.from(
+                atob(sampleUrl.split(",")[1]),
+                (c) => c.charCodeAt(0),
+              );
+              void model.open(new File([bytes], "formulas.xlsx"));
+            }}
+          >
+            Open formula sample
+          </button>
+        )}
         {model.busy ? (
           <button onClick={model.cancel}>Cancel import</button>
         ) : (
@@ -610,6 +626,14 @@ export function WorkbookView({
           <p>
             Revision {state.revision} · {view.name}
           </p>
+          {"original" in session && (
+            <ExpressionInfo
+              info={inspectExpression(
+                readStoredCell(sheet, state.selection),
+                state.revision,
+              )}
+            />
+          )}
           {state.cacheStatus && <p>Formula cache is {state.cacheStatus}.</p>}
           <p>
             Select a cell and press Enter to edit in the value bar. Apply with
@@ -768,5 +792,42 @@ function FixtureEvidence() {
         <p>No validation recorded for this edition.</p>
       )}
     </details>
+  );
+}
+
+function ExpressionInfo({
+  info,
+}: {
+  info: ReturnType<typeof inspectExpression>;
+}) {
+  if (info.kind === "literal")
+    return typeof info.value === "string" && info.value.startsWith("=") ? (
+      <p data-expression>Literal text · {info.value}</p>
+    ) : null;
+  const { source, references, problem } = info.expression;
+  return (
+    <div data-expression>
+      <h3>Formula source</h3>
+      <code>={source}</code>
+      <p>
+        Cache · {info.cache}
+        {info.cached !== undefined ? " · " + JSON.stringify(info.cached) : ""}
+      </p>
+      <p>Parser · {problem ?? "parsed"}</p>
+      {references.length > 0 && (
+        <details>
+          <summary>Reference occurrences · {references.length}</summary>
+          {references.map((r) => (
+            <p key={r.start}>
+              {source.slice(r.start, r.end)} · [{r.start}, {r.end})
+            </p>
+          ))}
+        </details>
+      )}
+      <p>
+        Full workbook save is unavailable. Download the original to preserve its
+        contents.
+      </p>
+    </div>
   );
 }

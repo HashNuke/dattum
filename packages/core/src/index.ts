@@ -480,3 +480,4 @@ export {
   type AgentPage,
 } from "./agent-reader.js";
 export * from "./agent-writes.js";
+export * from "./expression.js";
