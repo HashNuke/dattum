@@ -194,7 +194,13 @@ function replace(sheet: Worksheet, writes: Replacement[]): Worksheet {
   });
 }
 
-export function workbookEditor(initial: Workbook): WorkbookEditor {
+// This internal writer is only captured by the authored-workbook constructor.
+// No editor, agent request, import or collaboration host receives it.
+export type EntryActions = Transactions & Pick<WorkbookEditor, "apply">;
+export function workbookEditor(
+  initial: Workbook,
+  attach?: (entry: EntryActions) => void,
+): WorkbookEditor {
   let current = ownWorkbook(initial);
   const feed = changeFeed();
   type Batch = readonly CellChange[];
@@ -255,7 +261,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
   function prepare(
     baseRevision: number,
     writes: readonly Replacement[],
-    mode: "scalar" | "formula" | "history" = "scalar",
+    mode: "scalar" | "entry" | "formula" | "history" = "scalar",
     formats?: Formats,
     layout?: Layout,
     next?: Conditions,
@@ -280,7 +286,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
   function validate(
     baseRevision: number,
     writes: readonly Replacement[],
-    mode: "scalar" | "formula" | "history" = "scalar",
+    mode: "scalar" | "entry" | "formula" | "history" = "scalar",
     formats?: Formats,
     layout?: Layout,
     next?: Conditions,
@@ -314,6 +320,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       } catch {
         return reject("bounds", "position", "Invalid worksheet position");
       }
+      let typeLocked = mode === "scalar";
       if (!tables) {
         const owner = current.tables?.find(
           (t) =>
@@ -324,6 +331,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
             column < t.column + t.columns,
         );
         if (owner) {
+          typeLocked = true;
           if (
             row === owner.row ||
             (owner.product && column === owner.column + owner.columns - 1)
@@ -384,7 +392,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         )
           continue;
       }
-      if (mode === "scalar") {
+      if (mode === "scalar" || mode === "entry") {
         if (typeof previous === "object")
           return reject("readOnly", "value", "Read-only cell");
         if ("expected" in write && write.expected !== previous)
@@ -394,7 +402,9 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
           (value !== undefined &&
             (!["string", "number", "boolean"].includes(typeof value) ||
               (typeof value === "number" && !Number.isFinite(value)) ||
-              (previous !== undefined && typeof previous !== typeof value)))
+              (typeLocked &&
+                previous !== undefined &&
+                typeof previous !== typeof value)))
         )
           return reject("type", "value", "Invalid cell type");
       }
@@ -500,7 +510,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
   }
   function publish(
     changes: Batch,
-    kind: "apply" | "undo" | "redo",
+    kind: "apply" | "entry" | "undo" | "redo",
     accept?: (revision: number) => void,
     transactionId?: string,
   ) {
@@ -532,7 +542,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       sheets: Object.freeze(sheets),
     });
     if (table || protections.get(changes)?.insertion) structureRevision++;
-    if (kind === "apply") {
+    if (kind === "apply" || kind === "entry") {
       future.length = 0;
       past.push(changes);
       while (past.length > 100 || (past.length > 1 && retained() > 100000))
@@ -559,6 +569,29 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       }
     }
     return revision;
+  }
+  // Keep the entry parser's plans separate from version-one transactions.
+  // The same limits, validation and commit-time checks apply to both.
+  if (attach) {
+    const entry = localTransactions(
+      (base, writes) => prepare(base, writes, "entry"),
+      (batch, accept, id) => publish(batch, "entry", accept, id),
+    );
+    attach({
+      apply: (base, writes) => publish(prepare(base, writes, "entry"), "entry"),
+      preview(request) {
+        guard();
+        return entry.preview(request);
+      },
+      commit(id) {
+        guard();
+        return entry.commit(id);
+      },
+      cancelPreview(id) {
+        guard();
+        entry.cancelPreview(id);
+      },
+    });
   }
   const transactions = localTransactions(prepare, (batch, accept, id) =>
     publish(batch, "apply", accept, id),
