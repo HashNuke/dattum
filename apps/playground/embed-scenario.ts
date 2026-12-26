@@ -20,6 +20,7 @@ export async function exerciseHost(p: Page) {
     await first.focus();
     await p.keyboard.press("F2");
     const edit = sheet.locator("td textarea");
+    const firstEdit = await edit.evaluate(() => performance.now());
     await edit.fill("!");
     await p.keyboard.press("Enter");
     await sheet
@@ -59,6 +60,7 @@ export async function exerciseHost(p: Page) {
     await sheet.getByText("Mint", { exact: true }).first().waitFor();
     assert.equal(await sheet.getByRole("grid").count(), 1);
     assert.deepEqual(errors, []);
+    return firstEdit;
   } finally {
     p.off("request", request);
     await p.context().setOffline(false);
