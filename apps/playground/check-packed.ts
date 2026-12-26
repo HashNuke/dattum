@@ -149,7 +149,12 @@ function install(dir: string, major: number, tarballs: string[]) {
   );
   writeFileSync(
     join(dir, "consumer.ts"),
-    'import {importXlsx} from "@dattam/xlsx"; export const read=importXlsx;',
+    `import {importXlsx} from "@dattam/xlsx";
+    import {fontTools} from "@dattam/core";
+    export const read=importXlsx;
+    const args:Parameters<typeof fontTools>=[];
+    const fonts:ReturnType<typeof fontTools>=fontTools(...args);
+    export const labels=fonts.commands.map(c=>c.choices[0].label);`,
   );
   for (const mode of ["NodeNext", "Bundler"]) {
     const config = {
