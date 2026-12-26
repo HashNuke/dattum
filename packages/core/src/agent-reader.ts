@@ -136,7 +136,9 @@ export function binding(editor: WorkbookEditor, source: AgentTable) {
     new Set(fields).size !== fields.length
   )
     throw RangeError("Invalid table");
+  const generation = editor.getStructureRevision();
   function sheet() {
+    if (generation !== editor.getStructureRevision()) fail("invalid_binding");
     const sheet = editor.getWorkbook().sheets.find((s) => s.id === sheetId);
     if (
       !sheet ||
