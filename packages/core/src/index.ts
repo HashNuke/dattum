@@ -594,3 +594,4 @@ export {
 export { numberTools } from "./number-tools.js";
 
 export type { FormulaInput } from "./formula-input.js";
+export { formulaTools } from "./formula-tools.js";

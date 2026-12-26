@@ -19,6 +19,10 @@ it("starts from real, undoable Sales calculations and a separately editable Inve
   const total = () => view.project(10, 5).rows[9].cells[4].text;
   expect(amount()).toBe("$9.00");
   expect(total()).toBe("$90.00");
+  view.select({ row: 9, column: 4 });
+  expect(view.getSnapshot().draft).toBe("=SUM(E2:E9)");
+  view.select({ row: 9, column: 6 });
+  expect(view.getSnapshot().draft).toBe("=SUM(G2:G9)");
   view.select({ row: 1, column: 2 });
   view.draft("4");
   expect(view.commit()).toBe(true);

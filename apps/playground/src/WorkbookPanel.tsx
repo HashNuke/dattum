@@ -730,9 +730,9 @@ function Downloads({ session }: { session: Session }) {
       {review && (
         <>
           <span>
-            Styles, drawings and document metadata are omitted. Only values and
-            supported arithmetic formulas are written. Cached results are
-            removed.
+            Styles, drawings and document metadata are omitted. The copy
+            includes values, supported arithmetic and local SUM formulas with
+            one bounded range. Cached results are removed.
           </span>
           {busy ? (
             <button onClick={() => pending.current?.abort()}>

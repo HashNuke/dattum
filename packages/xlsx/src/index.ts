@@ -103,7 +103,7 @@ export type ExportOptions = XlsxOptions & {
   );
 
 /**
- * Write a fresh XLSX package with literal values and supported arithmetic formulas.
+ * Write a fresh XLSX package with literal values, supported arithmetic and local single-range SUM formulas.
  * Formatted mode includes supported numeric and visual styles, merges, approximate column widths and fresh local tables with optional product columns. Data-only drops styles. Both omit other metadata and caches. Use original bytes for an unchanged download.
  * @throws XlsxError for blocked, unsupported or cancelled jobs. Invalid timeouts throw RangeError.
  * @example

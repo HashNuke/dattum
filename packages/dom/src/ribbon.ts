@@ -8,6 +8,8 @@ import {
   Italic,
   PaintBucket,
   Redo2,
+  Sigma,
+  SquareFunction,
   RemoveFormatting,
   Table2,
   TextAlignCenter,
@@ -22,6 +24,8 @@ import {
 // Named data keeps the catalog out of the bundle. This is the only layer
 // that needs to know which artwork represents a spreadsheet command.
 const icons: Record<string, IconNode> = {
+  autoSum: Sigma,
+  showFormulas: SquareFunction,
   paste: ClipboardPaste,
   copy: Copy,
   copyCsv: Table2,
@@ -56,6 +60,8 @@ function artwork(doc: Document, icon: IconNode) {
   return svg;
 }
 const captions: Record<string, string> = {
+  autoSum: "AutoSum",
+  showFormulas: "Show Formulas",
   currency: "$",
   percent: "%",
   groupDigits: ",",

@@ -1,3 +1,4 @@
+import { bindFormulaSession } from "./formula-session.js";
 import { formulaInput } from "./formula-input.js";
 import { createCalculation, type Calculation } from "./calculation.js";
 import { parseFormula } from "./expression.js";
@@ -22,6 +23,7 @@ type Permission = {
     entry: FormulaEntry;
     calculate: () => Calculation;
     input: typeof formulaInput;
+    bind: typeof bindFormulaSession;
   };
 };
 const owners = new WeakMap<WorkbookEntry, Permission>();
@@ -177,6 +179,7 @@ export function createAuthoredWorkbook({
       formulas: {
         entry: authorized,
         input: formulaInput,
+        bind: bindFormulaSession,
         calculate: () => createCalculation(editor),
       },
     });

@@ -260,3 +260,44 @@ clears a formula. Cached formulas, errors and table-owned formulas remain
 protected. Keep the capability local to this workbook. Imported workbooks,
 collaboration replicas and agent transactions retain their own policies.
 The local calculation grammar is broader than the [XLSX writer](./workbooks.md).
+
+## Add a total or inspect formulas
+
+In the starter Sales sheet, select empty C10. Choose **AutoSum** on
+Home or in **Formulas**. You should see 20 and the value bar should show
+`=SUM(C2:C9)`. Change C2 to 4 to see the total rise to 22. Choose
+**Show Formulas** to display the source in the grid. Choose it again
+to return to the results. Copying while inspecting still uses the
+formatted result, and your undo history stays intact.
+
+For a new sheet, enter 2 and 3 in A1 and A2. Select both cells and choose
+**AutoSum**. The total goes in A3. A horizontal selection places the total
+immediately to its right. A selection of one empty cell checks the adjacent
+numbers above and to its left. If both directions contain numbers, select
+the ones you want to add.
+
+AutoSum accepts up to 10,000 consecutive numbers, including live formula
+results. It requires a blank output outside a table and an unmerged range.
+It checks up to 10,000 upstream coordinates for a circular reference.
+If it cannot verify the inputs, the sheet stays unchanged. Select a smaller
+list or inspect the formulas. An explicit selection containing blanks or
+text needs a correction. For free-form ranges, edit the formula directly.
+
+Use the same group in a plain JavaScript or React embed with the
+formula-enabled presenter above.
+
+```ts
+import { formulaTools, homeRibbon, worksheetMenus } from "@dattam/core";
+
+const { group, commands } = formulaTools();
+const menus = {
+  ribbon: [...homeRibbon, group],
+  bar: [...worksheetMenus.bar, group],
+  commands,
+};
+```
+
+The command IDs are `autoSum` and `showFormulas`. Commands require a live
+formula-enabled presenter. The latter is a per-view toggle, available as
+`presenter.getSnapshot().showFormulas`. Both the normal grid and ordered
+worksheet projection honor it.

@@ -1,3 +1,4 @@
+import { exerciseBlankSum } from "./sum-scenario.js";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 
@@ -19,6 +20,7 @@ export async function exerciseFormulaEntry(p: Page) {
   };
   await type("A1", "2");
   await type("A2", "3");
+  await exerciseBlankSum(p);
   await type("A3", "=A1+A2");
   assert.equal(await cell("A3").innerText(), "5");
   await cell("A3").dblclick();

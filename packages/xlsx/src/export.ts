@@ -32,7 +32,12 @@ function string(text: string) {
   // Quoting a literal escape prefix prevents Excel interpreting it as an encoded character.
   return escape(text).replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_");
 }
-function record(ref: string, value: StoredValue | undefined, style?: number) {
+function record(
+  sheetName: string,
+  ref: string,
+  value: StoredValue | undefined,
+  style?: number,
+) {
   const start =
     '<c r="' + ref + '"' + (style !== undefined ? ' s="' + style + '"' : "");
   if (value === undefined) return start + "/>";
@@ -59,7 +64,14 @@ function record(ref: string, value: StoredValue | undefined, style?: number) {
     if ("formula" in value && safeFormula(value.formula))
       return start + "><f>" + escape(value.formula) + "</f></c>";
   }
-  throw Error("Cannot safely export cell " + ref);
+  const where =
+    "Cannot safely export cell " + ref + " on “" + sheetName + "”. ";
+  throw Error(
+    where +
+      (typeof value === "object" && "formula" in value
+        ? "This formula is outside the XLSX subset. Use simple arithmetic or SUM over one local range."
+        : "This value cannot be written to XLSX."),
+  );
 }
 function worksheet(
   sheet: Worksheet,
@@ -90,6 +102,7 @@ function worksheet(
     }
     xml.push(
       record(
+        sheet.name,
         address(cell),
         cell.value,
         styles?.get(cell.row * 16384 + cell.column) ??

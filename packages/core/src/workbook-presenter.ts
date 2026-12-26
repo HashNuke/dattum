@@ -38,6 +38,7 @@ export function createWorkbookPresenter(
   const paste = entry ?? editor;
   const calculation = formulas?.calculate() ?? options.calculate?.(editor);
   let disposed = false;
+  let showFormulas = false;
   let submitting: number | undefined;
   const formats = localFormats(editor, refresh);
   function active() {
@@ -126,6 +127,8 @@ export function createWorkbookPresenter(
       calculated: calculated,
       /** A trusted authored entry permits explicit formula drafts. */
       canEditFormulas: !!formulas,
+      /** Show source in this view without changing clipboard data. */
+      showFormulas,
       /** Whether the pending draft or selected editable value is formula source. */
       formulaDraft: draft?.formula ?? (editFormula && !wholeColumns),
       selection,
@@ -172,7 +175,14 @@ export function createWorkbookPresenter(
   let state = snapshot();
   function refresh() {
     state = snapshot();
-    for (const listener of listeners) listener();
+    // A view observer cannot undo publication or skip later observers.
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        console.error("Worksheet subscription failed", error);
+      }
+    }
   }
   const stop = editor.subscribe(refresh);
   function history(direction: "undo" | "redo") {
@@ -204,7 +214,7 @@ export function createWorkbookPresenter(
     error = "";
     refresh();
   }
-  return {
+  const presenter = {
     /** Make a separate text input adapter for each trusted editing surface.
      * Absent without formula permission. Drop the adapter on unmount. */
     createFormulaInput:
@@ -257,6 +267,7 @@ export function createWorkbookPresenter(
         window,
         state.format,
         state.calculated,
+        showFormulas,
       );
       const visualBand =
         range === state.range
@@ -565,6 +576,29 @@ export function createWorkbookPresenter(
       listeners.clear();
     },
   };
+  if (formulas)
+    formulas.bind(presenter, {
+      entry: formulas.entry,
+      calculation: calculation!,
+      current() {
+        active();
+        return state;
+      },
+      toggle() {
+        showFormulas = !showFormulas;
+        refresh();
+      },
+      protect(fn) {
+        submitting = state.revision;
+        try {
+          const result = fn();
+          return disposed ? undefined : result;
+        } finally {
+          submitting = undefined;
+        }
+      },
+    });
+  return presenter;
 }
 /** Browser-free workbook controller for the host's current session. */
 export type WorkbookPresenter = ReturnType<typeof createWorkbookPresenter>;
