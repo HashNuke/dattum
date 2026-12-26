@@ -19,6 +19,7 @@ export function styleTable(book: Workbook) {
   const sheets = new Map<string, Map<number, number>>();
   let expanded = 0;
   for (const r of checked.formats ?? []) {
+    if (r.code === undefined) throw Error("Cannot export cell appearance yet");
     expanded += r.rows * r.columns;
     if (expanded > 500000)
       throw Error("Formatted cell expansion limit exceeded");

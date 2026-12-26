@@ -59,7 +59,7 @@ export interface WorkbookEditor
    * @throws Error on stale revision, duplicate targets, invalid coordinates or type errors.
    */
   apply(baseRevision: number, writes: readonly CellWrite[]): number;
-  /** Apply numeric display ranges atomically. Stale revisions and unsupported codes throw. */
+  /** Apply numeric codes or complete appearance ranges atomically. Stale revisions and unsupported codes throw. */
   applyFormats(baseRevision: number, ranges: Formats): number;
   /** Commit supported formula sources atomically with the same validators and history as scalar edits. */
   applyFormulas(baseRevision: number, writes: readonly FormulaWrite[]): number;

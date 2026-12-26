@@ -1,12 +1,18 @@
+import { internAppearance, type CellAppearance } from "./appearance.js";
 import { checkCode, formatNumber, type NumberFormatCode } from "./numbers.js";
 import type { Workbook } from "./workbook.js";
 import type { Insertion } from "./structural.js";
 import type { WorksheetWindow } from "./worksheet.js";
 import type { Cell } from "./index.js";
 
-/** A shared numeric style over a zero-based rectangle, including blank cells. Later patches win. */
+/** A zero-based rectangle including blank cells. Number and visual layers are independent. Later patches win within each layer. Pass null to clear appearance. */
 export type FormatRange = WorksheetWindow &
-  Readonly<{ sheetId: string; code: NumberFormatCode }>;
+  Readonly<
+    { sheetId: string } & (
+      | { code: NumberFormatCode; appearance?: never }
+      | { appearance: CellAppearance | null; code?: never }
+    )
+  >;
 export type Formats = readonly FormatRange[];
 export const emptyFormats: Formats = Object.freeze([]);
 function contains(a: FormatRange, b: WorksheetWindow & { sheetId: string }) {
@@ -26,7 +32,8 @@ export function numberFormatAt(
   const point = { ...at, rows: 1, columns: 1 };
   const ranges = book.formats ?? emptyFormats;
   for (let i = ranges.length - 1; i >= 0; i--)
-    if (contains(ranges[i], point)) return ranges[i].code;
+    if (ranges[i].code !== undefined && contains(ranges[i], point))
+      return ranges[i].code!;
   return "General";
 }
 export function numericText(
@@ -46,9 +53,13 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
   if (!Array.isArray(patch) || patch.length > 1024)
     throw RangeError("Invalid format batch");
   let result = [...(book.formats ?? [])];
+  const pool = new Map<string, CellAppearance>();
+  for (const r of result)
+    if (r.appearance) pool.set(JSON.stringify(r.appearance), r.appearance);
   for (let i = 0, length = patch.length; i < length; i++) {
-    const { sheetId, row, column, rows, columns, code } = patch[i];
-    checkCode(code);
+    const { sheetId, row, column, rows, columns, code, appearance } = patch[i];
+    if (appearance === undefined) checkCode(code);
+    else if (code !== undefined) throw Error("Ambiguous format");
     if (
       !book.sheets.some((s) => s.id === sheetId) ||
       ![row, column, rows, columns].every(Number.isInteger) ||
@@ -60,8 +71,16 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
       column + columns > 16384
     )
       throw RangeError("Invalid format area");
-    const range = Object.freeze({ sheetId, row, column, rows, columns, code });
+    const base = { sheetId, row, column, rows, columns };
+    const range: FormatRange = Object.freeze(
+      appearance === undefined
+        ? { ...base, code }
+        : { ...base, appearance: internAppearance(appearance, pool) },
+    );
+    const layer = (r: FormatRange) =>
+      (r.code === undefined) === (code === undefined);
     const overlaps = (r: FormatRange) =>
+      layer(r) &&
       r.sheetId === sheetId &&
       r.row < row + rows &&
       row < r.row + r.rows &&
@@ -72,11 +91,13 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
     if (
       last >= 0 &&
       contains(result[last], range) &&
-      result[last].code === code
+      result[last].code === code &&
+      result[last].appearance === range.appearance
     )
       continue;
-    result = result.filter((r) => !contains(range, r));
-    if (code !== "General" || result.some(overlaps)) result.push(range);
+    result = result.filter((r) => !layer(r) || !contains(range, r));
+    if ((code !== "General" && appearance !== null) || result.some(overlaps))
+      result.push(range);
   }
   if (result.length > 1024) throw RangeError("Too many format ranges");
   return Object.freeze(result);

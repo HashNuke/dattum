@@ -1,3 +1,4 @@
+import { appearanceAt } from "./appearance.js";
 import { numericText } from "./styles.js";
 import { address, columnName, type Cell } from "./index.js";
 import {
@@ -90,6 +91,9 @@ export function projectWorksheet(
           return {
             row,
             column,
+            ...(book.formats?.length
+              ? { appearance: appearanceAt(book, at) }
+              : {}),
             selected: row === selection.row && column === selection.column,
             text: format ? format(at, raw, fallback) : fallback,
           };
