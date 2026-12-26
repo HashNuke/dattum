@@ -7,15 +7,20 @@ export function WorksheetPane({
   title,
   close,
   children,
+  focusControl,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
+  focusControl?: boolean;
 }) {
   const pane = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    pane.current?.focus({ preventScroll: true });
-  }, [title]);
+    const first = focusControl
+      ? pane.current?.querySelector<HTMLElement>(".pane-content select")
+      : undefined;
+    (first ?? pane.current)?.focus({ preventScroll: true });
+  }, [title, focusControl]);
   return (
     <aside
       ref={pane}

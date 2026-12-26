@@ -209,3 +209,58 @@ button.pane-primary:hover {
     padding: 10px 12px;
   }
 }
+.workspace-body .workspace-import {
+  min-width: 0;
+}
+.worksheet-pane .copy-options {
+  padding: 0;
+  overflow: visible;
+}
+.worksheet-pane .copy-options .copy-destination {
+  margin: 0;
+  color: #1b365a;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.worksheet-pane .copy-options > div:first-of-type {
+  display: grid;
+  gap: 10px;
+}
+.worksheet-pane .copy-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.worksheet-pane .copy-options select {
+  margin-left: auto;
+  max-width: 60%;
+}
+.worksheet-pane .copy-options input {
+  margin-inline: 0;
+}
+.worksheet-pane .copy-options p {
+  margin-inline: 0;
+}
+.worksheet-pane .copy-options [role="status"] {
+  color: #234991;
+}
+.worksheet-pane .copy-options button:nth-child(2):not(:disabled) {
+  background: #285ed5;
+  color: white;
+  border-color: #285ed5;
+}
+.worksheet-pane .copy-options textarea {
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+}
+.worksheet-pane .copy-options :is(select, textarea) {
+  border: 1px solid #bdc9dc;
+  border-radius: 4px;
+  color: #253449;
+  background-color: white;
+}
+.worksheet-pane .copy-options select {
+  width: 152px;
+  font: inherit;
+}

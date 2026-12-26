@@ -1,3 +1,4 @@
+import { exerciseCopyPane } from "./clipboard-pane-scenario.js";
 import assert from "node:assert/strict";
 import type { Browser, Page } from "playwright";
 import { controls } from "./line-controls.js";
@@ -78,6 +79,7 @@ export async function exerciseClipboardAndJump(browser: Browser, base: string) {
     try {
       await page.goto(new URL("spreadsheet/", base).href);
       await exerciseJumps(page);
+      await exerciseCopyPane(page, touch);
       assert.deepEqual(errors, []);
     } finally {
       await page.close();

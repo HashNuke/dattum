@@ -1,3 +1,4 @@
+import { WorksheetCopy, ClipboardNotice } from "./WorksheetCopy";
 import { GoToCell } from "./GoToCell";
 import { focusWorkbook } from "./worksheet-files";
 import { ImportedWorksheet } from "./ImportedWorksheet";
@@ -86,6 +87,9 @@ export function Spreadsheet({
           event.target.value = "";
           if (file) void store.openXlsx(file);
         }}
+      />
+      <ClipboardNotice
+        resume={() => focusWorkbook(picker.current!.parentElement!, doc)}
       />
       {notice && (
         <div className="worksheet-notice">
@@ -301,7 +305,9 @@ function AuthoredWorksheet({
         />
       )}
       {tool &&
-        (tool.kind === "list" ? (
+        (tool.kind === "copy" ? (
+          <WorksheetCopy key={tool.visit} doc={doc} close={closeTool} />
+        ) : tool.kind === "list" ? (
           <ListPane
             key={tool.visit}
             presenter={presenter}

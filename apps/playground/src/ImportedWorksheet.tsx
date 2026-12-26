@@ -1,3 +1,4 @@
+import { WorksheetCopy } from "./WorksheetCopy";
 import { bindWorksheetMenus } from "@dattam/dom";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Downloads, WorkbookView } from "./WorkbookPanel";
@@ -23,11 +24,12 @@ export function ImportedWorksheet({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const menus = useRef<HTMLDivElement>(null);
+  const [copy, setCopy] = useState(0);
   const [details, showDetails] = useState(false);
   const { session, presenter } = doc;
   useLayoutEffect(
-    () => (details ? store.holdActivation(doc) : undefined),
-    [details, store, doc],
+    () => (details || copy ? store.holdActivation(doc) : undefined),
+    [details, copy, store, doc],
   );
   useLayoutEffect(() => {
     const file = fileMenu(store, doc, documents, pick, {
@@ -37,7 +39,7 @@ export function ImportedWorksheet({
     });
     const edit = {
       label: "Edit",
-      items: ["undo", "redo", null, "copy", "copyCsv"],
+      items: ["undo", "redo", null, "copy", "copyCsv", "sheet:copyOptions"],
     };
     return bindWorksheetMenus(
       menus.current!,
@@ -45,7 +47,14 @@ export function ImportedWorksheet({
       presenter,
       {
         bar: [file.group, edit],
-        commands: file.commands,
+        commands: [
+          ...file.commands,
+          {
+            id: "sheet:copyOptions",
+            label: "Copy options",
+            run: () => setCopy((current) => current + 1),
+          },
+        ],
         context: edit.items,
       },
     );
@@ -60,24 +69,37 @@ export function ImportedWorksheet({
   }, [doc]);
   const issues = session.blocked.length + session.warnings.length;
   return (
-    <div ref={host} className="workspace-import dattam-sheet">
-      <div className="import-menu">
-        <div ref={menus} />
-        <strong title={doc.name}>{doc.name}</strong>
-        <button onClick={() => showDetails(true)}>
-          Review import{issues > 0 && " (" + issues + ")"}
-        </button>
+    <div className="workspace-body">
+      <div ref={host} className="workspace-import dattam-sheet">
+        <div className="import-menu">
+          <div ref={menus} />
+          <strong title={doc.name}>{doc.name}</strong>
+          <button onClick={() => showDetails(true)}>
+            Review import{issues > 0 && " (" + issues + ")"}
+          </button>
+        </div>
+        <WorkbookView
+          session={session}
+          inspector={false}
+          reveal={copy}
+          controls={
+            <span className="import-info">
+              Formulas are read-only. Saved results can be out of date.
+            </span>
+          }
+        />
+        {details && <ImportReport doc={doc} close={() => showDetails(false)} />}
       </div>
-      <WorkbookView
-        session={session}
-        inspector={false}
-        controls={
-          <span className="import-info">
-            Formulas are read-only. Saved results can be out of date.
-          </span>
-        }
-      />
-      {details && <ImportReport doc={doc} close={() => showDetails(false)} />}
+      {copy > 0 && (
+        <WorksheetCopy
+          key={copy}
+          doc={doc}
+          close={() => {
+            setCopy(0);
+            focusWorkbook(host.current!, doc);
+          }}
+        />
+      )}
     </div>
   );
 }

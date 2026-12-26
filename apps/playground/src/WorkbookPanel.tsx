@@ -163,10 +163,13 @@ export function WorkbookView({
   session,
   inspector = true,
   controls,
+  reveal,
 }: {
   session: Session | SheetSession;
   inspector?: boolean;
   controls?: ReactNode;
+  /** Reveal a selection without moving keyboard focus out of a newly opened pane. */
+  reveal?: number;
 }) {
   const { presenter } = session;
   const [firstGridMs, setFirstGridMs] = useState(session.firstGridMs);
@@ -264,7 +267,7 @@ export function WorkbookView({
         .querySelector<HTMLElement>("td[tabindex='0']")
         ?.focus({ preventScroll: true });
   });
-  const requested = useRef<"jump" | "move" | null>(null);
+  const requested = useRef<"jump" | "move" | "reveal" | null>(null);
   useLayoutEffect(
     () =>
       bindCellEditing(
@@ -306,7 +309,11 @@ export function WorkbookView({
     };
   }, [session, sheetId, layout.maxHeight, layout.restoreBottom]);
   useLayoutEffect(() => {
+    if (reveal) requested.current = "reveal";
+  }, [reveal]);
+  useLayoutEffect(() => {
     if (!requested.current) return;
+    const focus = requested.current !== "reveal";
     const node = viewport.current!;
     if (
       node.clientWidth &&
@@ -324,7 +331,7 @@ export function WorkbookView({
     const target = node.querySelector<HTMLElement>("td[tabindex='0']");
     if (requested.current === "jump" || !target) {
       const { left, top } = jumpTo(size, selection);
-      requested.current = "move";
+      if (focus) requested.current = "move";
       node.scrollLeft = left;
       node.scrollTop = top;
       if (node.scrollLeft !== frame.left || node.scrollTop !== frame.top) {
@@ -335,7 +342,7 @@ export function WorkbookView({
     }
     requested.current = null;
     if (target) {
-      target.focus({ preventScroll: true });
+      if (focus) target.focus({ preventScroll: true });
       const r = target.getBoundingClientRect(),
         box = node.getBoundingClientRect();
       const x = r.left - box.left,
