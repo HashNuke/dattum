@@ -1,3 +1,4 @@
+import { numericText } from "./styles.js";
 import { address, columnName, type Cell } from "./index.js";
 import {
   readStoredCell,
@@ -78,20 +79,19 @@ export function projectWorksheet(
         cells: headers.map((_, j) => {
           const column = window.column + j;
           const value = readStoredCell(sheet, { row, column });
-          const fallback = describe(value).text;
+          const at = { sheetId, row, column };
+          const formula = typeof value === "object" && "formula" in value;
+          const stale =
+            book.revision > 0 && formula && typeof value.cached === "number";
+          const raw = stale ? undefined : formula ? value.cached : value;
+          const fallback = stale
+            ? "Stale"
+            : numericText(book, at, raw, describe(value).text, format?.locale);
           return {
             row,
             column,
             selected: row === selection.row && column === selection.column,
-            text: format
-              ? format(
-                  { sheetId, row, column },
-                  typeof value === "object" && "formula" in value
-                    ? value.cached
-                    : value,
-                  fallback,
-                )
-              : fallback,
+            text: format ? format(at, raw, fallback) : fallback,
           };
         }),
       };

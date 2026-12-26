@@ -1,3 +1,4 @@
+import { numericText } from "./styles.js";
 import {
   address,
   columnName,
@@ -190,15 +191,24 @@ export function copySelection(view: CopyView, options: CopyOptions = {}) {
           result.text,
         ),
       };
-    if ("book" in snapshot && sheet)
-      return {
-        ...result,
-        text: snapshot.format(
-          { sheetId: sheet.id, row, column },
-          result.value,
-          result.text,
-        ),
-      };
+    if ("book" in snapshot && sheet) {
+      const at = { sheetId: sheet.id, row, column };
+      const stale =
+        snapshot.book.revision > 0 &&
+        result.type === "unverified-cache" &&
+        typeof result.value === "number";
+      const raw = stale ? undefined : result.value;
+      const fallback = stale
+        ? "Stale"
+        : numericText(
+            snapshot.book,
+            at,
+            raw,
+            result.text,
+            snapshot.format.locale,
+          );
+      return { ...result, text: snapshot.format(at, raw, fallback) };
+    }
     return result;
   }
   function stored(row: number, column: number): Value {

@@ -505,3 +505,4 @@ export {
   numberFormats,
   type NumberFormatCode,
 } from "./numbers.js";
+export { numberFormatAt, type FormatRange } from "./styles.js";

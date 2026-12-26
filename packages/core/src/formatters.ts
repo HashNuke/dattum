@@ -20,11 +20,11 @@ export type CellFormatter = (
   }>,
 ) => string;
 /** Versioned display policy captured by a presenter snapshot. */
-export type FormatText = (
+export type FormatText = ((
   target: ChangeTarget,
   value: StoredValue | null | undefined,
   fallback: string,
-) => string;
+) => string) & { readonly locale?: string };
 /** Local registrations belong to one presenter and are never serialized. */
 export interface CellFormatters {
   /** A cell takes precedence over its column. Replacement supersedes the prior callback.
@@ -60,6 +60,9 @@ export function localFormats(source: ChangeSource, invalidate: () => void) {
     errors.push(code);
   }
   function capture(): FormatText {
+    return Object.freeze(Object.assign(render(), { locale }));
+  }
+  function render(): FormatText {
     const rules = entries,
       language = locale,
       metadata = context;

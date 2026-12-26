@@ -1,3 +1,4 @@
+import { insertFormats, type Formats } from "./styles.js";
 import { parseFormula, type ReferencePoint } from "./expression.js";
 import { resolve, transformReference, type FormulaCell } from "./references.js";
 import {
@@ -273,7 +274,11 @@ export function referenceActions(
   current: () => Workbook,
   guard: () => void,
   protect: <T>(fn: () => T) => T,
-  validate: (revision: number, writes: Write[]) => readonly CellChange[],
+  validate: (
+    revision: number,
+    writes: Write[],
+    formats?: Formats,
+  ) => readonly CellChange[],
   publish: (
     changes: readonly CellChange[],
     insertion: boolean,
@@ -296,7 +301,11 @@ export function referenceActions(
     version: number,
   ) {
     const result = protect(() => transform(current(), request, policy));
-    const changes = validate(request.revision, result.writes);
+    const formats =
+      request.kind === "insert"
+        ? insertFormats(current(), request, !!policy)
+        : undefined;
+    const changes = validate(request.revision, result.writes, formats);
     if (protect(() => scope(policy)) !== version) throw Error("Policy changed");
     return { ...result, changes };
   }
