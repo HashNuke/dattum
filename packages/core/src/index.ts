@@ -4,6 +4,7 @@ export {
   parseCellEdit,
   type WorkbookEditor,
   type CellWrite,
+  type CellChange,
 } from "./transactions.js";
 /** A zero-based position in the current view. A table sort can change its record. */
 export type Cell = Readonly<{ row: number; column: number }>;
