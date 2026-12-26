@@ -1,4 +1,164 @@
+import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "@talika/core";
-import "@talika/react";
-createRoot(document.getElementById("root")!).render(<h1>Talika playground</h1>);
+import {
+  address,
+  createDataGrid,
+  createSpreadsheet,
+  fieldAt,
+  readCell,
+  SORT_COMMAND,
+} from "@dattam/core";
+import { Grid, DattamProvider, useEditor, useEditorState } from "@dattam/react";
+import "@dattam/dom/style.css";
+import "./style.css";
+
+const columns = ["Item", "Material", "Color", "Stock", "Location"].map(
+  (title) => ({ title, field: title.toLowerCase() }),
+);
+const inventory = [
+  ["Table lamp", "Steel", "Cobalt", "24", "Studio"],
+  ["Desk tray", "Oak", "Natural", "16", "Warehouse"],
+  ["Floor mirror", "Aluminum", "Silver", "8", "Showroom"],
+  ["Wall clock", "Ash", "Black", "32", "Studio"],
+  ["Side table", "Walnut", "Chestnut", "12", "Showroom"],
+  ["Task chair", "Mesh", "Graphite", "20", "Warehouse"],
+  ["Bookend", "Marble", "Ivory", "46", "Studio"],
+  ["Coat rack", "Steel", "Olive", "9", "Warehouse"],
+  ["Pendant light", "Glass", "Amber", "15", "Showroom"],
+  ["Storage box", "Felt", "Slate", "38", "Studio"],
+];
+function examples() {
+  return {
+    spreadsheet: createSpreadsheet({
+      initialData: [columns.map((c) => c.title), ...inventory],
+    }),
+    table: createDataGrid({
+      columns,
+      rows: inventory.map((values, i) => ({
+        id: "sku-" + (101 + i),
+        ...Object.fromEntries(
+          columns.map(({ field }, j) => [field, values[j]]),
+        ),
+      })),
+    }),
+  };
+}
+
+function Inspector() {
+  const state = useEditorState();
+  const { data, selection } = state;
+  const target =
+    data.kind === "table"
+      ? fieldAt(data, selection)
+      : { address: address(selection) };
+  return (
+    <aside>
+      <h2>State inspector</h2>
+      <h3>Selection</h3>
+      <dl>
+        {Object.entries(target).map(([key, value]) => (
+          <div key={key}>
+            <dt>{key}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+        <div>
+          <dt>value</dt>
+          <dd>{JSON.stringify(readCell(state, selection))}</dd>
+        </div>
+      </dl>
+      <h3>{data.kind === "table" ? "Selected record" : "Selected row"}</h3>
+      <pre>
+        {JSON.stringify(
+          data.kind === "table"
+            ? data.rows[selection.row]
+            : Object.fromEntries(
+                Object.entries(data.cells).filter(
+                  ([key]) =>
+                    key.match(/\d+$/)?.[0] === String(selection.row + 1),
+                ),
+              ),
+          null,
+          2,
+        )}
+      </pre>
+    </aside>
+  );
+}
+function Sort() {
+  const editor = useEditor();
+  const [descending, setDescending] = useState(false);
+  return (
+    <button
+      onClick={() => {
+        editor.dispatchCommand(SORT_COMMAND, { field: "item", descending });
+        setDescending(!descending);
+      }}
+    >
+      Sort item {descending ? "Z–A" : "A–Z"}
+    </button>
+  );
+}
+function App() {
+  const [editors] = useState(examples);
+  const [mode, setMode] = useState<keyof typeof editors>("spreadsheet");
+  return (
+    <>
+      <header>
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+          <rect width="26" height="26" rx="6" fill="#285ed5" />
+          <path
+            fill="white"
+            d="M5 6h16v4H5zm0 6h4v8H5zm6 0h4v8h-4zm6 0h4v8h-4z"
+          />
+        </svg>
+        Dattam <span>Playground</span>
+      </header>
+      <main>
+        <nav aria-label="Editor mode">
+          <button
+            aria-pressed={mode === "spreadsheet"}
+            onClick={() => setMode("spreadsheet")}
+          >
+            Spreadsheet
+          </button>
+          <button
+            aria-pressed={mode === "table"}
+            onClick={() => setMode("table")}
+          >
+            Data grid
+          </button>
+        </nav>
+        <DattamProvider editor={editors[mode]}>
+          <section>
+            <div className="work">
+              <div className="bar">
+                <h1>Studio inventory</h1>
+                {mode === "table" && <Sort />}
+              </div>
+              <Grid />
+            </div>
+            <Inspector />
+          </section>
+        </DattamProvider>
+        <footer>
+          <span>
+            <kbd>← ↑ ↓ →</kbd> Navigate
+          </span>
+          <span>Type to replace or double-click to edit</span>
+          <span>
+            <kbd>Enter</kbd> Commit
+          </span>
+          <span>
+            <kbd>Esc</kbd> Cancel
+          </span>
+        </footer>
+      </main>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

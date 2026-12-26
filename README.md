@@ -1,0 +1,56 @@
+# Dattam
+
+Run `npm ci` and `npm run dev` to open the React playground. The two examples start with the same inventory and keep independent in-memory edits. Try editing a material in the data grid, then sort by item and watch the record ID in the inspector.
+
+## Choosing an editor
+
+|               | Spreadsheet                                                    | Data grid                               |
+| ------------- | -------------------------------------------------------------- | --------------------------------------- |
+| Source        | A matrix of initial values                                     | Records and developer-defined columns   |
+| Identity      | Row and column coordinates, displayed as A1, B1, …             | Stable record ID and field key          |
+| Headers       | Generated letters and numbers. The first data row is editable. | Column titles supplied by the developer |
+| Write command | `SET_CELL_COMMAND` with zero-based row and column              | `SET_FIELD_COMMAND` with id and field   |
+
+Both editors accept string values in this first release. Data grid records need a unique nonempty string `id` and a string for each configured field. Sorting reorders records and preserves the selected record. The current renderer mounts every cell, so use small examples until row virtualization is available.
+
+## React
+
+Import the shared CSS once. The ready-to-use components read their initial configuration on mount.
+
+```tsx
+import "@dattam/dom/style.css";
+import { DataGrid, Spreadsheet } from "@dattam/react";
+
+export function Example() {
+  return (
+    <>
+      <Spreadsheet initialConfig={{ initialData: [["Tea", "12"]] }} />
+      <DataGrid
+        initialConfig={{
+          columns: [{ field: "item", title: "Item" }],
+          rows: [{ id: "sku-1", item: "Tea" }],
+        }}
+      />
+    </>
+  );
+}
+```
+
+For custom behavior, create an editor once and render `<DattamProvider editor={editor}><Grid /></DattamProvider>`. Descendants can use `useEditor()` to dispatch commands and `useEditorState()` to subscribe to immutable snapshots. See [the playground](apps/playground/src/main.tsx) for the inspector and sort control.
+
+## Plain JavaScript
+
+```js
+import { createSpreadsheet, SET_CELL_COMMAND } from "@dattam/core";
+import { mountGrid } from "@dattam/dom";
+import "@dattam/dom/style.css";
+
+const editor = createSpreadsheet();
+const unmount = mountGrid(document.querySelector("#sheet"), editor);
+const unsubscribe = editor.subscribe(() => console.log(editor.getState()));
+editor.dispatchCommand(SET_CELL_COMMAND, { row: 0, column: 0, value: "Tea" });
+
+// Call unsubscribe() and unmount() when disposing of the view.
+```
+
+The core runs without a browser. Use `createCommand()` to define additional commands. Handlers registered with `editor.registerCommand()` run newest first. Return true to handle the command or false to pass it on. The registration returns a cleanup function.

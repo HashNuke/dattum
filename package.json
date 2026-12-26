@@ -1,5 +1,5 @@
 {
-  "name": "talika",
+  "name": "dattam",
   "private": true,
   "type": "module",
   "workspaces": [
@@ -7,10 +7,10 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @talika/playground",
-    "build": "npm run build:packages && npm run build -w @talika/playground",
-    "build:packages": "npm run build -w @talika/core && npm run build -w @talika/react",
-    "typecheck": "npm run typecheck --workspaces",
+    "dev": "npm run dev -w @dattam/playground",
+    "build": "npm run build:packages && npm run build -w @dattam/playground",
+    "build:packages": "npm run build -w @dattam/core && npm run build -w @dattam/dom && npm run build -w @dattam/react",
+    "typecheck": "npm run build:packages && npm run typecheck --workspaces",
     "test": "vitest run --config apps/playground/vite.config.ts",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -26,6 +26,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10.17.0",
     "jiti": "^2.7.0",
+    "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "tsdown": "^0.23.11",
     "typescript": "^6.0.0",

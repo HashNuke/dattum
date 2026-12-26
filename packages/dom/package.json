@@ -1,0 +1,23 @@
+{
+  "name": "@dattam/dom",
+  "version": "0.0.0",
+  "type": "module",
+  "files": [
+    "dist",
+    "style.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    },
+    "./style.css": "./style.css"
+  },
+  "scripts": {
+    "build": "tsdown src/index.ts --format esm --dts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dattam/core": "0.0.0"
+  }
+}

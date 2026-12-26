@@ -1,0 +1,54 @@
+# Dattam
+
+Dattam is an embeddable spreadsheet editor package. Think TinyMCE or Lexical
+for spreadsheets.
+
+Support both ways of using Dattam:
+
+- Give developers a Lexical-style extensible architecture so they can compose
+  their own spreadsheet editor and add custom behavior.
+- Provide prebuilt configurations or packages so developers can embed a
+  spreadsheet with ready-to-use editing tools.
+
+## Development
+
+Implement editor behavior in TypeScript first, including formula dependencies,
+queries, and browser XLSX integration. Rust, WebAssembly, and a native backend
+are optional later experiments. Keep the playground runnable with npm alone.
+
+Plan each incremental milestone as a runnable vertical slice. Demonstrate the
+new behavior end to end in the playground. Each milestone and sub-slice,
+including benchmarks and headless APIs, needs interactive controls, visible
+results and a reproducible browser walkthrough. See the playground
+requirement in `~/notes/dattam/milestones/index.md`.
+
+## Performance
+
+Aim for responsive editing, navigation, and scrolling with around 50k rows.
+Use 100k rows as a stress test where some slowdown is reasonable. Compare
+like-for-like workloads and watch for regressions. For larger datasets,
+consider what work belongs on the server.
+
+## Working in this repo
+
+- For planned work, start with `~/notes/dattam/milestones/index.md` and the
+  linked designs. Check `~/notes/dattam/docs/public-api.md`, the README,
+  source and tests for current behavior.
+- Keep document behavior in `packages/core`, browser interactions in
+  `packages/dom`, and React bindings in `packages/react`. Exercise public
+  entry points in `apps/playground`. Preserve plain JavaScript embedding.
+- Keep presentation decisions and draft state in a browser-free presenter as
+  the UI evolves. Views render snapshots and forward actions. Keep document
+  rules in core so the same behavior is available headlessly.
+- Reproduce the behavior with a small deterministic fixture. Cover core
+  semantics in `packages/core/editor.test.ts` and cross-package behavior in
+  `apps/playground/src/workspaces.test.tsx` or focused adjacent tests.
+- From the repo root, use `npm ci` for a clean install, `npm run dev` for the
+  playground, and `npm test -- <file>` for focused checks. Before handoff run
+  `npm test`, `npm run typecheck`, `npm run lint`, `npm run format:check`, and
+  `npm run build` as relevant. Report unverified checks and the demo steps.
+- For Excel work, follow `~/notes/dattam/docs/excel-compatibility.md`.
+  Use synthetic fixtures. Keep reference results independent of Dattam's output.
+- For changes affecting formula dependencies or reference-bearing features,
+  use the review checklist in `~/notes/dattam/docs/formula-dependencies.md`.
+  Apply it to structural edits and data imports as well as formula code.

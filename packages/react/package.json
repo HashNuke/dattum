@@ -1,5 +1,5 @@
 {
-  "name": "@talika/react",
+  "name": "@dattam/react",
   "version": "0.0.0",
   "type": "module",
   "files": [
@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@talika/core": "0.0.0"
+    "@dattam/core": "0.0.0",
+    "@dattam/dom": "0.0.0"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"
