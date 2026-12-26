@@ -25,3 +25,30 @@ Run `npm test -- packages/xlsx` for fixture tests. For the offline browser walkt
 The browser check also opens `typed-calc.xlsx`, authored in Calc 26.2.7.3, and inspects text, a number, a formula and its cached result by address. When Calc re-saved the separate Dattam export, it converted false and the error to formulas and dropped the empty text cell. The re-saved file is a different artifact from the Dattam download.
 
 Use **Go to cell** to jump to a distant address, for example AZ50000. The inspector shows the rendered range and mounted cell count. Scrolling moves the window without changing the selection. The value bar keeps literal line breaks and the grid displays a ↵ marker for each one.
+
+## Inspect formula source
+
+From **Spreadsheet**, return to the sample if a workbook is already open.
+Choose **Open formula sample** and select **Orders**. Use **Go to cell**
+to compare C2 (cached 10), D2 (missing cache), E2 (unsupported function)
+and F2 (literal text beginning with an equals sign). Change B2 and revisit
+C2. The original cached result is now labeled stale. The original file
+remains available. This fixture blocks data-only export.
+
+```js
+import { inspectExpression, readStoredCell } from "@dattam/core";
+
+const stored = readStoredCell(sheet, { row: 1, column: 2 });
+const info = inspectExpression(stored, workbook.revision);
+if (info.kind === "formula") {
+  const { source, references } = info.expression;
+  const tokens = references.map((ref) => source.slice(ref.start, ref.end));
+}
+```
+
+Source excludes the initial equals sign. Reference offsets count UTF-16
+code units and exclude the ending offset. A quoted sheet name is decoded
+separately. Whole rows and columns use an omitted coordinate. A cached
+result is unverified at import and conservatively stale after any commit.
+A successful parse does not establish a correct result or export support.
+Shared and array formula groups are rejected on import.
