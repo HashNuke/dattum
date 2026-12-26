@@ -85,3 +85,29 @@ it("requires a data-only decision and rejects blocked or cancelled exports", asy
     exportXlsx(book, { mode: "ordinary" as "data-only", blocked: [] }),
   ).rejects.toMatchObject({ code: "invalid" });
 });
+it("separates decode time from cross-thread delivery", async () => {
+  const workbook = createWorkbook([{ id: "a", name: "Test" }]);
+  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal(
+    "Worker",
+    class {
+      onmessage!: (e: { data: unknown }) => void;
+      terminate() {}
+      postMessage() {
+        this.onmessage({
+          data: {
+            sentAt: performance.timeOrigin + performance.now() - 10,
+            result: { workbook, decodeMs: 5, warnings: [], blocked: [] },
+          },
+        });
+      }
+    },
+  );
+  try {
+    const result = await importXlsx(new ArrayBuffer(1));
+    expect(result.decodeMs).toBe(5);
+    expect(result.deliveryMs).toBeGreaterThanOrEqual(9);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

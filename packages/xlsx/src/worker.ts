@@ -15,6 +15,7 @@ self.onmessage = async ({
       const start = performance.now();
       const result = await decodeXlsx(new Uint8Array(data.bytes));
       self.postMessage({
+        sentAt: performance.timeOrigin + performance.now(),
         result: { ...result, decodeMs: performance.now() - start },
       });
     }

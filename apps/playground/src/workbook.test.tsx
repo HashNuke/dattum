@@ -15,6 +15,7 @@ it("opens and inspects a typed sheet, preserving the previous session on failure
   const result = {
     workbook: book,
     decodeMs: 1,
+    deliveryMs: 0,
     warnings: ["No styles"],
     blocked: [],
   };
@@ -91,6 +92,7 @@ it("edits typed values across tabs, rejects invalid input, and undoes one revisi
     importXlsx: vi.fn(async () => ({
       workbook,
       decodeMs: 1,
+      deliveryMs: 0,
       warnings: [],
       blocked: [],
     })),

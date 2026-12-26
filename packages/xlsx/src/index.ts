@@ -22,6 +22,8 @@ export type XlsxImport = Readonly<{
   warnings: readonly string[];
   blocked: readonly string[];
   decodeMs: number;
+  /** Worker reply transit including structured cloning and main-thread scheduling. */
+  deliveryMs: number;
 }>;
 
 function spawn() {
@@ -132,7 +134,13 @@ async function runJob<T>(
         reject(new XlsxError("worker", "XLSX worker failed"));
       worker.onmessage = ({ data }) => {
         if (data.error) reject(new XlsxError("invalid", data.error));
-        else resolve(data.result);
+        else if ("bytes" in job) {
+          const deliveryMs = Math.max(
+            0,
+            performance.timeOrigin + performance.now() - data.sentAt,
+          );
+          resolve({ ...data.result, deliveryMs });
+        } else resolve(data.result);
       };
       if ("workbook" in job) {
         try {
