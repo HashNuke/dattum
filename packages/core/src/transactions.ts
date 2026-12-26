@@ -199,7 +199,7 @@ function replace(sheet: Worksheet, writes: Replacement[]): Worksheet {
 // No editor, agent request, import or collaboration host receives it.
 export type EntryActions = Transactions &
   Pick<WorkbookEditor, "apply"> & {
-    replace(base: number, write: Replacement): number;
+    replace(base: number, writes: readonly Replacement[]): number;
   };
 type WriteMode = "scalar" | "entry" | "formula" | "formula-entry" | "history";
 export function workbookEditor(
@@ -355,6 +355,7 @@ export function workbookEditor(
         if (typeof previous === "object" && !("formula" in previous))
           return reject("readOnly", "value", "Read-only cell");
         if (
+          mode === "formula" &&
           value === undefined &&
           previous !== undefined &&
           typeof previous !== "object"
@@ -581,8 +582,8 @@ export function workbookEditor(
   }
   attach?.({
     ...proposals("entry"),
-    replace: (base, write) =>
-      publish(prepare(base, [write], "formula-entry"), "formula-entry"),
+    replace: (base, writes) =>
+      publish(prepare(base, writes, "formula-entry"), "formula-entry"),
     apply: (base, writes) => publish(prepare(base, writes, "entry"), "entry"),
   });
   return {

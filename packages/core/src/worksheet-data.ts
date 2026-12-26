@@ -1,4 +1,4 @@
-import { formulaSession } from "./formula-session.js";
+import { commitWorksheet, formulaSession } from "./formula-session.js";
 import { address, type WorkbookPresenter } from "./index.js";
 import { intersects } from "./layout.js";
 import { listArea } from "./worksheet-list.js";
@@ -50,23 +50,7 @@ export function worksheetData(p: WorkbookPresenter) {
     visit: session.visit,
     commit(before: State, write: () => number) {
       current(before);
-      const stop = editor.registerValidator((_, book) => {
-        if (
-          book === before.book &&
-          (closed || session.closed() || p.getSnapshot() !== before)
-        )
-          throw Error(changed);
-        return [];
-      });
-      try {
-        let revision: number | undefined;
-        session.protect(() => {
-          revision = write();
-        });
-        return revision!;
-      } finally {
-        stop();
-      }
+      return commitWorksheet(p, session, before, write, () => closed);
     },
     select(before: State, area: WorksheetWindow) {
       current(before);

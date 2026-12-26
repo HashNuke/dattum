@@ -1,4 +1,4 @@
-import { bindFormulaSession } from "./formula-session.js";
+import { bindEntrySession } from "./formula-session.js";
 import { formulaInput } from "./formula-input.js";
 import { createCalculation, type Calculation } from "./calculation.js";
 import { parseFormula } from "./expression.js";
@@ -19,12 +19,13 @@ import { readStoredCell, type StoredValue, type Workbook } from "./workbook.js";
 // over another document. Only this module creates and binds entry handles.
 type Permission = {
   editor: WorkbookEditor;
+  bind: typeof bindEntrySession;
+  writeLiteral: EntryActions["apply"];
   formulas?: {
     entry: FormulaEntry;
     calculate: () => Calculation;
     input: typeof formulaInput;
-    writeLiteral: EntryActions["apply"];
-    bind: typeof bindFormulaSession;
+    replace: EntryActions["replace"];
   };
 };
 const owners = new WeakMap<WorkbookEntry, Permission>();
@@ -32,7 +33,7 @@ export function entryPermission(editor: WorkbookEditor, entry: WorkbookEntry) {
   const grant = owners.get(entry);
   if (grant?.editor !== editor)
     throw Error("Entry belongs to a different editor");
-  return grant.formulas;
+  return grant;
 }
 
 /** A separate, non-serializable capability for a newly authored workbook.
@@ -135,7 +136,7 @@ export function createAuthoredWorkbook({
         : parseEntryText(text, replacing ? undefined : previous);
       const write = { ...at, value };
       return replacing
-        ? access.replace(base, write)
+        ? access.replace(base, [write])
         : access.apply(base, [write]);
     },
     previewPaste(request) {
@@ -167,27 +168,34 @@ export function createAuthoredWorkbook({
                 ? "Invalid formula syntax"
                 : "Unsupported formula",
           );
-        return access.replace(base, {
-          sheetId,
-          row,
-          column,
-          value: Object.freeze({ formula: source }),
-        });
+        return access.replace(base, [
+          {
+            sheetId,
+            row,
+            column,
+            value: Object.freeze({ formula: source }),
+          },
+        ]);
       },
     });
     owners.set(authorized, {
       editor,
+      bind: bindEntrySession,
+      writeLiteral: access.apply,
       formulas: {
         entry: authorized,
         input: formulaInput,
-        writeLiteral: access.apply,
-        bind: bindFormulaSession,
+        replace: access.replace,
         calculate: () => createCalculation(editor),
       },
     });
     return Object.freeze({ editor, entry: authorized });
   }
-  owners.set(entry, { editor });
+  owners.set(entry, {
+    editor,
+    bind: bindEntrySession,
+    writeLiteral: access.apply,
+  });
   return Object.freeze({ editor, entry: Object.freeze(entry) });
 }
 

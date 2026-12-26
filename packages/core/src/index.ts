@@ -598,6 +598,7 @@ export {
 export { numberTools } from "./number-tools.js";
 
 export type { FormulaInput } from "./formula-input.js";
+export { cellTools } from "./cell-tools.js";
 export { formulaTools } from "./formula-tools.js";
 export {
   createFormulaTrace,
