@@ -28,6 +28,16 @@ try {
       if (/^https?:/.test(r.url())) requests.push(r.url());
     });
     await page.context().setOffline(true);
+    await open("packages/xlsx/fixtures/calc-numbers.xlsx");
+    for (const display of [
+      "12.5%",
+      "$1,234.50",
+      "2024-03-01",
+      "12:00:00",
+      "45.25",
+    ])
+      await page.getByText(display, { exact: true }).first().waitFor();
+    await button("Return to sample").click();
     await open(fixture);
     await button("Orders").waitFor();
     await page.getByText("Fixture verification", { exact: true }).click();

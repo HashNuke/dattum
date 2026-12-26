@@ -1,3 +1,4 @@
+import { FormattedCopy } from "./FormattedCopy";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { numberFormats } from "@dattam/core";
 import { WorksheetGrid } from "@dattam/react";
@@ -82,8 +83,19 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
           </button>
         </div>
         <WorksheetGrid presenter={p} rows={8} columns={4} />
+        <FormattedCopy
+          key={state.revision}
+          book={state.book}
+          disabled={state.mode !== "navigate"}
+        />
       </div>
       <aside className="ranges">
+        {state.book.dateSystem === 1900 && (
+          <p>
+            Serial 60 displays as 1900-02-29 here. LibreOffice Calc 26.2.7.3
+            shows 1900-02-28 for the same stored number.
+          </p>
+        )}
         <h2>Selected range · {p.project(1, 1).label}</h2>
         <p>
           Raw <code>{info.raw}</code>

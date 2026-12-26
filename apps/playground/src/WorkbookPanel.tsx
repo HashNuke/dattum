@@ -1,3 +1,4 @@
+import { save } from "./save";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
 import { inspectExpression, readStoredCell } from "@dattam/core";
 import { CopyPanel } from "./CopyPanel";
@@ -649,18 +650,6 @@ export function WorkbookView({
   );
 }
 
-function save(bytes: ArrayBuffer, name: string) {
-  const url = URL.createObjectURL(
-    new Blob([bytes], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 function Downloads({ session }: { session: Session }) {
   const [exportMs, setExportMs] = useState<number>();
   const [review, setReview] = useState(false);

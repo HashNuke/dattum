@@ -12,3 +12,5 @@ Both files are independent of the Dattam writer. Expect typed values in tests an
 - `formulas.xlsx` extends the hand-authored stock workbook with Orders E2 containing UNKNOWN(B2) and a cached #NAME? error, and F2 containing literal text =B2*2. Use it to verify offline source inspection and blocked data-only export. It has no desktop Excel verification.
 
 - `calc-numbers.xlsx` was created independently through LibreOffice Calc 26.2.7.3 UNO, en-US. Sales A1:E1 contains 0.125, 1234.5, 45352, 0.5 and 45.25. Expected displays are 12.5%, $1,234.50, 2024-03-01, 12:00:00 and 45.25. SHA-256 `257e9187c9238b35904b673e4a91f6067f00fac67eeb8d108e2c143356b0c584`.
+
+- `numbers-1900.xlsx` and `numbers-1904.xlsx` are Dattam outputs from **Formatting**. Both were opened independently in Calc and checked against the pinned Transitional schemas. See the [numeric display guide](../../../docs/usage/number-formats.md) for expectations and the serial 60 difference. SHA-256 digests in date system order are `56b85a4d1daeff1a08d01e7dd535dcb05712e6941f0a68c4c4551f12b6bd8b46` and `af083ae23d2a067cebdf6f6e8dc3d2a15771e68e1c6303232c2ce1cd7ac220ca`.

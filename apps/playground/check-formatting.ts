@@ -19,6 +19,18 @@ try {
     const see = (text: string) =>
       p.getByText(text, { exact: true }).first().waitFor();
     await b("Formatting").click();
+    async function roundtrip(system: string) {
+      const download = p.waitForEvent("download");
+      await b("Download formatted XLSX").click();
+      const file = await download;
+      if (process.env.DATTAM_OUTPUT)
+        await file.saveAs(
+          process.env.DATTAM_OUTPUT + "/numbers-" + system + ".xlsx",
+        );
+      await see("Reopened " + system + " · 12.5% · $1,234.50");
+    }
+    await p.context().setOffline(true);
+    await roundtrip("1900");
     await see("12.5%");
     const select = p.getByRole("combobox", { name: "Number format" });
     const a = p.locator('td[data-row="1"][data-column="0"]:visible'),
@@ -40,6 +52,7 @@ try {
     await see("Unsupported number format");
     await p.getByLabel("Date system").selectOption("1904");
     await see("1904-01-01");
+    await roundtrip("1904");
     await p.getByLabel("Cell value", { exact: true }).fill("0.5");
     await b("Apply").click();
     await see("50.0%");
