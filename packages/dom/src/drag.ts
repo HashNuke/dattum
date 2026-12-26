@@ -14,7 +14,7 @@ export function bindRangeDrag<T>(
     win = doc.defaultView!;
   const events = new win.AbortController();
   const signal = events.signal;
-  grid.setAttribute("aria-multiselectable", "true");
+  grid.ariaMultiSelectable = "true";
   let gesture:
     | {
         id: number;

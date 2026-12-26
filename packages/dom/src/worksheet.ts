@@ -66,7 +66,6 @@ export function mountWorksheet(
   const grid = doc.createElement("table");
   grid.className = "dattam";
   grid.role = "grid";
-  grid.ariaMultiSelectable = "true";
   viewport.append(grid);
   const menuHost = doc.createElement("div");
   if (menus) root.append(menuHost);
@@ -99,16 +98,12 @@ export function mountWorksheet(
       );
   }
   function focusCell(fromHeading = false) {
-    const { wholeColumns, wholeRows, band } = p.getSnapshot();
+    const { wholeColumns, wholeRows } = p.getSnapshot();
     const active = body.querySelector<HTMLElement>('td[tabindex="0"]');
     active?.focus({ preventScroll: wholeColumns || wholeRows });
-    if (wholeColumns || wholeRows) {
-      const header = wholeRows
-        ? body.rows[band.extent.row - origin.row]?.cells[0]
-        : head.cells[1 + band.extent.column - origin.column];
-      if (header) reveal(header, wholeRows ? "row" : "column");
-    } else if (fromHeading && active) reveal(active);
+    if (fromHeading && !wholeColumns && !wholeRows && active) reveal(active);
   }
+  let previousBand: ReturnType<typeof p.getSnapshot>["band"] | undefined;
   let origin = { row: 0, column: 0 };
   const sizing = sizeTable(grid, p);
   function render() {
@@ -154,6 +149,7 @@ export function mountWorksheet(
       caption.textContent = text;
       th.replaceChildren(caption);
       th.scope = row ? "row" : "col";
+      th.dataset[row ? "row" : "column"] = String(index);
       const { range } = state;
       const selected = row
         ? state.wholeRows && state.band.hasRow(index)
@@ -268,6 +264,17 @@ export function mountWorksheet(
       (i) => String(view.origin.column + i),
       view.widths,
     );
+    // A menu or host can change the heading selection without keyboard
+    // movement. Reveal the moving edge only on a new band, so an undo,
+    // a size preview or an unrelated edit never resets a manual scroll.
+    const { wholeRows, wholeColumns, band } = state;
+    if ((wholeColumns || wholeRows) && band !== previousBand) {
+      const header = wholeRows
+        ? body.rows[band.extent.row - origin.row]?.cells[0]
+        : head.cells[1 + band.extent.column - origin.column];
+      if (header) reveal(header, wholeRows ? "row" : "column");
+    }
+    previousBand = band;
     // A remount restores the selection but has no scroll position. A sheet
     // switch inherits the other sheet's offsets. Scroll only our viewport,
     // leaving the host page and its current keyboard focus untouched.

@@ -13,7 +13,8 @@ export type WorksheetMenuOptions = WorksheetMenuConfig & {
 
 /**
  * Install a command bar in a host and context actions on a worksheet grid.
- * Cells expose data-row, data-column and aria-selected. Return cleanup for unmount.
+ * Cells expose data-row, data-column and aria-selected. Headings expose only
+ * their own axis and aria-selected. Return cleanup for unmount.
  * Use an empty bar or context list to mount just one surface.
  */
 export function bindWorksheetMenus(
@@ -122,6 +123,7 @@ export function bindWorksheetMenus(
         ? editingField
         : (grid.querySelector("textarea") ?? surface.querySelector("textarea"))
       : grid.querySelector<HTMLElement>('td[tabindex="0"]');
+  let updates = 0;
   let popup: HTMLElement | undefined, expanded: HTMLButtonElement | undefined;
   function close() {
     const restore =
@@ -130,7 +132,7 @@ export function bindWorksheetMenus(
         : undefined;
     popup?.remove();
     popup = undefined;
-    expanded?.setAttribute("aria-expanded", "false");
+    if (expanded) expanded.ariaExpanded = "false";
     expanded = undefined;
     if (!signal.aborted) restore?.focus({ preventScroll: true });
   }
@@ -175,13 +177,11 @@ export function bindWorksheetMenus(
     const menu = doc.createElement("div");
     menu.className = "dattam-popup";
     menu.role = "menu";
-    menu.setAttribute(
-      "aria-label",
-      control?.label ?? (i < 0 ? "Selection" : model.bar[i].label),
-    );
+    menu.ariaLabel =
+      control?.label ?? (i < 0 ? "Selection" : model.bar[i].label);
     popup = menu;
     expanded = trigger ?? buttons[i];
-    expanded?.setAttribute("aria-expanded", "true");
+    if (expanded) expanded.ariaExpanded = "true";
     const actions: HTMLButtonElement[] = [];
     let selected = 0;
     for (const { id, label, disabled, key, swatch, pressed } of entries) {
@@ -194,14 +194,11 @@ export function bindWorksheetMenus(
       const b = doc.createElement("button");
       b.type = "button";
       b.tabIndex = -1;
-      b.setAttribute(
-        "role",
-        key
-          ? "menuitemradio"
-          : pressed === undefined
-            ? "menuitem"
-            : "menuitemcheckbox",
-      );
+      b.role = key
+        ? "menuitemradio"
+        : pressed === undefined
+          ? "menuitem"
+          : "menuitemcheckbox";
       const checked = key ? key === control?.current : pressed;
       if (checked !== undefined) b.ariaChecked = String(checked);
       b.ariaLabel = label;
@@ -292,7 +289,7 @@ export function bindWorksheetMenus(
       )
         return;
       const cell = (e.target as Element).closest(
-        "td[data-row][data-column]",
+        "td[data-row][data-column],th[data-row],th[data-column]",
       ) as HTMLElement | null;
       if (
         !cell ||
@@ -302,11 +299,20 @@ export function bindWorksheetMenus(
       )
         return;
       e.preventDefault();
-      if (cell.ariaSelected !== "true")
-        p.select({
-          row: Number(cell.dataset.row),
-          column: Number(cell.dataset.column),
-        });
+      if (cell.ariaSelected !== "true") {
+        const before = updates;
+        const { row, column } = cell.dataset;
+        // A rejected heading selection (e.g. a split merge) must never
+        // open a command against the previously active cells.
+        if (row === undefined) {
+          if (!p.selectColumn(Number(column))) return;
+        } else if (column === undefined) {
+          if (!p.selectRow(Number(row))) return;
+        } else p.select({ row: Number(row), column: Number(column) });
+        // The selection publishes once. An additional publication means a
+        // host subscriber redirected the command before we could open it.
+        if (signal.aborted || updates > before + 1) return;
+      }
       open(-1, e.clientX, e.clientY);
     },
     { signal },
@@ -353,6 +359,7 @@ export function bindWorksheetMenus(
   win.addEventListener("blur", close, { signal });
   win.addEventListener("resize", close, { signal });
   const off = p.subscribe(() => {
+    updates++;
     if (p.getSnapshot().mode !== "edit") editingField = null;
     close();
     ribbon?.update();
