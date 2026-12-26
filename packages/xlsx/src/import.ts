@@ -1,3 +1,4 @@
+import { numericStyles } from "./numeric-styles.js";
 import {
   createWorkbook,
   parseAddress,
@@ -18,8 +19,6 @@ import {
 } from "./xml.js";
 
 const rich = "Rich text becomes plain text.";
-const formats =
-  "Styles and number formats are omitted. Dates appear as serial numbers.";
 const formulaWarning =
   "Formulas use unverified cached values and are read-only.";
 const cellPath = "worksheet/sheetData/row/c";
@@ -94,6 +93,8 @@ function worksheet(
   file: string,
   shared: string[],
   warnings: Set<string>,
+  sheetId: string,
+  styles: ReturnType<typeof numericStyles>,
   budget: { cells: number; text: number; blocked: Set<string> },
 ) {
   const cells: StoredCell[] = [];
@@ -149,7 +150,7 @@ function worksheet(
         type = tag.attributes.t?.value ?? "n";
         raw = undefined;
         formula = undefined;
-        if (tag.attributes.s) warnings.add(formats);
+        styles.add(sheetId, position, tag.attributes.s?.value);
       } else if (path === cellPath + "/f") {
         if (
           formula !== undefined ||
@@ -250,6 +251,7 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
     )
   )
     throw Error("Invalid shared string relationship");
+  const styles = numericStyles(parts, links, warnings);
   const shared = strings(parts, warnings);
   const sources: SheetSource[] = [];
   const used = new Set<string>();
@@ -282,11 +284,19 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
     sources.push({
       id: attribute(tag, "sheetId"),
       name: decodeText(attribute(tag, "name")),
-      cells: worksheet(parts, file, shared, warnings, budget),
+      cells: worksheet(
+        parts,
+        file,
+        shared,
+        warnings,
+        attribute(tag, "sheetId"),
+        styles,
+        budget,
+      ),
     });
   });
   return {
-    workbook: createWorkbook(sources, dateSystem),
+    workbook: createWorkbook(sources, dateSystem, styles.ranges),
     warnings: [...warnings],
     blocked: [...blocked],
   };

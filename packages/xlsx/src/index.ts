@@ -68,6 +68,7 @@ export async function importXlsx(
         cells: storedCells(sheet),
       })),
       workbook.dateSystem,
+      workbook.formats,
     ),
   });
 }

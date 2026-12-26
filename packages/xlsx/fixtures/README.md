@@ -10,3 +10,5 @@ Both files are independent of the Dattam writer. Expect typed values in tests an
 - `edited-output.xlsx` is a saved Dattam output from the offline walkthrough. It is the artifact inspected independently in LibreOffice Calc, openpyxl and the Transitional schema checks. Do not use this output as the source of expected results. The usage guide and browser assertions describe the independent expectations.
 
 - `formulas.xlsx` extends the hand-authored stock workbook with Orders E2 containing UNKNOWN(B2) and a cached #NAME? error, and F2 containing literal text =B2*2. Use it to verify offline source inspection and blocked data-only export. It has no desktop Excel verification.
+
+- `calc-numbers.xlsx` was created independently through LibreOffice Calc 26.2.7.3 UNO, en-US. Sales A1:E1 contains 0.125, 1234.5, 45352, 0.5 and 45.25. Expected displays are 12.5%, $1,234.50, 2024-03-01, 12:00:00 and 45.25. SHA-256 `257e9187c9238b35904b673e4a91f6067f00fac67eeb8d108e2c143356b0c584`.

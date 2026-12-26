@@ -116,6 +116,7 @@ export function copyValue(value: StoredValue): StoredValue {
 
 /**
  * Construct a detached, immutable document at revision zero.
+ * Optional number format ranges are validated and copied along with the sheet data.
  * @throws Error if identities, coordinates or stored values are invalid or duplicated.
  * @example
  * ```ts
@@ -127,6 +128,7 @@ export function copyValue(value: StoredValue): StoredValue {
 export function createWorkbook(
   sources: readonly SheetSource[],
   dateSystem: 1900 | 1904 = 1900,
+  formats?: Formats,
 ): Workbook {
   if (!sources.length || !(dateSystem === 1900 || dateSystem === 1904))
     throw Error("Invalid workbook");
@@ -173,11 +175,14 @@ export function createWorkbook(
       blocks: Object.freeze(blocks),
     });
   });
-  return sealWorkbook({
+  const base: Workbook = {
     revision: 0,
     dateSystem,
     sheets: Object.freeze(sheets),
-  });
+  };
+  if (formats === undefined) return sealWorkbook(base);
+  const checked = patchFormats(base, formats);
+  return sealWorkbook(checked.length ? { ...base, formats: checked } : base);
 }
 
 // Structured cloning strips freezes. Only share a document built in this realm.
