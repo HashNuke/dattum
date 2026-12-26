@@ -1,3 +1,4 @@
+import { PivotBenchmark } from "./bench/PivotBenchmark";
 import { PivotReport } from "./PivotReport";
 import { SalesFilters } from "./SalesFilters";
 import "./pivots.css";
@@ -187,6 +188,7 @@ function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
         rows. The fixed total always uses E2:E5.
       </p>
       <PivotReport model={model} />
+      <PivotBenchmark />
     </div>
   );
 }

@@ -30,14 +30,55 @@ try {
     await b("Try duplicate headers").click();
     await see("Duplicate table header");
     await b("Sort units").click();
-    await p.getByLabel("Source filter").selectOption("Tea");
+    await b("Filter Product").click();
+    await p.getByLabel("Filter value").fill("Tea");
+    await b("Apply filter").click();
+    await see("2 of 4 rows");
+    await p.getByLabel("Filter field").selectOption("Units");
+    await p
+      .getByRole("combobox", { name: "Condition", exact: true })
+      .selectOption("gt");
+    await p.getByLabel("Filter value").fill("oops");
+    await b("Apply filter").click();
+    await see("Enter a number");
+    await p.getByLabel("Filter value").fill("2");
+    await b("Apply filter").click();
+    await see("1 of 4 rows");
+    await see("Grand total $40.50");
+    await b("Remove Units").click();
+    await p.keyboard.press("Escape");
+    await see("2 of 4 rows");
     await p.getByLabel("Units in C2").fill("4");
     await b("Save C2").click();
     await see("Table $49.50");
+    await see("Source changed. Refresh to update the report.");
+    await b("Refresh pivot").click();
+    await see("Grand total $49.50");
+    await p.getByLabel("Report filter").selectOption("Tea");
+    await see("Grand total $31.50");
+    await b("Grand total $31.50").click();
+    await see("Source rows 2, 4");
+    await p.getByLabel("Report filter").selectOption("");
     await b("Append West Tea").click();
     await see("Fixed $49.50");
     await see("Table $54.00");
     await see("C6*D6");
+    await b("Refresh pivot").click();
+    await see("Grand total $54.00");
+    await p.getByLabel("Summarize by").selectOption("count");
+    await see("Grand total 5");
+    await p
+      .locator('[draggable=true][data-field="Product"]')
+      .dragTo(p.locator('[data-axis="row"]'));
+    assert.equal(
+      await p.getByRole("combobox", { name: "Rows", exact: true }).inputValue(),
+      "Product",
+    );
+    await p
+      .getByRole("combobox", { name: "Rows", exact: true })
+      .selectOption("Region");
+    await b("Clear filters").click();
+    await see("5 of 5 rows");
     const download = p.waitForEvent("download");
     await b("Download Sales table").click();
     const file = await download;
@@ -62,6 +103,42 @@ try {
     await see("Table $54.00");
     await b("Reset Sales").click();
     await see("Table $40.50");
+    // Worker source loads separately. Exercise offline editing first.
+    await p.context().setOffline(false);
+    await p.getByText("Measure pivot refresh", { exact: true }).click();
+    await b("Run pivot benchmark").click();
+    await b("Cancel benchmark").click();
+    await see("Benchmark cancelled");
+    for (const rows of [50000, 100000]) {
+      await p.getByLabel("Benchmark rows").selectOption(String(rows));
+      await b("Run pivot benchmark").click();
+      await p
+        .getByText("Both totals verified", { exact: true })
+        .waitFor({ timeout: 30000 });
+      const runs = await p.locator("[data-pivot-run]").allInnerTexts();
+      assert.equal(runs.length, 2);
+      for (const [i, groups] of [8, 4096].entries()) {
+        assert(
+          runs[i].includes(
+            rows +
+              " rows · " +
+              groups +
+              " initial groups · " +
+              groups / 2 +
+              " refresh groups",
+          ),
+        );
+        assert(runs[i].endsWith("total " + (rows + 1)));
+        console.log(runs[i]);
+      }
+      const dl = p.waitForEvent("download");
+      await b("Download results").click();
+      if (process.env.DATTAM_OUTPUT)
+        await (
+          await dl
+        ).saveAs(process.env.DATTAM_OUTPUT + "/pivot-" + rows + ".json");
+      else await dl;
+    }
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

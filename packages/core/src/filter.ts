@@ -45,7 +45,11 @@ export function filterRecords<
         return typeof v === "string" && v.toLowerCase().includes(part);
       };
     }
-    if ((op === "gt" || op === "lt") && Number.isFinite(value))
+    if (
+      (op === "gt" || op === "lt") &&
+      typeof value === "number" &&
+      Number.isFinite(value)
+    )
       return (r: T) => {
         const v = r.values[i];
         return typeof v === "number" && (op === "gt" ? v > value : v < value);
