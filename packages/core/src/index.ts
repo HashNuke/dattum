@@ -368,6 +368,9 @@ export {
 } from "./workbook.js";
 export {
   projectWorksheet,
+  projectWorksheetOrder,
+  type WorksheetArea,
+  type WorksheetOrder,
   type WorksheetWindow,
   type WorksheetView,
 } from "./worksheet.js";

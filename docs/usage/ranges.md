@@ -149,3 +149,18 @@ Sizes belong to the view. Sorting keeps record heights with their IDs. Resizing
 does not edit the data, add undo entries or write workbook dimensions to XLSX.
 Try **Benchmarks → Large sheets** to see how many custom dimensions remain
 after you jump to the last row and back.
+
+## Sort a worksheet view
+
+In **Ranges**, open **Sort worksheet rows** below the grid. Click Stock to
+see Mirror first. Choose its value, enter 55 in the value bar and press Enter.
+Mirror moves to the bottom of the view. **Source order** shows the edited
+value at B4. Undo restores 8.
+
+Use `projectWorksheetOrder(presenter.getSnapshot(), area, order)` with a
+zero-based rectangular area containing `row`, `column`, `rows`, `columns`
+and a boolean `header`. Order takes a source column index and `descending`.
+Omit it to restore source order. Pass the returned cell to `presenter.select`
+to edit its original address. The projection covers at most 10,000 cells.
+Blanks stay last. Mixed types, errors, empty columns and formulas disable
+the affected sort key. Worksheet coordinates and formula references stay fixed.

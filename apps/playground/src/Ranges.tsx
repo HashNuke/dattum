@@ -1,3 +1,4 @@
+import { OrderedRange } from "./OrderedRange";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   address,
@@ -137,6 +138,14 @@ function Example({
           ) : (
             <Plain presenter={presenter} />
           )}
+          <OrderedRange
+            presenter={presenter}
+            focus={() =>
+              host.current
+                ?.querySelector<HTMLTextAreaElement>(".dattam-sheet textarea")
+                ?.select()
+            }
+          />
         </div>
         <aside className="ranges">
           <p>
