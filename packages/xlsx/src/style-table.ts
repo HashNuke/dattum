@@ -10,6 +10,7 @@ import { sheetNS } from "./xml.js";
 // XLSX needs explicit blank cell records. Bound expansion before allocating them,
 // including overlaps, and ensure the result fits our reader's range budget.
 export function styleTable(book: Workbook) {
+  if (book.layout?.length) throw Error("Cannot export layout yet");
   const checked = createWorkbook(
     book.sheets.map(({ id, name }) => ({ id, name })),
     book.dateSystem,

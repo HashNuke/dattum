@@ -1,3 +1,4 @@
+import { intersects } from "./layout.js";
 import { internAppearance, type CellAppearance } from "./appearance.js";
 import { checkCode, formatNumber, type NumberFormatCode } from "./numbers.js";
 import type { Workbook } from "./workbook.js";
@@ -77,6 +78,16 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
         ? { ...base, code }
         : { ...base, appearance: internAppearance(appearance, pool) },
     );
+    if (
+      book.layout?.some(
+        (m) =>
+          m.kind === "merge" &&
+          m.sheetId === sheetId &&
+          intersects(m, range) &&
+          !contains(range, m),
+      )
+    )
+      throw Error("Cannot split a merged cell");
     const layer = (r: FormatRange) =>
       (r.code === undefined) === (code === undefined);
     const overlaps = (r: FormatRange) =>
@@ -117,5 +128,8 @@ export function insertFormats(
     return { ...r, [key]: r[key] + 1 };
   });
   if (result.every((r, i) => book.formats?.[i] === r)) return;
-  return patchFormats({ ...book, formats: undefined }, result);
+  return patchFormats(
+    { ...book, formats: undefined, layout: undefined },
+    result,
+  );
 }
