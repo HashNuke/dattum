@@ -152,7 +152,7 @@ it("writes combined shared XF records, styled blanks, stored widths and merges",
   expect(sheet).toContain('ref="B3:C4"');
   expect(sheet).toContain('width="30"');
   for (const item of [
-    '<sz val="18"/><name val="Times New Roman"/>',
+    '<font><b/><i/><u/><sz val="18"/><color rgb="FF123456"/><name val="Times New Roman"/></font>',
     '<sz val="11"/><name val="Calibri"/>',
     "<b/>",
     "<i/>",
