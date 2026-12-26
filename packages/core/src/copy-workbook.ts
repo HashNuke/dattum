@@ -1,5 +1,5 @@
+import { fitsClipboard, clipboardLimit as limit } from "./clipboard-size.js";
 import { intersects } from "./layout.js";
-import { numericText } from "./styles.js";
 import {
   type Cell,
   type GridPresenter,
@@ -7,7 +7,7 @@ import {
   type RecordPresenter,
 } from "./index.js";
 import { readStoredCell, type StoredValue } from "./workbook.js";
-import { describe } from "./worksheet.js";
+import { describe, displayCell } from "./worksheet.js";
 
 /** A host-owned view with a local selection. */
 export type CopyView = GridPresenter | WorkbookPresenter | RecordPresenter;
@@ -44,28 +44,6 @@ export function registerCopyPolicy(view: CopyView, policy: Policy) {
 }
 
 export type Value = { type: string; value?: StoredValue | null; text: string };
-function worksheetValue(
-  value: StoredValue | undefined,
-  source: boolean,
-): Value {
-  if (typeof value === "object" && "formula" in value) {
-    if (source)
-      return {
-        type: "formula",
-        value: value.formula,
-        text: "=" + value.formula,
-      };
-    // Missing caches must never fall back to source text without authorization.
-    return {
-      type: "unverified-cache",
-      value: value.cached,
-      text: value.cached === undefined ? "" : describe(value.cached).text,
-    };
-  }
-  const { kind, text } = describe(value);
-  return { type: kind, value, text };
-}
-const limit = 1024 * 1024;
 export function check(value: string) {
   if (value.length > limit) throw RangeError("Copy up to 1 MiB");
   return value;
@@ -196,24 +174,31 @@ export function workbookValue(
 ): Value {
   const value = readStoredCell(sheet, { row, column });
   const at = { sheetId: sheet.id, row, column };
-  const result =
-    !settings.formulas &&
-    snapshot.calculated &&
-    typeof value === "object" &&
-    "formula" in value
-      ? worksheetValue(snapshot.calculated(at), false)
-      : worksheetValue(value, settings.formulas);
-  if (settings.representation === "raw" || result.type === "formula")
-    return result;
-  const stale =
-    snapshot.book.revision > 0 &&
-    result.type === "unverified-cache" &&
-    typeof result.value === "number";
-  const raw = stale ? undefined : result.value;
-  const fallback = stale
-    ? "Stale"
-    : numericText(snapshot.book, at, raw, result.text, snapshot.format.locale);
-  return { ...result, text: snapshot.format(at, raw, fallback) };
+  const formula = typeof value === "object" && "formula" in value;
+  if (formula && settings.formulas)
+    return { type: "formula", value: value.formula, text: "=" + value.formula };
+  const cell =
+    settings.representation === "raw"
+      ? {
+          value: formula
+            ? snapshot.calculated
+              ? snapshot.calculated(at)
+              : value.cached
+            : value,
+        }
+      : displayCell(
+          snapshot.book,
+          at,
+          value,
+          snapshot.format,
+          snapshot.calculated,
+        );
+  const { kind, text } = describe(cell.value);
+  return {
+    type: formula && !snapshot.calculated ? "unverified-cache" : kind,
+    value: cell.value,
+    text: "text" in cell ? cell.text : text,
+  };
 }
 
 export function output(view: CopyView, area: Area) {
@@ -226,8 +211,7 @@ export function output(view: CopyView, area: Area) {
   }
   function finish<F extends Required<CopyOptions>["format"]>(format: F) {
     const text = parts.join("");
-    if (new TextEncoder().encode(text).length > limit)
-      throw RangeError("Copy up to 1 MiB");
+    if (!fitsClipboard(text)) throw RangeError("Copy up to 1 MiB");
     if (area.snapshot !== view.getSnapshot()) throw Error("Selection changed");
     return {
       text,
@@ -282,7 +266,14 @@ function worksheetOutput<F extends "tsv" | "csv">(
     if (i) append("\r\n");
     for (const [j, column] of columns.entries()) {
       if (j) append(format === "csv" ? "," : "\t");
-      const cell = workbookValue(snapshot, sheet, row, column, settings);
+      const at = { sheetId: sheet.id, row, column };
+      const cell = displayCell(
+        snapshot.book,
+        at,
+        readStoredCell(sheet, at),
+        snapshot.format,
+        snapshot.calculated,
+      );
       append(delimit(safeText(check(cell.text), cell.value), format));
     }
   }

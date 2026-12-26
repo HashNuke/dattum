@@ -93,3 +93,15 @@ it("accepts exactly 10000 cells and one MiB of UTF-8 input", () => {
   const exact = valid(paste("😀".repeat(262144), "A1"));
   expect(exact.changes).toHaveLength(1);
 });
+it("bounds both dimensions before parsing, including a ragged final line and mixed UTF-8 widths", () => {
+  const { paste } = setup();
+  for (const text of [
+    "\n".repeat(10001),
+    "a\tb\nc",
+    "a\tb\n" + "\t".repeat(9998),
+  ])
+    expect(paste(text, "A1").ok).toBe(false);
+  const exact = "🧪".repeat(262142) + "€éabc";
+  expect(paste(exact + "x", "A1").ok).toBe(false);
+  expect(paste(exact, "A1").ok).toBe(true);
+});
