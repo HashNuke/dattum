@@ -86,3 +86,12 @@ Changed or Fixed, omitting empty sections. Lead with what users can observe.
 Include a numbered walkthrough with expected results, API or migration notes
 when relevant, checks actually run and any known limits. Link to the demo or
 usage guide when available. Keep each bullet focused on one change.
+
+## Spreadsheet integration
+
+Every user-facing worksheet feature belongs in the main playground at
+`/spreadsheet/`. Wire it to the active document through public capabilities
+and demonstrate it on the starter data. Keep File → New blank workbook
+usable as well. Focused examples can teach the same action. Keep incompatible
+host models and developer diagnostics clearly separate. Cover the integrated
+workflow, including errors and recovery, in a browser test.
