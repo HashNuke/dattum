@@ -25,7 +25,9 @@ export async function exerciseSalesSum(p: Page) {
   assert.equal(await bar.inputValue(), "=SUM(C2:C9)");
   assert.equal(await cell("C10").innerText(), "22");
   await menu("Formulas").click();
-  await menu("Show Formulas").click();
+  await p
+    .getByRole("menuitemcheckbox", { name: "Show Formulas", exact: true })
+    .click();
   assert.equal(
     await tool("Show Formulas").getAttribute("aria-pressed"),
     "true",

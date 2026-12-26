@@ -110,7 +110,8 @@ export function bindWorksheetMenus(
     };
     tabs.prepend(toggle);
   }
-  const detach = ribbon && options.toolbar?.attach(tabs, ribbon.root, p, close);
+  const detach =
+    ribbon && options.toolbar?.attach(tabs, ribbon.root, p, close, grid);
   const surface = grid.closest<HTMLElement>(".dattam-sheet") ?? grid;
   // Both editors mirror the same draft, but each has its own caret.
   let editingField =

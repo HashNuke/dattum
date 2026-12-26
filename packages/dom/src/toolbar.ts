@@ -116,6 +116,7 @@ export function createWorksheetToolbar({
       root: HTMLElement,
       p: WorkbookPresenter,
       close: () => void,
+      grid: HTMLTableElement,
     ) {
       const doc = tabs.ownerDocument;
       const container = doc.createElement("div");
@@ -129,11 +130,37 @@ export function createWorksheetToolbar({
       container.append(tabs, root, toggle);
       hosts.set(container, close);
       const stop = bindPaints(root, p);
+      const release = keepSelectionVisible(grid);
       return () => {
+        release?.disconnect();
         stop();
         hosts.delete(container);
         container.remove();
       };
     },
   };
+}
+
+// Expanding the toolbar can cover the bottom row without moving focus.
+// Scroll only enough to retain a previously visible cell. A user who has
+// scrolled away from the selection should keep their place.
+function keepSelectionVisible(grid: HTMLTableElement) {
+  const viewport = grid.closest<HTMLElement>(".dattam-viewport");
+  const Observer = grid.ownerDocument.defaultView?.ResizeObserver;
+  if (!viewport || !Observer) return;
+  let height = viewport.clientHeight;
+  const observer = new Observer(() => {
+    const previous = height;
+    height = viewport.clientHeight;
+    if (!height || height >= previous) return;
+    const cell = grid.querySelector('td[tabindex="0"]');
+    if (!cell) return;
+    const bottom =
+      cell.getBoundingClientRect().bottom -
+      viewport.getBoundingClientRect().top;
+    if (bottom > height && bottom <= previous + 1)
+      viewport.scrollTop += Math.ceil(bottom - height);
+  });
+  observer.observe(viewport);
+  return observer;
 }

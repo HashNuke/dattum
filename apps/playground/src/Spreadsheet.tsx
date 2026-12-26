@@ -1,6 +1,6 @@
 import { PivotPane } from "./PivotPane";
 import { TablePane } from "./TablePane";
-import { bindFormulaHighlights } from "@dattam/dom";
+import { bindFormulaHighlights, createWorksheetToolbar } from "@dattam/dom";
 import { TracePane } from "./TracePane";
 import { ListPane, WorksheetList, type ListSession } from "./WorksheetList";
 import { StepList } from "./Contents";
@@ -17,11 +17,15 @@ import {
 /** The app owns the documents, so visiting another playground only unmounts the renderer. */
 export function useWorkspace() {
   const [workspace, set] = useState<
-    { store: Workspace } & ReturnType<Workspace["getSnapshot"]>
+    {
+      store: Workspace;
+      toolbar: ReturnType<typeof createWorksheetToolbar>;
+    } & ReturnType<Workspace["getSnapshot"]>
   >();
   useLayoutEffect(() => {
     const store = createWorkspace();
-    const update = () => set({ store, ...store.getSnapshot() });
+    const toolbar = createWorksheetToolbar();
+    const update = () => set({ store, toolbar, ...store.getSnapshot() });
     const stop = store.subscribe(update);
     update();
     return () => {
@@ -34,10 +38,12 @@ export function useWorkspace() {
 
 export function Spreadsheet({
   store,
+  toolbar,
   document: doc,
   documents,
 }: {
   store: Workspace;
+  toolbar: ReturnType<typeof createWorksheetToolbar>;
   document: WorkspaceDocument;
   documents: readonly WorkspaceDocument[];
 }) {
@@ -56,6 +62,7 @@ export function Spreadsheet({
     setMenus(
       sheetMenus(
         controller.signal,
+        toolbar,
         store,
         doc,
         documents,
@@ -68,7 +75,7 @@ export function Spreadsheet({
       ),
     );
     return () => controller.abort();
-  }, [store, doc, documents]);
+  }, [store, doc, documents, toolbar]);
   // File navigation mounts a new surface after the previous menu closes.
   // Resume the shared draft or active coordinate instead of losing keyboard focus.
   useLayoutEffect(() => {

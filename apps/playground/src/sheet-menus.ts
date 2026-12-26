@@ -1,3 +1,4 @@
+import type { WorksheetMenuOptions, createWorksheetToolbar } from "@dattam/dom";
 import { navigate } from "./Contents";
 import type { Workspace, WorkspaceDocument } from "./workspace";
 import {
@@ -5,7 +6,6 @@ import {
   formulaTools,
   numberTools,
   worksheetMenus,
-  type WorksheetMenuConfig,
   type TraceDirection,
 } from "@dattam/core";
 import { save } from "./save";
@@ -16,13 +16,14 @@ export type WorksheetTool =
 /** The example host adds a download and formatting to the built-in Edit and Go to menus. */
 export function sheetMenus(
   signal: AbortSignal,
+  toolbar: ReturnType<typeof createWorksheetToolbar>,
   store: Workspace,
   doc: WorkspaceDocument,
   documents: readonly WorkspaceDocument[],
   showSteps: () => void,
   tool: (kind: WorksheetTool) => void,
-): WorksheetMenuConfig {
-  const fonts = fontTools(),
+): WorksheetMenuOptions {
+  const fonts = fontTools({ repeatColors: true }),
     numbers = numberTools(),
     formulas = formulaTools();
   const books = documents
@@ -34,11 +35,15 @@ export function sheetMenus(
       run: () => store.switchTo(book.id),
     }));
   return {
+    toolbar,
     ribbon: [
-      ...fonts.ribbon.slice(0, 3),
+      { label: "History", items: ["undo", "redo"] },
+      fonts.ribbon[0],
       numbers.group,
+      fonts.ribbon[1],
+      fonts.ribbon[2],
       formulas.group,
-      fonts.ribbon[3],
+      { label: "Editing", items: ["clearStyle"] },
     ],
     bar: [
       {
@@ -53,6 +58,7 @@ export function sheetMenus(
         ],
       },
       worksheetMenus.bar[0],
+      toolbar.group,
       {
         ...formulas.group,
         items: [
@@ -80,6 +86,7 @@ export function sheetMenus(
     context: worksheetMenus.context,
     commands: [
       ...books,
+      ...toolbar.commands,
       {
         id: "data:createTable",
         label: "Create table",

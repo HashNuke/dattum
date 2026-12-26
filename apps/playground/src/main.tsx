@@ -30,6 +30,7 @@ import {
 import { Grid, DattamProvider, useEditor, useEditorState } from "@dattam/react";
 import "@dattam/dom/style.css";
 import "@dattam/dom/formula.css";
+import "@dattam/dom/toolbar.css";
 import "./style.css";
 import { Presentation } from "./Presentation";
 
@@ -163,6 +164,7 @@ function App() {
             workspace && (
               <Spreadsheet
                 store={workspace.store}
+                toolbar={workspace.toolbar}
                 document={workspace.active}
                 documents={workspace.documents}
                 key={workspace.active.id}
