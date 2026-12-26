@@ -11,6 +11,7 @@
       "@dattam/dom": ["../../packages/dom/src/index.ts"]
     },
     "allowImportingTsExtensions": true,
+    "allowJs": true,
     "noEmit": true
   },
   "include": [

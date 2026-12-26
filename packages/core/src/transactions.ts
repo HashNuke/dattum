@@ -1,3 +1,4 @@
+import { writable } from "./formatters.js";
 import { changeFeed, type ChangeSource } from "./changes.js";
 import { commands } from "./commands.js";
 import type { Editor } from "./index.js";
@@ -153,7 +154,9 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
   }
   const rules = new Set<WorkbookValidator>();
   let preparing = false;
+  const getChangeRevision = () => current.revision;
   function guard() {
+    writable({ getChangeRevision, subscribeChanges: feed.subscribeChanges });
     if (preparing) throw Error("Cannot change the editor during validation");
   }
   function prepare(baseRevision: number, writes: readonly CellWrite[]): Batch {
@@ -297,7 +300,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         off();
       };
     },
-    getChangeRevision: () => current.revision,
+    getChangeRevision,
     preview(request) {
       guard();
       return transactions.preview(request);

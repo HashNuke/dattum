@@ -1,3 +1,4 @@
+import { localFormats, writable } from "./formatters.js";
 import { selectionBand, reorder, type SelectionBand } from "./selection.js";
 import {
   address,
@@ -65,6 +66,7 @@ export interface GridSnapshot {
 
 /** Per-view editing state over a shared editor session. */
 export interface GridPresenter {
+  readonly formatters: import("./formatters.js").CellFormatters;
   /** The host owns this instance and may share it across views. */
   readonly editor: Editor;
   /** Read the latest projection. Repeated reads reuse the same snapshot. */
@@ -123,8 +125,24 @@ export function createGridPresenter(editor: Editor): GridPresenter {
   }
   Object.freeze(idle);
   Object.freeze(editing);
-  const project = (source: EditorState) =>
-    Object.freeze({ read: (cell: Cell) => readCell(source, cell) });
+  const formats = localFormats(editor, refresh);
+  const project = (source: EditorState) => {
+    const format = formats.format;
+    return Object.freeze({
+      format,
+      read: (cell: Cell) => {
+        const fallback = readCell(source, cell);
+        const { data } = source;
+        return data.kind === "table"
+          ? format(fieldAt(data, cell), fallback, fallback)
+          : format(
+              { row: cell.row, column: cell.column },
+              data.cells[address(cell)],
+              fallback,
+            );
+      },
+    });
+  };
   let display = project(state);
   function snapshot(): GridSnapshot {
     const { selection, sort, rows } = state;
@@ -146,7 +164,12 @@ export function createGridPresenter(editor: Editor): GridPresenter {
   let current = snapshot();
   function refresh() {
     const next = editor.getState();
-    if (next === state && draft === current.draft && focus === current.focus)
+    if (
+      next === state &&
+      draft === current.draft &&
+      focus === current.focus &&
+      formats.format === display.format
+    )
       return;
     if (
       next.data.kind === "table" &&
@@ -160,7 +183,7 @@ export function createGridPresenter(editor: Editor): GridPresenter {
       next.selection.column !== band.anchor.column
     )
       band = selectionBand(next.selection);
-    if (next.data !== state.data) {
+    if (next.data !== state.data || formats.format !== display.format) {
       display = project(next);
       if (draft && "id" in draft.target && next.data.kind === "table") {
         const id = draft.target.id;
@@ -314,6 +337,7 @@ export function createGridPresenter(editor: Editor): GridPresenter {
   }
   return {
     editor,
+    formatters: formats.api,
     getSnapshot: () => current,
     subscribe(listener) {
       if (!disposed) listeners.add(listener);
@@ -322,6 +346,7 @@ export function createGridPresenter(editor: Editor): GridPresenter {
       };
     },
     send(action) {
+      writable(editor);
       if (disposed || sending || !current.actions.includes(action.type))
         return false;
       sending = true;
@@ -333,6 +358,7 @@ export function createGridPresenter(editor: Editor): GridPresenter {
       }
     },
     dispose() {
+      formats.dispose();
       if (disposed) return;
       disposed = true;
       stop();

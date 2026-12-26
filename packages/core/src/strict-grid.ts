@@ -1,3 +1,4 @@
+import { writable } from "./formatters.js";
 import {
   changeFeed,
   type ChangeSource,
@@ -194,6 +195,7 @@ export function records(config: { columns: unknown; rows: unknown }) {
       }
   }
   function history(from: Entry[], to: Entry[]) {
+    writable(grid);
     const next = from.pop();
     if (!next) return false;
     const before = { data, affected: next.affected };
@@ -205,6 +207,7 @@ export function records(config: { columns: unknown; rows: unknown }) {
     return true;
   }
   function apply(base: number, writes: readonly FieldWrite[]): FieldResult {
+    writable(grid);
     if (base !== revision)
       return failure("stale", "revision", "current revision");
     if (!Array.isArray(writes) || writes.length > 10000)
@@ -268,7 +271,7 @@ export function records(config: { columns: unknown; rows: unknown }) {
     return result;
   }
   const grid: StrictGrid = {
-    ...commands(),
+    ...commands(() => writable(grid)),
     subscribeChanges: feed.subscribeChanges,
     getChangeRevision: () => revision,
     getState: () => state,
@@ -291,6 +294,7 @@ export function records(config: { columns: unknown; rows: unknown }) {
     setField: (write) => apply(revision, [write]),
     apply,
     sort(field, descending = false) {
+      writable(grid);
       if (
         !data.columns.some((c) => c.field === field) ||
         typeof descending !== "boolean"
@@ -319,6 +323,7 @@ export function records(config: { columns: unknown; rows: unknown }) {
     grid,
     source: () => data,
     replace(base: StrictSnapshot, next: Data) {
+      writable(grid);
       if (base.revision !== revision || base.schemaRevision !== schemaRevision)
         throw Error("Stale conversion");
       if (

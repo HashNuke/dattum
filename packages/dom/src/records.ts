@@ -110,7 +110,10 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
           .join(" · ")
       : "";
     const repaint =
-      view.band !== previous?.band || changed || state !== previous?.state;
+      view.format !== previous?.format ||
+      view.band !== previous?.band ||
+      changed ||
+      state !== previous?.state;
     previous = view;
     if (!repaint) return;
     const focused = grid.contains(doc.activeElement);

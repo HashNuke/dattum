@@ -173,6 +173,35 @@ export function copySelection(view: CopyView, options: CopyOptions = {}) {
         throw Error("Copy not permitted");
     }
   function read(row: number, column: number): Value {
+    const result = stored(row, column);
+    if (settings.representation === "raw" || result.type === "formula")
+      return result;
+    if ("display" in snapshot && "data" in snapshot)
+      return { ...result, text: snapshot.display.read({ row, column }) };
+    if ("state" in snapshot)
+      return {
+        ...result,
+        text: snapshot.format(
+          {
+            id: snapshot.state.rows[row].id,
+            field: snapshot.state.columns[column].field,
+          },
+          result.value,
+          result.text,
+        ),
+      };
+    if ("book" in snapshot && sheet)
+      return {
+        ...result,
+        text: snapshot.format(
+          { sheetId: sheet.id, row, column },
+          result.value,
+          result.text,
+        ),
+      };
+    return result;
+  }
+  function stored(row: number, column: number): Value {
     if (sheet)
       return worksheetValue(
         readStoredCell(sheet, { row, column }),

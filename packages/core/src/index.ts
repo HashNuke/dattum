@@ -1,3 +1,4 @@
+import { writable } from "./formatters.js";
 import { changeFeed, type ChangeSource, type ValueChange } from "./changes.js";
 export type {
   ChangeSource,
@@ -287,7 +288,7 @@ function createEditor(
         listeners.delete(listener);
       };
     },
-    ...commands(),
+    ...commands(() => writable(editor)),
   };
   editor.registerCommand(SELECT_CELL_COMMAND, ({ row, column }) => {
     if (!contains({ row, column })) return false;
@@ -458,3 +459,11 @@ export {
   type DirtyTracker,
   type SaveCheckpoint,
 } from "./dirty.js";
+
+export type {
+  CellFormatter,
+  CellFormatters,
+  FormatTarget,
+  FormatContext,
+  FormatText,
+} from "./formatters.js";

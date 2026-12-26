@@ -237,7 +237,13 @@ export function WorkbookView({
   };
   const layout = windowAt(size, frame.left, frame.top);
   useResizeHandles(viewport, axes, layout.window);
-  const view = projectWorksheet(book, sheetId, state.selection, layout.window);
+  const view = projectWorksheet(
+    book,
+    sheetId,
+    state.selection,
+    layout.window,
+    state.format,
+  );
   const selectedMounted = view.rows.some(
     (r) =>
       r.row === selection.row &&
