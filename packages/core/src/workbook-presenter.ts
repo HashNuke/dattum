@@ -6,7 +6,7 @@ import { expandRange, mergeAt, columnWidthAt } from "./layout.js";
 import { localFormats, writable } from "./formatters.js";
 import { selectionBand } from "./selection.js";
 import { address, columnName, type Cell } from "./index.js";
-import { readStoredCell } from "./workbook.js";
+import { checkPosition, readStoredCell } from "./workbook.js";
 import { parseCellEdit, type WorkbookEditor } from "./transactions.js";
 
 import { previewPaste, rectangle } from "./paste.js";
@@ -56,15 +56,15 @@ export function createWorkbookPresenter(
   let draft: { base: number; text: string; formula: boolean } | undefined;
   let error = "";
   const extents = new Map<string, Cell>();
-  // Keep the address used for keyboard focus separate from the million-row selection.
-  const columnsBySheet = new Map<string, ReturnType<typeof columnBand>>();
-  function columnBand(first: number, last: number) {
-    return selectionBand(
-      { row: 0, column: first },
-      { row: 1048575, column: last },
-    );
-  }
-  const split = "Select all columns of the merged cell together";
+  // Keep the logical band separate from the on-screen focus. Moving a row
+  // selection must never jump to XFD or make the grid enumerate hidden cells.
+  type Axis = "row" | "column";
+  const bands = new Map<
+    string,
+    { axis: Axis; band: ReturnType<typeof selectionBand>; focus: Cell }
+  >();
+  const split = (axis: Axis) =>
+    "Select all " + axis + "s of the merged cell together";
   let proposal: Extract<TransactionPreview, { ok: true }> | undefined;
   function discard() {
     if (proposal) paste.cancelPreview(proposal.previewId);
@@ -84,19 +84,19 @@ export function createWorkbookPresenter(
     );
     positions.set(sheetId, selection);
     if (extent) extents.set(sheetId, extent);
-    const cols = columnsBySheet.get(sheetId);
-    let band = cols ?? selectionBand(selection, extent);
+    const header = bands.get(sheetId);
+    let band = header?.band ?? selectionBand(selection, extent);
     let range = rectangle(band.anchor, band.extent);
     let formatRange = expandRange(book, sheetId, range);
-    if (cols && formatRange !== range) {
+    if (header && formatRange !== range) {
       // An external layout edit or undo may have introduced a merge across the boundary.
-      columnsBySheet.delete(sheetId);
+      bands.delete(sheetId);
       band = selectionBand(selection, extent);
       range = rectangle(band.anchor, band.extent);
       formatRange = expandRange(book, sheetId, range);
-      error = split;
+      error = split(header.axis);
     }
-    const wholeColumns = columnsBySheet.has(sheetId);
+    const whole = bands.get(sheetId)?.axis;
 
     const value = readStoredCell(sheet, selection);
     const formula = typeof value === "object" && "formula" in value;
@@ -119,8 +119,7 @@ export function createWorkbookPresenter(
       formula &&
       value.cached === undefined &&
       !tableAt(book, sheetId, selection);
-    const readOnly =
-      wholeColumns || (typeof value === "object" && !editFormula);
+    const readOnly = !!whole || (typeof value === "object" && !editFormula);
     return Object.freeze({
       sheetId,
       format: formats.format,
@@ -131,11 +130,13 @@ export function createWorkbookPresenter(
       /** Show source in this view without changing clipboard data. */
       showFormulas,
       /** Whether the pending draft or selected editable value is formula source. */
-      formulaDraft: draft?.formula ?? (editFormula && !wholeColumns),
+      formulaDraft: draft?.formula ?? (editFormula && !whole),
       selection,
       extent: extent ?? selection,
-      /** True for a header selection. Use range for the target and extent only for focus. */
-      wholeColumns,
+      /** True for a whole-column selection. Use range for the target and extent for focus. */
+      wholeColumns: whole === "column",
+      /** True for a whole-row selection. The range spans all 16,384 logical columns. */
+      wholeRows: whole === "row",
       band,
       range,
       formatRange,
@@ -160,7 +161,7 @@ export function createWorkbookPresenter(
         : undefined,
       draft:
         draft?.text ??
-        (wholeColumns
+        (whole
           ? ""
           : calculated && formula
             ? "=" + value.formula
@@ -214,6 +215,48 @@ export function createWorkbookPresenter(
     draft = { base: draft?.base ?? state.revision, text, formula };
     error = "";
     refresh();
+  }
+  function selectAxis(axis: Axis, index: number, extend: boolean) {
+    active();
+    if (state.mode !== "navigate") return false;
+    const row = axis === "row";
+    const prior = bands.get(sheetId);
+    // A merge may temporarily anchor the visible cell at its top left.
+    // Keep moving along the original line once we pass that merge.
+    const focus = prior?.axis === axis ? prior.focus : state.extent;
+    const end = { ...focus, [axis]: index };
+    checkPosition(end);
+    // The other axis's logical anchor is zero. Start fresh on a switch.
+    const first =
+      extend && (!prior || prior.axis === axis)
+        ? state.band.anchor[axis]
+        : index;
+    const band = row
+      ? selectionBand({ row: first, column: 0 }, { row: index, column: 16383 })
+      : selectionBand(
+          { row: 0, column: first },
+          { row: 1048575, column: index },
+        );
+    const area = rectangle(band.anchor, band.extent);
+    if (expandRange(state.book, sheetId, area) !== area) {
+      error = split(axis);
+      refresh();
+      return false;
+    }
+    bands.set(sheetId, { axis, band, focus });
+    positions.set(sheetId, Object.freeze({ ...end, [axis]: first }));
+    extents.set(sheetId, Object.freeze(end));
+    cancel();
+    return true;
+  }
+  function point(position: Cell) {
+    const before = state;
+    const { row, column } = position;
+    active();
+    if (before !== state) throw Error("Selection changed");
+    const value = Object.freeze({ row, column });
+    checkPosition(value);
+    return value;
   }
   const presenter = {
     /** Make a separate text input adapter for each trusted editing surface.
@@ -277,13 +320,13 @@ export function createWorkbookPresenter(
       const visualBand =
         range === state.range ? state.band : selectionBand(range, end);
       const single = range.rows === 1 && range.columns === 1;
-      const label = state.wholeColumns
-        ? columnName(range.column) +
-          ":" +
-          columnName(range.column + range.columns - 1)
-        : single
-          ? address(selection)
-          : address(range) + ":" + address(end);
+      const label = state.wholeRows
+        ? range.row + 1 + ":" + (end.row + 1)
+        : state.wholeColumns
+          ? columnName(range.column) + ":" + columnName(end.column)
+          : single
+            ? address(selection)
+            : address(range) + ":" + address(end);
       return {
         ...sheet,
         widths: sheet.headers.map((_, i) =>
@@ -328,10 +371,18 @@ export function createWorkbookPresenter(
     move(rows: number, columns: number, extend: boolean) {
       active();
       if (state.mode !== "navigate") return;
-      if (state.wholeColumns && extend) {
-        if (columns)
-          this.selectColumn(
-            Math.min(16383, Math.max(0, state.band.extent.column + columns)),
+      const selected = bands.get(sheetId);
+      if (selected && extend) {
+        const { axis, band } = selected;
+        const row = axis === "row",
+          delta = row ? rows : columns;
+        if (delta)
+          selectAxis(
+            axis,
+            Math.min(
+              row ? 1048575 : 16383,
+              Math.max(0, band.extent[axis] + delta),
+            ),
             true,
           );
         return;
@@ -408,67 +459,45 @@ export function createWorkbookPresenter(
      * or when the selection would cut through a merged cell. Escape via cancel().
      */
     selectColumn(column: number, extend = false) {
-      active();
-      if (state.mode !== "navigate") return false;
-      const row = state.extent.row;
-      readStoredCell(
-        state.book.sheets.find((s) => s.id === sheetId)!,
-        { row, column },
-      );
-      const first = extend ? state.band.anchor.column : column;
-      const band = columnBand(first, column);
-      const area = rectangle(band.anchor, band.extent);
-      if (expandRange(state.book, sheetId, area) !== area) {
-        error = split;
-        refresh();
-        return false;
-      }
-      columnsBySheet.set(sheetId, band);
-      positions.set(sheetId, Object.freeze({ row, column: first }));
-      extents.set(sheetId, Object.freeze({ row, column }));
-      cancel();
-      return true;
+      return selectAxis("column", column, extend);
+    },
+    /** Select a zero-based row across all logical columns while preserving the
+     * focus column. Set extend to grow from the anchor. A column selection
+     * starts a fresh row span. Returns false during editing, paste review or
+     * on partial merges. Throws on an invalid row. Use cancel() to leave.
+     * @example presenter.selectRow(4) // select row 5
+     */
+    selectRow(row: number, extend = false) {
+      return selectAxis("row", row, extend);
     },
     /** Select a valid position on the active worksheet. */
     select(position: Cell) {
       active();
-      readStoredCell(
-        state.book.sheets.find((s) => s.id === sheetId)!,
-        position,
-      );
+      const at = point(position);
       if (
         !extents.has(sheetId) &&
-        position.row === state.selection.row &&
-        position.column === state.selection.column
+        at.row === state.selection.row &&
+        at.column === state.selection.column
       )
         return;
-      columnsBySheet.delete(sheetId);
+      bands.delete(sheetId);
       extents.delete(sheetId);
-      positions.set(
-        sheetId,
-        Object.freeze({ row: position.row, column: position.column }),
-      );
+      positions.set(sheetId, at);
       cancel();
     },
     /** Extend from the selection anchor, leaving a draft or review behind. */
     extend(position: Cell) {
       active();
-      readStoredCell(
-        state.book.sheets.find((s) => s.id === sheetId)!,
-        position,
-      );
-      columnsBySheet.delete(sheetId);
-      extents.set(
-        sheetId,
-        Object.freeze({ row: position.row, column: position.column }),
-      );
+      const at = point(position);
+      extents.set(sheetId, at);
+      bands.delete(sheetId);
       cancel();
     },
     /** Preview a plain TSV paste. Resolve pending drafts before pasting. */
     previewPaste(text: string) {
       active();
       if (draft || proposal) return false;
-      if (state.wholeColumns) {
+      if (bands.has(sheetId)) {
         error = "Select a cell or a smaller range to paste";
         refresh();
         return false;
@@ -549,10 +578,10 @@ export function createWorkbookPresenter(
         return false;
       }
     },
-    /** Revert to the stored value or leave a whole-column selection. */
+    /** Revert to the stored value or leave a whole-row or whole-column selection. */
     cancel() {
       active();
-      if (columnsBySheet.delete(sheetId)) extents.delete(sheetId);
+      if (bands.delete(sheetId)) extents.delete(sheetId);
       cancel();
     },
     /** Undo the last committed edit and discard the current draft. */

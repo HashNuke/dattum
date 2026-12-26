@@ -78,10 +78,14 @@ const cache = new WeakMap<
 export function areas(s: Snapshot) {
   if (!cache.has(s)) {
     const blocks = styleBlocks(s, "appearance", appearanceAt);
-    // A sliced style across a column could produce a near-million-row finite patch on export.
+    // Avoid turning an axis default into a large finite rectangle at export.
     cache.set(
       s,
-      s.wholeColumns && blocks?.some((b) => b.rows !== s.range.rows)
+      blocks?.some(
+        (b) =>
+          (s.wholeColumns && b.rows !== s.range.rows) ||
+          (s.wholeRows && b.columns !== s.range.columns),
+      )
         ? undefined
         : blocks,
     );

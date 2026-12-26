@@ -161,7 +161,8 @@ export function formulaTools(): {
     {
       id: "autoSum",
       label: "AutoSum",
-      enabled: (ctx) => enabled(ctx) && !ctx.snapshot.wholeColumns,
+      enabled: (ctx) =>
+        enabled(ctx) && !ctx.snapshot.wholeColumns && !ctx.snapshot.wholeRows,
       run({ presenter, snapshot }) {
         const session = formulaSession(presenter, snapshot);
         const output = session.protect(() => {

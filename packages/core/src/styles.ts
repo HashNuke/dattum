@@ -122,9 +122,9 @@ export function insertFormats(
     size = axis === "row" ? "rows" : "columns";
   const result = (book.formats ?? []).map((r) => {
     if (r.sheetId !== sheetId || before >= r[axis] + r[size]) return r;
-    // A column default covers every row, including the newly inserted one.
-    // Growing it or shifting its top would exceed the worksheet bounds.
-    if (axis === "row" && r.row === 0 && r.rows === 1048576) return r;
+    // An axis default already covers every position, including the new one.
+    // Growing it or shifting its origin would exceed the worksheet bounds.
+    if (r[size] === (axis === "row" ? 1048576 : 16384)) return r;
     // Cell policies cannot authorize a whole unpopulated rectangle.
     if (restricted) throw Error("Protected format range");
     const key = before <= r[axis] ? axis : size;
