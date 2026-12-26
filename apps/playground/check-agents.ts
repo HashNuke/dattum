@@ -53,6 +53,35 @@ try {
         .waitFor({ timeout: 20000 });
       console.log(await p.locator("[data-report]").innerText());
     }
+    await b("Reset Sales").click();
+    await b("Propose correction").click();
+    await see("C2 · 2 → 4");
+    await see("E2 · 9 → 18");
+    await b("Reject").click();
+    await see("Rejected");
+    await b("Propose correction").click();
+    await b("Competing edit").click();
+    await b("Approve").click();
+    await see("conflict");
+    await b("Propose correction").click();
+    await p.getByLabel("Allow corrections").uncheck();
+    await b("Approve").click();
+    await see("permission_denied");
+    await p.getByLabel("Allow corrections").check();
+    await b("Propose correction").click();
+    await b("Approve").click();
+    await see("accepted");
+    await b("Group sales").click();
+    await see("East · 24.00");
+    await b("Undo correction").click();
+    await b("Group sales").click();
+    await see("East · 16.00");
+    await b("Propose text").click();
+    await see("validation_failed");
+    await b("Propose number").click();
+    await see("p1 stock · 10 → 12");
+    await b("Approve").click();
+    await see("Strict stock · 12");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

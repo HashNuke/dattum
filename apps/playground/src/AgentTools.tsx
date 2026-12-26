@@ -58,6 +58,44 @@ function SalesView({ model }: { model: Sales }) {
           ? state.lines.map((s, i) => <div key={i}>{s}</div>)
           : "Run a query to inspect the committed values."}
       </div>
+      <h2>Review a correction</h2>
+      <p>
+        Set Units and Amount in row 2 together. Downstream effects are unknown.
+      </p>
+      <label>
+        <input
+          type="checkbox"
+          checked={state.writable}
+          onChange={(e) => model.allow(e.target.checked)}
+        />{" "}
+        Allow corrections
+      </label>
+      <div className="agent-actions">
+        <button onClick={model.propose}>Propose correction</button>
+        <button onClick={model.compete}>Competing edit</button>
+        <button onClick={model.undo} disabled={!state.canUndo}>
+          Undo correction
+        </button>
+      </div>
+      <div className="agent-actions">
+        <strong>Strict stock · {state.stock}</strong>
+        <button onClick={() => model.stock("12")}>Propose text</button>
+        <button onClick={() => model.stock(12)}>Propose number</button>
+      </div>
+      <div role="status">
+        {state.review.map((line) => (
+          <div key={line}>{line}</div>
+        ))}
+        <span>{state.outcome}</span>
+      </div>
+      <div className="agent-actions">
+        <button disabled={!state.review.length} onClick={model.approve}>
+          Approve
+        </button>
+        <button disabled={!state.review.length} onClick={model.reject}>
+          Reject
+        </button>
+      </div>
     </>
   );
 }

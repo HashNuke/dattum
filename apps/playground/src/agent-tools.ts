@@ -1,5 +1,10 @@
 import {
   createWorkbook,
+  createDataGrid,
+  createAgentWriter,
+  address,
+  readStoredCell,
+  type CorrectionResult,
   createSpreadsheet,
   createWorkbookPresenter,
   createAgentReader,
@@ -55,12 +60,91 @@ export function salesTools() {
     row: (row: number) => !restricted || row <= 2,
   };
   const reader = createAgentReader(editor, table, policy);
+  let writable = true,
+    serial = 0,
+    outcome = "",
+    review: string[] = [],
+    acceptedRevision = -1;
+  let active: { commit: () => string; cancel: () => void } | undefined;
+  const stockGrid = createDataGrid({
+    strict: true,
+    columns: [{ field: "stock", title: "Stock", type: "number" }],
+    rows: [{ id: "p1", stock: 10 }],
+  });
+  const stockTarget = { id: "p1", field: "stock" } as const;
+  const writer = createAgentWriter(
+    { editor, table },
+    {
+      ...policy,
+      write: (row, field) =>
+        writable && row === 1 && ["Units", "Amount"].includes(field),
+    },
+  );
+  const strict = createAgentWriter(
+    { grid: stockGrid },
+    { ...policy, row: (id) => id === "p1", write: () => writable },
+  );
+  function clear() {
+    active?.cancel();
+    active = undefined;
+    review = [];
+  }
+  function show<R extends string | number>(
+    client: {
+      commit: (token: symbol) => CorrectionResult<R>;
+      cancel: (token: symbol) => void;
+    },
+    result: CorrectionResult<R>,
+  ) {
+    outcome = result.code;
+    if (result.code === "review") {
+      review = result.changes.map(
+        (c) =>
+          (typeof c.row === "string"
+            ? c.row + " " + c.field
+            : address({ row: c.row, column: fields.indexOf(c.field) })) +
+          " · " +
+          String(c.expected) +
+          " → " +
+          String(c.value),
+      );
+      active = {
+        commit: () => {
+          const before = editor.getChangeRevision();
+          const receipt = client.commit(result.token);
+          if (
+            client === writer &&
+            receipt.code === "accepted" &&
+            receipt.revision > before
+          )
+            acceptedRevision = receipt.revision;
+          return receipt.code;
+        },
+        cancel: () => client.cancel(result.token),
+      };
+    }
+    refresh();
+  }
+  function current(column: number) {
+    const value = readStoredCell(editor.getWorkbook().sheets[0], {
+      row: 1,
+      column,
+    });
+    if (typeof value === "object") return null;
+    return value ?? null;
+  }
   let westOnly = false;
   const listeners = new Set<() => void>();
   function snapshot(lines: string[] = []) {
     const description = reader.describe();
     return {
       lines,
+      review,
+      outcome,
+      writable,
+      stock: stockGrid.getField(stockTarget),
+      canUndo:
+        acceptedRevision === editor.getChangeRevision() && editor.canUndo(),
       more: !!cursor,
       restricted,
       revision: editor.getChangeRevision(),
@@ -88,6 +172,80 @@ export function salesTools() {
       return () => {
         listeners.delete(fn);
       };
+    },
+    allow(enabled: boolean) {
+      writable = enabled;
+      version++;
+      invalidate();
+    },
+    propose() {
+      clear();
+      show(
+        writer,
+        writer.preview({
+          version: 1,
+          transactionId: "sales-" + ++serial,
+          baseRevision: editor.getChangeRevision(),
+          operations: [
+            { row: 1, field: "Units", expected: current(2), value: 4 },
+            { row: 1, field: "Amount", expected: current(4), value: 18 },
+          ],
+        }),
+      );
+    },
+    compete() {
+      const amount = current(4);
+      if (amount !== null && typeof amount !== "number") {
+        outcome = "Amount must be numeric";
+        refresh();
+        return;
+      }
+      editor.apply(editor.getChangeRevision(), [
+        {
+          sheetId: "sales",
+          row: 1,
+          column: 4,
+          value: typeof amount === "number" ? amount + 1 : 10,
+        },
+      ]);
+    },
+    stock(value: string | number) {
+      clear();
+      show(
+        strict,
+        strict.preview({
+          version: 1,
+          transactionId: "stock-" + ++serial,
+          baseRevision: stockGrid.getState().revision,
+          operations: [
+            {
+              row: "p1",
+              field: "stock",
+              expected: stockGrid.getField(stockTarget),
+              value,
+            },
+          ],
+        }),
+      );
+    },
+    approve() {
+      if (active) {
+        outcome = active.commit();
+        clear();
+        refresh();
+      }
+    },
+    reject() {
+      clear();
+      outcome = "Rejected";
+      refresh();
+    },
+    undo() {
+      if (state.canUndo) {
+        editor.undo();
+        outcome = "Undone";
+        refresh();
+      }
     },
     restrict(active: boolean) {
       restricted = active;
@@ -127,6 +285,7 @@ export function salesTools() {
       );
     },
     dispose() {
+      clear();
       runId++;
       stop();
       view.dispose();

@@ -61,3 +61,49 @@ every 4,096 rows. Pass an AbortSignal as the second query argument. Each
 page scans from the start. **Run scans** measures the first, repeated and
 post-edit queries on a separate fixture. Download the report for the
 runtime and viewport. Timings exclude workbook construction.
+
+## Review a correction
+
+Use **Propose correction** to inspect both C2 and E2. Reject it, or
+make a competing edit and approve the old request to see a conflict.
+Propose again to capture the new values. Turn off **Allow corrections**
+after preview to see approval blocked. In the strict example the number
+12 is valid and the text "12" fails validation.
+
+```js
+import { createAgentWriter } from "@dattam/core";
+
+const writer = createAgentWriter(
+  { editor, table },
+  {
+    ...access,
+    write: (row, field) => row === 1 && ["Units", "Amount"].includes(field),
+  },
+);
+const review = writer.preview({
+  version: 1,
+  transactionId: "order-17",
+  baseRevision: editor.getChangeRevision(),
+  operations: [
+    { row: 1, field: "Units", expected: 2, value: 4 },
+    { row: 1, field: "Amount", expected: 9, value: 18 },
+  ],
+});
+if (review.code === "review") {
+  if (await hostApproves(review.changes)) writer.commit(review.token);
+  else writer.cancel(review.token);
+}
+```
+
+Only the trusted host should hold the approval token. Write permission
+defaults to denied. Use a fresh policy version on changes. For a strict grid
+pass `{ grid }` and use record IDs in place of row numbers. Proposals
+validate canonical values. The host can supply an audit callback receiving
+actor, transaction ID and outcome. Keep sensitive data out of IDs.
+
+Review handles are local and expire after one minute. One writer remembers
+128 pending or accepted IDs, with up to 100 operations and 65,536 serialized
+UTF-16 code units per request. Cancel unused reviews. The writer refuses new
+IDs at capacity. Replaying a successful request on the same writer returns
+its original revision, even after undo. A new writer has a new retry scope.
+Durable retries across restarts require a host receipt store.

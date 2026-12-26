@@ -49,3 +49,54 @@ it("continues filtered detail pages with the original predicate", async () => {
   expect(p.getSnapshot().lines).toEqual(["Row 5 · West · Coffee · 12"]);
   p.dispose();
 });
+it("handles rejection, competing edits, revoked approvals, retry, undo and stock typing", () => {
+  const p = salesTools();
+  const state = p.getSnapshot;
+  p.propose();
+  expect(state().review).toEqual(["C2 · 2 → 4", "E2 · 9 → 18"]);
+  p.reject();
+  expect(state().outcome).toBe("Rejected");
+  p.propose();
+  p.compete();
+  p.approve();
+  expect(state().outcome).toBe("conflict");
+  p.propose();
+  p.allow(false);
+  p.approve();
+  expect(state().outcome).toBe("permission_denied");
+  p.allow(true);
+  p.propose();
+  p.approve();
+  expect(state().outcome).toBe("accepted");
+  expect(state().revision).toBe(2);
+  p.editor.undo();
+  expect(state().revision).toBe(3);
+  p.stock("12");
+  expect(state().outcome).toBe("validation_failed");
+  p.stock(12);
+  expect(state().review).toEqual(["p1 stock · 10 → 12"]);
+  p.approve();
+  expect(state().stock).toBe(12);
+  p.dispose();
+});
+it("does not offer to undo a human edit after an unchanged correction", () => {
+  const p = salesTools();
+  p.editor.apply(0, [
+    { sheetId: "sales", row: 1, column: 2, value: 4 },
+    { sheetId: "sales", row: 1, column: 4, value: 18 },
+  ]);
+  p.propose();
+  p.approve();
+  expect(p.getSnapshot().canUndo).toBe(false);
+  p.dispose();
+});
+it("handles an incompatible human change to the competing cell", () => {
+  const p = salesTools();
+  p.editor.apply(0, [
+    { sheetId: "sales", row: 1, column: 4, value: undefined },
+  ]);
+  p.editor.apply(1, [{ sheetId: "sales", row: 1, column: 4, value: "text" }]);
+  p.compete();
+  expect(p.getSnapshot().outcome).toBe("Amount must be numeric");
+  p.dispose();
+});
