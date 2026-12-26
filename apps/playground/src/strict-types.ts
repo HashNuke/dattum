@@ -32,7 +32,7 @@ export function legacy(
   input: Parameters<typeof createDataGrid>[0],
 ): ReturnType<typeof createDataGrid> {
   const grid = createDataGrid(input);
-  grid.getState().data.kind;
+  void grid.getState().data.kind;
   return grid;
 }
 legacy({ columns: [{ field: "x", title: "X" }], rows: [{ id: "s", x: "" }] });

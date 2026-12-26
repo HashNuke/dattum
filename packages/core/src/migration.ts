@@ -24,7 +24,9 @@ export type Conversion<T, S> = Readonly<{ count: number }> &
     | Readonly<{
         ok: true;
         sample: readonly S[];
+        /** Consume the review. Throws if the source changed or the review expired. */
         commit: () => T;
+        /** Release this review without changing the source. Safe to repeat. */
         cancel: () => void;
       }>
   );
