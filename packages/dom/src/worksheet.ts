@@ -105,6 +105,7 @@ export function mountWorksheet(
         (state.paste.length > 8 ? " …" : "")
       : "";
     grid.setAttribute("aria-label", view.name);
+    const sheetChanged = grid.dataset.sheetId !== state.sheetId;
     grid.dataset.sheetId = state.sheetId;
     while (head.cells.length > view.headers.length + 1) head.deleteCell(-1);
     view.headers.forEach((text, i) => {
@@ -170,6 +171,28 @@ export function mountWorksheet(
       (i) => String(view.origin.column + i),
       view.widths,
     );
+    // A remount restores the selection but has no scroll position. A sheet
+    // switch inherits the other sheet's offsets. Scroll only our viewport,
+    // leaving the host page and its current keyboard focus untouched.
+    // Let synchronous host layout effects install their menus before measuring.
+    if (sheetChanged)
+      queueMicrotask(() => {
+        if (!root.isConnected || grid.dataset.sheetId !== state.sheetId) return;
+        viewport.scrollLeft = viewport.scrollTop = 0;
+        const active = body.querySelector('td[tabindex="0"]');
+        if (!active || !viewport.clientWidth) return;
+        const cell = active.getBoundingClientRect();
+        const bounds = viewport.getBoundingClientRect();
+        const corner = head.cells[0].getBoundingClientRect();
+        viewport.scrollLeft = Math.min(
+          cell.left - corner.right,
+          Math.ceil(cell.right - bounds.left - viewport.clientWidth),
+        );
+        viewport.scrollTop = Math.min(
+          cell.top - corner.bottom,
+          Math.ceil(cell.bottom - bounds.top - viewport.clientHeight),
+        );
+      });
   }
   field.oninput = () => p.draft(field.value);
   field.onkeydown = (e) => {

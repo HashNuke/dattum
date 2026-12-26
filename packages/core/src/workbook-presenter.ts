@@ -81,7 +81,8 @@ export function createWorkbookPresenter(
     return Object.freeze({
       sheetId,
       format: formats.format,
-      calculated,
+      /** Read the live scalar for a trusted formula at this revision. Throws on stale reads or disposal. */
+      calculated: calculated,
       selection,
       extent: extent ?? selection,
       band: selectionBand(selection, extent),
