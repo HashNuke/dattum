@@ -16,6 +16,7 @@ import assert from "node:assert/strict";
 import { chromium, type Browser } from "playwright";
 import { build } from "esbuild";
 import { checkCommands } from "./packed-commands.js";
+import { checkHighlights } from "./packed-highlights.js";
 import { exerciseHost } from "./embed-scenario.js";
 
 const root = mkdtempSync(join(tmpdir(), "dattam-pack-"));
@@ -42,7 +43,9 @@ function pack() {
     for (const path of [
       "dist/index.mjs",
       "dist/index.d.mts",
-      ...(name === "dom" ? ["style.css", "THIRD_PARTY_NOTICES"] : []),
+      ...(name === "dom"
+        ? ["style.css", "formula.css", "THIRD_PARTY_NOTICES"]
+        : []),
     ])
       assert(
         data.files.some((f: { path: string }) => f.path === path),
@@ -253,7 +256,7 @@ async function browserFixture(
   if (plain) {
     // Default copy needs displayed TSV and CSV only. Keep the optional
     // exporters and the formula-specific text history off this path.
-    for (const marker of ["<table>", "&quot;", "historyRedo"])
+    for (const marker of ["<table>", "&quot;", "historyRedo", "dattam-syntax"])
       assert(
         !outputs.js.includes(marker),
         "Unexpected optional code " + marker,
@@ -381,6 +384,7 @@ try {
       install(dir, major, tarballs);
       instance(dir);
       await checkCommands(dir);
+      await checkHighlights(browser, dir);
       for (const kind of [
         "plain",
         "plain-overload",

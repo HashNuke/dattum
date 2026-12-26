@@ -1,0 +1,97 @@
+/* Import after style.css when opting into worksheet formula highlighting. */
+.dattam-formula-input {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-width: 100px;
+}
+.dattam-formula-input textarea {
+  margin: 0;
+  box-sizing: border-box;
+  width: 100%;
+  position: relative;
+  min-width: 0;
+}
+@media (forced-colors: none) {
+  .dattam-syntax:not(.dattam-composing) {
+    display: block;
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    border: solid transparent;
+    background: white;
+    color: #233048;
+    overflow: hidden;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .dattam-syntax[data-newline]::after {
+    content: "\200b";
+  }
+  .dattam-syntax:not(.dattam-composing) + textarea {
+    color: transparent !important;
+    background-color: transparent !important;
+    caret-color: #18253b;
+    scrollbar-width: none;
+  }
+  .dattam-syntax:not(.dattam-composing) + textarea::selection {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+  .dattam-syntax {
+    --ref-0: #164fc1;
+    --ref-1: #087049;
+    --ref-2: #a83115;
+    --ref-3: #7d31ac;
+    --ref-4: #006278;
+    --ref-5: #a62663;
+    --function: #6238ab;
+    --literal: #00677a;
+    --string: #a02b43;
+  }
+  .dattam-syntax.dattam-ink-light:not(.dattam-composing),
+  .dattam-syntax.dattam-ink-light:not(.dattam-composing) + textarea {
+    --ref-0: #bedfff;
+    --ref-1: #86ffd4;
+    --ref-2: #ffd2ad;
+    --ref-3: #f0caff;
+    --ref-4: #a4efff;
+    --ref-5: #ffcde8;
+    --function: #e7ceff;
+    --literal: #93f4ff;
+    --string: #ffcece;
+    color: white;
+    caret-color: white;
+  }
+  .dattam-syntax [data-kind="function"] {
+    color: var(--function);
+  }
+  .dattam-syntax :is([data-kind="number"], [data-kind="boolean"]) {
+    color: var(--literal);
+  }
+  .dattam-syntax :is([data-kind="string"], [data-kind="error"]) {
+    color: var(--string);
+  }
+  .dattam-syntax [data-color="0"] {
+    color: var(--ref-0);
+  }
+  .dattam-syntax [data-color="1"] {
+    color: var(--ref-1);
+  }
+  .dattam-syntax [data-color="2"] {
+    color: var(--ref-2);
+  }
+  .dattam-syntax [data-color="3"] {
+    color: var(--ref-3);
+  }
+  .dattam-syntax [data-color="4"] {
+    color: var(--ref-4);
+  }
+  .dattam-syntax [data-color="5"] {
+    color: var(--ref-5);
+  }
+}

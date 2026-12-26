@@ -261,6 +261,57 @@ protected. Keep the capability local to this workbook. Imported workbooks,
 collaboration replicas and agent transactions retain their own policies.
 The local calculation grammar is broader than the [XLSX writer](./workbooks.md).
 
+## Highlight formula syntax
+
+In the spreadsheet, click **Sales → G2**. The formula bar shows
+`=E2+E2*F2`. Both occurrences of E2 have the same color. Double-click G2
+or press F2 to see the same colors in the cell. Select E10 to see a
+function and range in `=SUM(E2:E9)`.
+
+Enable [direct formula entry](#enable-direct-formula-entry) on a new,
+trusted workbook first. Import the optional stylesheet after the base
+styles. The following example uses the live presenter before disposal.
+
+```ts
+import { bindFormulaHighlights, mountWorksheet } from "@dattam/dom";
+import "@dattam/dom/style.css";
+import "@dattam/dom/formula.css";
+
+const unmount = mountWorksheet(host, {
+  presenter,
+  rows: 40,
+  columns: 12,
+  highlight: bindFormulaHighlights,
+});
+// Call unmount() before presenter.dispose().
+```
+
+With the same CSS imports and `bindFormulaHighlights`, use the React prop.
+
+```tsx
+<WorksheetGrid
+  presenter={presenter}
+  rows={40}
+  columns={12}
+  highlight={bindFormulaHighlights}
+/>
+```
+
+Both editors keep a native textarea. An inert layer renders the colors.
+During text composition and in forced-color mode the browser draws the
+text. Pasted literal text stays plain. Colors indicate the structure of
+a draft, including partially typed formulas. Check the result of Enter
+for validation errors.
+
+For a custom renderer, call `highlightFormula(presenter.getSnapshot(), sheetName)`
+from `@dattam/core`. Slice the original draft with each span's `start`
+and exclusive `end` in UTF-16 units. Offsets include the leading equals
+sign. The six reference colors repeat in order of appearance. Case,
+dollar signs and reversed range endpoints share the same color.
+Use the active sheet name to match qualified and local references.
+An empty array means render the original text as-is. This includes
+literal input and drafts over 8,192 source units or 2,048 tokens.
+
 ## Add a total or inspect formulas
 
 In the starter Sales sheet, select empty C10. Choose **AutoSum** on

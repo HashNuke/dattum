@@ -1,3 +1,4 @@
+import { formulaTokens, referenceAt, bad, limit } from "./formula-tokens.js";
 import type { Scalar, StoredValue } from "./workbook.js";
 
 /** A zero-based A1 endpoint. Whole rows omit column and whole columns omit row. */
@@ -37,7 +38,6 @@ export type ParsedFormula = Readonly<{
   references: readonly FormulaReference[];
   problem?: "unsupported" | "syntax" | "limit";
 }>;
-type Token = { value: string; start: number; end: number };
 const priority = new Map([
   ["=", 1],
   ["<>", 1],
@@ -53,26 +53,6 @@ const priority = new Map([
   ["^", 5],
   ["%", 6],
 ]);
-function bad(): never {
-  throw Error("syntax");
-}
-function limit(): never {
-  throw RangeError("limit");
-}
-function endpoint(raw: string): ReferencePoint {
-  const m = /^(?:(\$?)([A-Z]{1,3}))?(?:(\$?)([1-9]\d{0,6}))?$/i.exec(raw);
-  if (!m || !raw) bad();
-  let column = 0;
-  for (const c of (m[2] ?? "").toUpperCase())
-    column = column * 26 + c.charCodeAt(0) - 64;
-  if (column > 16384 || Number(m[4]) > 1048576) bad();
-  return Object.freeze({
-    row: m[4] ? Number(m[4]) - 1 : undefined,
-    column: column ? column - 1 : undefined,
-    fixedColumn: !!m[1],
-    fixedRow: !!m[3],
-  });
-}
 /** Parse an expression without executing it. Limits are 8192 source units,
  * 2048 tokens and 128 nested calls to the precedence parser.
  */
@@ -80,23 +60,7 @@ export function parseFormula(source: string): ParsedFormula {
   const references: FormulaReference[] = [];
   let unsupported = false;
   try {
-    if (source.length > 8192) limit();
-    // Sticky tokenization rejects gaps. Quoted cell-shaped strings never become references.
-    const pattern =
-      /\s+|"(?:[^"]|"")*"|'(?:[^']|'')*'|#(?:N\/A|REF!|VALUE!|DIV\/0!|NAME\?|NUM!|NULL!)|\$?[A-Z_][A-Z_0-9.]*\$?\d*|\$\d+|(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?|<=|>=|<>|[=!():,+*/^%&<>-]/iy;
-    const tokens: Token[] = [];
-    while (pattern.lastIndex < source.length) {
-      const match = pattern.exec(source);
-      if (!match) bad();
-      if (match[0].trim()) {
-        if (tokens.length >= 2048) limit();
-        tokens.push({
-          value: match[0],
-          start: match.index,
-          end: pattern.lastIndex,
-        });
-      }
-    }
+    const tokens = formulaTokens(source);
     let at = 0;
     function peek(n = 0) {
       return tokens[at + n]?.value ?? "";
@@ -109,34 +73,9 @@ export function parseFormula(source: string): ParsedFormula {
       at++;
       return true;
     }
-    function reference(token: Token): FormulaReference {
-      let sheet: string | undefined,
-        raw = token.value;
-      if (accept("!")) {
-        if (!/^(?:'[^]*'|[a-z_][a-z0-9_.]*)$/i.test(raw)) bad();
-        sheet = raw.startsWith("'")
-          ? raw.slice(1, -1).replaceAll("''", "'")
-          : raw;
-        if (!sheet || /[[\]:]/.test(sheet)) bad();
-        raw = take().value;
-      }
-      const first = endpoint(raw);
-      const last = accept(":") ? endpoint(take().value) : undefined;
-      if (
-        last
-          ? (first.row === undefined) !== (last.row === undefined) ||
-            (first.column === undefined) !== (last.column === undefined)
-          : first.row === undefined || first.column === undefined
-      )
-        bad();
-      const ref = Object.freeze({
-        kind: "reference" as const,
-        start: token.start,
-        end: tokens[at - 1].end,
-        sheet,
-        first,
-        last,
-      });
+    function reference(): FormulaReference {
+      const ref = referenceAt(tokens, at - 1);
+      while (tokens[at] && tokens[at].end <= ref.end) at++;
       references.push(ref);
       return ref;
     }
@@ -155,7 +94,7 @@ export function parseFormula(source: string): ParsedFormula {
         if (!accept(")")) bad();
         return expr;
       }
-      if (peek() === "!" || peek() === ":") return reference(token);
+      if (peek() === "!" || peek() === ":") return reference();
       if (/^[A-Z_][A-Z_0-9.]*$/.test(name) && accept("(")) {
         const args: Expression[] = [];
         if (peek() !== ")")
@@ -179,7 +118,7 @@ export function parseFormula(source: string): ParsedFormula {
       else if (/^[.\d]/.test(raw)) {
         value = Number(raw);
         if (!Number.isFinite(value)) bad();
-      } else return reference(token);
+      } else return reference();
       return Object.freeze({ kind: "literal", value });
     }
     function parse(min: number, depth: number): Expression {

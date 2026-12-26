@@ -291,3 +291,4 @@ export { bindGridCopy } from "./copy.js";
 export { bindWorksheetMenus } from "./menus.js";
 export { bindCellEditing } from "./cell-edit.js";
 export { mountFilterGrid } from "./filter-grid.js";
+export { bindFormulaHighlights } from "./formula-highlights.js";

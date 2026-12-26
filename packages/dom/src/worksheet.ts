@@ -17,6 +17,8 @@ export type WorksheetOptions = {
   columns: number;
   /** Opt into the default menu surfaces with true, or supply a layout and commands. */
   menus?: boolean | WorksheetMenuConfig;
+  /** Supply bindFormulaHighlights to color the two native formula editors. */
+  highlight?: typeof import("./formula-highlights.js").bindFormulaHighlights;
 };
 
 /**
@@ -26,7 +28,7 @@ export type WorksheetOptions = {
  */
 export function mountWorksheet(
   host: HTMLElement,
-  { presenter: p, rows, columns, menus }: WorksheetOptions,
+  { presenter: p, rows, columns, menus, highlight }: WorksheetOptions,
 ) {
   const doc = host.ownerDocument;
   const root = doc.createElement("div");
@@ -299,6 +301,7 @@ export function mountWorksheet(
   host.append(root);
   render();
   const releaseEditing = bindCellEditing(grid, p, undefined, field);
+  const releaseHighlights = highlight?.(root, p);
   const stop = p.subscribe(render);
   const releaseCopy = bindCopy(grid, () => copyWorksheetText(p).text);
   const releaseDrag = bindRangeDrag(
@@ -323,6 +326,7 @@ export function mountWorksheet(
     },
   );
   return () => {
+    releaseHighlights?.();
     releaseEditing();
     releaseMenus?.();
     sizing.dispose();

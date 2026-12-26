@@ -37,8 +37,9 @@ While editing existing text, arrow keys move the caret. During typed
 replacement, an unmodified arrow commits the value and moves. Scrolling
 an edited cell out of an imported workbook window leaves the draft in
 the value bar. Formula and error cells in imported files remain protected.
-The blank worksheet accepts text in empty cells. Use the **Calculate a sales total** demo
-to experiment with calculations.
+The starter and new worksheets accept direct formulas. Double-click G2
+on Sales to see [syntax highlighting](formulas.md#highlight-formula-syntax)
+in both editors. Press Escape to return to the calculated amount.
 
 Drag from A1 to B1 and right-click anywhere inside the selection to keep
 both cells selected. Right-clicking outside selects the new cell.
