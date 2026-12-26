@@ -1,6 +1,6 @@
 # Filter a data region
 
-Open **Filter inventory** and choose a source. Select the filter beside Item, choose Contains, type tea and press Enter. Choose a second field in the sidebar to narrow the results. Escape returns to the opener. Select the Stock heading to sort. Double-click to edit, Enter to save or Escape to cancel.
+Open **Filter inventory** to work with a sample worksheet. Choose another source under **Developer details**. Select the filter beside Item, choose Contains, type tea and press Enter. Choose a second field in the sidebar to narrow the results. Escape returns to the opener. Select the Stock heading to sort. Double-click to edit, Enter to save or Escape to cancel.
 
 Use a separate view per grid. A host supplies authorized rows with unique IDs, field descriptors and synchronous change notifications.
 

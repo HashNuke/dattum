@@ -3,8 +3,7 @@
 Open **Summarize sales with a pivot table** in the playground. Sort by units and filter to Tea.
 Change C2 to 4, save, then append West Tea. The table total goes from
 40.50 to 49.50 to 54.00. The original E2:E5 total stays at 49.50 after append.
-Undo removes the entire new row including its calculated amount. Try duplicate
-headers to see a rejected definition.
+Undo removes the entire new row including its calculated amount. Under **Developer details**, choose **Try duplicate headers** to see a rejected definition.
 
 ```ts
 import { createTableSource } from "@dattam/core";
@@ -112,7 +111,7 @@ before using contributor IDs. Grouping uses typed keys and physical source
 order. Limits are 4,096 row keys, 256 column keys and 65,536 intersections.
 The table export omits the local summary.
 
-Under **Measure pivot refresh**, run 50,000 or 100,000 rows. The initial
+Under **Developer details → Measure pivot refresh**, run 50,000 or 100,000 rows. The initial
 read and aggregation use both products. Timed refresh reads the edited source
 and groups only Tea. The worker independently verifies the grand totals and refreshed Tea groups. The figures
 are single runs, excluding setup, rendering and verification.

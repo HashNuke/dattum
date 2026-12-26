@@ -1,7 +1,7 @@
 # Display numeric cells
 
 In the playground, open **Format percentages**. A2 shows 12.5% and the edit field
-contains 0.125. Drag across a range, select a code and try undo. Switch the
+contains 0.125. Drag across a range, select a code and try undo. Use **Developer details** to switch the
 date system to reset the sample. The final populated row demonstrates literal
 text such as `15%`. Type numeric values directly. Dates, currency symbols,
 group separators and percent signs do not trigger special parsing.
@@ -138,7 +138,7 @@ The report excludes heap, DOM and undo history memory.
 
 ## Merges and widths
 
-In **Format percentages**, drag over A6:B7 and choose **Merge cells**. Choose a stored
+In **Format percentages**, open **Cell styles and layout**, drag over A6:B7 and choose **Merge cells**. Choose a stored
 width, undo, redo and unmerge. A2:B2 cannot merge because B2 contains data.
 Only the upper-left cell may hold a value. Even an empty string in a covered
 cell prevents merging.

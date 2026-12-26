@@ -10,7 +10,7 @@ Shift-click or Shift-arrow extends the range. Touch keeps native panning.
 
 Double-click A2 and press End. While editing text, press Command+Enter on
 macOS or Ctrl+Enter on Windows and Linux to insert a line break. Shift+Enter
-also works. Type a second line and press Enter. The inspector shows the
+also works. Type a second line and press Enter. Select A2 again. The range inspector under **Developer details** shows the
 stored newline as `\n`. Undo and redo the edit, then reopen A2. Number and
 boolean fields stay single-line. Text undo for modified Enter depends on
 browser editing command support.
@@ -134,7 +134,7 @@ and redo. A new rule may block history navigation. Validators receive a
 frozen batch and the current workbook. Keep them free of editor mutations.
 Commands use shared tokens from createCommand. Register handlers on the
 editor and release each registration separately. Only install trusted host
-code. In the demo, hide **Toolbar** and try the negative programmatic write
+code. In **Developer details**, hide **Toolbar** and try the negative programmatic write
 with **Stock rule** enabled and disabled. Switch hosts to check the same
 state in both views.
 

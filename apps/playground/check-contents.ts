@@ -316,6 +316,22 @@ try {
         )
       ) {
         assert.equal(await steps.getAttribute("aria-expanded"), "false");
+        const editableRow = p.locator("tbody tr:visible").nth(1);
+        await editableRow.waitFor();
+        assert(
+          await editableRow.evaluate(
+            (r) => r.getBoundingClientRect().bottom <= innerHeight,
+          ),
+          path,
+        );
+        if (path === "/demos/formatting/") {
+          assert(
+            await editableRow.evaluate(
+              (r) => r.getBoundingClientRect().bottom < innerHeight * 0.75,
+            ),
+            "Make room for multiple data rows",
+          );
+        }
         await steps.click();
         assert((await p.locator("#task-steps li").count()) >= 2);
         assert(

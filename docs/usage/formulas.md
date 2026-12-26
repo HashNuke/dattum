@@ -42,7 +42,7 @@ syntax depth to 128 and each formula to a million evaluation steps including
 populated range entries. A limit failure produces #LIMIT!.
 
 The observer evaluates synchronously on the calling thread. Changes to
-one input can affect every result. Run **Calculation benchmark** for
+one input can affect every result. Run **Developer details → Calculation benchmark** for
 independent, chained and fan-out fixtures in a separate worker. Reports
 include initial calculation, edit time and number of evaluations. For
 large workloads consider owning the entire editor in a worker.

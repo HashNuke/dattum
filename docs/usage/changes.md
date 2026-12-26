@@ -1,6 +1,6 @@
 # Track changed cells
 
-In **Paste a range**, choose **Restock +10**. A dot marks B2. Choose **Start save**,
+In **Paste a range**, choose **Restock +10**. A dot marks B2. Open **Developer details** and choose **Start save**,
 restock again and choose **Finish save**. The second edit remains unsaved.
 Undo it to return to the simulated saved state. **Fail save** leaves the
 previous baseline in place. Hiding markers affects only the plugin display.
