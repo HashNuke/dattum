@@ -599,3 +599,11 @@ export { numberTools } from "./number-tools.js";
 
 export type { FormulaInput } from "./formula-input.js";
 export { formulaTools } from "./formula-tools.js";
+export {
+  createFormulaTrace,
+  type FormulaTrace,
+  type FormulaTraceOptions,
+  type FormulaTracePage,
+  type TraceDirection,
+  type TraceMatch,
+} from "./formula-trace.js";
