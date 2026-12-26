@@ -273,3 +273,12 @@ aside p {
   color: #932f25;
   margin: 6px 16px;
 }
+.downloads {
+  display: grid;
+  gap: 6px;
+  margin: 12px 20px;
+}
+.downloads button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

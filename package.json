@@ -18,7 +18,8 @@
     "changeset": "changeset",
     "docs:api": "typedoc --treatWarningsAsErrors",
     "bench": "npm run build -w @dattam/core >&2 && tsx apps/playground/bench.ts",
-    "bench:browser": "npm run build >&2 && tsx apps/playground/bench-browser.ts"
+    "bench:browser": "npm run build >&2 && tsx apps/playground/bench-browser.ts",
+    "test:xlsx": "npm run build && tsx apps/playground/check-xlsx.ts"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",

@@ -14,8 +14,12 @@ import {
 } from "@dattam/core";
 import type { XlsxImport } from "@dattam/xlsx";
 
-type Codec = Pick<typeof import("@dattam/xlsx"), "inputLimit" | "importXlsx">;
+type Codec = Pick<
+  typeof import("@dattam/xlsx"),
+  "inputLimit" | "importXlsx" | "exportXlsx"
+>;
 type Session = XlsxImport & {
+  write: Codec["exportXlsx"];
   name: string;
   original: ArrayBuffer;
   presenter: WorkbookPresenter;
@@ -72,6 +76,7 @@ function useFile(codec?: Codec) {
       setSession({
         ...result,
         original,
+        write: ready.exportXlsx,
         name: file.name,
         presenter: createWorkbookPresenter(
           createSpreadsheet({ workbook: result.workbook }),
@@ -299,6 +304,7 @@ function WorkbookView({ session }: { session: Session }) {
             ))}
         </dl>
         <h3>Workbook</h3>
+        <Downloads key={session.name} session={session} />
         <p>Showing A1:L24 only. Shift+Enter inserts a line break.</p>
         <p>
           {session.workbook.sheets.length} sheets ·{" "}
@@ -317,5 +323,104 @@ function WorkbookView({ session }: { session: Session }) {
         ))}
       </aside>
     </section>
+  );
+}
+
+function save(bytes: ArrayBuffer, name: string) {
+  const url = URL.createObjectURL(
+    new Blob([bytes], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function Downloads({ session }: { session: Session }) {
+  const [review, setReview] = useState(false);
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const { book, dirty } = session.presenter.getSnapshot();
+  useEffect(() => {
+    setReview(false);
+    setBusy(false);
+    setStatus("");
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [session]);
+  async function write() {
+    const job = new AbortController();
+    pending.current = job;
+    setBusy(true);
+    setStatus("Writing copy…");
+    try {
+      const bytes = await session.write(book, {
+        mode: "data-only",
+        blocked: session.blocked,
+        signal: job.signal,
+      });
+      if (job.signal.aborted) return;
+      save(bytes, "workbook-data.xlsx");
+      setStatus("Downloaded revision " + book.revision);
+      setReview(false);
+    } catch (error) {
+      if (pending.current === job)
+        setStatus(
+          job.signal.aborted
+            ? "Export cancelled"
+            : error instanceof Error
+              ? error.message
+              : "Export failed",
+        );
+    } finally {
+      if (pending.current === job) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  return (
+    <div className="downloads">
+      <button onClick={() => save(session.original, "original.xlsx")}>
+        Download original
+      </button>
+      <button
+        disabled={busy || dirty || !!session.blocked.length}
+        onClick={() => setReview(true)}
+      >
+        Download data-only copy
+      </button>
+      {dirty && <span>Apply or discard the draft first.</span>}
+      {review && (
+        <>
+          <span>
+            Styles, drawings and document metadata are omitted. Only values and
+            supported arithmetic formulas are written. Cached results are
+            removed.
+          </span>
+          {busy ? (
+            <button onClick={() => pending.current?.abort()}>
+              Cancel export
+            </button>
+          ) : (
+            <>
+              <button
+                disabled={dirty || !!session.blocked.length}
+                onClick={write}
+              >
+                Confirm download
+              </button>
+              <button onClick={() => setReview(false)}>Keep editing</button>
+            </>
+          )}
+        </>
+      )}
+      {status && <span role="status">{status}</span>}
+    </div>
   );
 }

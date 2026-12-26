@@ -1,0 +1,23 @@
+# Local XLSX workbooks
+
+In **Spreadsheet**, wait for **Ready for offline use**, choose **Open XLSX**, and select `packages/xlsx/fixtures/stock.xlsx`. File processing stays on this device. The playground loads the optional worker code before enabling the picker. It needs permission to start blob workers. Reloading the site itself may require a connection.
+
+Select a cell and press Enter to edit in the value bar. Press Enter to apply, Shift+Enter for another line, or Escape to cancel. Switching to another cell or sheet discards an unapplied draft. Formula and error cells are read-only. Numbers require a finite decimal, booleans accept TRUE or FALSE, and clearing removes the stored value. A new cell receives literal text, even when it begins with an equals sign. **Undo** restores the last committed workbook edit across sheets.
+
+**Download original** returns the unchanged input bytes. **Download data-only copy** requires confirmation and writes a new file from the current revision. Preserve the original separately. The data-only file omits formatting, document metadata, drawings and formula caches. Unsupported features can block the copy. A cancelled or failed import leaves the existing workbook open.
+
+## Compatibility evidence
+
+These observations are limited to the named fixtures and operations. No claim of full XLSX conformance or desktop Excel verification is made. ODS, XLS and macro-enabled workbooks are outside this adapter.
+
+| Feature            | Evidence                                                                                                                                                                            | Limits                                                                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Workbook structure | Open, edit and reopen Stock and Orders with a third empty sheet in stock.xlsx                                                                                                       | Transitional vocabulary, conventional package paths. No Strict profile verification                                                                                            |
+| Typed cells        | Fixture tests cover zero, false, Unicode, leading zeros, sparse blanks, empty strings, literal =text and an error                                                                   | Rich text becomes plain text. Dates formatted as numbers appear as serials                                                                                                     |
+| Formulas           | Import source and optional cached result. Export B2*2 and B2+1 without caches. LibreOffice Calc 26.2.7.3 calculated 34 and 18 after B2 became 17                                    | Dattam does not recalculate these formulas. Export accepts a narrow arithmetic subset of uppercase A1 references and decimal constants. Shared and array formulas are rejected |
+| Independent checks | openpyxl 3.1.5 read the edited values and formula sources. Seven XML parts of the edited fixture passed the applicable ECMA-376 fifth edition Transitional and packaging XSD checks | No assurance for other files, application versions, feature combinations or visual fidelity                                                                                    |
+| LibreOffice input  | calc.xlsx, written by Calc 26.2.7.3, yielded the two expected shared strings                                                                                                        | This fixture tests XLSX only                                                                                                                                                   |
+
+The importer enforces limits including 32 MiB compressed, 128 MiB expanded total, 96 MiB per part, 128 sheets and one million cell records. Other limits apply to XML, strings and compression ratios. Hidden sheets and hidden rows or columns, linked content and encrypted files can prevent import.
+
+Run `npm test -- packages/xlsx` for fixture tests. For the offline browser walkthrough, install Chromium with `npx playwright install chromium` or point `DATTAM_CHROMIUM` at its executable, then run `npm run test:xlsx`. Set `DATTAM_COPY` to an output path to retain the edited file for independent verification.

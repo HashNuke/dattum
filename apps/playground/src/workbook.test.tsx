@@ -29,7 +29,7 @@ it("opens and inspects a typed sheet, preserving the previous session on failure
           finish = resolve;
         }),
     );
-  const codec = { importXlsx: load, inputLimit: 500 };
+  const codec = { exportXlsx: vi.fn(), importXlsx: load, inputLimit: 500 };
   try {
     flushSync(() =>
       root.render(
@@ -87,6 +87,7 @@ it("edits typed values across tabs, rejects invalid input, and undoes one revisi
     { id: "b", name: "Orders" },
   ]);
   const codec = {
+    exportXlsx: vi.fn(),
     importXlsx: vi.fn(async () => ({
       workbook,
       decodeMs: 1,

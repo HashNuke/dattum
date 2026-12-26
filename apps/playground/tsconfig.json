@@ -18,6 +18,7 @@
     "vite.config.ts",
     "bench.ts",
     "bench-browser.ts",
+    "check-xlsx.ts",
     "revision.ts"
   ]
 }
