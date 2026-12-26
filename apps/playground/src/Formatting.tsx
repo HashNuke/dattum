@@ -149,6 +149,36 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
             Clear style
           </button>
         </fieldset>
+        <fieldset
+          className="agent-actions"
+          disabled={state.mode !== "navigate"}
+        >
+          <legend>Sheet layout</legend>
+          <button
+            onClick={() =>
+              attempt(() => demo.layout(info.merged ? "unmerge" : "merge"))
+            }
+          >
+            {info.merged ? "Unmerge" : "Merge cells"}
+          </button>
+          <label>
+            Stored width{" "}
+            <select
+              value={info.width ?? ""}
+              onChange={(e) => {
+                const width = e.target.value;
+                attempt(() => demo.layout(width ? Number(width) : null));
+              }}
+            >
+              <option value="">Default</option>
+              {[96, 160, 220, 320].map((px) => (
+                <option key={px} value={px}>
+                  {px} px
+                </option>
+              ))}
+            </select>
+          </label>
+        </fieldset>
         <WorksheetGrid presenter={p} rows={8} columns={4} />
         <FormattedCopy
           key={state.revision}
