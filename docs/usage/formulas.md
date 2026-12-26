@@ -175,3 +175,26 @@ Rebind integrations based on coordinates, including scoped agent tables,
 after rechecking row and column permissions. Dirty markers compare stored
 content at fixed coordinates. For large operations use **Row insertion**
 in the worker benchmark. Structural edits in the editor itself are synchronous.
+
+## Show live results in a trusted worksheet
+
+Pass a calculation factory when creating the presenter for a workbook you
+authored. The grid and default copy use the calculated result with the
+cell's number format. Raw copy uses the calculated scalar. Formula source
+copy still requires a host policy. The value bar shows source for a selected
+formula. Live display alone leaves formula cells read-only.
+
+```ts
+import { createCalculation, createWorkbookPresenter } from "@dattam/core";
+
+const presenter = createWorkbookPresenter(editor, {
+  calculate: createCalculation,
+});
+// Pass presenter to WorksheetGrid or mountWorksheet.
+// After unmount, release both the presenter and its calculation.
+presenter.dispose();
+```
+
+Omit the factory for imported workbooks. Imported caches do not become
+verified by displaying them. The optional snapshot reader is tied to its
+workbook revision and throws when used after a change or disposal.

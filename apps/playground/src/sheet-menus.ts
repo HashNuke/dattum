@@ -1,17 +1,44 @@
+import type { Workspace, WorkspaceDocument } from "./workspace";
 import { worksheetMenus, type WorksheetMenuConfig } from "@dattam/core";
 import { save } from "./save";
 
 /** The example host adds a download and formatting to the built-in Edit and Go to menus. */
-export function sheetMenus(signal: AbortSignal): WorksheetMenuConfig {
+export function sheetMenus(
+  signal: AbortSignal,
+  store: Workspace,
+  doc: WorkspaceDocument,
+): WorksheetMenuConfig {
   return {
     ribbon: true,
     bar: [
-      { label: "File", items: ["sheet:download"] },
+      {
+        label: "File",
+        items: [
+          "sheet:new",
+          "sheet:download",
+          ...(doc.id === 0 ? [] : ["sheet:close"]),
+        ],
+      },
       worksheetMenus.bar[0],
       worksheetMenus.bar[1],
     ],
     context: worksheetMenus.context,
     commands: [
+      { id: "sheet:new", label: "New blank workbook", run: store.newBlank },
+      {
+        id: "sheet:close",
+        label: "Close workbook",
+        run({ snapshot }) {
+          if (
+            window.confirm(
+              "Close " +
+                doc.name +
+                " and discard this tab’s copy? Download an XLSX first to keep your work.",
+            )
+          )
+            store.close(doc.id, snapshot);
+        },
+      },
       {
         id: "sheet:download",
         label: "Download XLSX",

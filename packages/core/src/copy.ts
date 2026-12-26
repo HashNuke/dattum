@@ -223,11 +223,20 @@ export function copySelection(view: CopyView, options: CopyOptions = {}) {
     return result;
   }
   function stored(row: number, column: number): Value {
-    if (sheet)
-      return worksheetValue(
-        readStoredCell(sheet, { row, column }),
-        settings.formulas,
-      );
+    if (sheet && "book" in snapshot) {
+      const value = readStoredCell(sheet, { row, column });
+      if (
+        !settings.formulas &&
+        snapshot.calculated &&
+        typeof value === "object" &&
+        "formula" in value
+      )
+        return worksheetValue(
+          snapshot.calculated({ sheetId: sheet.id, row, column }),
+          false,
+        );
+      return worksheetValue(value, settings.formulas);
+    }
     if ("state" in snapshot) {
       const c = snapshot.state.columns[column];
       const value = snapshot.state.rows[row][c.field];

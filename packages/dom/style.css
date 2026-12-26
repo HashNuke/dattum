@@ -105,7 +105,8 @@
   text-align: inherit;
   color: inherit;
   font: inherit;
-  background: white;
+  /* Keep the cell fill behind its inherited text color while editing. */
+  background-color: inherit;
   scrollbar-width: none;
 }
 .dattam-value-bar {

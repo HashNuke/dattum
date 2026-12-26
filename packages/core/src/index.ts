@@ -412,6 +412,7 @@ export {
 export {
   createWorkbookPresenter,
   type WorkbookPresenter,
+  type WorkbookPresenterOptions,
 } from "./workbook-presenter.js";
 export type {
   TransactionRequest,

@@ -2,9 +2,10 @@ import { DeveloperDetails } from "./DeveloperDetails";
 import { Embedding } from "./Embedding";
 import { Collaboration } from "./Collaboration";
 import { Filters } from "./Filters";
-import { Contents, Blank, visit, useExample, TaskSteps } from "./Contents";
-import { examplesByRoute } from "./routes";
-import { createWorkbook } from "@dattam/core";
+import { Contents, visit, useExample, TaskSteps } from "./Contents";
+import { Spreadsheet, WorkbookPicker, useWorkspace } from "./Spreadsheet";
+import { examplesByRoute, blankSteps } from "./routes";
+
 import { Pivots } from "./Pivots";
 import { Formatting } from "./Formatting";
 import { FormulaPanel } from "./FormulaPanel";
@@ -123,11 +124,8 @@ function App() {
   const mode = useExample();
   const example = mode && examplesByRoute[mode];
   const [presenterEditor] = useState(() => examples().table);
-  const [blank] = useState(() =>
-    createSpreadsheet({
-      workbook: createWorkbook([{ id: "first", name: "Sheet 1" }]),
-    }),
-  );
+  const workspace = useWorkspace();
+  const current = mode === "workspace" ? workspace : undefined;
   return (
     <>
       <header>
@@ -141,25 +139,38 @@ function App() {
         Dattam{" "}
         {example && (
           <>
-            <span>{example.title}</span>
+            {current ? (
+              <WorkbookPicker workspace={current} />
+            ) : (
+              <span>{example.title}</span>
+            )}
             <a className="home-link" href="/" onClick={visit}>
               All playgrounds
             </a>
             {example.audience === "task" && (
-              <TaskSteps key={mode} example={example} />
+              <TaskSteps
+                key={current?.active.id ?? mode}
+                example={current?.active.id ? blankSteps : example}
+              />
             )}
           </>
         )}
       </header>
       <main
         tabIndex={-1}
-        className={mode === "blank" ? "blank-main" : undefined}
+        className={mode === "workspace" ? "workspace-main" : undefined}
       >
         <WorkbookPanel active={mode === "spreadsheet"}>
           {!mode ? (
             <Contents />
-          ) : mode === "blank" ? (
-            <Blank editor={blank} />
+          ) : mode === "workspace" ? (
+            workspace && (
+              <Spreadsheet
+                store={workspace.store}
+                document={workspace.active}
+                key={workspace.active.id}
+              />
+            )
           ) : mode === "filters" ? (
             <Filters />
           ) : mode === "pivots" ? (

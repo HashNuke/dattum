@@ -1,0 +1,87 @@
+import { it, expect, vi } from "vitest";
+import { createWorkspace } from "./workspace";
+import { copySelection } from "@dattam/core";
+
+it("starts from real, undoable Sales calculations and a separately editable Inventory sheet", () => {
+  const desk = createWorkspace();
+  const { active } = desk.getSnapshot();
+  const view = active.presenter;
+  expect(view.getSnapshot()).toMatchObject({
+    sheetId: "sales",
+    revision: 0,
+    canUndo: false,
+  });
+  expect(view.getSnapshot().book.sheets.map((s) => s.name)).toEqual([
+    "Sales",
+    "Inventory",
+  ]);
+  const amount = () => view.project(10, 5).rows[1].cells[4].text;
+  const total = () => view.project(10, 5).rows[9].cells[4].text;
+  expect(amount()).toBe("$9.00");
+  expect(total()).toBe("$90.00");
+  view.select({ row: 1, column: 2 });
+  view.draft("4");
+  expect(view.commit()).toBe(true);
+  expect(amount()).toBe("$18.00");
+  expect(total()).toBe("$99.00");
+  view.activate("inventory");
+  view.select({ row: 1, column: 0 });
+  expect(copySelection(view).text).toBe("Tea");
+  view.activate("sales");
+  expect(view.getSnapshot().selection).toEqual({ row: 1, column: 2 });
+  view.undo();
+  expect(amount()).toBe("$9.00");
+  expect(total()).toBe("$90.00");
+  desk.dispose();
+});
+
+it("keeps sessions independent, including draft and paste review, and rejects closing the wrong revision", () => {
+  const desk = createWorkspace();
+  const starter = desk.getSnapshot().active;
+  const notify = vi.fn();
+  const stop = desk.subscribe(notify);
+  desk.newBlank();
+  const other = desk.getSnapshot().active;
+  expect(other.id).not.toBe(starter.id);
+  expect(copySelection(other.presenter).text).toBe("");
+  expect(other.presenter.getSnapshot().canUndo).toBe(false);
+  const before = other.presenter.getSnapshot();
+  other.presenter.draft("unsaved");
+  desk.switchTo(starter.id);
+  expect(starter.presenter.getSnapshot().dirty).toBe(false);
+  desk.switchTo(other.id);
+  expect(other.presenter.getSnapshot().draft).toBe("unsaved");
+  other.presenter.commit();
+  expect(() => desk.close(other.id, before)).toThrow(/changed/);
+  other.presenter.previewPaste("Review");
+  desk.switchTo(starter.id);
+  desk.switchTo(other.id);
+  expect(other.presenter.getSnapshot().mode).toBe("review");
+  other.presenter.cancel();
+  expect(copySelection(other.presenter).text).toBe("unsaved");
+  desk.close(other.id, other.presenter.getSnapshot());
+  expect(desk.getSnapshot().active).toBe(starter);
+  expect(() => desk.switchTo(other.id)).toThrow();
+  expect(() => other.presenter.project(1, 1)).toThrow(/disposed/);
+  expect(() =>
+    desk.close(starter.id, starter.presenter.getSnapshot()),
+  ).toThrow();
+  expect(notify).toHaveBeenCalledTimes(6);
+  stop();
+  desk.dispose();
+  expect(() => starter.presenter.project(1, 1)).toThrow(/disposed/);
+  expect(() => desk.newBlank()).toThrow();
+});
+it("releases the closed view even if a subscriber throws", () => {
+  const desk = createWorkspace();
+  desk.newBlank();
+  const doc = desk.getSnapshot().active;
+  desk.subscribe(() => {
+    throw Error("broken host");
+  });
+  expect(() => desk.close(doc.id, doc.presenter.getSnapshot())).toThrow(
+    "broken host",
+  );
+  expect(() => doc.presenter.project(1, 1)).toThrow(/disposed/);
+  desk.dispose();
+});
