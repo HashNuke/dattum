@@ -3,6 +3,7 @@ import {
   createAuthoredWorkbook,
   createWorkbook,
   createWorkbookPresenter,
+  createWorksheetChanges,
   registerCopyPolicy,
   type StoredValue,
   type Workbook,
@@ -166,14 +167,17 @@ function authored(id: number, name: string, book: Workbook) {
   const presenter = createWorkbookPresenter(editor, {
     entry,
   });
+  const changes = createWorksheetChanges(editor, presenter);
   const release = registerCopyPolicy(presenter, () => true);
   return {
     id,
     name,
     origin: "authored" as const,
+    changes,
     editor,
     presenter,
     dispose() {
+      changes.dispose();
       release();
       presenter.dispose();
     },
@@ -182,13 +186,18 @@ function authored(id: number, name: string, book: Workbook) {
 export type AuthoredDocument = ReturnType<typeof authored>;
 function imported(id: number, name: string, session: ImportedSession) {
   const { presenter } = session;
+  const changes = createWorksheetChanges(session.source, presenter);
   return {
     id,
     name,
     origin: "imported" as const,
     presenter,
     session,
-    dispose: () => presenter.dispose(),
+    changes,
+    dispose() {
+      changes.dispose();
+      presenter.dispose();
+    },
   };
 }
 export type ImportedDocument = ReturnType<typeof imported>;

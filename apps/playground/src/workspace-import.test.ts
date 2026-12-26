@@ -273,3 +273,59 @@ it("rolls back a hold if notification fails before it can return a release", asy
   expect(store.getSnapshot().active.name).toBe("another.xlsx");
   store.dispose();
 });
+
+it("tracks values before the tool opens and keeps baselines private to each registration, even for duplicate files", async () => {
+  const { store } = fixture();
+  const sales = store.getSnapshot().active;
+  sales.presenter.draft("4");
+  sales.presenter.commit();
+  sales.presenter.activate("inventory");
+  sales.presenter.select({ row: 1, column: 2 });
+  sales.presenter.draft("7");
+  sales.presenter.commit();
+  await store.openXlsx(file());
+  const first = store.getSnapshot().active;
+  first.presenter.draft("18");
+  expect(first.presenter.commit()).toBe(true);
+  await store.openXlsx(file());
+  const second = store.getSnapshot().active;
+  if (first.origin !== "imported") throw Error();
+  expect("apply" in first.session.source).toBe(false);
+  expect(first.changes.list("s")[0]).toMatchObject({
+    previous: "17",
+    current: "18",
+  });
+  first.changes.setMarked(true);
+  expect(second.changes.getSnapshot()).toMatchObject({
+    marked: false,
+    dirty: false,
+  });
+  expect(sales.changes.getSnapshot()).toMatchObject({
+    marked: false,
+    count: 2,
+  });
+  expect(sales.changes.list("sales")[0]).toMatchObject({
+    address: "C2",
+    previous: "2",
+    current: "4",
+  });
+  expect(sales.changes.list("inventory")[0]).toMatchObject({
+    address: "C2",
+    previous: "4",
+    current: "7",
+  });
+  store.newBlank();
+  const blank = store.getSnapshot().active;
+  expect(blank.presenter.previewPaste("1\t2")).toBe(true);
+  expect(blank.changes.getSnapshot().count).toBe(0);
+  blank.presenter.confirmPaste();
+  expect(blank.changes.getSnapshot().count).toBe(2);
+  store.switchTo(first.id);
+  expect(first.changes.getSnapshot()).toMatchObject({ count: 1, marked: true });
+  store.close(first.id, first.presenter.getSnapshot());
+  expect(first.changes.list("s")).toHaveLength(0);
+  expect(() => first.changes.subscribe(() => {})).toThrow();
+  store.dispose();
+  for (const doc of [sales, blank, second])
+    expect(() => doc.changes.subscribe(() => {})).toThrow();
+});

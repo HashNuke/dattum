@@ -2,6 +2,7 @@ import {
   createWorkbookEditor,
   createWorkbookPresenter,
   type WorkbookPresenter,
+  type WorksheetChangeSource,
 } from "@dattam/core";
 import type { XlsxImport } from "@dattam/xlsx";
 
@@ -20,6 +21,7 @@ export type SheetSession = {
 export type ImportedSession = SheetSession &
   XlsxImport & {
     original: ArrayBuffer;
+    source: WorksheetChangeSource;
     write: Codec["exportXlsx"];
   };
 
@@ -43,6 +45,7 @@ export async function readLocalXlsx(
   signal.throwIfAborted();
   const result = await codec.importXlsx(original, { signal });
   signal.throwIfAborted();
+  const editor = createWorkbookEditor(result.workbook);
   return {
     ...result,
     started,
@@ -51,7 +54,12 @@ export async function readLocalXlsx(
     name: file.name,
     // Imported cells have typed scalar editing only. Do not grant direct
     // formula entry, automatic calculation or a newly authored export.
-    presenter: createWorkbookPresenter(createWorkbookEditor(result.workbook)),
+    presenter: createWorkbookPresenter(editor),
+    source: Object.freeze({
+      getWorkbook: editor.getWorkbook,
+      getChangeRevision: editor.getChangeRevision,
+      subscribeChanges: editor.subscribeChanges,
+    }),
     scroll: new Map(),
   };
 }
