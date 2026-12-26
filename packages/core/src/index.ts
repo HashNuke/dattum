@@ -313,3 +313,8 @@ export {
   type Workbook,
   type SheetSource,
 } from "./workbook.js";
+export {
+  projectWorksheet,
+  type WorksheetWindow,
+  type WorksheetView,
+} from "./worksheet.js";
