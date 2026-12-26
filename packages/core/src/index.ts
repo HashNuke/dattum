@@ -532,3 +532,4 @@ export {
 } from "./pivot.js";
 export * from "./menus.js";
 export { filterRecords, type ColumnFilter } from "./filter.js";
+export { homeRibbon } from "./ribbon.js";

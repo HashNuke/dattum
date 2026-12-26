@@ -1,3 +1,4 @@
+import type { Formats } from "./styles.js";
 import { expandRange, mergeAt, columnWidthAt } from "./layout.js";
 import { localFormats, writable } from "./formatters.js";
 import { selectionBand } from "./selection.js";
@@ -219,6 +220,41 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
       };
       if (extend) this.extend(target);
       else this.select(target);
+    },
+    /** Apply one batch of style changes against the exact selection snapshot. */
+    formatSelection(expected: ReturnType<typeof snapshot>, ranges: Formats) {
+      active();
+      if (expected !== state || state.mode !== "navigate")
+        throw Error("Selection changed");
+      if (!Array.isArray(ranges) || ranges.length > 1024)
+        throw Error("Invalid format batch");
+      const area = state.formatRange;
+      const owned = Array.from(ranges, (r) => {
+        const { row, column, rows, columns, sheetId, appearance, code } = r;
+        return {
+          row,
+          column,
+          rows,
+          columns,
+          sheetId,
+          code,
+          appearance: appearance ? { ...appearance } : appearance,
+        };
+      });
+      active();
+      if (expected !== state) throw Error("Selection changed");
+      if (
+        owned.some(
+          (r) =>
+            r.sheetId !== state.sheetId ||
+            r.row < area.row ||
+            r.column < area.column ||
+            r.row + r.rows > area.row + area.rows ||
+            r.column + r.columns > area.column + area.columns,
+        )
+      )
+        throw Error("Format outside selection");
+      editor.applyFormats(state.revision, owned);
     },
     /** Read the current display state. */
     getSnapshot: () => state,

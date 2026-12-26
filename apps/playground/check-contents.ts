@@ -197,8 +197,19 @@ try {
     await item("Redo").click();
     assert.equal(await b1.innerText(), "My sheet");
     assert.equal(await second.nth(1).innerText(), "Second");
-    await item("Format").click();
-    await item("Bold").click();
+    const toolbar = p.getByRole("toolbar", { name: "Home" });
+    const bold = toolbar.getByRole("button", { name: "Bold", exact: true });
+    await b1.click({ button: "right" });
+    assert.equal(await item("Bold").count(), 0);
+    await p.keyboard.press("Escape");
+    await bold.click();
+    assert.equal(await bold.getAttribute("aria-pressed"), "true");
+    await p.keyboard.press("Control+b");
+    assert.equal(await bold.getAttribute("aria-pressed"), "false");
+
+    await p.keyboard.press("Control+z");
+    await p.keyboard.press("Control+z");
+    await bold.click();
     assert.equal(
       await b1.evaluate((el) => getComputedStyle(el).fontWeight),
       "700",
@@ -231,7 +242,7 @@ try {
           .waitFor();
     }
     await p.getByText("My sheet", { exact: true }).first().waitFor();
-    await p.getByRole("button", { name: "Undo", exact: true }).click();
+    await toolbar.getByRole("button", { name: "Undo", exact: true }).click();
     assert.equal(await cell.innerText(), "");
     await p.goBack();
     await links.first().waitFor();

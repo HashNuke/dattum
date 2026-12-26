@@ -50,6 +50,7 @@ export function mountWorksheet(
   const apply = button("Apply", () => p.commit());
   const undo = button("Undo", p.undo);
   const redo = button("Redo", p.redo);
+  undo.className = redo.className = "dattam-history-action";
   const confirm = button("Confirm paste", p.confirmPaste);
   const cancel = button("Cancel", p.cancel);
   const error = doc.createElement("div");
@@ -128,6 +129,8 @@ export function mountWorksheet(
           // Windowing reuses td elements. Remove prior appearance when the source changes.
           if (appearance || cell.dataset.styled) {
             const css = cell.style;
+            css.fontStyle = appearance?.italic ? "italic" : "";
+            css.textDecoration = appearance?.underline ? "underline" : "";
             css.fontWeight = appearance?.bold ? "700" : "";
             css.color = appearance?.color ?? "";
             css.backgroundColor = appearance?.fill ?? "";

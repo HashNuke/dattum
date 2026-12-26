@@ -107,14 +107,17 @@ export function WorksheetGrid({
   );
   const layout = typeof menus === "object" ? menus : undefined;
   const latest = useRef(layout?.commands);
+  const binding = useRef<ReturnType<typeof bindWorksheetMenus> | null>(null);
   useLayoutEffect(() => {
     latest.current = layout?.commands;
+    binding.current?.refresh();
   });
   // Structural equality keeps an open context menu alive after right-click
   // changes the selection in a subscribed parent. Call current host callbacks.
   const signature = JSON.stringify([
     !!menus,
     layout?.bar,
+    layout?.ribbon,
     layout?.context,
     layout?.commands?.map(({ id, label }) => [id, label]),
   ]);
@@ -123,8 +126,9 @@ export function WorksheetGrid({
   useLayoutEffect(() => {
     if (!menus) return;
     const table = ref.current!.querySelector("table")!;
-    return bindWorksheetMenus(bar.current!, table, presenter, {
+    binding.current = bindWorksheetMenus(bar.current!, table, presenter, {
       bar: layout?.bar,
+      ribbon: layout?.ribbon,
       context: layout?.context,
       commands: layout?.commands?.map(({ id, label }, i) => ({
         id,
@@ -133,9 +137,15 @@ export function WorksheetGrid({
           const test = latest.current![i].enabled;
           return test === undefined ? true : test(ctx);
         },
+        pressed: (ctx) =>
+          latest.current![i].pressed?.(ctx) as "mixed" | boolean,
         run: (ctx) => latest.current![i].run(ctx),
       })),
     });
+    return () => {
+      binding.current?.();
+      binding.current = null;
+    };
   }, [presenter, rows, columns, signature]);
   return createElement(
     "div",

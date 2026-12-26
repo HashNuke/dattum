@@ -135,3 +135,35 @@ main.blank-main {
     font-size: 12px;
   }
 }
+.blank-sheet .dattam-value-bar > strong {
+  display: block;
+  text-align: center;
+  min-width: 62px;
+  padding: 4px;
+  border: 1px solid #cbd4e4;
+  border-radius: 4px;
+  font-weight: 500;
+}
+.blank-sheet .dattam-value-bar {
+  background: #f6f8fb;
+  padding: 6px 12px;
+}
+.blank-sheet .dattam-value-bar textarea {
+  min-height: 32px;
+  box-sizing: border-box;
+}
+.blank-sheet .dattam-value-bar .dattam-history-action,
+.blank-sheet .dattam-value-bar button:disabled {
+  display: none;
+}
+.blank-sheet .dattam-viewport {
+  height: calc(100dvh - 284px);
+}
+.blank-sheet:has(.dattam-ribbon[hidden]) .dattam-viewport {
+  height: calc(100dvh - 187px);
+}
+@media (max-width: 600px) {
+  .blank-sheet .dattam-viewport {
+    height: calc(100dvh - 324px);
+  }
+}

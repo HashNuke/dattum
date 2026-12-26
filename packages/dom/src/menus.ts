@@ -1,3 +1,4 @@
+import { mountRibbon } from "./ribbon.js";
 import {
   createWorksheetMenus,
   type WorkbookPresenter,
@@ -33,8 +34,26 @@ export function bindWorksheetMenus(
   bar.setAttribute("role", "menubar");
   bar.setAttribute("aria-label", "Worksheet");
   status.setAttribute("role", "status");
-  if (model.bar.length) host.append(bar);
+  const tabs = doc.createElement("div");
+  tabs.className = "dattam-tabs";
+  if (model.bar.length) tabs.append(bar);
+  if (model.bar.length || model.ribbon.length) host.append(tabs);
   host.append(status);
+  const ribbon = mountRibbon(host, grid, model, status, signal);
+  if (ribbon) {
+    const toggle = doc.createElement("button");
+    toggle.className = "dattam-home";
+    toggle.type = "button";
+    toggle.textContent = "Home";
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.title = "Show or hide the Home ribbon";
+    toggle.onclick = () => {
+      close();
+      ribbon.root.hidden = !ribbon.root.hidden;
+      toggle.setAttribute("aria-expanded", String(!ribbon.root.hidden));
+    };
+    tabs.prepend(toggle);
+  }
   const activeCell = () => grid.querySelector<HTMLElement>('td[tabindex="0"]');
   let popup: HTMLElement | undefined,
     openIndex = -1;
@@ -88,11 +107,14 @@ export function bindWorksheetMenus(
         const prior = activeCell();
         prior?.focus();
         if (p.getSnapshot() !== snapshot) return;
-        void model.run(id, origin).catch((error) => {
-          if (!signal.aborted)
-            status.textContent =
-              error instanceof Error ? error.message : "Command failed";
-        });
+        void model
+          .run(id, origin)
+          .catch((error) => {
+            if (!signal.aborted)
+              status.textContent =
+                error instanceof Error ? error.message : "Command failed";
+          })
+          .finally(() => ribbon?.update());
         if (prior && doc.activeElement === prior && !signal.aborted)
           activeCell()?.focus();
       };
@@ -223,14 +245,20 @@ export function bindWorksheetMenus(
   win.addEventListener("resize", close, { signal });
   const off = p.subscribe(() => {
     close();
+    ribbon?.update();
     status.textContent = "";
   });
-  return () => {
+  function dispose() {
     off();
     controller.abort();
     model.dispose();
     close();
-    bar.remove();
+    ribbon?.root.remove();
+    tabs.remove();
     status.remove();
-  };
+  }
+  return Object.assign(dispose, {
+    /** Refresh ribbon availability and pressed states after host state changes. */
+    refresh: () => ribbon?.update(),
+  });
 }

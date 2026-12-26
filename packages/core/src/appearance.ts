@@ -4,13 +4,24 @@ import type { Cell } from "./index.js";
 /** A complete visual style. Colors use six-digit RGB with a leading #. Border is thin on all sides. */
 export type CellAppearance = Readonly<{
   bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
   color?: string;
   fill?: string;
   border?: string;
   align?: "left" | "center" | "right";
   wrap?: boolean;
 }>;
-const keys = ["bold", "color", "fill", "border", "align", "wrap"] as const;
+const keys = [
+  "bold",
+  "italic",
+  "underline",
+  "color",
+  "fill",
+  "border",
+  "align",
+  "wrap",
+] as const;
 export function internAppearance(
   input: CellAppearance | null,
   pool: Map<string, CellAppearance>,
@@ -27,7 +38,7 @@ export function internAppearance(
   for (const k of keys) {
     const value = input[k];
     if (value === undefined) continue;
-    if (k === "bold" || k === "wrap") {
+    if (k === "italic" || k === "underline" || k === "bold" || k === "wrap") {
       if (typeof value !== "boolean") throw Error("Invalid style flag");
     } else if (
       typeof value !== "string" ||

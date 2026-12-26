@@ -91,7 +91,7 @@ export function Blank({ editor }: { editor: WorkbookEditor }) {
   useLayoutEffect(() => {
     const presenter = createWorkbookPresenter(editor);
     const task = new AbortController();
-    set({ presenter, menus: sheetMenus(editor, task.signal) });
+    set({ presenter, menus: sheetMenus(task.signal) });
     return () => {
       task.abort();
       presenter.dispose();
