@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { preview } from "vite";
+const server = await preview({
+  root: "apps/playground",
+  preview: { host: "127.0.0.1", port: 43129 },
+});
+try {
+  const browser = await chromium.launch({
+    executablePath: process.env.DATTAM_CHROMIUM,
+  });
+  try {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(5000);
+    const errors: Error[] = [];
+    p.on("pageerror", (error) => errors.push(error));
+    await p.goto(server.resolvedUrls!.local[0]);
+    const b = (name: string) => p.getByRole("button", { name, exact: true });
+    const see = (text: string) =>
+      p.getByText(text, { exact: true }).first().waitFor();
+    await b("Formatting").click();
+    await see("12.5%");
+    const select = p.getByRole("combobox", { name: "Number format" });
+    const a = p.locator('td[data-row="1"][data-column="0"]:visible'),
+      b2 = p.locator('td[data-row="1"][data-column="1"]:visible');
+    await a.dragTo(b2);
+    await see("Selected range · A2:B2");
+    await select.selectOption("0.0%");
+    await see("123450.0%");
+    await b("Reset sample").click();
+    await select.selectOption("0.00");
+    await see("0.13");
+    await b("Undo").click();
+    await see("12.5%");
+    await b("Redo").click();
+    await see("0.13");
+    await b("Clear format").click();
+    await see("0.125");
+    await b("Try unsupported code").click();
+    await see("Unsupported number format");
+    await p.getByLabel("Date system").selectOption("1904");
+    await see("1904-01-01");
+    await p.getByLabel("Cell value", { exact: true }).fill("0.5");
+    await b("Apply").click();
+    await see("50.0%");
+    for (const rows of ["50000", "100000"]) {
+      await p.getByLabel("Format rows").selectOption(rows);
+      await b("Measure formatting").click();
+      const report = p.locator('[data-formatted="' + rows + '"]');
+      await report.waitFor({ timeout: 20000 });
+      assert.match(await report.innerText(), /median row step/);
+      console.log(await report.innerText());
+    }
+    await b("Measure formatting").click();
+    await b("Stop measurement").click();
+    await see("Cancelled");
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await server.close();
+}

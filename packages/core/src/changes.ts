@@ -16,6 +16,10 @@ export type ChangeSet = Readonly<{
   origin: "apply" | "undo" | "redo" | "schema";
   transactionId?: string;
   changes: readonly ValueChange[];
+  formatting?: Readonly<{
+    previous: import("./styles.js").Formats;
+    value: import("./styles.js").Formats;
+  }>;
   schema?: Readonly<{
     previous: readonly StrictColumn[];
     value: readonly StrictColumn[];

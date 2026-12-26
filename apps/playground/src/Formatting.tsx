@@ -1,0 +1,218 @@
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { numberFormats } from "@dattam/core";
+import { WorksheetGrid } from "@dattam/react";
+import { mountWorksheet } from "@dattam/dom";
+import { formatDemo, formatWorkload } from "./formatting";
+
+export function Formatting() {
+  const [system, setSystem] = useState<1900 | 1904>(1900),
+    [generation, reset] = useState(0);
+  return (
+    <>
+      <div className="file-bar">
+        <label>
+          Date system{" "}
+          <select
+            value={system}
+            onChange={(e) => setSystem(e.target.value === "1904" ? 1904 : 1900)}
+          >
+            <option>1900</option>
+            <option>1904</option>
+          </select>
+        </label>
+        <button onClick={() => reset((x) => x + 1)}>Reset sample</button>
+      </div>
+      <Session key={system + "-" + generation} system={system} />
+      <Measure />
+    </>
+  );
+}
+function Session({ system }: { system: 1900 | 1904 }) {
+  const [demo, set] = useState<ReturnType<typeof formatDemo>>();
+  useLayoutEffect(() => {
+    const next = formatDemo(system);
+    set(next);
+    return next.dispose;
+  }, [system]);
+  return demo ? <Example demo={demo} /> : null;
+}
+function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
+  const p = demo.presenter,
+    state = useSyncExternalStore(p.subscribe, p.getSnapshot),
+    info = demo.inspect();
+  const [error, report] = useState("");
+  function change(code: string) {
+    try {
+      demo.change(code);
+      report("");
+    } catch (e) {
+      report(e instanceof Error ? e.message : "Format rejected");
+    }
+  }
+  return (
+    <section>
+      <div className="work">
+        <div className="bar">
+          <h1>Sales</h1>
+          <span>Revision {state.revision}</span>
+        </div>
+        <div className="agent-actions">
+          <label>
+            Number format{" "}
+            <select
+              disabled={state.mode !== "navigate"}
+              value={
+                state.range.rows * state.range.columns > 1 ? "" : info.code
+              }
+              onChange={(e) => change(e.target.value)}
+            >
+              <option value="" disabled>
+                Apply to range
+              </option>
+              {numberFormats.map((code) => (
+                <option key={code}>{code}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            disabled={state.mode !== "navigate"}
+            onClick={() => change("General")}
+          >
+            Clear format
+          </button>
+        </div>
+        <WorksheetGrid presenter={p} rows={8} columns={4} />
+      </div>
+      <aside className="ranges">
+        <h2>Selected range · {p.project(1, 1).label}</h2>
+        <p>
+          Raw <code>{info.raw}</code>
+        </p>
+        <p>
+          Display <code>{info.display || "blank"}</code>
+        </p>
+        <p>
+          Drag across cells to format a range. Edit the raw number above the
+          sheet. Row 5 contains text and a boolean.
+        </p>
+        <button
+          disabled={state.mode !== "navigate"}
+          onClick={() => change("[Blue]0")}
+        >
+          Try unsupported code
+        </button>
+        <p role="status">{error}</p>
+      </aside>
+    </section>
+  );
+}
+const frame = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+function Measure() {
+  const host = useRef<HTMLDivElement>(null),
+    run = useRef(0);
+  const [rows, size] = useState(50000),
+    [running, busy] = useState(false),
+    [message, report] = useState(""),
+    [done, finish] = useState(0);
+  useLayoutEffect(
+    () => () => {
+      run.current++;
+    },
+    [],
+  );
+  async function measure() {
+    const id = ++run.current;
+    busy(true);
+    finish(0);
+    report("Preparing sheet…");
+    let release: (() => void) | undefined, dispose: (() => void) | undefined;
+    try {
+      await frame();
+      if (id !== run.current) return;
+      const m = formatWorkload(rows);
+      dispose = m.dispose;
+      const start = performance.now();
+      m.apply();
+      const applied = performance.now();
+      release = mountWorksheet(host.current!, {
+        presenter: m.presenter,
+        rows: 10,
+        columns: 4,
+      });
+      const mounted = performance.now();
+      await frame();
+      const steps: number[] = [],
+        times: number[] = [];
+      for (let i = 1; i <= 26; i++) {
+        if (id !== run.current) return;
+        const now = performance.now();
+        m.jump(i <= 13 ? 9 + i : Math.floor(((rows - 1) * (i - 13)) / 13));
+        await frame();
+        (i <= 13 ? steps : times).push(performance.now() - now);
+      }
+      if (id !== run.current) return;
+      const cells = host.current!.querySelectorAll("td");
+      if (
+        cells.length !== 40 ||
+        !host.current!.textContent?.includes("12.5%") ||
+        m.presenter.project(10, 4).origin.row !== rows - 10
+      )
+        throw Error("Window check failed");
+      report(
+        rows +
+          " rows · 1 shared format · " +
+          (applied - start).toFixed(2) +
+          " ms apply · " +
+          (mounted - applied).toFixed(2) +
+          " ms mount · " +
+          steps.sort((a, b) => a - b)[6].toFixed(2) +
+          " ms median row step · " +
+          times.sort((a, b) => a - b)[6].toFixed(2) +
+          " ms median jump to frame · 40 cells",
+      );
+      finish(rows);
+    } catch (e) {
+      if (id === run.current)
+        report(e instanceof Error ? e.message : "Measurement failed");
+    } finally {
+      release?.();
+      dispose?.();
+      if (id === run.current) busy(false);
+    }
+  }
+  return (
+    <div className="presence">
+      <div className="agent-actions">
+        <label>
+          Format rows{" "}
+          <select
+            disabled={running}
+            value={rows}
+            onChange={(e) => size(Number(e.target.value))}
+          >
+            <option>50000</option>
+            <option>100000</option>
+          </select>
+        </label>
+        <button disabled={running} onClick={measure}>
+          Measure formatting
+        </button>
+        <button
+          disabled={!running}
+          onClick={() => {
+            run.current++;
+            busy(false);
+            report("Cancelled");
+          }}
+        >
+          Stop measurement
+        </button>
+      </div>
+      <p role="status" data-formatted={done}>
+        {message}
+      </p>
+      <div ref={host} />
+    </div>
+  );
+}

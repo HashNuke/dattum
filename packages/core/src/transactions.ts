@@ -1,3 +1,4 @@
+import { emptyFormats, patchFormats, type Formats } from "./styles.js";
 import { referenceActions, type ReferenceActions } from "./structural.js";
 import { parseFormula } from "./expression.js";
 import { writable } from "./formatters.js";
@@ -38,6 +39,7 @@ export type CellChange = Replacement &
 export type WorkbookValidator = (
   changes: readonly CellChange[],
   current: Workbook,
+  nextFormats?: Formats,
 ) => readonly Diagnostic[];
 
 /** A local workbook session. Selection and draft text belong to the presenter. */
@@ -57,6 +59,8 @@ export interface WorkbookEditor
    * @throws Error on stale revision, duplicate targets, invalid coordinates or type errors.
    */
   apply(baseRevision: number, writes: readonly CellWrite[]): number;
+  /** Apply numeric display ranges atomically. Stale revisions and unsupported codes throw. */
+  applyFormats(baseRevision: number, ranges: Formats): number;
   /** Commit supported formula sources atomically with the same validators and history as scalar edits. */
   applyFormulas(baseRevision: number, writes: readonly FormulaWrite[]): number;
   /** Restore the previous document as a new revision. False when history is empty. */
@@ -159,6 +163,16 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
   let current = ownWorkbook(initial);
   const feed = changeFeed();
   type Batch = readonly CellChange[];
+  // Tie sparse before/after metadata to the same history entry as its cell changes.
+  const formatting = new WeakMap<
+    Batch,
+    Readonly<{ previous: Formats; value: Formats }>
+  >();
+  function remember(changes: Batch, value: Formats) {
+    const previous = current.formats ?? emptyFormats;
+    if (JSON.stringify(previous) !== JSON.stringify(value))
+      formatting.set(changes, Object.freeze({ previous, value }));
+  }
   let structureRevision = 0;
   const protections = new WeakMap<
     Batch,
@@ -195,11 +209,12 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     baseRevision: number,
     writes: readonly Replacement[],
     mode: "scalar" | "formula" | "history" = "scalar",
+    formats?: Formats,
   ): Batch {
     guard();
     preparing = true;
     try {
-      return validate(baseRevision, writes, mode);
+      return validate(baseRevision, writes, mode, formats);
     } finally {
       preparing = false;
     }
@@ -208,6 +223,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     baseRevision: number,
     writes: readonly Replacement[],
     mode: "scalar" | "formula" | "history" = "scalar",
+    formats?: Formats,
   ): Batch {
     const indices: number[] = [];
     if (baseRevision !== current.revision)
@@ -286,12 +302,14 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         }),
       );
     }
-    if (changes.length && current.revision === Number.MAX_SAFE_INTEGER)
+    if (formats) remember(changes, formats);
+    const changed = changes.length || formatting.has(changes);
+    if (changed && current.revision === Number.MAX_SAFE_INTEGER)
       throw new RangeError("Revision exhausted");
     Object.freeze(changes);
-    if (changes.length)
+    if (changed)
       for (const rule of rules) {
-        const diagnostics = rule(changes, current);
+        const diagnostics = rule(changes, current, formats);
         if (!Array.isArray(diagnostics))
           throw Error("Expected synchronous validation diagnostics");
         if (diagnostics.length) {
@@ -313,7 +331,8 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     accept?: (revision: number) => void,
     transactionId?: string,
   ) {
-    if (!changes.length) {
+    const style = formatting.get(changes);
+    if (!changes.length && !style) {
       accept?.(current.revision);
       return current.revision;
     }
@@ -329,6 +348,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     const revision = current.revision + 1;
     current = sealWorkbook({
       ...current,
+      ...(style ? { formats: style.value } : {}),
       revision,
       sheets: Object.freeze(sheets),
     });
@@ -341,7 +361,13 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     } else if (kind === "undo") future.push(past.pop()!);
     else past.push(future.pop()!);
     accept?.(revision);
-    feed.emit({ revision, transactionId, origin: kind, changes });
+    feed.emit({
+      revision,
+      transactionId,
+      origin: kind,
+      changes,
+      ...(style ? { formatting: style } : {}),
+    });
     // A listener cannot roll back an accepted write or starve later subscribers.
     for (const notify of [...listeners]) {
       try {
@@ -369,7 +395,8 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
           preparing = false;
         }
       },
-      (revision, writes) => prepare(revision, writes, "history"),
+      (revision, writes, formats) =>
+        prepare(revision, writes, "history", formats),
       (changes, insertion, coordinates, check) => {
         protections.set(changes, { insertion, coordinates, check });
         return publish(changes, "apply");
@@ -398,8 +425,8 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     },
     registerValidator(validate) {
       guard();
-      const rule: WorkbookValidator = (changes, book) =>
-        validate(changes, book);
+      const rule: WorkbookValidator = (changes, book, formats) =>
+        validate(changes, book, formats);
       rules.add(rule);
       return () => {
         guard();
@@ -433,7 +460,12 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         ...change,
         value: change.previous,
       }));
-      const changes = prepare(current.revision, inverse, "history");
+      const changes = prepare(
+        current.revision,
+        inverse,
+        "history",
+        formatting.get(last)?.previous,
+      );
       const hooks = protections.get(last);
       if (hooks) {
         recheck(last);
@@ -446,7 +478,12 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       guard();
       const next = future.at(-1);
       if (!next) return false;
-      const changes = prepare(current.revision, next, "history");
+      const changes = prepare(
+        current.revision,
+        next,
+        "history",
+        formatting.get(next)?.value,
+      );
       const hooks = protections.get(next);
       if (hooks) {
         recheck(next);
@@ -454,6 +491,24 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       }
       publish(changes, "redo");
       return true;
+    },
+    applyFormats(baseRevision, ranges) {
+      guard();
+      if (baseRevision !== current.revision)
+        throw Error("Stale workbook revision");
+      let batch: Batch;
+      preparing = true;
+      try {
+        batch = validate(
+          baseRevision,
+          [],
+          "history",
+          patchFormats(current, ranges),
+        );
+      } finally {
+        preparing = false;
+      }
+      return publish(batch, "apply");
     },
     applyFormulas(baseRevision, writes) {
       guard();

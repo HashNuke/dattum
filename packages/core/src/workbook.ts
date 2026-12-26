@@ -1,3 +1,4 @@
+import { patchFormats, type Formats } from "./styles.js";
 import type { Cell } from "./index.js";
 
 /** A stored scalar. Missing coordinates are blank, distinct from an empty string. */
@@ -22,6 +23,7 @@ export type Workbook = Readonly<{
   revision: number;
   sheets: readonly Worksheet[];
   dateSystem: 1900 | 1904;
+  formats?: Formats;
 }>;
 /** Input for one worksheet. Omit cells for an empty sheet. */
 export type SheetSource = Readonly<{
@@ -192,5 +194,11 @@ export function ownWorkbook(book: Workbook) {
     book.sheets.map((s) => ({ id: s.id, name: s.name, cells: storedCells(s) })),
     book.dateSystem,
   );
-  return sealWorkbook({ ...copy, revision: book.revision });
+  return sealWorkbook({
+    ...copy,
+    revision: book.revision,
+    ...(book.formats === undefined
+      ? {}
+      : { formats: patchFormats(copy, book.formats) }),
+  });
 }
