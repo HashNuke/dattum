@@ -10,6 +10,8 @@ import {
 } from "react";
 import {
   createDataGrid,
+  defineMenuCommand,
+  type MenuContext,
   createSpreadsheet,
   type Editor,
   type GridPresenter,
@@ -129,10 +131,11 @@ function WorksheetSurface({
     [presenter, editor, rows, columns],
   );
   const layout = typeof menus === "object" ? menus : undefined;
-  const latest = useRef(layout?.commands);
+  const commands = layout?.commands?.map(defineMenuCommand);
+  const latest = useRef(commands);
   const binding = useRef<ReturnType<typeof bindWorksheetMenus> | null>(null);
   useLayoutEffect(() => {
-    latest.current = layout?.commands;
+    latest.current = commands;
     binding.current?.refresh();
   });
   // Structural equality keeps an open context menu alive after right-click
@@ -142,7 +145,11 @@ function WorksheetSurface({
     layout?.bar,
     layout?.ribbon,
     layout?.context,
-    layout?.commands?.map(({ id, label }) => [id, label]),
+    commands?.map((cmd) => [
+      cmd.id,
+      cmd.label,
+      "choices" in cmd ? cmd.choices : null,
+    ]),
   ]);
   // Hosts often supply an inline configuration. Rebinding menus must never
   // replace a focused worksheet, its scroll position or a pending cell draft.
@@ -153,17 +160,35 @@ function WorksheetSurface({
       bar: layout?.bar,
       ribbon: layout?.ribbon,
       context: layout?.context,
-      commands: layout?.commands?.map(({ id, label }, i) => ({
-        id,
-        label,
-        enabled: (ctx) => {
+      commands: commands?.map((command, i) => {
+        const { id, label } = command;
+        const enabled = (ctx: MenuContext) => {
           const test = latest.current![i].enabled;
           return test === undefined ? true : test(ctx);
-        },
-        pressed: (ctx) =>
-          latest.current![i].pressed?.(ctx) as "mixed" | boolean,
-        run: (ctx) => latest.current![i].run(ctx),
-      })),
+        };
+        // A structural change rebinds this list. Refreshes with the same
+        // shape must forward current state and actions through the live ref.
+        if ("choices" in command) {
+          const currentCommand = () => latest.current![i] as typeof command;
+          return {
+            id,
+            label,
+            enabled,
+            choices: command.choices,
+            current: (ctx) => currentCommand().current(ctx),
+            choose: (ctx) => currentCommand().choose(ctx),
+          };
+        }
+        const currentCommand = () => latest.current![i] as typeof command;
+        return {
+          id,
+          label,
+          enabled,
+          pressed: (ctx) =>
+            currentCommand().pressed?.(ctx) as "mixed" | boolean,
+          run: (ctx) => currentCommand().run(ctx),
+        };
+      }),
     });
     return () => {
       binding.current?.();

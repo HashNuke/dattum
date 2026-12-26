@@ -129,3 +129,96 @@ it("blocks nested and nonboolean availability decisions", async () => {
   m.dispose();
   p.dispose();
 });
+const ribbon = [{ label: "Paper", items: ["app:paper"] }];
+const paper = () => ({
+  id: "app:paper",
+  label: "Paper",
+  choices: [
+    { key: "a4", label: "A4" },
+    { key: "letter", label: "US Letter", swatch: "#FFFFEE" },
+  ],
+  current: () => "a4" as string | undefined,
+  choose: vi.fn(),
+});
+it("validates and freezes ordered ribbon choices and keeps them off other surfaces", () => {
+  const p = setup(),
+    command = paper();
+  const build = (extra: object) =>
+    createWorksheetMenus(p, {}, { ribbon, commands: [command], ...extra });
+  for (const bad of [
+    { choices: [] },
+    { choices: [{ key: " ", label: "Page" }] },
+    { choices: [{ key: "mixed", label: "Mixed" }] },
+    { choices: [{ key: "a", label: "" }] },
+    { choices: [...command.choices, command.choices[0]] },
+    { choices: [{ key: "bad", label: "Bad", swatch: "red" }] },
+    { current: true },
+    { choose: null },
+    { run: vi.fn() },
+    { pressed: vi.fn() },
+  ])
+    expect(() => build({ commands: [{ ...command, ...bad }] })).toThrow();
+  expect(() => build({ bar: ribbon })).toThrow();
+  expect(() => build({ context: ribbon[0].items })).toThrow();
+  const model = build({});
+  command.choices[0].label = "mutated";
+  const item = model.items("ribbon")[0];
+  expect(item.choices?.[0].label).toBe("A4");
+  expect(Object.isFrozen(item.choices)).toBe(true);
+  expect(Object.isFrozen(item.choices?.[0])).toBe(true);
+  model.dispose();
+  p.dispose();
+});
+it("rechecks the opening snapshot and choice before invoking a host", async () => {
+  const p = setup(),
+    command = paper(),
+    model = createWorksheetMenus(p, {}, { ribbon, commands: [command] });
+  const run = (key: string, snapshot = p.getSnapshot()) =>
+    model.run(command.id, "ribbon", { key, snapshot });
+  const stale = p.getSnapshot();
+  p.move(1, 0, false);
+  await expect(run("letter", stale)).rejects.toThrow();
+  await expect(run("other")).rejects.toThrow();
+  await expect(model.run(command.id, "ribbon")).rejects.toThrow();
+  await expect(
+    model.run("first", "bar", { key: "a4", snapshot: p.getSnapshot() }),
+  ).rejects.toThrow();
+  p.draft("pending");
+  await expect(run("letter")).rejects.toThrow();
+  p.cancel();
+  const pending = run("letter");
+  await expect(run("letter")).rejects.toThrow();
+  await pending;
+  expect(command.choose).toHaveBeenCalledWith(
+    expect.objectContaining({
+      choice: "letter",
+      presenter: p,
+      snapshot: p.getSnapshot(),
+      origin: "ribbon",
+    }),
+  );
+  model.dispose();
+  await expect(run("letter")).rejects.toThrow();
+  expect(command.choose).toHaveBeenCalledTimes(1);
+  p.dispose();
+});
+it("reports current, mixed and unset and fails closed on invalid host results", () => {
+  const p = setup();
+  let selected: unknown = "a4";
+  const command = {
+    ...paper(),
+    current: () => {
+      if (selected === null) throw Error();
+      return selected as string;
+    },
+  };
+  const m = createWorksheetMenus(p, {}, { ribbon, commands: [command] });
+  const current = () => m.items("ribbon")[0].current;
+  expect(current()).toBe("a4");
+  selected = undefined;
+  expect(current()).toBeUndefined();
+  for (selected of ["mixed", "b5", null, Promise.reject(Error("async"))])
+    expect(current()).toBe("mixed");
+  m.dispose();
+  p.dispose();
+});
