@@ -1,0 +1,21 @@
+import { it, expect } from "vitest";
+import { salesTable } from "./sales-table";
+it("rehearses the Sales table against a fixed data range and rejects header collisions", () => {
+  expect(() => salesTable(true)).toThrow(/Duplicate/);
+  const m = salesTable();
+  const state = m.getSnapshot;
+  expect(state()).toMatchObject({ total: 40.5, fixed: 40.5, area: "A1:E5" });
+  m.sort();
+  m.filter("Tea");
+  expect(state().rows.map((r) => r.row)).toEqual([3, 1]);
+  m.edit(state().rows[1].id, 4);
+  expect(state().total).toBe(49.5);
+  m.append();
+  expect(state().rows.at(-1)?.formula).toBe("C6*D6");
+  expect(state()).toMatchObject({ total: 54, fixed: 49.5, area: "A1:E6" });
+  m.undo();
+  expect(state().total).toBe(49.5);
+  m.redo();
+  expect(state().total).toBe(54);
+  m.dispose();
+});

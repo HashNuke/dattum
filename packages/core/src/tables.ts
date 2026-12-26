@@ -100,7 +100,7 @@ export function define(
         !field.trim() ||
         field !== field.trim() ||
         field.length > 128 ||
-        /[\[\]#@']/.test(field)
+        /[[\]#@']/.test(field)
       )
         throw Error("Invalid table header");
       return field;

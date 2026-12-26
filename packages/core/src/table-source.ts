@@ -73,6 +73,7 @@ export function createTableSource(editor: WorkbookEditor, name: string) {
     });
   }
   return {
+    /** Read current calculated records with optional view-only sort and filter. */
     read,
     /** Return a literal-only mapping for an independently authorized reader. */
     binding(): AgentTable {
