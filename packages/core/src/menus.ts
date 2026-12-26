@@ -10,7 +10,9 @@ export type MenuContext = Readonly<{
 export type MenuCommand = Readonly<{
   id: string;
   label: string;
+  /** Return true synchronously when the command is available for this target. */
   enabled?: (context: MenuContext) => boolean;
+  /** Execute the command with the current selection and originating surface. */
   run: (context: MenuContext) => void | Promise<void>;
 }>;
 /** A menu title with ordered command IDs. Null inserts a divider. */
@@ -26,7 +28,9 @@ export type WorksheetMenuConfig = Readonly<{
 }>;
 /** Clipboard effects supplied by the embedding environment. */
 export type MenuClipboard = Readonly<{
+  /** Read plain text for a paste preview. */
   read?: () => Promise<string>;
+  /** Send serialized selection text to the clipboard. */
   write?: (text: string) => Promise<void>;
 }>;
 const edit = Object.freeze(["undo", "redo", null, "copy", "paste"]);
