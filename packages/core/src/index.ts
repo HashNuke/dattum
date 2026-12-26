@@ -105,22 +105,24 @@ export function createCommand<T>(name: string): Command<T> {
   return Object.freeze({ name });
 }
 /** Select a valid position in either editor mode. */
-export const SELECT_CELL_COMMAND = createCommand<Cell>("selectCell");
+export const SELECT_CELL_COMMAND =
+  /* @__PURE__ */ createCommand<Cell>("selectCell");
 /** Restore record source order without discarding changes or moving the selected ID. */
-export const RESET_SORT_COMMAND = createCommand<void>("resetSort");
+export const RESET_SORT_COMMAND =
+  /* @__PURE__ */ createCommand<void>("resetSort");
 /** Sort table strings using locale comparison and follow the selected record by ID. */
-export const SORT_COMMAND = createCommand<{
+export const SORT_COMMAND = /* @__PURE__ */ createCommand<{
   field: string;
   descending: boolean;
 }>("sort");
 /** Change an existing table field by record ID and configured field key. */
-export const SET_FIELD_COMMAND = createCommand<Field & { value: string }>(
-  "setField",
-);
+export const SET_FIELD_COMMAND = /* @__PURE__ */ createCommand<
+  Field & { value: string }
+>("setField");
 /** Write a spreadsheet string. An empty string clears the cell. */
-export const SET_CELL_COMMAND = createCommand<Cell & { value: string }>(
-  "setCell",
-);
+export const SET_CELL_COMMAND = /* @__PURE__ */ createCommand<
+  Cell & { value: string }
+>("setCell");
 
 type Handler<T> = (payload: T) => boolean;
 /** A headless editor with synchronous commands and immutable snapshots. */
@@ -133,6 +135,22 @@ export interface Editor extends ChangeSource {
   registerCommand<T>(command: Command<T>, handler: Handler<T>): () => void;
   /** Return true if a handler consumed the command, including a handled no-op. */
   dispatchCommand<T>(command: Command<T>, payload: NoInfer<T>): boolean;
+}
+
+/**
+ * Open a workbook for revisioned editing, with the same validation, commands
+ * and history as `createSpreadsheet({ workbook })`. A workbook-only host can
+ * use this entry point to omit the standalone string grid from its bundle.
+ * @example
+ * ```ts
+ * const book = createWorkbook([{ id: "s", name: "Sales" }]);
+ * const editor = createWorkbookEditor(book);
+ * editor.apply(0, [{ sheetId: "s", row: 0, column: 0, value: 42 }]);
+ * ```
+ */
+export function createWorkbookEditor(workbook: Workbook): WorkbookEditor {
+  // Do not forward extra JS arguments to the internal capability installer.
+  return workbookEditor(workbook);
 }
 
 /** Open an immutable document from createWorkbook or importXlsx for revisioned editing. */
@@ -152,7 +170,7 @@ export function createSpreadsheet(config?: SpreadsheetConfig): Editor;
 export function createSpreadsheet(
   config: SpreadsheetConfig | { workbook: Workbook } = {},
 ): Editor | WorkbookEditor {
-  if ("workbook" in config) return workbookEditor(config.workbook);
+  if ("workbook" in config) return createWorkbookEditor(config.workbook);
   const {
     initialData = [],
     rows = Math.max(20, initialData.length),
@@ -173,10 +191,12 @@ export function createSpreadsheet(
       if (value !== "") cells[address({ row, column })] = value;
     }),
   );
-  return createEditor(
-    rows,
-    columns,
-    Object.freeze({ kind: "spreadsheet", cells: Object.freeze(cells) }),
+  return sheetCommands(
+    createEditor(
+      rows,
+      columns,
+      Object.freeze({ kind: "spreadsheet", cells: Object.freeze(cells) }),
+    ),
   );
 }
 
@@ -232,16 +252,18 @@ export function createDataGrid(
   ) {
     throw new Error("Each record must have a string value for every column");
   }
-  return createEditor(
-    rows.length,
-    columns.length,
-    Object.freeze({
-      kind: "table",
-      rows: Object.freeze(rows.map((row) => Object.freeze({ ...row }))),
-      columns: Object.freeze(
-        columns.map((column) => Object.freeze({ ...column })),
-      ),
-    }),
+  return recordCommands(
+    createEditor(
+      rows.length,
+      columns.length,
+      Object.freeze({
+        kind: "table",
+        rows: Object.freeze(rows.map((row) => Object.freeze({ ...row }))),
+        columns: Object.freeze(
+          columns.map((column) => Object.freeze({ ...column })),
+        ),
+      }),
+    ),
   );
 }
 
@@ -249,7 +271,7 @@ function createEditor(
   rows: number,
   columns: number,
   data: EditorState["data"],
-): Editor {
+) {
   let state: EditorState = Object.freeze({
     rows,
     columns,
@@ -297,6 +319,14 @@ function createEditor(
       publish({ selection: Object.freeze({ row, column }) });
     return true;
   });
+  return { editor, publish, contains };
+}
+
+// Only install handlers for the selected data model. The private publisher
+// stays in this module and subscriptions still observe one immutable snapshot.
+function recordCommands({ editor, publish }: ReturnType<typeof createEditor>) {
+  const read = editor.getState;
+  const { data } = read();
   // Store only ranks. Reset must retain current field values after a sort.
   const rank = new Map(
     data.kind === "table" ? data.rows.map((r, i) => [r.id, i] as const) : [],
@@ -306,7 +336,8 @@ function createEditor(
     sort: EditorState["sort"],
     write?: ValueChange,
   ) {
-    const selected = data.rows[state.selection.row];
+    const { selection } = read();
+    const selected = data.rows[selection.row];
     const rows = [...data.rows].sort((a, b) => {
       const order = sort
         ? a[sort.field].localeCompare(b[sort.field]) *
@@ -318,7 +349,7 @@ function createEditor(
       {
         data: Object.freeze({ ...data, rows: Object.freeze(rows) }),
         selection: Object.freeze({
-          ...state.selection,
+          ...selection,
           row: rows.indexOf(selected),
         }),
         sort,
@@ -327,20 +358,18 @@ function createEditor(
     );
     return true;
   }
-  editor.registerCommand(
-    RESET_SORT_COMMAND,
-    () =>
-      state.data.kind === "table" &&
-      (!state.sort || ordered(state.data, undefined)),
-  );
+  editor.registerCommand(RESET_SORT_COMMAND, () => {
+    const { data, sort } = read();
+    return data.kind === "table" && (!sort || ordered(data, undefined));
+  });
   editor.registerCommand(SORT_COMMAND, ({ field, descending }) => {
-    const { data } = state;
+    const { data } = read();
     if (data.kind !== "table" || !data.columns.some((c) => c.field === field))
       return false;
     return ordered(data, Object.freeze({ field, descending }));
   });
   editor.registerCommand(SET_FIELD_COMMAND, ({ id, field, value }) => {
-    const { data } = state;
+    const { data, sort } = read();
     if (
       data.kind !== "table" ||
       !data.columns.some((column) => column.field === field)
@@ -352,8 +381,8 @@ function createEditor(
       const next = [...data.rows];
       next[index] = Object.freeze({ ...next[index], [field]: value });
       const write = { id, field, previous: data.rows[index][field], value };
-      if (state.sort?.field === field)
-        return ordered({ ...data, rows: next }, state.sort, write);
+      if (sort?.field === field)
+        return ordered({ ...data, rows: next }, sort, write);
       publish(
         { data: Object.freeze({ ...data, rows: Object.freeze(next) }) },
         write,
@@ -361,13 +390,27 @@ function createEditor(
     }
     return true;
   });
+  return editor;
+}
+
+function sheetCommands({
+  editor,
+  publish,
+  contains,
+}: ReturnType<typeof createEditor>) {
+  const read = editor.getState;
   editor.registerCommand(SET_CELL_COMMAND, (cell) => {
-    if (state.data.kind !== "spreadsheet" || !contains(cell)) return false;
-    const key = address(cell);
-    if ((state.data.cells[key] ?? "") !== cell.value) {
-      const next = { ...state.data.cells };
-      if (cell.value === "") delete next[key];
-      else next[key] = cell.value;
+    const { row, column } = cell;
+    if (!contains({ row, column })) return false;
+    // A caller-supplied accessor may dispatch another edit. Snapshot after it.
+    const { value } = cell;
+    const { data } = read();
+    if (data.kind !== "spreadsheet") return false;
+    const key = address({ row, column });
+    if ((data.cells[key] ?? "") !== value) {
+      const next = { ...data.cells };
+      if (value === "") delete next[key];
+      else next[key] = value;
       publish(
         {
           data: Object.freeze({
@@ -376,9 +419,9 @@ function createEditor(
           }),
         },
         {
-          row: cell.row,
-          column: cell.column,
-          previous: state.data.cells[key],
+          row,
+          column,
+          previous: data.cells[key],
           value: next[key],
         },
       );
@@ -448,13 +491,14 @@ export {
   type RecordMapping,
 } from "./migration.js";
 export { selectionBand, type SelectionBand } from "./selection.js";
+export { copySelection } from "./copy.js";
 export {
-  copySelection,
+  copyWorksheetText,
   registerCopyPolicy,
   type CopyView,
   type CopyOptions,
   type CopyTarget,
-} from "./copy.js";
+} from "./copy-workbook.js";
 export {
   createDirtyTracker,
   type DirtyRow,
@@ -542,5 +586,11 @@ export { homeRibbon } from "./ribbon.js";
 export * from "./filter-view.js";
 export * from "./authority.js";
 export { fontTools } from "./font-tools.js";
-export { createAuthoredWorkbook, type WorkbookEntry } from "./authored.js";
+export {
+  createAuthoredWorkbook,
+  type WorkbookEntry,
+  type FormulaEntry,
+} from "./authored.js";
 export { numberTools } from "./number-tools.js";
+
+export type { FormulaInput } from "./formula-input.js";

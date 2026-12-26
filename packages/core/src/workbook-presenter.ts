@@ -1,4 +1,5 @@
-import { ownsEntry, type WorkbookEntry } from "./authored.js";
+import { tableAt } from "./tables.js";
+import { entryPermission, type WorkbookEntry } from "./authored.js";
 import type { Calculation } from "./calculation.js";
 import type { Formats } from "./styles.js";
 import { expandRange, mergeAt, columnWidthAt } from "./layout.js";
@@ -31,20 +32,26 @@ export function createWorkbookPresenter(
   options: WorkbookPresenterOptions = {},
 ) {
   const { entry } = options;
-  if (entry && !ownsEntry(editor, entry))
-    throw Error("Entry belongs to a different editor");
+  const formulas = entry && entryPermission(editor, entry);
+  if (formulas && options.calculate !== undefined)
+    throw Error("Formula entry owns its calculation");
   const paste = entry ?? editor;
-  const calculation = options.calculate?.(editor);
+  const calculation = formulas?.calculate() ?? options.calculate?.(editor);
   let disposed = false;
+  let submitting: number | undefined;
   const formats = localFormats(editor, refresh);
   function active() {
     writable(editor);
     if (disposed) throw Error("Presenter disposed");
+    // Prevent a validator from moving the target of a failed draft. A
+    // successful publication may already be notifying the next revision.
+    if (submitting !== undefined && submitting === editor.getChangeRevision())
+      throw Error("Edit in progress");
   }
   let sheetId = editor.getWorkbook().sheets[0].id;
   const positions = new Map<string, Cell>();
   const listeners = new Set<() => void>();
-  let draft: { base: number; text: string } | undefined;
+  let draft: { base: number; text: string; formula: boolean } | undefined;
   let error = "";
   const extents = new Map<string, Cell>();
   // Keep the address used for keyboard focus separate from the million-row selection.
@@ -105,12 +112,22 @@ export function createWorkbookPresenter(
           return result;
         }
       : undefined;
-    const readOnly = wholeColumns || typeof value === "object";
+    const editFormula =
+      !!formulas &&
+      formula &&
+      value.cached === undefined &&
+      !tableAt(book, sheetId, selection);
+    const readOnly =
+      wholeColumns || (typeof value === "object" && !editFormula);
     return Object.freeze({
       sheetId,
       format: formats.format,
       /** Read the live scalar for a trusted formula at this revision. Throws on stale reads or disposal. */
       calculated: calculated,
+      /** A trusted authored entry permits explicit formula drafts. */
+      canEditFormulas: !!formulas,
+      /** Whether the pending draft or selected editable value is formula source. */
+      formulaDraft: draft?.formula ?? (editFormula && !wholeColumns),
       selection,
       extent: extent ?? selection,
       /** True for a header selection. Use range for the target and extent only for focus. */
@@ -143,7 +160,7 @@ export function createWorkbookPresenter(
           ? ""
           : calculated && formula
             ? "=" + value.formula
-            : readOnly
+            : typeof value === "object"
               ? ""
               : entry
                 ? entry.serialize(value)
@@ -177,7 +194,30 @@ export function createWorkbookPresenter(
     error = "";
     refresh();
   }
+  function replaceDraft(text: string, intent?: "formula") {
+    active();
+    if (state.readOnly || proposal) return;
+    const formula = intent === "formula";
+    if (formula && (!formulas || !text.startsWith("=")))
+      throw Error("Invalid formula intent");
+    draft = { base: draft?.base ?? state.revision, text, formula };
+    error = "";
+    refresh();
+  }
   return {
+    /** Make a separate text input adapter for each trusted editing surface.
+     * Absent without formula permission. Drop the adapter on unmount. */
+    createFormulaInput:
+      formulas &&
+      (() =>
+        formulas.input(
+          () => ({
+            token: draft,
+            text: state.draft,
+            formula: state.formulaDraft,
+          }),
+          replaceDraft,
+        )),
     formatters: formats.api,
     /** Project a bounded worksheet following the moving end of the range. */
     project(
@@ -457,14 +497,10 @@ export function createWorkbookPresenter(
         return false;
       }
     },
-    /** Replace the draft while retaining the original revision for conflict checks. */
-    draft(text: string) {
-      active();
-      if (state.readOnly || proposal) return;
-      draft = { base: draft?.base ?? state.revision, text };
-      error = "";
-      refresh();
-    },
+    /** Replace the draft at its original revision. Explicit formula intent
+     * requires a formula-enabled entry and a leading equals sign.
+     * Text from an untrusted source must omit this flag. */
+    draft: replaceDraft,
     /** Apply a pending edit. On rejection the draft and reason remain available. */
     commit() {
       active();
@@ -479,16 +515,25 @@ export function createWorkbookPresenter(
         };
         draft = undefined;
         error = "";
+        submitting = state.revision;
         let revision: number;
-        if (entry) revision = entry.apply(pending.base, at, pending.text);
+        if (pending.formula)
+          revision = formulas!.entry.applyFormula(
+            pending.base,
+            at,
+            pending.text.slice(1),
+          );
+        else if (entry) revision = entry.apply(pending.base, at, pending.text);
         else {
           const sheet = state.book.sheets.find((s) => s.id === sheetId)!;
           const value = parseCellEdit(readStoredCell(sheet, at), pending.text);
           revision = editor.apply(pending.base, [{ ...at, value }]);
         }
+        submitting = undefined;
         if (revision === pending.base) refresh();
         return true;
       } catch (reason) {
+        submitting = undefined;
         draft = pending;
         error = reason instanceof Error ? reason.message : "Edit failed";
         refresh();

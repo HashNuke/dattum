@@ -1,3 +1,6 @@
+import { formulaInput } from "./formula-input.js";
+import { createCalculation, type Calculation } from "./calculation.js";
+import { parseFormula } from "./expression.js";
 import { numberFormatAt } from "./styles.js";
 import { entryText, parseEntryText } from "./entry-text.js";
 import type { Cell } from "./index.js";
@@ -9,18 +12,29 @@ import {
   type EntryActions,
   type WorkbookEditor,
 } from "./transactions.js";
-import { readStoredCell, type Workbook } from "./workbook.js";
+import { readStoredCell, type StoredValue, type Workbook } from "./workbook.js";
 
 // Do not accept a structurally compatible copy whose methods still close
 // over another document. Only this module creates and binds entry handles.
-const owners = new WeakMap<WorkbookEntry, WorkbookEditor>();
-export function ownsEntry(editor: WorkbookEditor, entry: WorkbookEntry) {
-  return owners.get(entry) === editor;
+type Permission = {
+  editor: WorkbookEditor;
+  formulas?: {
+    entry: FormulaEntry;
+    calculate: () => Calculation;
+    input: typeof formulaInput;
+  };
+};
+const owners = new WeakMap<WorkbookEntry, Permission>();
+export function entryPermission(editor: WorkbookEditor, entry: WorkbookEntry) {
+  const grant = owners.get(entry);
+  if (grant?.editor !== editor)
+    throw Error("Entry belongs to a different editor");
+  return grant.formulas;
 }
 
 /** A separate, non-serializable capability for a newly authored workbook.
  * Ordinary editor writes and agent proposals keep their type constraints.
- * Formula and error cells remain protected. Paste cannot create formulas.
+ * Only FormulaEntry may replace uncached formulas. Paste never creates formulas.
  */
 export interface WorkbookEntry extends Pick<
   Transactions,
@@ -40,6 +54,39 @@ export interface WorkbookEntry extends Pick<
   previewPaste(request: PasteRequest): TransactionPreview;
 }
 
+/** Local source-editing capability. Direct scalar entry can replace a formula.
+ * Neither typed clipboard previews nor ordinary editor writes get this permission. */
+export interface FormulaEntry extends WorkbookEntry {
+  /** Apply supported source without its leading equals sign or a cached value.
+   * @throws Error on invalid source, a stale revision or a protected target. */
+  applyFormula(
+    baseRevision: number,
+    at: Cell & { sheetId: string },
+    source: string,
+  ): number;
+}
+type NewBook = { source: "new"; workbook: Workbook };
+type Authored<E extends WorkbookEntry> = Readonly<{
+  editor: WorkbookEditor;
+  entry: E;
+}>;
+/**
+ * Enable trusted direct formula edits for a new workbook. Each presenter
+ * receiving this entry owns and disposes its own local calculation. Omit
+ * the separate calculate option. Keep this capability out of imports or replicas.
+ * @example
+ * ```ts
+ * const {editor, entry}=createAuthoredWorkbook({source:"new", workbook, formulas:true});
+ * const view=createWorkbookPresenter(editor,{entry});
+ * view.select({ row: 2, column: 0 });
+ * view.draft("=SUM(A1:A2)", "formula");
+ * view.commit();
+ * view.dispose();
+ * ```
+ */
+export function createAuthoredWorkbook(
+  options: NewBook & { formulas: true },
+): Authored<FormulaEntry>;
 /**
  * Create a local editor and a separate typed entry capability for a trusted new workbook.
  * Pass the capability only to views that may change the type of a free-form cell.
@@ -53,13 +100,16 @@ export interface WorkbookEntry extends Pick<
  * p.dispose();
  * ```
  */
+export function createAuthoredWorkbook(
+  options: NewBook & { formulas?: boolean },
+): Authored<WorkbookEntry>;
 export function createAuthoredWorkbook({
   source,
   workbook,
-}: {
-  source: "new";
-  workbook: Workbook;
-}) {
+  formulas = false,
+}: NewBook & { formulas?: boolean }): Authored<WorkbookEntry> {
+  if (typeof formulas !== "boolean")
+    throw Error("Expected a Boolean formulas option");
   if (source !== "new")
     throw Error("Typed entry requires an authored workbook");
   let access!: EntryActions;
@@ -73,16 +123,17 @@ export function createAuthoredWorkbook({
       const sheet = editor.getWorkbook().sheets.find((s) => s.id === sheetId);
       if (!sheet) throw Error("Unknown sheet");
       const previous = readStoredCell(sheet, { row, column });
-      if (typeof previous === "object") throw Error("Read-only cell");
-      const percent = numberFormatAt(editor.getWorkbook(), {
-        sheetId,
-        row,
-        column,
-      }).endsWith("%");
-      const value = percent
+      const replacing = typeof previous === "object";
+      if (replacing && (!formulas || !("formula" in previous)))
+        throw Error("Read-only cell");
+      const at = { sheetId, row, column };
+      const value = numberFormatAt(editor.getWorkbook(), at).endsWith("%")
         ? percentageInput(text, previous)
-        : parseEntryText(text, previous);
-      return access.apply(base, [{ sheetId, row, column, value }]);
+        : parseEntryText(text, replacing ? undefined : previous);
+      const write = { ...at, value };
+      return replacing
+        ? access.replace(base, write)
+        : access.apply(base, [write]);
     },
     previewPaste(request) {
       return previewFields(
@@ -95,15 +146,54 @@ export function createAuthoredWorkbook({
     commit: access.commit,
     cancelPreview: access.cancelPreview,
   };
-  owners.set(entry, editor);
+  if (formulas) {
+    const authorized: FormulaEntry = Object.freeze({
+      ...entry,
+      applyFormula(
+        base: number,
+        { sheetId, row, column }: Cell & { sheetId: string },
+        source: string,
+      ) {
+        if (typeof source !== "string") throw Error("Expected formula source");
+        const issue = parseFormula(source).problem;
+        if (issue)
+          throw Error(
+            issue === "limit"
+              ? "Formula exceeds local limits"
+              : issue === "syntax"
+                ? "Invalid formula syntax"
+                : "Unsupported formula",
+          );
+        return access.replace(base, {
+          sheetId,
+          row,
+          column,
+          value: Object.freeze({ formula: source }),
+        });
+      },
+    });
+    owners.set(authorized, {
+      editor,
+      formulas: {
+        entry: authorized,
+        input: formulaInput,
+        calculate: () => createCalculation(editor),
+      },
+    });
+    return Object.freeze({ editor, entry: authorized });
+  }
+  owners.set(entry, { editor });
   return Object.freeze({ editor, entry: Object.freeze(entry) });
 }
 
 // Formatting an existing value changes only its display. The convenience
 // conversion applies to direct entry into an empty percent cell. Editing a
 // populated cell starts from the raw number. An explicit % always scales.
-function percentageInput(text: string, previous: CellWrite["value"]) {
-  const value = parseEntryText(text, previous);
+function percentageInput(text: string, previous: StoredValue | undefined) {
+  const value = parseEntryText(
+    text,
+    typeof previous === "object" ? undefined : previous,
+  );
   if (text.startsWith("'")) return value;
   const explicit = text.endsWith("%");
   const input = explicit ? parseEntryText(text.slice(0, -1)) : value;

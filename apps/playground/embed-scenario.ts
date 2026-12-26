@@ -31,6 +31,18 @@ export async function exerciseHost(p: Page) {
     await p.keyboard.press("Enter");
     assert.equal(await first.innerText(), "Coffee");
     await first.click();
+    const copied = await first.evaluate((cell) => {
+      const data = new DataTransfer();
+      cell.dispatchEvent(
+        new ClipboardEvent("copy", {
+          bubbles: true,
+          cancelable: true,
+          clipboardData: data,
+        }),
+      );
+      return data.getData("text/plain");
+    });
+    assert.equal(copied, "Coffee");
     await p.keyboard.press("Control+b");
     assert.equal(
       await first.evaluate((e) => getComputedStyle(e).fontWeight),

@@ -219,6 +219,11 @@ On edit the bar adds an escape when necessary to preserve literal text.
 Pasting tab-separated text previews the inferred scalar values before commit.
 Pasted expressions stay literal. Confirm the whole batch or cancel it.
 
+In the sample and new blank workbooks, type `=` to begin a formula in
+the cell or bar. [See how to enable direct formula entry](./formulas.md#enable-direct-formula-entry)
+for a trusted workbook. The scalar-only setup below keeps leading equals
+signs literal.
+
 ### Format a column
 
 Click a letter above the sheet, or press Ctrl+Space in a cell. The address

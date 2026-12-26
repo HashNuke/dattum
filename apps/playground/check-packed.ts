@@ -15,6 +15,7 @@ import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { chromium, type Browser } from "playwright";
 import { build } from "esbuild";
+import { checkCommands } from "./packed-commands.js";
 import { exerciseHost } from "./embed-scenario.js";
 
 const root = mkdtempSync(join(tmpdir(), "dattam-pack-"));
@@ -180,14 +181,31 @@ async function browserFixture(
   major: number,
 ) {
   const full = kind === "full";
+  const compatibility = kind === "plain-overload";
+  const plain = kind === "plain" || compatibility;
+  if (compatibility) {
+    // Change only the constructor in a temporary copy. Keep the same grid,
+    // validation, command configuration and offline interaction script.
+    const setup = readFileSync(join(dir, "hosts/setup.js"), "utf8");
+    const overload = setup.replace(
+      /(import\s*\{[^}]*?)\bcreateWorkbookEditor\b/,
+      "$1createSpreadsheet",
+    );
+    assert.notEqual(setup, overload);
+    writeFileSync(
+      join(dir, "hosts/overload.js"),
+      overload +
+        "\nfunction createWorkbookEditor(workbook) { return createSpreadsheet({workbook}); }",
+    );
+  }
   const source = `
- import {mount} from "./hosts/${full ? "prebuilt" : kind}.js"
- import {sample,configuration} from "./hosts/setup.js"
+ import {mount} from "./hosts/${plain ? "plain" : full ? "prebuilt" : kind}.js"
+ import {sample,configuration} from "./hosts/${compatibility ? "overload" : "setup"}.js"
  const root=document.querySelector("[data-embed]")
  let active=0,cleanup;
  function start(e){
  const editor={...e,subscribe(fn){const off=e.subscribe(fn);active++;return ()=>{active--;off()}}};
- cleanup=mount(root,editor,configuration(editor,${kind !== "plain"}))
+ cleanup=mount(root,editor,configuration(editor,${!plain}))
  }
  function stop(){cleanup();if(active||root.childElementCount)throw Error("Leaked host")}
  let editor=sample()
@@ -223,7 +241,7 @@ async function browserFixture(
     inputs.some((f) => /@dattam\/xlsx|fflate|saxes/.test(f)),
     full,
   );
-  if (kind === "plain") assert(!inputs.some((f) => f.includes("/react")));
+  if (plain) assert(!inputs.some((f) => f.includes("/react")));
   const outputs: Record<string, string> = {};
   const sizes: Record<string, number> = {};
   for (const file of result.outputFiles) {
@@ -232,11 +250,19 @@ async function browserFixture(
     sizes[ext] = file.contents.length;
     sizes[ext + "Gzip"] = gzipSync(file.contents).length;
   }
+  if (plain) {
+    // Default copy needs displayed TSV and CSV only. Keep the optional
+    // exporters and the formula-specific text history off this path.
+    for (const marker of ["<table>", "&quot;", "historyRedo"])
+      assert(
+        !outputs.js.includes(marker),
+        "Unexpected optional code " + marker,
+      );
+  }
   // Initial compressed limits allow about 10% above the reference on each runtime.
-  const ceiling =
-    kind === "plain"
-      ? 32000
-      : (major === 18 ? 83000 : 109000) + (full ? 52000 : 0);
+  const ceiling = plain
+    ? 32000
+    : (major === 18 ? 83000 : 109000) + (full ? 52000 : 0);
   assert(
     sizes.jsGzip <= ceiling && sizes.cssGzip <= 3200,
     JSON.stringify({ kind, sizes, ceiling }),
@@ -271,6 +297,53 @@ async function browserFixture(
     });
     await page.goto("https://example.test/");
     const firstEdit = await exerciseHost(page);
+    // Exercise the default menu projection on each installed package.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          async writeText(text: string) {
+            document.body.dataset.copied = text;
+          },
+        },
+      });
+    });
+    const first = page.locator("td").first();
+    await first.click();
+    await page.keyboard.press("Shift+ArrowRight");
+    for (const [command, text] of [
+      ["Copy", "Mint\t"],
+      ["Copy as CSV", "Mint,"],
+    ]) {
+      await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      await page.getByRole("menuitem", { name: command, exact: true }).click();
+      assert.equal(
+        await page.locator("body").getAttribute("data-copied"),
+        text,
+      );
+    }
+    await first.click();
+    await page.keyboard.press("Control+Space");
+    const denied = await first.evaluate((cell) => {
+      let blocked = false;
+      const data = new DataTransfer();
+      cell.closest("table")!.addEventListener(
+        "dattam-copy-error",
+        () => {
+          blocked = true;
+        },
+        { once: true },
+      );
+      cell.dispatchEvent(
+        new ClipboardEvent("copy", {
+          bubbles: true,
+          cancelable: true,
+          clipboardData: data,
+        }),
+      );
+      return { blocked, bytes: data.getData("text/plain").length };
+    });
+    assert.deepEqual(denied, { blocked: true, bytes: 0 });
+    await page.keyboard.press("Escape");
     if (full) {
       await page.context().setOffline(true);
       await page.locator("#file").click();
@@ -307,7 +380,14 @@ try {
       const dir = join(root, "consumer-" + major);
       install(dir, major, tarballs);
       instance(dir);
-      for (const kind of ["plain", "composed", "prebuilt", "full"])
+      await checkCommands(dir);
+      for (const kind of [
+        "plain",
+        "plain-overload",
+        "composed",
+        "prebuilt",
+        "full",
+      ])
         await browserFixture(browser, dir, kind, major);
     }
   } finally {

@@ -1,11 +1,14 @@
-import { bindCellEditing } from "./cell-edit.js";
+import { bindCellEditing, bindDraft } from "./cell-edit.js";
 import { bindWorksheetMenus } from "./menus.js";
 import type { WorksheetMenuConfig } from "@dattam/core";
-import { bindGridCopy } from "./copy.js";
+import { bindCopy } from "./copy.js";
 import { sizeTable } from "./resize.js";
-import { handleLineBreak } from "./newline.js";
 import { bindRangeDrag } from "./drag.js";
-import { address, type WorkbookPresenter } from "@dattam/core";
+import {
+  address,
+  copyWorksheetText,
+  type WorkbookPresenter,
+} from "@dattam/core";
 
 /** Size of the visible window and the host-owned controller. At most 10,000 visible cells. */
 export type WorksheetOptions = {
@@ -246,7 +249,7 @@ export function mountWorksheet(
         if (active) reveal(active);
       });
   }
-  field.oninput = () => p.draft(field.value);
+  const lineBreak = bindDraft(field, p);
   field.onkeydown = (e) => {
     if (e.isComposing) return;
     if (e.key === "Escape") {
@@ -254,15 +257,7 @@ export function mountWorksheet(
       p.cancel();
       focusCell();
     }
-    if (
-      handleLineBreak(
-        field,
-        e,
-        () => p.draft(field.value),
-        p.getSnapshot().multiline,
-      )
-    )
-      return;
+    if (lineBreak(e)) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       if (p.commit()) focusCell();
@@ -305,7 +300,7 @@ export function mountWorksheet(
   render();
   const releaseEditing = bindCellEditing(grid, p, undefined, field);
   const stop = p.subscribe(render);
-  const releaseCopy = bindGridCopy(grid, p);
+  const releaseCopy = bindCopy(grid, () => copyWorksheetText(p).text);
   const releaseDrag = bindRangeDrag(
     grid,
     (td) => ({
@@ -334,7 +329,7 @@ export function mountWorksheet(
     releaseCopy();
     releaseDrag();
     stop();
-    field.oninput = null;
+    field.onbeforeinput = field.oninput = null;
     field.onkeydown = null;
     grid.onkeydown = null;
     grid.onpaste = null;

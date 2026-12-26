@@ -45,7 +45,7 @@ export type StrictConfig<
 export type FieldWrite = Field & Readonly<{ value: FieldValue }>;
 /** Synchronous command for canonical field writes. Validation failure returns false. */
 export const SET_TYPED_FIELD_COMMAND =
-  createCommand<FieldWrite>("setTypedField");
+  /* @__PURE__ */ createCommand<FieldWrite>("setTypedField");
 /** A committed record batch or one diagnostic. No-ops have no affected fields. */
 export type FieldResult =
   | FieldFailure

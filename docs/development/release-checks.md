@@ -28,6 +28,12 @@ The packaged check builds all four workspaces, creates local tarballs and instal
 
 ## Packed browser evidence
 
+The plain sample now uses `createWorkbookEditor(workbook)`. The packed test
+also builds a copy called `plain-overload` that uses `createSpreadsheet({
+workbook })`. Both versions run the same browser scenario with the same
+32,000-byte JS and 3,200-byte CSS gzip ceilings. Compare the JS sizes in
+the two reports to measure the cost of retaining the text-grid constructor.
+
 The same Playwright scenario runs on the gallery and isolated production consumers. It goes offline after initial mount, edits a cell, rejects an invalid draft, retries, toggles Bold, navigates the toolbar, previews and commits paste, remounts and replaces the editor. The full consumer also writes and reopens XLSX offline. The test checks the initial request list and fails on unexpected network access or leaked mounts.
 
 Reference measurements use Node 26.8.1, TypeScript 6.0.3, Chromium 159.0.8154.6 and minified esbuild output. Sizes below are gzip bytes for the complete consumer JS, including React and React DOM where used. Shared CSS is 2,882 gzip bytes. These are local bundle measurements. The harness serves synthetic responses and logs one navigation-to-first-editor timing per fresh page. Network transfer rates, memory and timing percentiles are unavailable.

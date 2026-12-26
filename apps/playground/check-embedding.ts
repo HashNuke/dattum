@@ -33,7 +33,7 @@ try {
       await p.getByRole("button", { name: "Copy example" }).click();
       assert(
         (await p.locator("textarea[readonly]").inputValue()).includes(
-          "createWorkbook",
+          "createWorkbookEditor",
         ),
       );
     }

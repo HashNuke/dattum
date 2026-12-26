@@ -13,8 +13,8 @@ export type ValueChange = ChangeTarget &
 /** A committed local change. Sort, focus, previews and drafts never create events. */
 export type ChangeSet = Readonly<{
   revision: number;
-  /** An authored entry can change a free-form scalar’s type. */
-  origin: "apply" | "entry" | "undo" | "redo" | "schema";
+  /** An entry can change a scalar type. Formula entry can also replace or remove stored source. */
+  origin: "apply" | "entry" | "formula-entry" | "undo" | "redo" | "schema";
   transactionId?: string;
   changes: readonly ValueChange[];
   tables?: Readonly<{

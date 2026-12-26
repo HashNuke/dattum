@@ -1,5 +1,5 @@
 import { homeRibbon, ribbonActions } from "./ribbon.js";
-import { copySelection } from "./copy.js";
+import { copyWorksheetText } from "./copy-workbook.js";
 import type { WorkbookPresenter } from "./workbook-presenter.js";
 
 /** Invocation state for a trusted worksheet command. */
@@ -159,7 +159,7 @@ export function createWorksheetMenus(
   }
   function copy(format: "tsv" | "csv") {
     return async () => {
-      const text = copySelection(p, { format }).text;
+      const text = copyWorksheetText(p, format).text;
       try {
         if (!clipboard.write) throw Error();
         await clipboard.write(text);

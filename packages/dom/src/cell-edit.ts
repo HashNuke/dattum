@@ -1,6 +1,31 @@
 import type { WorkbookPresenter } from "@dattam/core";
 import { handleLineBreak } from "./newline.js";
 
+// Keep native undo separate for each input while both edit the same draft.
+export function bindDraft(field: HTMLTextAreaElement, p: WorkbookPresenter) {
+  const input = p.createFormulaInput?.();
+  function before() {
+    input?.select(field.selectionStart);
+  }
+  function apply(e?: InputEvent) {
+    if (input)
+      input.change(
+        field.value,
+        field.selectionStart,
+        e?.inputType,
+        e?.isComposing ? undefined : (e?.data ?? undefined),
+      );
+    else p.draft(field.value);
+  }
+  field.onbeforeinput = before;
+  field.oninput = (e) => apply(e as InputEvent);
+  return (e: KeyboardEvent) => {
+    // execCommand and setRangeText can both skip beforeinput.
+    if (e.key === "Enter") before();
+    return handleLineBreak(field, e, apply, p.getSnapshot().multiline);
+  };
+}
+
 /**
  * Edit a worksheet cell in place using the same draft as the value bar.
  * The renderer must preserve the textarea while its cell remains mounted.
@@ -55,34 +80,30 @@ export function bindCellEditing(
     const cell = grid.querySelector<HTMLElement>(
       'td[data-row="' + row + '"][data-column="' + column + '"]',
     );
+    const formula =
+      seed === undefined
+        ? state.formulaDraft
+        : seed === "=" && state.canEditFormulas;
+    if (cell || fallback)
+      p.draft(seed ?? state.draft, formula ? "formula" : undefined);
     if (!cell) {
       if (fallback) {
-        p.draft(seed ?? state.draft);
         fallback.focus({ preventScroll: true });
       }
       return;
     }
     replacing = seed !== undefined;
-    p.draft(seed ?? state.draft);
     cell.append(inline);
     center();
     size?.observe(cell);
     inline.focus();
     inline.setSelectionRange(inline.value.length, inline.value.length);
   }
-  inline.oninput = () => p.draft(inline.value);
+  const lineBreak = bindDraft(inline, p);
   inline.onkeydown = (e) => {
     e.stopPropagation();
     if (e.isComposing) return;
-    if (
-      handleLineBreak(
-        inline,
-        e,
-        () => p.draft(inline.value),
-        p.getSnapshot().multiline,
-      )
-    )
-      return;
+    if (lineBreak(e)) return;
     const arrows: Record<string, [number, number]> = {
       ArrowUp: [-1, 0],
       ArrowDown: [1, 0],
@@ -155,7 +176,7 @@ export function bindCellEditing(
     events.abort();
     size?.disconnect();
     inline.remove();
-    inline.oninput = null;
+    inline.onbeforeinput = inline.oninput = null;
     inline.onkeydown = null;
   };
 }

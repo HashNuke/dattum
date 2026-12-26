@@ -198,3 +198,65 @@ presenter.dispose();
 Omit the factory for imported workbooks. Imported caches do not become
 verified by displaying them. The optional snapshot reader is tied to its
 workbook revision and throws when used after a change or disposal.
+
+## Enter formulas in a worksheet
+
+In the **Spreadsheet** playground, double-click **Sales E2** or press
+**F2**. The cell and the value bar both show `=C2*D2`. Press Escape, change
+C2 to `4` and press Enter. E2 now shows **$18.00**. Undo the edit to get
+**$9.00** again.
+
+Choose **File → New blank workbook** and enter `2` in A1, `3` in A2 and
+`=SUM(A1:A2)` in A3. Press Enter to see **5**. Change A2 to `4` to see
+**6**. A formula with invalid syntax stays in the editor. Correct it or
+press Escape. A valid expression with a circular reference shows
+`#CYCLE!` until you correct the reference or undo the change.
+
+- Type `=` yourself to begin a formula. You can paste the remaining
+  expression after it. Use `'=1+2` for text that starts with an equals sign.
+- Pasting a complete `=1+2` into an empty editor or over the entire value
+  stores text. Grid paste always previews scalars. A pasted batch cannot
+  overwrite an existing formula.
+- Replace a formula directly by typing a number or text. To clear it,
+  edit the source, remove all its characters and press Enter.
+- Editing text has its own native undo. After committing, use worksheet
+  undo to restore the previous value, source and dependencies together.
+
+### Enable direct formula entry
+
+For a trusted new workbook, opt in when creating the editor. Both
+`mountWorksheet` and `WorksheetGrid` use the same presenter.
+
+```ts
+import {
+  createAuthoredWorkbook,
+  createWorkbook,
+  createWorkbookPresenter,
+} from "@dattam/core";
+
+const { editor, entry } = createAuthoredWorkbook({
+  source: "new",
+  workbook: createWorkbook([{ id: "s", name: "Sales" }]),
+  formulas: true,
+});
+const presenter = createWorkbookPresenter(editor, { entry });
+presenter.draft("=1+2", "formula");
+if (!presenter.commit()) console.warn(presenter.getSnapshot().error);
+// Unmount the view before releasing the presenter and its calculation.
+presenter.dispose();
+```
+
+The presenter owns the calculation. Omit the separate `calculate` option.
+A custom renderer can use `presenter.createFormulaInput?.()` for each
+text field, forwarding the selection start before an input, then the new
+text, caret, input type and directly typed character. Release the adapter
+with its field. For programmatic entry, `presenter.draft("=1+2")` stores
+literal text. Only pass the second argument `"formula"` for intentional
+source. The lower-level `entry.applyFormula(revision, at, "1+2")` takes
+source without the leading equals sign.
+
+The change feed uses `formula-entry` when direct entry sets, replaces or
+clears a formula. Cached formulas, errors and table-owned formulas remain
+protected. Keep the capability local to this workbook. Imported workbooks,
+collaboration replicas and agent transactions retain their own policies.
+The local calculation grammar is broader than the [XLSX writer](./workbooks.md).
