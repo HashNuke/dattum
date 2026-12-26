@@ -1,0 +1,81 @@
+# Work in Spreadsheet
+
+Choose **Spreadsheet** on the playground index. The current workbook
+opens at `/spreadsheet/`. On a fresh Sales sheet change C2 from 2 to 4
+and press Enter. E2 becomes $18.00 and E10 becomes $99.00. Double-click
+E2 to see `=C2*D2` in the cell. Press Escape to leave the formula intact.
+
+## Keep a working copy
+
+**File → New blank workbook** opens an empty sheet alongside Sales.
+**File → Open XLSX** reads a local file in a separate workbook. Choose
+**File → Switch to Sales workbook** to return. Each workbook has its own
+selection, sheet, edit history and [change baseline](changes.md). Undo
+works across sheets within a workbook. Finish a draft or paste review
+before changing sheets.
+
+**File → All playgrounds** opens the index. **File → Developer demos**
+jumps to the examples for developers. Each example has a **Return to
+Spreadsheet** link. Use it in the same tab to resume the active workbook,
+including a pending cell draft or paste preview. The caret may move.
+An import that finishes during a visit waits for you to switch.
+
+Leaving the worksheet closes its panels, dialogs and filtered list. Finish
+any edits inside those tools first. Reloading, leaving the site or opening
+another tab starts a separate session. Save a copy before leaving. Closing
+a workbook discards that workbook's local changes after confirmation.
+
+## What changes the workbook
+
+These controls apply to Sales and new workbooks. Use F10 to reach the menu
+bar from an editor, then the arrow keys to navigate. Shift+F10 opens the
+selection menu. Escape backs out. Choose **Go to → Show steps** for an
+exercise in the current workbook.
+
+| Task                                                                | Where to try it                                                                                                                   | History and file behavior                                                                                                                                                         |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Edit a cell](worksheet-menus.md)                                   | Type to replace, double-click or press F2 to edit. Alt, Ctrl, Command or Shift with Enter inserts a line break in text.           | Commit with Enter or Tab. Undo restores the previous value. The XLSX writer can refuse unsupported text.                                                                          |
+| [Select and paste](ranges.md)                                       | Drag a range. Shift+Space selects a row, Ctrl+Space a column. Use **Edit → Copy options** for text or **Edit → Paste** to review. | Copy leaves data alone. Confirmed paste is one undo step. Whole rows can exceed the 10,000-cell limit.                                                                            |
+| [Enter a formula](formulas.md)                                      | Start with `=`. Try AutoSum, **Formulas → Trace Precedents** or **Trace Dependents**.                                             | Authored formulas recalculate. Trace Dependents can also review and apply an undoable reference change. The XLSX writer accepts a subset of formulas and can omit cached results. |
+| [Format a value](number-formats.md)                                 | Use the toolbar or **Format**. F2 on Sales holds 0.125 and displays 12.5%.                                                        | Undo a format independently of the number. Supported fonts, fills, borders and formats can travel in a fresh XLSX.                                                                |
+| [Highlight by value](number-formats.md#conditional-formatting)      | **Format → Conditional formatting**                                                                                               | Each rule change is undoable. Remove all rules before downloading XLSX.                                                                                                           |
+| [Change the layout](worksheet-menus.md#insert-rows-and-columns)     | **Insert**, **Edit → Delete rows**, **Merge cells** on the toolbar                                                                | These change the document and its history. Review deletion first. Overlapping content or unsupported reference changes can prevent a write.                                       |
+| [Sort and filter](filters.md)                                       | **Data → Sort and filter**                                                                                                        | The list preserves worksheet row order. An edit changes its source cell. Sorting and filters stay out of history and the file.                                                    |
+| [Work with records](tables.md)                                      | **Data → Create table**, then **Data → Tables**                                                                                   | Creating a table or adding a record changes the workbook. The writer supports a limited set of table definitions.                                                                 |
+| [Summarize records](tables.md#summarize-a-range-or-table)           | **Data → Pivot table**                                                                                                            | Refresh the report after source edits. This view does not add a PivotTable to your download.                                                                                      |
+| [Inspect changes](changes.md)                                       | **Edit → Review changes**                                                                                                         | Markers and accepting a baseline are local. Neither saves a file or clears undo.                                                                                                  |
+| [Navigate and resize](worksheet-menus.md#change-the-worksheet-view) | **Go to → Go to cell**, **View**, or drag a heading divider                                                                       | Zoom, gridlines, toolbar layout, address and dragged sizes affect the display. They add no undo step or stored dimensions to XLSX.                                                |
+
+**File → Download XLSX** writes a new file from supported workbook
+features. A refused download leaves the working copy available. Correct
+the reported issue or undo it before retrying. The spreadsheet stays in
+the browser. Load the optional file tools once before working offline.
+
+## Imported workbooks
+
+An [imported XLSX](workbooks.md) has its own File and Edit menus, worksheet
+tabs, history, address field, copy options, change review and resize
+handles. Edit scalar values in place. Formula and error cells are
+protected. The import displays saved formula results when present and
+does not recalculate them after edits.
+
+Choose **Review import**. Downloading the original returns the exact
+input bytes without local edits. To include edits, review the omissions
+and confirm a data-only copy when offered. Check the result in your
+spreadsheet application before relying on it.
+
+## Examples with separate data
+
+The task examples under **All playgrounds** use their own files or
+sample rows. Under **Developer demos** at `/#developer-demos` you can
+experiment with the following integrations. None edits the workbook
+you left open.
+
+| Example                                                       | What to try                                                                                                        |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Data grid                                                     | Sort a column and edit by stable record ID and field.                                                              |
+| [Strict](strict-records.md)                                   | Try a conversion that violates a field type.                                                                       |
+| [Collaboration](collaboration.md) and [Presence](presence.md) | Simulate conflicting edits and share selections between local views. A real network transport belongs to the host. |
+| [Agent tools](agent-tools.md)                                 | Query sample records and approve a proposed change.                                                                |
+| [Embedding](embedding.md) and Presenter                       | Compare plain JavaScript with composed and prebuilt React hosts, or drive two views from one editor.               |
+| Benchmarks                                                    | Run a workload on generated data. Use the same settings for each comparison.                                       |
