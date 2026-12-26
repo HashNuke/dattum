@@ -43,3 +43,9 @@ To restore a replica, pass the saved state as the fourth argument to `createRepl
 Submit `replica.undo()` through the same authority as a new checked proposal. It reverses only that session’s latest accepted change. A later write to the same cell blocks undo even if the value eventually matches. Changes to other cells remain intact.
 
 **Measure replay** applies 500 accepted messages and 100 delayed duplicates to a restored replica, verifies one stale conflict and checks the resulting value, revision and complete workbook against the authority. Timing excludes message creation, transport and rendering.
+
+## Review a shared correction
+
+The Sales assistant demonstrates host-side review without sending data to an external service. It can propose a whole number for Sales C2. Preview 4, then let Sam enter 6. Approval rejects the stale proposal. Preview 4 again, approve and refresh both reports. E2 should be $18 and the grand total $49.50. Try blocking the assistant between preview and approval.
+
+The host validates the proposal through an isolated agent writer and submits the reviewed literal through the same authority as a human edit. Each pane recalculates its accepted snapshot locally. The example exports only when both displayed reports and the authority agree on a revision and neither pane has an unfinished edit. The filename records that revision. Disconnected guest drafts are private and excluded from the accepted report. Sorting and resizing a pane leave source coordinates unchanged.

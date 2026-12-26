@@ -1,3 +1,7 @@
+import { useRef } from "react";
+import { bindGridResize } from "@dattam/dom";
+import { money } from "./sales-table";
+import { save } from "./save";
 import { Guest } from "./Guest";
 import { replay } from "./guest-session";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
@@ -63,6 +67,7 @@ function Workspace({ model, reset }: { model: SharedRoom; reset: () => void }) {
           <Pane key={client.name} model={model} i={i} />
         ))}
       </div>
+      <Reports model={model} />
       <div className="agent-actions">
         <button onClick={() => result(replay())}>Measure replay</button>
         <output>{time}</output>
@@ -71,8 +76,34 @@ function Workspace({ model, reset }: { model: SharedRoom; reset: () => void }) {
   );
 }
 function Pane({ model, i }: { model: SharedRoom; i: number }) {
-  const { name, book, pending, draft, reason, presence, selected } =
+  const { name, report, book, pending, draft, reason, presence, selected } =
     useSyncExternalStore(model.subscribe, model.getSnapshot).clients[i];
+  const table = useRef<HTMLTableElement>(null);
+  const [sort, toggle] = useState(false);
+  const rows = [1, 2, 3, 4];
+  if (sort) rows.sort((a, b) => amount(book, a) - amount(book, b));
+  useLayoutEffect(() => {
+    const grid = table.current!,
+      header = grid.tHead!.rows[0].cells[3];
+    const resize = bindGridResize(grid);
+    let size = 150;
+    function render(width: number) {
+      grid.style.width = 346 + width + "px";
+      header.style.width = width + "px";
+      resize.handle(header, {
+        axis: "column",
+        label: "Units",
+        size: width,
+        preview: (n) => render(n ?? size),
+        set: (n) => {
+          size = n ?? 150;
+          render(size);
+        },
+      });
+    }
+    render(size);
+    return resize.dispose;
+  }, []);
   const peers = useSyncExternalStore(presence.subscribe, presence.getSnapshot);
   const peer = peers[0],
     point =
@@ -92,16 +123,24 @@ function Pane({ model, i }: { model: SharedRoom; i: number }) {
           </span>
         )}
       </div>
-      <table className="dattam">
+      <table ref={table} className="dattam">
         <thead>
           <tr>
             {["", "Region", "Product", "Units"].map((k) => (
-              <th key={k}>{k}</th>
+              <th key={k}>
+                {k === "Units" ? (
+                  <button aria-label="Sort Units" onClick={() => toggle(!sort)}>
+                    Units {sort ? "↑" : "↕"}
+                  </button>
+                ) : (
+                  k
+                )}
+              </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {[1, 2, 3, 4].map((row) => (
+          {rows.map((row) => (
             <tr key={row}>
               <th>{row + 1}</th>
               {[0, 1].map((column) => (
@@ -143,6 +182,13 @@ function Pane({ model, i }: { model: SharedRoom; i: number }) {
           ))}
         </tbody>
       </table>
+      <div className="agent-actions">
+        <strong>
+          E2 {money(Number(report.first))} · Grand total{" "}
+          {money(report.pivot.total.value)}
+        </strong>
+        {report.pivot.revision !== book.revision && <span>Refresh needed</span>}
+      </div>
       <div className="agent-actions" role="status">
         {pending ? (
           reason ? (
@@ -166,6 +212,91 @@ function Pane({ model, i }: { model: SharedRoom; i: number }) {
         ) : (
           reason
         )}
+      </div>
+    </div>
+  );
+}
+function Reports({ model }: { model: SharedRoom }) {
+  const { allowed, proposal, notice } = useSyncExternalStore(
+    model.subscribe,
+    model.getSnapshot,
+  );
+  const [value, set] = useState("4"),
+    [status, info] = useState("");
+  const job = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => job.current?.abort(), []);
+  async function download() {
+    job.current?.abort();
+    const task = new AbortController();
+    job.current = task;
+    try {
+      const { workbook, pivot } = model.exportReport();
+      const { exportXlsx } = await import("@dattam/xlsx");
+      const bytes = await exportXlsx(workbook, {
+        mode: "formatted",
+        source: "new",
+        blocked: [],
+        signal: task.signal,
+        pivot: {
+          source: pivot.source,
+          revision: pivot.revision,
+          sheetId: "summary",
+          definition: pivot.definition,
+        },
+      });
+      if (task.signal.aborted) return;
+      if (model.exportReport().workbook.revision !== workbook.revision)
+        throw Error("Revision changed. Refresh and retry.");
+      save(bytes, "sales-r" + workbook.revision + ".xlsx");
+      info("Downloaded revision " + workbook.revision);
+    } catch (e) {
+      if (!task.signal.aborted) info((e as Error).message);
+    }
+  }
+  return (
+    <div>
+      <h2>Sales assistant</h2>
+      <div className="agent-actions">
+        <label>
+          Proposed C2{" "}
+          <input
+            type="number"
+            min={0}
+            max={9999}
+            value={value}
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+        <button
+          onClick={() => model.previewAgent(value.trim() ? Number(value) : NaN)}
+        >
+          Preview correction
+        </button>
+        <button onClick={model.toggleAgent}>
+          {allowed ? "Block assistant" : "Allow assistant"}
+        </button>
+        {proposal && (
+          <>
+            <strong>{proposal}</strong>
+            <button onClick={model.acceptAgent}>Approve correction</button>
+          </>
+        )}
+        <span role="status">{notice}</span>
+      </div>
+      <div className="agent-actions">
+        <button
+          onClick={() => {
+            model.refreshReports();
+            info("");
+          }}
+        >
+          Refresh reports
+        </button>
+        <button onClick={download}>Download shared report</button>
+        <button onClick={() => info(model.mismatch())}>
+          Try incompatible engine
+        </button>
+        <span role="status">{status}</span>
       </div>
     </div>
   );

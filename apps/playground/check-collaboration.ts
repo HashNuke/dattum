@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { decodeXlsx } from "../../packages/xlsx/src/import.js";
+import { readStoredCell } from "@dattam/core";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import assert from "node:assert/strict";
@@ -89,6 +92,38 @@ try {
     await button("Measure replay").click();
     await p.getByText("500 accepted edits", { exact: false }).waitFor();
     console.log(await p.locator("output").innerText());
+    await button("Preview correction").click();
+    await edit("Sam", 6);
+    await button("Approve correction").click();
+    await p.getByText("Proposal stale. Preview again.").waitFor();
+    await button("Preview correction").click();
+    await button("Approve correction").click();
+    await button("Refresh reports").click();
+    for (const name of ["Sam", "Jo"])
+      await pane(name).getByText("E2 $18.00 · Grand total $49.50").waitFor();
+    await pane("Sam").getByRole("button", { name: "C3", exact: true }).click();
+    await pane("Jo").getByRole("button", { name: "Sort Units" }).click();
+    await pane("Jo").getByRole("separator").first().press("ArrowRight");
+    assert.equal(
+      await pane("Jo")
+        .locator('td[data-peers="Sam"] button')
+        .getAttribute("aria-label"),
+      "C3",
+    );
+    const downloaded = p.waitForEvent("download");
+    await button("Download shared report").click();
+    const file = await downloaded;
+    assert.equal(file.suggestedFilename(), "sales-r3.xlsx");
+    const parsed = await decodeXlsx(
+      new Uint8Array(await readFile(await file.path())),
+    );
+    assert(parsed.pivot);
+    assert.equal(
+      readStoredCell(parsed.workbook.sheets[1], { row: 4, column: 3 }),
+      49.5,
+    );
+    await button("Try incompatible engine").click();
+    await p.getByText(/Different workbook, epoch or engine settings/).waitFor();
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
