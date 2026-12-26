@@ -107,7 +107,12 @@ export function mountRibbon(
         if (item.choices) {
           b.dataset.current = item.current ?? "";
           const selected = item.choices.find((c) => c.key === item.current);
-          const value = item.current === "mixed" ? "Mixed" : selected?.label;
+          const value =
+            item.current === "mixed"
+              ? "Mixed"
+              : item.current === "custom"
+                ? "Custom"
+                : selected?.label;
           b.textContent = value ?? item.label;
           b.title = value ? item.label + " · " + value : item.label;
           b.setAttribute("aria-description", value ?? "Default");

@@ -18,7 +18,7 @@ export type MenuCommand = Readonly<{
   /** Execute the command with the current selection and originating surface. */
   run: (context: MenuContext) => void | Promise<void>;
 }>;
-/** An ordered ribbon option. Keys must be unique and cannot equal "mixed". */
+/** An ordered ribbon option. Keys must be unique and cannot equal "mixed" or "custom". */
 export type MenuChoice = Readonly<{
   key: string;
   label: string;
@@ -29,7 +29,7 @@ export type MenuChoice = Readonly<{
 export type MenuChoiceCommand = Readonly<
   Pick<MenuCommand, "id" | "label" | "enabled"> & {
     choices: readonly MenuChoice[];
-    /** A listed key, "mixed" for heterogeneous selections, or undefined for the default. */
+    /** A listed key, "mixed" for differing values, "custom" for a uniform unlisted value, or undefined for the default. */
     current: (context: MenuContext) => string | undefined;
     /** Apply one listed choice against the snapshot from when the menu opened. */
     choose: (
@@ -87,7 +87,7 @@ export function defineMenuCommand(command: Command): Command {
       "pressed" in command
     )
       throw Error("Invalid choice command");
-    const seen = new Set(["mixed"]);
+    const seen = new Set(["mixed", "custom"]);
     const list = Array.from(choices, ({ key, label, swatch }: MenuChoice) => {
       if (
         typeof key !== "string" ||
@@ -286,6 +286,7 @@ export function createWorksheetMenus(
               const value = command.current(ctx);
               if (
                 value === undefined ||
+                value === "custom" ||
                 command.choices.some((item) => item.key === value)
               )
                 current = value;
