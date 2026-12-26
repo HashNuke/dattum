@@ -482,3 +482,5 @@ export {
 } from "./agent-reader.js";
 export * from "./agent-writes.js";
 export * from "./expression.js";
+export { copyFormula, type FormulaCell } from "./references.js";
+export { createCalculation, type Calculation } from "./calculation.js";
