@@ -1,3 +1,4 @@
+import { commands } from "./commands.js";
 import { workbookEditor, type WorkbookEditor } from "./transactions.js";
 import type { Workbook } from "./workbook.js";
 export {
@@ -5,6 +6,7 @@ export {
   type WorkbookEditor,
   type CellWrite,
   type CellChange,
+  type WorkbookValidator,
 } from "./transactions.js";
 /** A zero-based position in the current view. A table sort can change its record. */
 export type Cell = Readonly<{ row: number; column: number }>;
@@ -216,7 +218,7 @@ function createEditor(
     data,
   });
   const listeners = new Set<() => void>();
-  const handlers = new Map<object, Handler<never>[]>();
+
   function publish(
     change: Partial<Pick<EditorState, "selection" | "data" | "sort">>,
   ) {
@@ -241,22 +243,7 @@ function createEditor(
         listeners.delete(listener);
       };
     },
-    registerCommand(command, handler) {
-      const stack = handlers.get(command) ?? [];
-      stack.unshift(handler);
-      handlers.set(command, stack);
-      return () => {
-        const index = stack.indexOf(handler);
-        if (index !== -1) stack.splice(index, 1);
-        if (!stack.length && handlers.get(command) === stack)
-          handlers.delete(command);
-      };
-    },
-    dispatchCommand<T>(command: Command<T>, payload: NoInfer<T>) {
-      // Each command object keys a stack with its own payload type.
-      const stack = handlers.get(command) as Handler<T>[] | undefined;
-      return stack?.slice().some((handle) => handle(payload)) ?? false;
-    },
+    ...commands(),
   };
   editor.registerCommand(SELECT_CELL_COMMAND, ({ row, column }) => {
     if (!contains({ row, column })) return false;

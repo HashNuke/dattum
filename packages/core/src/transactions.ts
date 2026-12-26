@@ -1,7 +1,10 @@
+import { commands } from "./commands.js";
+import type { Editor } from "./index.js";
 import {
   localTransactions,
   Rejection,
   type Transactions,
+  type Diagnostic,
 } from "./proposals.js";
 import {
   blockIndex,
@@ -21,8 +24,17 @@ export type CellWrite = Cell &
 /** A validated scalar replacement and the previous value used for undo. */
 export type CellChange = CellWrite & Readonly<{ previous: CellWrite["value"] }>;
 
+/** A synchronous rule on actual changes. Return an empty array to accept, or diagnostics indexed by change. */
+export type WorkbookValidator = (
+  changes: readonly CellChange[],
+  current: Workbook,
+) => readonly Diagnostic[];
+
 /** A local workbook session. Selection and draft text belong to the presenter. */
-export interface WorkbookEditor extends Transactions {
+export interface WorkbookEditor
+  extends Transactions, Pick<Editor, "registerCommand" | "dispatchCommand"> {
+  /** Register a local rule for all changes, including preview and history. Call the returned cleanup to remove it. */
+  registerValidator(validate: WorkbookValidator): () => void;
   /** Return the current immutable revision. */
   getWorkbook(): Workbook;
   /** Commit a batch atomically. Returns the resulting revision, unchanged for a no-op.
@@ -134,7 +146,22 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
   function retained() {
     return [...past, ...future].reduce((n, batch) => n + batch.length, 0);
   }
+  const rules = new Set<WorkbookValidator>();
+  let preparing = false;
+  function guard() {
+    if (preparing) throw Error("Cannot change the editor during validation");
+  }
   function prepare(baseRevision: number, writes: readonly CellWrite[]): Batch {
+    guard();
+    preparing = true;
+    try {
+      return validate(baseRevision, writes);
+    } finally {
+      preparing = false;
+    }
+  }
+  function validate(baseRevision: number, writes: readonly CellWrite[]): Batch {
+    const indices: number[] = [];
     if (baseRevision !== current.revision)
       throw new Rejection({
         code: "stale",
@@ -177,6 +204,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         return reject("type", "value", "Invalid cell type");
       if (value === previous) continue;
 
+      indices.push(operationIndex);
       changes.push(
         Object.freeze({
           sheetId,
@@ -189,7 +217,24 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     }
     if (changes.length && current.revision === Number.MAX_SAFE_INTEGER)
       throw new RangeError("Revision exhausted");
-    return Object.freeze(changes);
+    Object.freeze(changes);
+    if (changes.length)
+      for (const rule of rules) {
+        const diagnostics = rule(changes, current);
+        if (!Array.isArray(diagnostics))
+          throw Error("Expected synchronous validation diagnostics");
+        if (diagnostics.length) {
+          const issue: Diagnostic = diagnostics[0];
+          throw new Rejection({
+            ...issue,
+            operationIndex:
+              issue.operationIndex === undefined
+                ? undefined
+                : indices[issue.operationIndex],
+          });
+        }
+      }
+    return changes;
   }
   function publish(
     changes: Batch,
@@ -232,14 +277,39 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     }
     return revision;
   }
+  const transactions = localTransactions(prepare, (batch, accept) =>
+    publish(batch, "apply", accept),
+  );
   return {
-    ...localTransactions(prepare, (batch, accept) =>
-      publish(batch, "apply", accept),
-    ),
+    ...commands(guard),
+    preview(request) {
+      guard();
+      return transactions.preview(request);
+    },
+    commit(id) {
+      guard();
+      return transactions.commit(id);
+    },
+    cancelPreview(id) {
+      guard();
+      transactions.cancelPreview(id);
+    },
+    registerValidator(validate) {
+      guard();
+      const rule: WorkbookValidator = (changes, book) =>
+        validate(changes, book);
+      rules.add(rule);
+      return () => {
+        guard();
+        rules.delete(rule);
+      };
+    },
     getWorkbook: () => current,
     subscribe(listener) {
+      guard();
       listeners.add(listener);
       return () => {
+        guard();
         listeners.delete(listener);
       };
     },
@@ -252,6 +322,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         cells: retained(),
       }),
     undo() {
+      guard();
       const last = past.at(-1);
       if (!last) return false;
       // Revalidate the inverse before moving either stack, including newly installed rules.
@@ -263,6 +334,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       return true;
     },
     redo() {
+      guard();
       const next = future.at(-1);
       if (!next) return false;
       publish(prepare(current.revision, next), "redo");
