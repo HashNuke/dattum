@@ -1,6 +1,6 @@
 import {
   createCalculation,
-  createSpreadsheet,
+  createAuthoredWorkbook,
   createWorkbook,
   createWorkbookPresenter,
   registerCopyPolicy,
@@ -130,9 +130,13 @@ function starter() {
 }
 
 function authored(id: number, name: string, book: Workbook) {
-  const editor = createSpreadsheet({ workbook: book });
+  const { editor, entry } = createAuthoredWorkbook({
+    source: "new",
+    workbook: book,
+  });
   const presenter = createWorkbookPresenter(editor, {
     calculate: createCalculation,
+    entry,
   });
   const release = registerCopyPolicy(presenter, () => true);
   return {

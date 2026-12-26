@@ -85,3 +85,28 @@ it("releases the closed view even if a subscriber throws", () => {
   expect(() => doc.presenter.project(1, 1)).toThrow(/disposed/);
   desk.dispose();
 });
+it("opts both the starter and a blank workbook into safe scalar entry", () => {
+  const desk = createWorkspace();
+  for (const start of [true, false]) {
+    if (!start) desk.newBlank();
+    const p = desk.getSnapshot().active.presenter;
+    p.select({ row: 0, column: 6 });
+    p.draft("0.125");
+    expect(p.commit()).toBe(true);
+    expect(
+      copySelection(p, { representation: "raw", format: "json" }).text,
+    ).toContain('"type":"number"');
+    expect(p.project(1, 8).rows[0].cells[6].text).toBe("0.125");
+    p.draft("'0.125");
+    expect(p.commit()).toBe(true);
+    expect(p.getSnapshot().draft).toBe("'0.125");
+    expect(p.previewPaste("007\tTRUE\t=2+2")).toBe(true);
+    expect(p.getSnapshot().paste?.map((c) => c.value)).toEqual([
+      "007",
+      true,
+      "=2+2",
+    ]);
+    p.cancel();
+  }
+  desk.dispose();
+});

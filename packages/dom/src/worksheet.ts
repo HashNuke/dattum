@@ -92,7 +92,9 @@ export function mountWorksheet(
     cancel.hidden = state.mode === "navigate";
     error.textContent = state.error;
     const show = (v: unknown) =>
-      v === undefined ? "blank" : JSON.stringify(v);
+      v === undefined
+        ? "blank"
+        : (typeof v === "string" ? "text" : typeof v) + " " + JSON.stringify(v);
     preview.textContent = state.paste
       ? state.paste.length +
         " changes · " +
