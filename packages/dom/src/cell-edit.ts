@@ -44,7 +44,7 @@ export function bindCellEditing(
     capture = { signal: events.signal, capture: true };
   const inline = doc.createElement("textarea");
   inline.className = "dattam-editor";
-  inline.setAttribute("aria-label", "Edit cell");
+  inline.ariaLabel = "Edit cell";
   inline.rows = 1;
   // Other cells can raise a row above the preferred height. Center against
   // the measured cell, including while a user resizes a row mid-edit.

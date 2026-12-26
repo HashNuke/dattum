@@ -7,6 +7,7 @@
     "style.css",
     "formula.css",
     "toolbar.css",
+    "compact.css",
     "THIRD_PARTY_NOTICES"
   ],
   "exports": {
@@ -16,7 +17,8 @@
     },
     "./style.css": "./style.css",
     "./formula.css": "./formula.css",
-    "./toolbar.css": "./toolbar.css"
+    "./toolbar.css": "./toolbar.css",
+    "./compact.css": "./compact.css"
   },
   "scripts": {
     "build": "tsdown src/index.ts --format esm --dts",

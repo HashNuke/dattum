@@ -59,16 +59,13 @@ export function bindGridResize(grid: HTMLTableElement) {
       th.appendChild(doc.createElement("span"));
     el.className = "dattam-size";
     el.tabIndex = 0;
-    el.setAttribute("role", "separator");
-    el.setAttribute("aria-label", "Resize " + target.axis + " " + target.label);
-    el.setAttribute(
-      "aria-orientation",
-      target.axis === "row" ? "horizontal" : "vertical",
-    );
+    el.role = "separator";
+    el.ariaLabel = "Resize " + target.axis + " " + target.label;
+    el.ariaOrientation = target.axis === "row" ? "horizontal" : "vertical";
     const [min, max] = bounds(target);
-    el.setAttribute("aria-valuemin", String(min));
-    el.setAttribute("aria-valuemax", String(max));
-    el.setAttribute("aria-valuenow", String(clamp(target, target.size)));
+    el.ariaValueMin = String(min);
+    el.ariaValueMax = String(max);
+    el.ariaValueNow = String(clamp(target, target.size));
     el.title = "Drag or use arrows to resize. Home or double-click resets.";
     targets.set(el, target);
   }
@@ -76,7 +73,10 @@ export function bindGridResize(grid: HTMLTableElement) {
     if (!drag || drag.id !== e.pointerId) return;
     const { target, tip } = drag;
     const pos = target.axis === "row" ? e.clientY : e.clientX;
-    drag.size = clamp(target, target.size + pos - drag.start);
+    drag.size =
+      pos === drag.start
+        ? Math.round(target.size)
+        : clamp(target, target.size + pos - drag.start);
     tip.style.left =
       Math.max(0, Math.min(win.innerWidth - 100, e.clientX + 10)) + "px";
     tip.style.top =
@@ -134,11 +134,9 @@ export function bindGridResize(grid: HTMLTableElement) {
   doc.addEventListener(
     "pointerup",
     (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
+      if (drag?.id !== e.pointerId) return;
       preview(e);
-      const { size, target, start } = drag;
-      const end = target.axis === "row" ? e.clientY : e.clientX;
-      finish(start !== end && size !== Math.round(target.size));
+      finish(drag.size !== Math.round(drag.target.size));
     },
     { signal },
   );
@@ -205,7 +203,8 @@ const views = new WeakMap<object, Map<string, Preferences>>();
 // Resolve record keys on each redraw. Keep overrides across host remounts,
 // but allow garbage collection when the owning view goes away.
 export function sizeTable(grid: HTMLTableElement, owner: object) {
-  const resize = bindGridResize(grid);
+  const resize = bindGridResize(grid),
+    win = grid.ownerDocument.defaultView!;
   const sheets = views.get(owner) ?? new Map<string, Preferences>();
   views.set(owner, sheets);
   let defaults: number[] = [];
@@ -222,81 +221,71 @@ export function sizeTable(grid: HTMLTableElement, owner: object) {
       columns: new Map<string, number>(),
     };
     sheets.set(sheet, prefs);
-    const head = grid.tHead!.rows[0];
-    if (lastSheet !== sheet) {
-      defaults = [];
+    const headers = Array.from(grid.tHead!.rows[0].cells);
+    rerender = () => render(sheet, rowKey, columnKey, stored);
+    const css = win.getComputedStyle(grid);
+    const rowHeight = parseFloat(css.getPropertyValue("--dattam-height")) || 36;
+    // A fill-width grid distributes any spare space. Pin its measured
+    // corner and sibling widths on the first resize. Compact sheets size
+    // to their headings, so let CSS recalculate every unmodified width.
+    const pin =
+      !css.getPropertyValue("--dattam-gutter") &&
+      (prefs.columns.size || stored.some(Boolean));
+    const measure = () =>
+      headers.map((th) => parseFloat(win.getComputedStyle(th).width) || 150);
+    if (!pin) defaults = [];
+    else if (lastSheet !== sheet || defaults.length !== headers.length) {
+      grid.style.width = "";
+      for (const th of headers) th.style.width = "";
+      defaults = measure();
       lastSheet = sheet;
     }
-    const columns = Array.from(head.cells).slice(1);
-    rerender = () => render(sheet, rowKey, columnKey, stored);
-    const sized = prefs.columns.size || stored.some((x) => x !== undefined);
-    function change(
-      map: Map<string, number>,
-      key: string,
-      size: number | undefined,
-    ) {
-      if (size === undefined) map.delete(key);
-      else map.set(key, size);
-      rerender();
-    }
-    if (!sized || !defaults.length) {
-      grid.style.width = "";
-      head.cells[0].style.width = "";
-      for (const th of columns) th.style.width = "";
-      defaults = [];
-    }
-    const measure = () =>
-      Array.from(head.cells, (th) => th.getBoundingClientRect().width || 150);
-    if (sized && !defaults.length)
-      defaults = measure().map((w, i) => w || (i ? 150 : 46));
-    let width = defaults[0] ?? 0;
-    if (width) head.cells[0].style.width = width + "px";
-    columns.forEach((th, i) => {
-      const key = columnKey(i);
-      const size =
-        prefs.columns.get(key) ?? stored[i] ?? defaults[i + 1] ?? 150;
-      if (sized) {
-        th.style.width = size + "px";
-        width += size;
-      }
+    let width = 0;
+    headers.forEach((th, i) => {
+      const size = i
+        ? (prefs.columns.get(columnKey(i - 1)) ?? stored[i - 1] ?? defaults[i])
+        : defaults[0];
+      th.style.width = size ? size + "px" : "";
+      width += size ?? 0;
     });
-    if (sized) grid.style.width = width + "px";
+    grid.style.width = pin ? width + "px" : "";
+    // Computed widths retain fractional CSS pixels before zoom.
     const measured = measure();
-    columns.forEach((th, i) => {
-      const key = columnKey(i);
-      th.setAttribute("aria-label", th.textContent ?? key);
-      const prior = prefs.columns.get(key);
+    function bind(
+      th: HTMLTableCellElement,
+      axis: "row" | "column",
+      key: string,
+      size: number,
+    ) {
+      const label = th.textContent ?? key;
+      th.ariaLabel = label;
+      const map = axis === "row" ? prefs.rows : prefs.columns;
+      const prior = map.get(key);
+      function set(value?: number) {
+        if (value === undefined) map.delete(key);
+        else map.set(key, value);
+        rerender();
+      }
       resize.handle(th, {
-        axis: "column",
-        preview(value) {
-          if (!defaults.length && lastSheet === sheet) defaults = measured;
-          change(prefs.columns, key, value ?? prior);
-        },
-        label: th.textContent ?? key,
-        size: measured[i + 1],
-        set(value) {
-          if (!defaults.length && lastSheet === sheet) defaults = measured;
-          change(prefs.columns, key, value);
-        },
+        axis,
+        label,
+        size,
+        set,
+        preview: (value) => set(value ?? prior),
       });
+    }
+    headers.forEach((th, i) => {
+      if (i) bind(th, "column", columnKey(i - 1), measured[i]);
     });
     Array.from(grid.tBodies[0].rows).forEach((tr, i) => {
       const key = rowKey(i),
         size = prefs.rows.get(key);
       tr.style.setProperty("--dattam-height", size ? size + "px" : "");
-      const th = tr.cells[0];
-      th.setAttribute("aria-label", th.textContent ?? key);
-      resize.handle(th, {
-        axis: "row",
-        label: th.textContent ?? key,
-        size: size ?? 36,
-        preview: (value) => change(prefs.rows, key, value ?? size),
-        set: (value) => change(prefs.rows, key, value),
-      });
+      bind(tr.cells[0], "row", key, size ?? rowHeight);
     });
   }
   // A responsive table can change its default header widths without a state change.
-  const Observer = grid.ownerDocument.defaultView?.ResizeObserver;
+  const Observer = win.ResizeObserver;
   const observer = Observer ? new Observer(() => rerender?.()) : undefined;
   observer?.observe(grid);
   return {

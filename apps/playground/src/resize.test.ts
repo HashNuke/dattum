@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { it, expect } from "vitest";
 import { createDataGrid, createGridPresenter } from "@dattam/core";
-import { mountGrid } from "@dattam/dom";
+import { bindGridResize, mountGrid } from "@dattam/dom";
 it("resizes by identity without moving selection and restores defaults on Home", () => {
   const editor = createDataGrid({
     columns: [{ field: "x", title: "X" }],
@@ -34,5 +34,37 @@ it("resizes by identity without moving selection and restores defaults on Home",
   } finally {
     dispose();
     view.dispose();
+  }
+});
+it("does not clamp a host-sized column on a click without dragging", () => {
+  const grid = document.body.appendChild(document.createElement("table"));
+  const resize = bindGridResize(grid);
+  try {
+    const th = grid
+      .createTHead()
+      .insertRow()
+      .appendChild(document.createElement("th"));
+    let stored: number | undefined;
+    resize.handle(th, {
+      axis: "column",
+      label: "X",
+      size: 1100,
+      set: (value) => {
+        stored = value;
+      },
+    });
+    for (const type of ["pointerdown", "pointerup"])
+      th.firstElementChild!.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 3,
+          isPrimary: true,
+          clientX: 104,
+        }),
+      );
+    expect(stored).toBeUndefined();
+  } finally {
+    resize.dispose();
+    grid.remove();
   }
 });

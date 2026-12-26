@@ -69,16 +69,16 @@ export function mountRibbon(
   const doc = host.ownerDocument,
     root = doc.createElement("div");
   root.className = "dattam-ribbon";
-  root.setAttribute("role", "toolbar");
-  root.setAttribute("aria-label", "Home");
+  root.role = "toolbar";
+  root.ariaLabel = "Home";
   if (!model.ribbon.length) return;
   let cursor = 0;
   const buttons: HTMLButtonElement[] = [];
   const groups = model.ribbon.map((group, i) => {
     const el = doc.createElement("div");
     el.className = "dattam-tools";
-    el.setAttribute("role", "group");
-    el.setAttribute("aria-label", group.label);
+    el.role = "group";
+    el.ariaLabel = group.label;
     const row = doc.createElement("div"),
       title = doc.createElement("span");
     title.textContent = group.label;
@@ -94,11 +94,11 @@ export function mountRibbon(
       b.type = "button";
       b.dataset.command = id;
       b.title = label;
-      b.setAttribute("aria-label", label);
+      b.ariaLabel = label;
       b.tabIndex = buttons.length === 1 ? 0 : -1;
       if (choices) {
-        b.setAttribute("aria-haspopup", "menu");
-        b.setAttribute("aria-expanded", "false");
+        b.ariaHasPopup = "menu";
+        b.ariaExpanded = "false";
         b.onkeydown = (e) => {
           if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
           e.preventDefault();
@@ -129,7 +129,7 @@ export function mountRibbon(
       model.items("ribbon", i).forEach((item, j) => {
         const b = list[j];
         if (!b) return;
-        b.setAttribute("aria-disabled", String(item.disabled));
+        b.ariaDisabled = String(item.disabled);
         if (item.choices) {
           b.dataset.current = item.current ?? "";
           const selected = item.choices.find((c) => c.key === item.current);
@@ -141,20 +141,18 @@ export function mountRibbon(
                 : selected?.label;
           b.textContent = value ?? item.label;
           b.title = value ? item.label + " · " + value : item.label;
-          b.setAttribute("aria-description", value ?? "Default");
+          b.ariaDescription = value ?? "Default";
           if (selected?.swatch)
             b.style.setProperty("--swatch", selected.swatch);
           else b.style.removeProperty("--swatch");
         }
-        if (item.pressed !== undefined)
-          b.setAttribute("aria-pressed", String(item.pressed));
+        if (item.pressed !== undefined) b.ariaPressed = String(item.pressed);
         else b.removeAttribute("aria-pressed");
       }),
     );
   }
   function invoke(button: HTMLButtonElement) {
-    if (button.getAttribute("aria-disabled") === "true" || signal.aborted)
-      return;
+    if (button.ariaDisabled === "true" || signal.aborted) return;
     run(button.dataset.command!);
   }
   root.onkeydown = (e) => {

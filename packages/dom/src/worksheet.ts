@@ -37,7 +37,7 @@ export function mountWorksheet(
   const label = doc.createElement("strong");
   const field = doc.createElement("textarea");
   field.rows = 1;
-  field.setAttribute("aria-label", "Cell value");
+  field.ariaLabel = "Cell value";
   bar.append(label, field);
   function button(text: string, click: () => void) {
     const node = doc.createElement("button");
@@ -58,15 +58,15 @@ export function mountWorksheet(
   const confirm = button("Confirm paste", p.confirmPaste);
   const cancel = button("Cancel", p.cancel);
   const error = doc.createElement("div");
-  error.setAttribute("role", "alert");
+  error.role = "alert";
   const preview = doc.createElement("div");
-  preview.setAttribute("role", "status");
+  preview.role = "status";
   const viewport = doc.createElement("div");
   viewport.className = "dattam-viewport";
   const grid = doc.createElement("table");
   grid.className = "dattam";
-  grid.setAttribute("role", "grid");
-  grid.setAttribute("aria-multiselectable", "true");
+  grid.role = "grid";
+  grid.ariaMultiSelectable = "true";
   viewport.append(grid);
   const menuHost = doc.createElement("div");
   if (menus) root.append(menuHost);
@@ -139,7 +139,7 @@ export function mountWorksheet(
           .join(" · ") +
         (state.paste.length > 8 ? " …" : "")
       : "";
-    grid.setAttribute("aria-label", view.name);
+    grid.ariaLabel = view.name;
     const sheetChanged = grid.dataset.sheetId !== state.sheetId;
     grid.dataset.sheetId = state.sheetId;
     function header(
@@ -160,7 +160,7 @@ export function mountWorksheet(
         : state.wholeColumns &&
           index >= range.column &&
           index < range.column + range.columns;
-      th.setAttribute("aria-selected", String(selected));
+      th.ariaSelected = String(selected);
       th.title =
         "Select " +
         (row ? "row " : "column ") +
@@ -242,7 +242,7 @@ export function mountWorksheet(
           if (edges !== undefined) cell.dataset.edges = edges;
           else delete cell.dataset.edges;
           cell.tabIndex = active ? 0 : -1;
-          cell.setAttribute("aria-selected", String(selected));
+          cell.ariaSelected = String(selected);
           if (cell.textContent !== text && !cell.firstElementChild)
             cell.textContent = text;
           cell.onclick = (e) => {
@@ -258,6 +258,10 @@ export function mountWorksheet(
         },
       );
     });
+    grid.style.setProperty(
+      "--dattam-digits",
+      String(String(view.origin.row + view.rows.length).length),
+    );
     sizing.render(
       state.sheetId,
       (i) => String(view.rows[i].row),

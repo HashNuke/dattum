@@ -1,3 +1,4 @@
+import { checkDensity } from "./packed-density.js";
 import { checkToolbar } from "./packed-toolbar.js";
 import { execFileSync } from "node:child_process";
 import {
@@ -430,6 +431,7 @@ try {
       await checkCommands(dir);
       await checkHighlights(browser, dir);
       await checkToolbar(browser, dir);
+      await checkDensity(browser, dir);
       for (const kind of [
         "plain",
         "plain-overload",

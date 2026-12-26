@@ -1,0 +1,44 @@
+/* Import after style.css and put .dattam-compact on a worksheet host.
+   These variables are in unzoomed CSS pixels, shared by sizing and scrolling. */
+.dattam-compact .dattam-sheet .dattam {
+  /* With fixed table layout, use the sum of column widths even when
+     there is spare room. Otherwise the table stretches the corner too. */
+  width: 0;
+  --dattam-height: 24px;
+  --dattam-header: 24px;
+  --dattam-gutter-min: 36px;
+  /* Use a fixed advance so a 12px header, a large styled cell and the table
+    agree on the same measurement. Add a safe inset on both sides. */
+  --dattam-gutter: max(
+    var(--dattam-gutter-min),
+    calc(20px + 8px * var(--dattam-digits, 2))
+  );
+}
+.dattam-compact .dattam-sheet .dattam th {
+  padding-inline: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.dattam-compact .dattam-sheet .dattam thead th {
+  height: var(--dattam-header);
+  width: 108px;
+}
+.dattam-compact .dattam-sheet .dattam th:first-child {
+  left: auto;
+  inset-inline-start: 0;
+  width: var(--dattam-gutter);
+}
+.dattam-compact .dattam-sheet .dattam td {
+  scroll-margin-block-start: var(--dattam-header);
+  scroll-margin-inline-start: var(--dattam-gutter);
+}
+@media (max-width: 540px), (pointer: coarse) {
+  .dattam-compact .dattam-sheet .dattam {
+    --dattam-height: 28px;
+    --dattam-header: 28px;
+    --dattam-gutter-min: 44px;
+    font-size: 13px;
+  }
+  .dattam-compact .dattam-sheet .dattam thead th:not(:first-child) {
+    width: clamp(88px, 26vw, 108px);
+  }
+}
