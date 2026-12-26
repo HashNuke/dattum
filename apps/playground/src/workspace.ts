@@ -1,3 +1,4 @@
+import { readLocalXlsx, type Codec, type ImportedSession } from "./local-xlsx";
 import {
   createAuthoredWorkbook,
   createWorkbook,
@@ -178,33 +179,130 @@ function authored(id: number, name: string, book: Workbook) {
     },
   };
 }
-export type WorkspaceDocument = ReturnType<typeof authored>;
+export type AuthoredDocument = ReturnType<typeof authored>;
+function imported(id: number, name: string, session: ImportedSession) {
+  const { presenter } = session;
+  return {
+    id,
+    name,
+    origin: "imported" as const,
+    presenter,
+    session,
+    dispose: () => presenter.dispose(),
+  };
+}
+export type ImportedDocument = ReturnType<typeof imported>;
+export type WorkspaceDocument = AuthoredDocument | ImportedDocument;
+export type FileNotice = Readonly<
+  {
+    message: string;
+  } & ({ kind: "busy" | "error" | "cancelled" } | { kind: "ready"; id: number })
+>;
 type Selection = ReturnType<WorkbookPresenter["getSnapshot"]>;
 
 /** Keep active views alive while the SPA visits a guide. Only close or final teardown disposes them. */
-export function createWorkspace() {
+export function createWorkspace(
+  load: () => Promise<Codec> = () => import("@dattam/xlsx"),
+) {
   const sample = authored(0, "Sales workbook", starter());
   sample.presenter.select({ row: 1, column: 2 });
-  const documents = new Map([[sample.id, sample]]);
+  const documents = new Map<number, WorkspaceDocument>([[sample.id, sample]]);
+  let pending: AbortController | undefined;
+  const list = () => Object.freeze([...documents.values()]);
+  let openDocuments = list();
   const listeners = new Set<() => void>();
   let next = 1,
     closed = false;
-  function snapshot(active: WorkspaceDocument) {
+  function snapshot(active: WorkspaceDocument, notice?: FileNotice) {
     return Object.freeze({
       active,
-      documents: Object.freeze([...documents.values()]),
+      documents: openDocuments,
+      notice,
     });
   }
-  let state = snapshot(sample);
-  function publish(active: WorkspaceDocument) {
-    state = snapshot(active);
+  const initial = snapshot(sample);
+  let state = initial;
+  function publish(active: WorkspaceDocument, notice?: FileNotice) {
+    state = snapshot(active, notice);
     for (const fn of listeners) fn();
   }
   function check() {
     if (closed) throw Error("Workspace closed");
   }
+  function abort() {
+    const job = pending;
+    pending = undefined;
+    job?.abort();
+  }
+  function uniqueName(file: string) {
+    const used = new Set(openDocuments.map((doc) => doc.name));
+    let name = file;
+    for (let i = 2; used.has(name); i++) name = file + " (" + i + ")";
+    return name;
+  }
   return {
     getSnapshot: () => state,
+    /** Decode in a worker. A newer picker result or a document switch
+     * invalidates this request. A dismissed picker never calls this method. */
+    async openXlsx(file: File) {
+      check();
+      abort();
+      const job = (pending = new AbortController()),
+        source = state.active;
+      const current = () =>
+        !closed && pending === job && state.active === source;
+      const busy = (message: string) =>
+        publish(source, { kind: "busy", message });
+      let session: ImportedSession;
+      try {
+        busy("Reading file…");
+        if (!current()) return;
+        const codec = await load();
+        if (!current()) return;
+        session = await readLocalXlsx(file, codec, job.signal, () =>
+          busy("Opening workbook…"),
+        );
+      } catch (error) {
+        if (!current()) return;
+        pending = undefined;
+        publish(source, {
+          kind: "error",
+          message:
+            error instanceof Error ? error.message : "Unable to open workbook.",
+        });
+        return;
+      }
+      if (!current()) {
+        session.presenter.dispose();
+        return;
+      }
+      pending = undefined;
+      const doc = imported(next++, uniqueName(session.name), session);
+      documents.set(doc.id, doc);
+      openDocuments = list();
+      // Keep the native textarea and IME context intact if the user started
+      // typing before the worker replied. The result remains in File.
+      if (source.presenter.getSnapshot().mode === "navigate") publish(doc);
+      else
+        publish(source, {
+          kind: "ready",
+          message: doc.name + " is ready.",
+          id: doc.id,
+        });
+    },
+    cancelOpen() {
+      check();
+      if (!pending) return;
+      abort();
+      publish(state.active, {
+        kind: "cancelled",
+        message: "Import cancelled.",
+      });
+    },
+    dismissNotice() {
+      check();
+      if (!pending && state.notice) publish(state.active);
+    },
     subscribe(fn: () => void) {
       check();
       listeners.add(fn);
@@ -214,20 +312,25 @@ export function createWorkspace() {
     },
     newBlank() {
       check();
+      abort();
       const id = next++;
       const doc = authored(
         id,
-        "Book " + id,
+        uniqueName("Book " + id),
         createWorkbook([{ id: "first", name: "Sheet 1" }]),
       );
       documents.set(id, doc);
+      openDocuments = list();
       publish(doc);
     },
     switchTo(id: number) {
       check();
       const doc = documents.get(id);
       if (!doc) throw Error("Unknown workbook");
-      if (state.active !== doc) publish(doc);
+      if (state.active !== doc) {
+        abort();
+        publish(doc);
+      }
     },
     close(id: number, expected: Selection) {
       check();
@@ -235,7 +338,9 @@ export function createWorkspace() {
       if (id !== current.id || current.presenter.getSnapshot() !== expected)
         throw Error("Workbook changed");
       if (current === sample) throw Error("Keep the starter workbook open");
+      abort();
       documents.delete(id);
+      openDocuments = list();
       try {
         publish(sample);
       } finally {
@@ -244,9 +349,14 @@ export function createWorkspace() {
     },
     dispose() {
       closed = true;
+      abort();
       listeners.clear();
       for (const doc of documents.values()) doc.dispose();
       documents.clear();
+      // A host can retain this closed store. Neither snapshot cache should
+      // retain an imported file, its source bytes or the per-view dimensions.
+      openDocuments = initial.documents;
+      state = initial;
     },
   };
 }
