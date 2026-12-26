@@ -105,3 +105,32 @@
     grid-column: span 2;
   }
 }
+.bench-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+.bench-tabs button {
+  font: inherit;
+  background: white;
+  border: 1px solid #b6c1d1;
+  border-radius: 6px;
+  padding: 6px 12px;
+  color: #435875;
+}
+.bench-tabs [aria-pressed="true"] {
+  background: #e5edfc;
+  color: #163f94;
+  border-color: #789de1;
+}
+.replay-host {
+  pointer-events: none;
+  overflow: auto;
+  max-height: 320px;
+}
+@media (max-width: 550px) {
+  .bench .report fieldset label {
+    grid-column: span 2;
+    min-width: 0;
+  }
+}

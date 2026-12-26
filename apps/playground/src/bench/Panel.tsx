@@ -3,28 +3,28 @@ import { run, reportsSchema, type Options, type Report } from "./runner";
 import { names } from "./scenarios";
 import "./panel.css";
 
-declare const __BUILD__: {
-  revision: string | null;
-  dirty: boolean | null;
-  lockHash: string | null;
-};
+import { browserEnvironment, downloadJson } from "./browser";
+import { Comparison } from "./Comparison";
 
-function download(report: Report) {
-  const url = URL.createObjectURL(
-    new Blob([JSON.stringify(reportsSchema.parse([report]), null, 2)], {
-      type: "application/json",
-    }),
+export function BenchmarkPanel() {
+  const [compare, setCompare] = useState(false);
+  return (
+    <>
+      <div className="bench-tabs">
+        <button aria-pressed={!compare} onClick={() => setCompare(false)}>
+          Core
+        </button>
+        <button aria-pressed={compare} onClick={() => setCompare(true)}>
+          Presentation
+        </button>
+      </div>
+      {compare ? <Comparison /> : <CorePanel />}
+    </>
   );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download =
-    "dattam-" + report.options.mode + "-" + report.options.seed + ".json";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /** A headless replay control. Generated fixture rows never enter the rendered editor. */
-export function BenchmarkPanel() {
+function CorePanel() {
   const [mode, setMode] = useState<Options["mode"]>("spreadsheet");
   const [scenario, setScenario] = useState<Options["scenario"]>("all");
   const [rows, setRows] = useState(200);
@@ -50,20 +50,7 @@ export function BenchmarkPanel() {
     try {
       const next = await run(
         { mode, scenario, rows, seed: Number(seed), warmups: 5, samples: 30 },
-        {
-          ...__BUILD__,
-          target: "browser",
-          runtime: navigator.userAgent,
-          os: navigator.platform,
-          locale: navigator.language,
-          cpu: null,
-          memoryBytes: null,
-          viewport: {
-            width: innerWidth,
-            height: innerHeight,
-            scale: devicePixelRatio,
-          },
-        },
+        browserEnvironment(),
         {
           signal: controller.signal,
           progress: (count, total) =>
@@ -186,7 +173,16 @@ export function BenchmarkPanel() {
               {report.options.mode} · {report.options.rows} rows · seed{" "}
               {report.options.seed}
             </strong>
-            <button onClick={() => download(report)}>Download JSON</button>
+            <button
+              onClick={() =>
+                downloadJson(
+                  reportsSchema.parse([report]),
+                  "dattam-" + report.options.mode + "-" + report.options.seed,
+                )
+              }
+            >
+              Download JSON
+            </button>
           </div>
           <div className="results">
             <table>

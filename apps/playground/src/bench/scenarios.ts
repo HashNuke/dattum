@@ -32,10 +32,10 @@ const fields = [
   "note",
   "blank",
 ];
-const columns = fields.map((field) => ({ field, title: field }));
+export const columns = fields.map((field) => ({ field, title: field }));
 
 /** Stream FNV-1a over the fixture's ASCII JSON rows, avoiding one giant string. */
-function hash(value: string, code = 2166136261) {
+export function hash(value: string, code = 2166136261) {
   for (let i = 0; i < value.length; i++)
     code = Math.imul(code ^ value.charCodeAt(i), 16777619);
   return code >>> 0;

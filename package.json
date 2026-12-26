@@ -17,7 +17,8 @@
     "format:check": "prettier --check .",
     "changeset": "changeset",
     "docs:api": "typedoc --treatWarningsAsErrors",
-    "bench": "npm run build -w @dattam/core >&2 && tsx apps/playground/bench.ts"
+    "bench": "npm run build -w @dattam/core >&2 && tsx apps/playground/bench.ts",
+    "bench:browser": "npm run build >&2 && tsx apps/playground/bench-browser.ts"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",
@@ -29,6 +30,7 @@
     "eslint": "^10.17.0",
     "jiti": "^2.7.0",
     "jsdom": "^31.3.0",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "tsdown": "^0.23.11",
     "tsx": "^4.23.16",
