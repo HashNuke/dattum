@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { projectWorksheet, type Workbook } from "@dattam/core";
+import { storedCells, projectWorksheet, type Workbook } from "@dattam/core";
 import { save } from "./save";
 
 export function FormattedCopy({
@@ -39,7 +39,13 @@ export function FormattedCopy({
       if (signal.aborted) return;
       if (
         blocked.length ||
-        warnings.some((w) => !w.startsWith("Only recognized"))
+        warnings.some(
+          (w) =>
+            !w.startsWith("Only recognized") && !w.startsWith("Column widths"),
+        ) ||
+        workbook.dateSystem !== book.dateSystem ||
+        JSON.stringify([...storedCells(book.sheets[0])]) !==
+          JSON.stringify([...storedCells(workbook.sheets[0])])
       )
         throw Error("Unable to reopen all formats");
       const at = { row: 1, column: 0 };
@@ -50,10 +56,12 @@ export function FormattedCopy({
       }).rows[0];
       save(bytes, "formatted-sales.xlsx");
       set(
-        "Reopened " +
-          workbook.dateSystem +
-          " · " +
-          row.cells.map((c) => c.text).join(" · "),
+        book.layout?.length || book.formats?.some((r) => r.appearance)
+          ? "Reopened values only · inspect styles and layout in Calc"
+          : "Reopened " +
+              workbook.dateSystem +
+              " · " +
+              row.cells.map((c) => c.text).join(" · "),
       );
     } catch (e) {
       if (!signal.aborted)
