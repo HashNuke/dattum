@@ -116,3 +116,33 @@ Under **Measure pivot refresh**, run 50,000 or 100,000 rows. The initial
 read and aggregation use both products. Timed refresh reads the edited source
 and groups only Tea. The worker independently verifies the grand totals and refreshed Tea groups. The figures
 are single runs, excluding setup, rendering and verification.
+
+## Export an editable PivotTable
+
+In **Pivots**, open the Calc example to replace the current sample. The demo reads the bundled workbook locally, copies four Sales rows into a new table and turns the literal Amount values into calculated products. Change Units, refresh the report and swap Region and Product. Download PivotTable creates a new file with the source, report cells, report definition and cache.
+
+```ts
+const book = editor.getWorkbook();
+const bytes = await exportXlsx(book, {
+  mode: "formatted",
+  source: "new",
+  blocked: [],
+  pivot: {
+    source: "SalesData",
+    sheetId: "summary",
+    revision: book.revision,
+    definition: {
+      row: "Region",
+      column: "Product",
+      value: "Amount",
+      aggregate: "sum",
+    },
+  },
+});
+```
+
+Pass a newly authored workbook with an empty destination sheet and a current report revision. The worker recalculates one unfiltered sum using two text dimensions, a numeric measure and homogeneous, populated source columns. The limit is 50,000 source cells excluding headers. In-memory pivot analysis has separate limits. The demo limits downloads to Region and Product with Sum of Amount.
+
+On import, inspect `result.pivot` for the source and destination IDs, source rectangle and grouping definition. Recognition requires a matching local report, worksheet output, relationships and indexed cache in the supported layout. Unsupported layouts such as shared caches remain unbound. Retain the original bytes and honor `result.blocked` even for recognized reports.
+
+LibreOffice Calc 26.2.7.3 produced the test input. In the reverse direction Calc refreshed the generated report from 54 to 63 after editing Sales C2 from 4 to 6. Swapping the two dimensions retained 63. Desktop Excel interoperability remains unverified.
