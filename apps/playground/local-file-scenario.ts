@@ -1,3 +1,4 @@
+import { checkImportDensity } from "./import-density.js";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { copyFile, readFile } from "node:fs/promises";
@@ -58,6 +59,8 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
       if (!touch) await pendingImport(page, open);
       await open(original);
       await button("Orders").click();
+      await page.getByRole("grid", { name: "Orders", exact: true }).waitFor();
+      await checkImportDensity(page, touch);
       assert(!(await page.getByRole("toolbar").count()));
       await menu("File").click();
       assert(!(await menu("Download XLSX").count()));
@@ -143,6 +146,10 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
       await fileAction(page, "Switch to stock.xlsx");
       assert.equal(await field.inputValue(), "18");
       assert(await field.evaluate((el) => el === document.activeElement));
+      await fileAction(page, "All playgrounds");
+      await page.locator("main a").first().click();
+      assert.equal(await field.inputValue(), "18");
+      assert(await field.evaluate((el) => el === document.activeElement));
       await page.keyboard.press("Escape");
       page.once("dialog", (d) => d.dismiss());
       await fileAction(page, "Close workbook");
@@ -190,7 +197,36 @@ async function additionalImports(page: Page, authored: string) {
     await td.waitFor();
     assert.equal(await page.locator(".formula-bar strong").innerText(), at);
     assert((await page.locator("tbody td").count()) < 650);
-    assert(await td.evaluate((el) => el === document.activeElement));
+    assert.equal(
+      (await page.locator("thead th").first().boundingBox())!.width,
+      at === "Z50000" ? 60 : 76,
+    );
+    const corner = await page.locator("thead th").first().boundingBox();
+    const bounds = await td.boundingBox();
+    assert(
+      bounds!.x >= corner!.x + corner!.width - 1 &&
+        bounds!.y >= corner!.y + corner!.height - 1,
+    );
+    for (const returning of [false, true]) {
+      if (returning) {
+        await fileAction(page, "Switch to Sales workbook");
+        await fileAction(page, "Switch to typed-calc.xlsx");
+        await td.waitFor();
+      }
+      assert(await td.evaluate((el) => el === document.activeElement));
+      const overflow = await td.evaluate((el) => {
+        const cell = el.getBoundingClientRect();
+        const viewport = el.closest(".sheet-window")!.getBoundingClientRect();
+        return Math.max(
+          cell.bottom - viewport.bottom,
+          cell.right - viewport.right,
+        );
+      });
+      assert(
+        overflow <= 1,
+        at + " extends " + overflow + " pixels outside the worksheet",
+      );
+    }
   }
   await open(authored);
   await button("Sales").waitFor();

@@ -21,7 +21,7 @@ import {
   address,
   type Cell,
 } from "@dattam/core";
-import { windowAt, jumpTo, gutter } from "./window";
+import { windowAt, jumpTo } from "./window";
 import {
   readLocalXlsx,
   type Codec,
@@ -215,11 +215,21 @@ export function WorkbookView({
     left: 0,
     top: 0,
   });
-  const axes = dimensions(session, sheetId);
+  const compact = !!controls;
+  const axes = dimensions(session, sheetId, compact);
+  const rows = Math.max(
+    sheet.rows,
+    state.selection.row + 1,
+    selection.row + 1,
+    compact ? 80 : 100,
+  );
+  const gutter = Math.max(axes.minGutter, 20 + 8 * String(rows).length);
   const size = {
-    heights: axes.heights.overrideCount ? axes.heights : undefined,
-    widths: axes.widths.overrideCount ? axes.widths : undefined,
-    rows: Math.max(sheet.rows, state.selection.row + 1, selection.row + 1, 100),
+    gutter,
+    header: axes.rowHeight,
+    heights: compact || axes.heights.overrideCount ? axes.heights : undefined,
+    widths: compact || axes.widths.overrideCount ? axes.widths : undefined,
+    rows,
     columns: Math.max(
       sheet.columns,
       state.selection.column + 1,
@@ -274,9 +284,13 @@ export function WorkbookView({
   );
   useLayoutEffect(() => {
     const node = viewport.current!;
+    // Restore again after the first measurement constrains a very large
+    // window. Its preliminary size can clamp a saved bottom-edge offset.
     const [left, top] = session.scroll.get(sheetId) ?? [0, 0];
-    node.scrollTop = top;
+    node.scrollTop = layout.restoreBottom && top > 0 ? node.scrollHeight : top;
     node.scrollLeft = left;
+    if (layout.restoreBottom && top > 0)
+      session.scroll.set(sheetId, [left, node.scrollTop]);
     const measure = () =>
       setFrame({
         width: node.clientWidth || 960,
@@ -294,10 +308,23 @@ export function WorkbookView({
     return () => {
       observer?.disconnect();
     };
-  }, [session, sheetId]);
+  }, [session, sheetId, layout.maxHeight, layout.restoreBottom]);
   useLayoutEffect(() => {
     if (!requested.current) return;
     const node = viewport.current!;
+    if (
+      node.clientWidth &&
+      node.clientHeight &&
+      (node.clientWidth !== frame.width || node.clientHeight !== frame.height)
+    ) {
+      // Jump math needs the committed dimensions, including any new cap.
+      setFrame({
+        ...frame,
+        width: node.clientWidth,
+        height: node.clientHeight,
+      });
+      return;
+    }
     const target = node.querySelector<HTMLElement>("td[tabindex='0']");
     if (requested.current === "jump" || !target) {
       const { left, top } = jumpTo(size, selection);
@@ -320,7 +347,7 @@ export function WorkbookView({
       if (x < gutter) node.scrollLeft += x - gutter;
       else if (x + r.width > node.clientWidth)
         node.scrollLeft += x + r.width - node.clientWidth;
-      if (y < 36) node.scrollTop += y - 36;
+      if (y < axes.rowHeight) node.scrollTop += y - axes.rowHeight;
       else if (y + r.height > node.clientHeight)
         node.scrollTop += y + r.height - node.clientHeight;
     }
@@ -446,6 +473,7 @@ export function WorkbookView({
         {state.error && <p role="alert">{state.error}</p>}
         <div
           className="dattam-viewport sheet-window"
+          style={{ maxWidth: layout.maxWidth, maxHeight: layout.maxHeight }}
           ref={viewport}
           tabIndex={selectedMounted ? -1 : 0}
           onFocus={() => {
@@ -513,12 +541,13 @@ export function WorkbookView({
             >
               <thead>
                 <tr>
-                  <th style={{ width: gutter }} />
+                  <th style={{ width: gutter, height: axes.rowHeight }} />
                   {view.headers.map((h, i) => (
                     <th
                       key={h}
                       aria-label={h}
                       style={{
+                        height: axes.rowHeight,
                         width: axes.widths.size(layout.window.column + i),
                       }}
                     >

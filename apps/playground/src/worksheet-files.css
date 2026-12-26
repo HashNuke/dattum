@@ -122,3 +122,7 @@
     padding-inline: 3px;
   }
 }
+.workspace-import .dattam th {
+  padding-inline: 4px;
+  font-variant-numeric: tabular-nums;
+}

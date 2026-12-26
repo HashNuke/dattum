@@ -72,3 +72,82 @@ it("keeps the existing node bound between cell boundaries", () => {
   );
   expect(window.rows * window.columns).toBeLessThanOrEqual(264);
 });
+
+it.each([24, 28])(
+  "uses the registered axes and header pixels in a dense %i px worksheet",
+  (header) => {
+    const size = {
+      rows: 50000,
+      columns: 16384,
+      width: 1131,
+      height: 681,
+      header,
+      gutter: 60,
+      heights: createAxis(header, 1048576),
+      widths: createAxis(108, 16384),
+    };
+    size.widths.set(5, 160);
+    size.heights.set(45, 45);
+    const home = windowAt(size, 0, 0);
+    expect(home.width).toBe(60 + 16384 * 108 + 52);
+    expect(home.height).toBe(header * 50000 + 45);
+    const last = jumpTo(size, { row: 49999, column: 16383 });
+    const view = windowAt(size, last.left, last.top);
+    expect(last.left + size.width).toBe(home.width);
+    expect(last.top + size.height).toBe(home.height);
+    expect(view.left + view.tableWidth).toBe(home.width);
+    expect(view.top + header * (view.window.rows + 1)).toBe(home.height);
+    expect(view.window.row + view.window.rows).toBe(50000);
+  },
+);
+
+it.each([
+  [7000, 3800],
+  [20000, 16000],
+  [9600, 8000],
+])(
+  "bounds an unusually large %i × %i viewport at both sheet edges",
+  (width, height) => {
+    const size = {
+      rows: 1048576,
+      columns: 16384,
+      width,
+      height,
+      header: 24,
+      gutter: 76,
+      heights: createAxis(24, 1048576),
+      widths: createAxis(108, 16384),
+    };
+    for (const pos of [
+      { row: 0, column: 0 },
+      { row: 49121, column: 314 },
+      { row: 1048575, column: 16383 },
+    ]) {
+      const jump = jumpTo(size, pos);
+      const { window } = windowAt(size, jump.left, jump.top);
+      expect(window.rows * window.columns).toBeLessThanOrEqual(10000);
+      expect(window.row).toBeLessThanOrEqual(pos.row);
+      expect(window.row + window.rows).toBeGreaterThan(pos.row);
+      expect(window.column).toBeLessThanOrEqual(pos.column);
+      expect(window.column + window.columns).toBeGreaterThan(pos.column);
+    }
+  },
+);
+
+it("preserves the bottom row when the browser clamps scroll before a width-dependent height limit takes effect", () => {
+  const size = {
+    rows: 1048576,
+    columns: 16384,
+    width: 7000,
+    height: 3632,
+    header: 24,
+    gutter: 76,
+    heights: createAxis(24, 1048576),
+    widths: createAxis(108, 16384),
+  };
+  const clampedByBrowser = 16_000_000 - size.height;
+  const edge = windowAt(size, 0, clampedByBrowser);
+  expect(edge.window.row + edge.window.rows).toBe(1048576);
+  expect(edge.restoreBottom).toBe(true);
+  expect(windowAt(size, 0, clampedByBrowser - 10).restoreBottom).toBe(false);
+});

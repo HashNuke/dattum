@@ -51,6 +51,11 @@ export function ImportedWorksheet({
     );
   }, [store, doc, documents, pick, presenter]);
   useLayoutEffect(() => {
+    // WorkbookView restores before this parent's menu is installed. A
+    // temporarily taller viewport can clamp the final rows off screen.
+    const viewport = host.current!.querySelector<HTMLElement>(".sheet-window")!;
+    const saved = doc.session.scroll.get(doc.presenter.getSnapshot().sheetId);
+    if (saved) [viewport.scrollLeft, viewport.scrollTop] = saved;
     focusWorkbook(host.current!, doc);
   }, [doc]);
   const issues = session.blocked.length + session.warnings.length;
