@@ -113,3 +113,16 @@ Under **Developer details**, use **Filter inventory → Measure a worksheet list
 - `worksheet.pivot` uses **Measure a worksheet pivot** in the same pivot demo. The five-column source has 32 regions, two products, a formula per order and 1,024 separate numeric formats outside the data. The worker checks the source size, grand total, first page, Tea total, last source edit, stale refusal, refreshed total and a jump through the last page. Setup includes creating the worksheet and calculation. Binding reads all rows. Grouping uses that snapshot. Refresh reads the new revision and aggregates it with the same filter. The freshness time covers 10,000 checks together. Page times exclude DOM updates. The reference count totals contributing IDs across cells, both margins and the overall total. Heap bytes are unavailable in this worker.
 
 After building, run `node --import tsx apps/playground/check-filters.ts` and `node --import tsx apps/playground/check-pivots.ts` with the same Chromium configuration as other browser checks.
+
+### Clear and restore a worksheet column
+
+Open **Format percentages → Developer details → Measure a worksheet clear**.
+Choose 50,000 or 100,000 rows. Download the JSON for a repeatable comparison
+with the same browser, revision and row count. The first run loads a worker.
+
+`worksheet.clear` fills column A with consecutive integers and merges B and C
+on 256 rows. It clears the last whole row and undoes it, then clears the
+whole of A in one step. The worker checks the empty sheet bounds and every
+value after undo. Setup, the two clears, column undo and verification are
+timed separately. These times cover worksheet commands and calculation.
+They exclude rendering, worker startup and download.

@@ -32,7 +32,8 @@ export function createWorkbookPresenter(
   options: WorkbookPresenterOptions = {},
 ) {
   const { entry } = options;
-  const formulas = entry && entryPermission(editor, entry);
+  const grant = entry && entryPermission(editor, entry);
+  const formulas = grant?.formulas;
   if (formulas && options.calculate !== undefined)
     throw Error("Formula entry owns its calculation");
   const paste = entry ?? editor;
@@ -125,6 +126,8 @@ export function createWorkbookPresenter(
       format: formats.format,
       /** Read the live scalar for a trusted formula at this revision. Throws on stale reads or disposal. */
       calculated: calculated,
+      /** This view has a trusted entry capability for direct cell commands. */
+      canEditCells: !!grant,
       /** A trusted authored entry permits explicit formula drafts. */
       canEditFormulas: !!formulas,
       /** Show source in this view without changing clipboard data. */
@@ -595,18 +598,21 @@ export function createWorkbookPresenter(
     /** Detach the editor subscription and clear listeners. */
     dispose() {
       if (disposed) return;
+      // Detaching is forbidden during validation. Check both guards before
+      // releasing any resources so a rejected close leaves this view usable.
+      writable(editor);
+      stop();
       calculation?.dispose();
       formats.dispose();
       discard();
       disposed = true;
-      stop();
       listeners.clear();
     },
   };
-  if (formulas)
-    formulas.bind(presenter, {
-      entry: formulas.entry,
-      calculation: calculation!,
+  if (grant)
+    grant.bind(presenter, {
+      entry: entry!,
+      calculation,
       closed: () => disposed,
       visit: () => visit,
       current() {

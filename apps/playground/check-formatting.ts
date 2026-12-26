@@ -149,6 +149,30 @@ try {
     await b("Measure formatting").click();
     await b("Stop measurement").click();
     await see("Cancelled");
+    // Existing editing and export above ran offline. The optional benchmark
+    // fetches its own worker for the first time, then runs locally.
+    await b("Measure clear with 50000 rows").click();
+    await see("Measurement failed.");
+    await p.context().setOffline(false);
+    for (const rows of [50000, 100000]) {
+      await b("Measure clear with " + rows + " rows").click();
+      const panel = p.getByLabel("Worksheet clear measurements");
+      await panel
+        .getByText(rows + " cells cleared", { exact: false })
+        .waitFor({ timeout: 40000 });
+      const download = p.waitForEvent("download");
+      await b("Download clear report").click();
+      const file = await download;
+      const fs = await import("node:fs/promises");
+      const data = JSON.parse(await fs.readFile(await file.path(), "utf8"));
+      assert.equal(data.cleared, rows);
+      assert.equal(data.restored, rows);
+      assert.equal(data.total, (rows * (rows + 1)) / 2);
+      assert.equal(data.steps, 1);
+      assert.equal(data.merges, 256);
+      assert.equal(data.environment.target, "browser");
+      console.log(JSON.stringify(data));
+    }
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

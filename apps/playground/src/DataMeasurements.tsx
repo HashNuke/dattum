@@ -1,11 +1,17 @@
+import type { clearWorkload } from "./bench/worksheet-clear";
 import { useLayoutEffect, useRef, useState } from "react";
 import { browserEnvironment, downloadJson } from "./bench/browser";
 import type { listWorkload } from "./bench/lists";
 
 import type { worksheetPivotWorkload } from "./bench/worksheet-pivots";
 import type { tableWorkload } from "./bench/named-tables";
-type Report = ReturnType<
-  typeof listWorkload | typeof tableWorkload | typeof worksheetPivotWorkload
+type Report = Awaited<
+  ReturnType<
+    | typeof clearWorkload
+    | typeof listWorkload
+    | typeof tableWorkload
+    | typeof worksheetPivotWorkload
+  >
 > & {
   environment: ReturnType<typeof browserEnvironment>;
 };
@@ -14,7 +20,7 @@ type Report = ReturnType<
 export function DataMeasurements({
   kind,
 }: {
-  kind: "list" | "table" | "pivot";
+  kind: "list" | "table" | "pivot" | "clear";
 }) {
   const worker = useRef<Worker | null>(null);
   const [report, setReport] = useState<Report>();
@@ -37,6 +43,10 @@ export function DataMeasurements({
       current.onmessage = ({ data }) => {
         if (current !== worker.current) return;
         stop();
+        if (data === null) {
+          setStatus("Measurement failed.");
+          return;
+        }
         setReport({ ...data, environment });
         setStatus("");
       };
@@ -54,7 +64,13 @@ export function DataMeasurements({
   return (
     <div aria-label={"Worksheet " + kind + " measurements"} role="region">
       <h2>Measure a worksheet {kind}</h2>
-      {kind === "pivot" ? (
+      {kind === "clear" ? (
+        <p>
+          Clear the last row, undo, then clear the whole column with 256 merged
+          cells nearby. Check every restored value and the single undo step in a
+          worker. Times exclude rendering.
+        </p>
+      ) : kind === "pivot" ? (
         <p>
           Group every calculated amount in a five-column range. Filter to Tea,
           edit its last order and refresh. Check the first and last pages of
@@ -110,6 +126,15 @@ export function DataMeasurements({
 
 function summary(report: Report) {
   switch (report.scenario) {
+    case "worksheet.clear":
+      return (
+        report.cleared +
+        " cells cleared · " +
+        report.steps +
+        " undo step · " +
+        report.restored +
+        " restored"
+      );
     case "worksheet.table":
       return (
         report.formulas +
@@ -148,6 +173,14 @@ function summary(report: Report) {
 }
 function timings(report: Report): [string, number][] {
   switch (report.scenario) {
+    case "worksheet.clear":
+      return [
+        ["Setup", report.setupMs],
+        ["Clear row", report.rowMs],
+        ["Clear column", report.clearMs],
+        ["Undo column", report.undoMs],
+        ["Check", report.checkMs],
+      ];
     case "worksheet.table":
       return [
         ["Setup", report.setupMs],

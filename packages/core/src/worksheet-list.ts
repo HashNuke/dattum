@@ -283,7 +283,7 @@ export function createWorksheetList(
       const before = state;
       const apply =
         readStoredCell(sheet, at) === ""
-          ? entryPermission(editor, session.entry)!.writeLiteral
+          ? entryPermission(editor, session.entry).writeLiteral
           : editor.apply;
       // A host validator can close this view or change display policy. Check
       // again after host callbacks and release the guard before the next write.

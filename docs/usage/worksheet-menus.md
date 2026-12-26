@@ -167,6 +167,68 @@ controller. Omit the View group and its commands if your host handles switching.
 Both layouts render the configured items in the same keyboard order. Override
 `--dattam-tool-bg` on `.dattam-toolbar` to change the compact strip's tint.
 
+## Clear and merge cells
+
+In a fresh **Sales** workbook, select C2 through E2 and press Delete. The total in E10
+changes from $90 to $81. Choose **Undo** once to restore the values, the
+formula and the total. The same **Clear contents** action is in **Edit**,
+the context menu and the toolbar. While typing, Delete edits the text.
+
+To make space for a title, type `Tea` in A12. Select A12 through C13 and
+choose **Edit → Merge cells**. Double-click the merged cell to revise the
+title in place. Press Enter to commit, select A12 again and choose
+**Unmerge cells** to restore the individual cells.
+You can also use the two table icons near the right end of the toolbar.
+
+- Only the top-left cell may contain data when merging. Choose a rectangle
+  of up to 256 rows and 256 columns. A workbook can hold up to 256 merges
+  and stored widths combined, covering up to 100,000 merged positions.
+- A merged endpoint widens the highlighted rectangle. For example, dragging
+  from C2 to a merged B1:C1 selects B1:C2, including B2. Review the range
+  by the value bar. A merge crossed only in part inside a larger selection
+  blocks the command. Unmerge separates all complete merges in the range.
+- Clear keeps formats and layout. It accepts whole rows and columns up to
+  100,000 populated cells per action. Earlier undo steps can expire when
+  history reaches 100,000 cell changes. An empty clear preserves redo.
+- These actions reject table intersections. Clear protects errors, cached
+  formulas and any formula in a view with scalar entry only.
+
+### Add these commands to a host
+
+Give a trusted new workbook an entry capability. The DOM and React bindings
+accept the same configuration. Include the group in `ribbon` with the toolbar
+controller to get icons and the Delete shortcut. A host can place individual
+IDs in other menus.
+
+```ts
+import {
+  cellTools,
+  createAuthoredWorkbook,
+  createWorkbookPresenter,
+} from "@dattam/core";
+import { createWorksheetToolbar } from "@dattam/dom";
+import "@dattam/dom/style.css";
+import "@dattam/dom/toolbar.css";
+
+const { editor, entry } = createAuthoredWorkbook({
+  source: "new",
+  workbook,
+  formulas: true,
+});
+const presenter = createWorkbookPresenter(editor, { entry });
+const cells = cellTools();
+const menus = {
+  toolbar: createWorksheetToolbar(),
+  bar: [cells.group],
+  context: ["clearContents"],
+  ribbon: [cells.group],
+  commands: cells.commands,
+};
+```
+
+Pass `presenter` and `menus` to the worksheet. Unmount it and call
+`presenter.dispose()` when closing the workbook.
+
 ## Home ribbon
 
 The basic embedding preset keeps a **Home** button to collapse or expand the

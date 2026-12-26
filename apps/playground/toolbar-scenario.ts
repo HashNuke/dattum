@@ -84,6 +84,15 @@ async function toolbarActions(p: Page, touch: boolean) {
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );
   await checkChevrons(p);
+  for (const id of ["mergeCells", "unmergeCells", "clearContents"])
+    assert.equal(await tool(id).locator("svg").count(), 1);
+  await press(cell(1));
+  await press(menu("Edit"));
+  await press(menu("Clear contents"));
+  assert.equal(await cell(1).innerText(), "");
+  await press(tool("undo"));
+  assert.equal(await cell(1).innerText(), "Tea");
+
   async function checkPaint(
     id: string,
     choice: string,
@@ -167,6 +176,18 @@ async function toolbarActions(p: Page, touch: boolean) {
   await view("Grouped ribbon").press("Enter");
   assert.equal(await state(), "ribbon");
   assert.deepEqual(await ids(), commands);
+  const buttons = await tool("clearStyle").evaluate((button) =>
+    Array.from(button.parentElement!.querySelectorAll("button"), (b) => ({
+      top: b.getBoundingClientRect().top,
+      height: b.getBoundingClientRect().height,
+    })),
+  );
+  assert.equal(
+    new Set(buttons.map((b) => b.top)).size,
+    2,
+    "Keep the four editing buttons in two rows",
+  );
+  assert(buttons.every((b) => b.height >= (touch ? 38 : 30)));
   assert(
     await editor.evaluate(
       (e: HTMLTextAreaElement) =>
