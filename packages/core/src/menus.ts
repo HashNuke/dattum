@@ -6,7 +6,7 @@ export type MenuContext = Readonly<{
   origin: "bar" | "context";
   snapshot: ReturnType<WorkbookPresenter["getSnapshot"]>;
 }>;
-/** A trusted host extension. Use namespaced IDs such as app:export. */
+/** A trusted host extension. Use namespaced IDs such as app:export. For target-dependent availability read context.snapshot, which reflects a new right-click before host rerenders. */
 export type MenuCommand = Readonly<{
   id: string;
   label: string;

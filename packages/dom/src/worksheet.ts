@@ -1,3 +1,5 @@
+import { bindWorksheetMenus } from "./menus.js";
+import type { WorksheetMenuConfig } from "@dattam/core";
 import { bindGridCopy } from "./copy.js";
 import { sizeTable } from "./resize.js";
 import { handleLineBreak } from "./newline.js";
@@ -9,6 +11,8 @@ export type WorksheetOptions = {
   presenter: WorkbookPresenter;
   rows: number;
   columns: number;
+  /** Opt into the default menu surfaces with true, or supply a layout and commands. */
+  menus?: boolean | WorksheetMenuConfig;
 };
 
 /**
@@ -18,12 +22,13 @@ export type WorksheetOptions = {
  */
 export function mountWorksheet(
   host: HTMLElement,
-  { presenter: p, rows, columns }: WorksheetOptions,
+  { presenter: p, rows, columns, menus }: WorksheetOptions,
 ) {
   const doc = host.ownerDocument;
   const root = doc.createElement("div");
   root.className = "dattam-sheet";
   const bar = doc.createElement("div");
+  bar.className = "dattam-value-bar";
   const label = doc.createElement("strong");
   const field = doc.createElement("textarea");
   field.rows = 1;
@@ -57,7 +62,12 @@ export function mountWorksheet(
   grid.setAttribute("role", "grid");
   grid.setAttribute("aria-multiselectable", "true");
   viewport.append(grid);
+  const menuHost = doc.createElement("div");
+  if (menus) root.append(menuHost);
   root.append(bar, error, preview, viewport);
+  const releaseMenus = menus
+    ? bindWorksheetMenus(menuHost, grid, p, menus === true ? {} : menus)
+    : undefined;
   const head = grid.createTHead().insertRow();
   head.append(doc.createElement("th"));
   const body = grid.createTBody();
@@ -239,6 +249,7 @@ export function mountWorksheet(
     },
   );
   return () => {
+    releaseMenus?.();
     sizing.dispose();
     releaseCopy();
     releaseDrag();

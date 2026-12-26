@@ -100,14 +100,14 @@
   font: inherit;
   background: white;
 }
-.dattam-sheet > div:first-child {
+.dattam-value-bar {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   padding: 12px;
 }
-.dattam-sheet textarea {
+.dattam-value-bar textarea {
   flex: 1;
   min-width: 100px;
   padding: 6px;
@@ -269,4 +269,59 @@
 }
 .dattam th[aria-sort="descending"] .dattam-sort::after {
   content: " ↓";
+}
+
+.dattam-menubar {
+  display: flex;
+  gap: 2px;
+  padding: 4px 10px;
+  border-bottom: 1px solid #dfe4ec;
+  overflow: auto;
+}
+.dattam-popup {
+  position: fixed;
+  z-index: 2147483646;
+  width: min(216px, calc(100vw - 8px));
+  max-height: calc(100dvh - 8px);
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 4px;
+  background: white;
+  border: 1px solid #c9d2df;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgb(23 35 58 / 14%);
+}
+:is(.dattam-menubar, .dattam-popup) button {
+  padding: 6px 12px;
+  font:
+    500 14px/1.45 system-ui,
+    sans-serif;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  color: #243249;
+  cursor: pointer;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.dattam-popup button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dattam-popup [role="separator"] {
+  height: 1px;
+  background: #dfe4ec;
+  margin: 4px;
+}
+:is(.dattam-menubar, .dattam-popup)
+  button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: #e8efff;
+  color: #1848ab;
+  outline-offset: -2px;
+}
+.dattam-popup button[aria-disabled="true"] {
+  color: #717887;
+  cursor: default;
 }
