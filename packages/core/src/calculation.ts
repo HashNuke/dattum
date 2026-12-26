@@ -1,4 +1,11 @@
-import { parseFormula, type ParsedFormula } from "./expression.js";
+import {
+  dependencyTools,
+  cellArea,
+  type Owner,
+  type DependencyAccess,
+} from "./dependencies.js";
+import { spatial } from "./spatial.js";
+import { parseFormula } from "./expression.js";
 import { error, evaluate, type Value } from "./evaluate.js";
 import { resolve, type Area, type FormulaCell } from "./references.js";
 import type { WorkbookEditor } from "./transactions.js";
@@ -6,16 +13,6 @@ import { storedCells, readStoredCell } from "./workbook.js";
 
 function key(c: FormulaCell) {
   return JSON.stringify([c.sheetId, c.row, c.column]);
-}
-type Owner = { at: FormulaCell; parsed: ParsedFormula; runtime: Area[] };
-function contains(r: Area, c: FormulaCell) {
-  return (
-    r.sheetId === c.sheetId &&
-    c.row >= r.top &&
-    c.row <= r.bottom &&
-    c.column >= r.left &&
-    c.column <= r.right
-  );
 }
 function point(a: Area) {
   return { row: a.top, column: a.left, sheetId: a.sheetId };
@@ -28,9 +25,16 @@ export function createCalculation(editor: WorkbookEditor) {
   let book = editor.getWorkbook(),
     disposed = false,
     evaluated = 0;
+  const watchers = new Set<() => void>();
   const owners = new Map<string, Owner>();
   const points = new Map<string, Set<string>>(),
     ranges = new Map<string, Area[]>();
+  type Span = { area: Area; id: string };
+  let search: ReturnType<typeof spatial<Span>> | undefined;
+  function* spans() {
+    for (const [id, list] of ranges)
+      for (const area of list) yield { area, id };
+  }
   const cache = new Map<string, Value>();
   function connect(owner: Owner, include: boolean) {
     const id = key(owner.at);
@@ -52,6 +56,7 @@ export function createCalculation(editor: WorkbookEditor) {
         }
       } else spans.push(a);
     }
+    if (spans.length || ranges.has(id)) search = undefined;
     if (include && spans.length) ranges.set(id, spans);
     else ranges.delete(id);
   }
@@ -143,6 +148,7 @@ export function createCalculation(editor: WorkbookEditor) {
     cache.clear();
     points.clear();
     ranges.clear();
+    search = undefined;
     for (const sheet of book.sheets)
       for (const { row, column, value } of storedCells(sheet)) {
         if (typeof value === "object" && "formula" in value)
@@ -180,8 +186,10 @@ export function createCalculation(editor: WorkbookEditor) {
     for (const at of queue) {
       for (const consumer of points.get(key(at)) ?? [])
         mark(owners.get(consumer)!.at);
-      for (const [id, spans] of ranges)
-        if (spans.some((a) => contains(a, at))) mark(owners.get(id)!.at);
+      if (ranges.size) {
+        search ??= spatial(spans());
+        for (const { id } of search(cellArea(at))) mark(owners.get(id)!.at);
+      }
     }
     for (let i = 0; i < changed; i++) update(queue[i]);
     run(dirty);
@@ -195,6 +203,20 @@ export function createCalculation(editor: WorkbookEditor) {
     }
   }
   return {
+    /** Open a revision-bound dependency inspector. Supply an access policy before exposing it to a restricted client. */
+    dependencies(access?: DependencyAccess) {
+      ensure();
+      return dependencyTools(
+        editor,
+        owners,
+        () => {
+          ensure();
+          return book;
+        },
+        watchers,
+        access,
+      );
+    },
     /** Read the calculated value or an error. Empty source coordinates return undefined. */
     read(at: FormulaCell) {
       ensure();
@@ -214,11 +236,14 @@ export function createCalculation(editor: WorkbookEditor) {
     dispose() {
       if (!disposed) {
         stop();
+        for (const release of watchers) release();
+        watchers.clear();
         disposed = true;
         owners.clear();
         cache.clear();
         points.clear();
         ranges.clear();
+        search = undefined;
       }
     },
   };
