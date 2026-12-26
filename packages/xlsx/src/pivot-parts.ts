@@ -1,26 +1,15 @@
+import type { PivotExport } from "./pivot-types.js";
 import {
   address,
   buildPivot,
   createSpreadsheet,
   createWorkbook,
   createTableSource,
-  type PivotDefinition,
   type Workbook,
 } from "@dattam/core";
 import { strToU8 } from "fflate";
 import { sheetNS, pkgNS, relNS } from "./xml.js";
 
-/** Rebuild one unfiltered sum from a local named table into an empty worksheet. */
-export type PivotExport = Readonly<{
-  /** Source table name. */
-  source: string;
-  /** Destination sheet ID. */
-  sheetId: string;
-  /** Workbook revision associated with the report. */
-  revision: number;
-  /** Two text dimensions and a numeric measure. */
-  definition: PivotDefinition;
-}>;
 function link(type: string, target: string) {
   return (
     '<Relationship Id="pivot" Type="' +

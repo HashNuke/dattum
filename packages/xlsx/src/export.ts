@@ -1,4 +1,5 @@
-import { pivotParts, type PivotExport } from "./pivot-parts.js";
+import { pivotParts } from "./pivot-parts.js";
+import type { PivotExport } from "./pivot-types.js";
 import { tableParts } from "./table-parts.js";
 import { layoutXml, outputCells, styleTable } from "./style-table.js";
 import {

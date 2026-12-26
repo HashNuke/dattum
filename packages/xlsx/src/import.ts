@@ -1,4 +1,5 @@
-import { readPivot, type ImportedPivot } from "./pivot-read.js";
+import { readPivot } from "./pivot-read.js";
+import type { ImportedPivot } from "./pivot-types.js";
 import { readTables, tableTargets, tableMime } from "./table-parts.js";
 import { numericStyles } from "./numeric-styles.js";
 import {

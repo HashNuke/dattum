@@ -1,4 +1,4 @@
-import type { PivotExport } from "./pivot-parts.js";
+import type { PivotExport } from "./pivot-types.js";
 import type { Workbook } from "@dattam/core";
 import { decodeXlsx } from "./import.js";
 import { encodeXlsx } from "./export.js";

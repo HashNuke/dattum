@@ -1,10 +1,10 @@
+import type { ImportedPivot } from "./pivot-types.js";
 import {
   createSpreadsheet,
   createWorkbook,
   parseAddress,
   storedCells,
   type Workbook,
-  type PivotDefinition,
 } from "@dattam/core";
 import { pivotParts } from "./pivot-parts.js";
 import {
@@ -17,17 +17,6 @@ import {
   type Parts,
 } from "./xml.js";
 
-/** Validated layout from a local worksheet and its matching cache. Preserve the original file for a lossless download. */
-export type ImportedPivot = Readonly<{
-  /** Local ID of the source worksheet. */
-  sourceSheetId: string;
-  /** A1 rectangle including headers. */
-  range: string;
-  /** Local ID of the worksheet containing the report. */
-  sheetId: string;
-  /** Validated fields for a fresh local calculation. */
-  definition: PivotDefinition;
-}>;
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error("Unsupported pivot");
 }
