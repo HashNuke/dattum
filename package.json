@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "npm run dev -w @dattam/playground",
     "build": "npm run build:packages && npm run build -w @dattam/playground",
-    "build:packages": "npm run build -w @dattam/core && npm run build -w @dattam/dom && npm run build -w @dattam/react",
+    "build:packages": "npm run build -w @dattam/core && npm run build -w @dattam/dom && npm run build -w @dattam/react && npm run build -w @dattam/xlsx",
     "typecheck": "npm run build:packages && npm run typecheck --workspaces",
     "test": "vitest run --config apps/playground/vite.config.ts",
     "lint": "eslint .",

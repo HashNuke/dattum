@@ -5,7 +5,8 @@
   "packagesRequiringDocumentation": [
     "@dattam/core",
     "@dattam/dom",
-    "@dattam/react"
+    "@dattam/react",
+    "@dattam/xlsx"
   ],
   "validation": { "notDocumented": true },
   "requiredToBeDocumented": [
