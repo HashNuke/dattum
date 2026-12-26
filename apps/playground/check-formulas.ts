@@ -100,6 +100,15 @@ try {
       );
       await output.waitFor({ timeout: 30000 });
       console.log(await output.innerText());
+      await p.getByLabel("Formula workload").selectOption("trace");
+      await b("Run calculation").click();
+      const timings = p.locator(
+        '[data-scenario="formula.trace"][data-size="' + n + '"]',
+      );
+      await timings.waitFor({ timeout: 30000 });
+      const traceResult = await timings.innerText();
+      assert.match(traceResult, /10000 formulas.*B1 restored to 2/);
+      console.log(traceResult);
     }
     await b("Calculation").click();
     await see("E2 · 9");
