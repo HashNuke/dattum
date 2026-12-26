@@ -5,6 +5,7 @@ export type EditorState = Readonly<{
   rows: number;
   columns: number;
   selection: Cell;
+  sort?: Readonly<{ field: string; descending: boolean }>;
   data: SheetData | TableData;
 }>;
 /** Optional dimensions and initial values for a single sheet. */
@@ -199,7 +200,9 @@ function createEditor(
   });
   const listeners = new Set<() => void>();
   const handlers = new Map<object, Handler<never>[]>();
-  function publish(change: Partial<Pick<EditorState, "selection" | "data">>) {
+  function publish(
+    change: Partial<Pick<EditorState, "selection" | "data" | "sort">>,
+  ) {
     state = Object.freeze({ ...state, ...change });
     for (const listener of [...listeners]) listener();
   }
@@ -258,6 +261,7 @@ function createEditor(
     publish({
       data: Object.freeze({ ...data, rows: Object.freeze(rows) }),
       selection: Object.freeze({ ...selection, row: rows.indexOf(selected) }),
+      sort: Object.freeze({ field, descending }),
     });
     return true;
   });
@@ -295,3 +299,5 @@ function createEditor(
   });
   return editor;
 }
+
+export * from "./presenter.js";
