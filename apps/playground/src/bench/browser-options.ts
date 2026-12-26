@@ -1,3 +1,4 @@
+import { compareReports, viewSchema } from "./compare.ts";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { paths, steps } from "./replay.ts";
@@ -5,10 +6,28 @@ const string = { type: "string" } as const;
 export function browserOptions(args: string[]) {
   const { values } = parseArgs({
     args,
-    options: { path: string, preset: string, out: string, rows: string },
+    options: {
+      scenario: string,
+      inspector: string,
+      path: string,
+      preset: string,
+      out: string,
+      rows: string,
+    },
   });
+  if (values.scenario === "view.scroll")
+    return z
+      .strictObject({
+        scenario: z.literal("view.scroll"),
+        inspector: z.enum(["on", "off"]).default("on"),
+        preset: z.enum(["smoke", "standard"]).default("smoke"),
+        rows: z.enum(["50000", "100000"]).default("50000"),
+        out: z.string().trim().min(1).optional(),
+      })
+      .parse(values);
   return z
-    .object({
+    .strictObject({
+      scenario: z.literal("presentation.replay").default("presentation.replay"),
       path: z.enum([...paths, "all"]).default("all"),
       preset: z.enum(["smoke", "standard"]).default("smoke"),
       rows: z.literal("200").default("200"),
@@ -59,6 +78,29 @@ export function verifyReport(
   data: unknown,
   options: ReturnType<typeof browserOptions>,
 ) {
+  if (options.scenario === "view.scroll") {
+    const r = viewSchema.parse(data);
+    const comparison = compareReports(r, r);
+    if (comparison.status !== "comparable")
+      throw Error(r.error ?? comparison.issues.join(", "));
+    const rows = Number(options.rows);
+    const expected =
+      "AZ" + (rows - 1) + "=-7@" + (options.preset === "standard" ? 35 : 1);
+    if (
+      r.rows !== rows ||
+      r.environment.viewport?.width !== 1250 ||
+      r.environment.viewport.height !== 800 ||
+      r.environment.viewport.scale !== 1 ||
+      r.inspector !== (options.inspector === "on") ||
+      r.preset !== options.preset ||
+      r.source !== "production" ||
+      r.seed !== 42 ||
+      r.digest !== expected ||
+      r.inputDigest !== (rows === 50000 ? "4fbb13e5" : "83984daa")
+    )
+      throw Error("Unexpected view replay");
+    return;
+  }
   const report = schema.parse(data);
   const selected = options.path === "all" ? paths : [options.path];
   const standard = options.preset === "standard";

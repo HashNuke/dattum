@@ -23,12 +23,15 @@ type Codec = Pick<
   typeof import("@dattam/xlsx"),
   "inputLimit" | "importXlsx" | "exportXlsx"
 >;
-type Session = XlsxImport & {
-  write: Codec["exportXlsx"];
+type Session = XlsxImport &
+  SheetSession & {
+    original: ArrayBuffer;
+    write: Codec["exportXlsx"];
+  };
+export type SheetSession = {
   started: number;
   firstGridMs?: number;
   name: string;
-  original: ArrayBuffer;
   presenter: WorkbookPresenter;
   scroll: Map<string, [number, number]>;
 };
@@ -164,7 +167,13 @@ export function WorkbookPanel({
     </>
   );
 }
-function WorkbookView({ session }: { session: Session }) {
+export function WorkbookView({
+  session,
+  inspector = true,
+}: {
+  session: Session | SheetSession;
+  inspector?: boolean;
+}) {
   const { presenter } = session;
   const [firstGridMs, setFirstGridMs] = useState(session.firstGridMs);
   useLayoutEffect(() => {
@@ -277,7 +286,9 @@ function WorkbookView({ session }: { session: Session }) {
     setFrame((current) => ({ ...current }));
   }
   return (
-    <section>
+    <section
+      style={inspector ? undefined : { gridTemplateColumns: "minmax(0, 1fr)" }}
+    >
       <div className="work">
         <div className="bar">
           <h1>{session.name}</h1>
@@ -443,53 +454,76 @@ function WorkbookView({ session }: { session: Session }) {
             </table>
           </div>
         </div>
+        {!("original" in session) && (
+          <p>
+            Mounted {address(layout.window)}:
+            {address({
+              row: layout.window.row + layout.window.rows - 1,
+              column: layout.window.column + layout.window.columns - 1,
+            })}{" "}
+            · {layout.window.rows * layout.window.columns} cells. Shift+Enter
+            inserts a line break.
+          </p>
+        )}
       </div>
-      <aside>
-        <h2>Cell inspector</h2>
-        <dl>
-          {Object.entries(view.inspector)
-            .filter(([, v]) => v !== false && v !== "")
-            .map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{String(v)}</dd>
-              </div>
+      {inspector && (
+        <aside>
+          <h2>Cell inspector</h2>
+          <dl>
+            {Object.entries(view.inspector)
+              .filter(([, v]) => v !== false && v !== "")
+              .map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{String(v)}</dd>
+                </div>
+              ))}
+          </dl>
+          {"original" in session && (
+            <>
+              <h3>Workbook</h3>
+              <Downloads key={session.name} session={session} />
+              <FixtureEvidence />
+            </>
+          )}{" "}
+          {"original" in session && (
+            <>
+              {" "}
+              <p>
+                Mounted {address(layout.window)}:
+                {address({
+                  row: layout.window.row + layout.window.rows - 1,
+                  column: layout.window.column + layout.window.columns - 1,
+                })}{" "}
+                · {layout.window.rows * layout.window.columns} cells.
+                Shift+Enter inserts a line break.
+              </p>
+              <p
+                data-decode-ms={session.decodeMs}
+                data-delivery-ms={session.deliveryMs}
+                data-first-grid-ms={firstGridMs}
+              >
+                {session.workbook.sheets.length} sheets ·{" "}
+                {session.decodeMs.toFixed(1)} ms to decode ·{" "}
+                {session.deliveryMs.toFixed(1)} ms delivery ·{" "}
+                {firstGridMs?.toFixed(1)} ms to first grid
+              </p>
+            </>
+          )}
+          <p>
+            Revision {state.revision} · {view.name}
+          </p>
+          {state.cacheStatus && <p>Formula cache is {state.cacheStatus}.</p>}
+          <p>
+            Select a cell and press Enter to edit in the value bar. Apply with
+            Enter or discard with Escape. Formulas and errors are read-only.
+          </p>
+          {"original" in session &&
+            [...session.blocked, ...session.warnings].map((w) => (
+              <p key={w}>{w}</p>
             ))}
-        </dl>
-        <h3>Workbook</h3>
-        <Downloads key={session.name} session={session} />
-        <FixtureEvidence />
-        <p>
-          Mounted {address(layout.window)}:
-          {address({
-            row: layout.window.row + layout.window.rows - 1,
-            column: layout.window.column + layout.window.columns - 1,
-          })}{" "}
-          · {layout.window.rows * layout.window.columns} cells. Shift+Enter
-          inserts a line break.
-        </p>
-        <p
-          data-decode-ms={session.decodeMs}
-          data-delivery-ms={session.deliveryMs}
-          data-first-grid-ms={firstGridMs}
-        >
-          {session.workbook.sheets.length} sheets ·{" "}
-          {session.decodeMs.toFixed(1)} ms to decode ·{" "}
-          {session.deliveryMs.toFixed(1)} ms delivery ·{" "}
-          {firstGridMs?.toFixed(1)} ms to first grid
-        </p>
-        <p>
-          Revision {state.revision} · {view.name}
-        </p>
-        {state.cacheStatus && <p>Formula cache is {state.cacheStatus}.</p>}
-        <p>
-          Select a cell and press Enter to edit in the value bar. Apply with
-          Enter or discard with Escape. Formulas and errors are read-only.
-        </p>
-        {[...session.blocked, ...session.warnings].map((w) => (
-          <p key={w}>{w}</p>
-        ))}
-      </aside>
+        </aside>
+      )}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { stockRow } from "./stock.ts";
 import { readFileSync } from "node:fs";
 import { strToU8, unzipSync, zipSync } from "fflate";
 
@@ -19,8 +20,9 @@ export function largeFixture(rows: number) {
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>',
   ];
   for (let n = 1; n <= rows; n++) {
+    const [label, number, flag, total] = stockRow(n);
     xml.push(
-      `<row r="${n}"><c r="A${n}" t="inlineStr"><is><t>item-${n}</t></is></c><c r="B${n}"><v>${n}</v></c><c r="C${n}" t="b"><v>${n % 2}</v></c><c r="AZ${n}"><v>${n * 3}</v></c></row>`,
+      `<row r="${n}"><c r="A${n}" t="inlineStr"><is><t>${label}</t></is></c><c r="B${n}"><v>${number}</v></c><c r="C${n}" t="b"><v>${Number(flag)}</v></c><c r="AZ${n}"><v>${total}</v></c></row>`,
     );
   }
   xml.push("</sheetData></worksheet>");

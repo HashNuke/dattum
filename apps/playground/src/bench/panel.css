@@ -106,6 +106,7 @@
   }
 }
 .bench-tabs {
+  flex-wrap: wrap;
   display: flex;
   gap: 6px;
   margin: 12px 0;

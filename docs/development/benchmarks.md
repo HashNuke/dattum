@@ -44,3 +44,45 @@ npm run bench:xlsx -- --rows 100000 --out ../xlsx-100k.json
 The deterministic Stock worksheet spans 52 columns. A, B, C and AZ hold text, a row number, a Boolean and three times the row number. Orders adds three populated cells. The script opens the file offline, jumps to the last AZ value, applies -7, scrolls to the top left, returns to the edited cell, downloads a data-only copy and reopens it. At both large presets it cancels another export and another import and checks the previous edit.
 
 The worker decode and reply delivery fields are components of the time to the first interactive grid. Delivery includes structured cloning and scheduling. First grid measures file selection through the first grid layout effect, before paint. Edit measures Apply to the first animation frame with the expected new value. Scroll measures a diagonal jump to the first frame with the expected top-left cell. Export measures the worker request through receipt of new bytes. Peak process memory is unavailable. Each report is a single observation. Run repeated trials under matching conditions before drawing regression conclusions.
+
+## Large worksheet replays
+
+In Benchmarks → Large sheets, load a fresh 50,000-row sample. Go to AZ49999,
+edit the number, scroll both axes back to A1 and return to check your edit.
+Toggle Inspector to change the available width. Run benchmark replaces the
+manual sample. Cancel or press Escape between synchronous steps. Use
+Download JSON to keep a report. A cancelled or failed run has no valid timing
+comparison.
+
+```sh
+npm run bench:browser -- --scenario view.scroll --rows 50000 --inspector on --preset standard --out before.json
+# Repeat on the candidate build with identical options and --out after.json
+npm run bench:compare -- before.json after.json
+```
+
+Repeat separately for 100000 rows and for `--inspector off`. The standard
+preset runs five warmups then 30 samples. Smoke takes one sample. Both time a
+single fresh editor allocation through the first grid animation callback.
+The stock-wide-v1 fixture populates A, B, C and AZ. Generating the fixture and
+decoding XLSX are outside this measurement. No isolated peak memory reading
+is available in this setup, so peakMemoryBytes is null.
+
+Each repetition starts at A1, jumps to AZ on the penultimate row, alternates
+negative numbers, scrolls diagonally to the origin and returns. Edit timings
+start at Apply, after draft entry. Dispatch measures click completion,
+publication observes the editor subscription, mutation observes the selected
+cell and editFrame ends at the next animation callback. These intervals
+overlap. A callback measures a rendering opportunity, not physical paint.
+Scroll measures time until A1 reappears after setting both scroll offsets.
+The run checks selection, raw and displayed values, focus and the mounted
+cell limit including overscan. Inspector nodes are counted separately.
+
+Compare reports accepts two local core report arrays or two view.scroll v1
+reports up to 2 MiB each. It recomputes median and p95 from raw durations.
+Positive median changes warrant investigation. Zero baselines omit percentages.
+The CLI exits unsuccessfully on invalid input, workload mismatches and failed
+correctness checks. Keep viewport, device scale, runtime, operating system,
+locale, fixture, inspector, preset and execution source matched. Review
+hardware and lockfile warnings before drawing conclusions. Repeat with
+interleaved builds on the same host. Presentation and XLSX reports use
+different protocols and are rejected.
