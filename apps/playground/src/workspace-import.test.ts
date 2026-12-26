@@ -229,3 +229,47 @@ it("clears busy state if a host observer interrupts an open and allows retry", a
   expect(store.getSnapshot().active.origin).toBe("imported");
   store.dispose();
 });
+
+it("defers automatic activation until the user can leave a secondary tool", async () => {
+  const { store } = fixture();
+  const source = store.getSnapshot().active;
+  const release = store.holdActivation(source);
+  await store.openXlsx(file());
+  expect(store.getSnapshot().active).toBe(source);
+  expect(store.getSnapshot().notice).toMatchObject({
+    kind: "ready",
+    held: true,
+  });
+  release();
+  const next = store.getSnapshot();
+  expect(next.active).toBe(source);
+  expect(next.notice).toMatchObject({ kind: "ready", held: false });
+  store.switchTo(next.documents[1].id);
+  const releaseImport = store.holdActivation(next.documents[1]);
+  store.switchTo(source.id);
+  await store.openXlsx(file());
+  expect(store.getSnapshot().active.name).toBe("stock.xlsx (2)");
+  releaseImport();
+  store.dispose();
+});
+
+it("rolls back a hold if notification fails before it can return a release", async () => {
+  const { store } = fixture();
+  const source = store.getSnapshot().active;
+  source.presenter.draft("pending");
+  await store.openXlsx(file());
+  source.presenter.cancel();
+  const stop = store.subscribe(() => {
+    throw Error("broken host");
+  });
+  expect(() => store.holdActivation(source)).toThrow("broken host");
+  stop();
+  expect(store.getSnapshot().notice).toMatchObject({
+    kind: "ready",
+    held: false,
+  });
+  store.dismissNotice();
+  await store.openXlsx(file("another.xlsx"));
+  expect(store.getSnapshot().active.name).toBe("another.xlsx");
+  store.dispose();
+});

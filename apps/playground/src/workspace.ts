@@ -196,7 +196,10 @@ export type WorkspaceDocument = AuthoredDocument | ImportedDocument;
 export type FileNotice = Readonly<
   {
     message: string;
-  } & ({ kind: "busy" | "error" | "cancelled" } | { kind: "ready"; id: number })
+  } & (
+    | { kind: "busy" | "error" | "cancelled" }
+    | { kind: "ready"; id: number; held: boolean }
+  )
 >;
 type Selection = ReturnType<WorkbookPresenter["getSnapshot"]>;
 
@@ -207,6 +210,7 @@ export function createWorkspace(
   const sample = authored(0, "Sales workbook", starter());
   sample.presenter.select({ row: 1, column: 2 });
   const documents = new Map<number, WorkspaceDocument>([[sample.id, sample]]);
+  const holds = new WeakMap<WorkspaceDocument, Set<symbol>>();
   let pending: AbortController | undefined;
   const list = () => Object.freeze([...documents.values()]);
   let openDocuments = list();
@@ -240,8 +244,42 @@ export function createWorkspace(
     for (let i = 2; used.has(name); i++) name = file + " (" + i + ")";
     return name;
   }
+  function reflectHold(doc: WorkspaceDocument) {
+    const { notice, active } = state;
+    if (!closed && active === doc && notice?.kind === "ready") {
+      const held = holds.has(doc);
+      if (held !== notice.held) publish(active, { ...notice, held });
+    }
+  }
   return {
     getSnapshot: () => state,
+    /** Secondary views can own drafts outside the sheet presenter. Keep
+     * those views mounted until the user can explicitly switch documents. */
+    holdActivation(doc: WorkspaceDocument) {
+      check();
+      const token = Symbol(),
+        locks = holds.get(doc) ?? new Set<symbol>();
+      locks.add(token);
+      holds.set(doc, locks);
+      const release = () => {
+        if (!locks.delete(token)) return;
+        if (!locks.size) holds.delete(doc);
+        reflectHold(doc);
+      };
+      try {
+        reflectHold(doc);
+        return release;
+      } catch (error) {
+        // A failed subscriber must not leave the caller without the ability
+        // to release the hold. publish updates state before callbacks.
+        try {
+          release();
+        } catch {
+          /* Preserve the original subscriber error. */
+        }
+        throw error;
+      }
+    },
     /** Decode in a worker. A newer picker result or a document switch
      * invalidates this request. A dismissed picker never calls this method. */
     async openXlsx(file: File) {
@@ -282,10 +320,15 @@ export function createWorkspace(
       openDocuments = list();
       // Keep the native textarea and IME context intact if the user started
       // typing before the worker replied. The result remains in File.
-      if (source.presenter.getSnapshot().mode === "navigate") publish(doc);
+      if (
+        !holds.has(source) &&
+        source.presenter.getSnapshot().mode === "navigate"
+      )
+        publish(doc);
       else
         publish(source, {
           kind: "ready",
+          held: holds.has(source),
           message: doc.name + " is ready.",
           id: doc.id,
         });
