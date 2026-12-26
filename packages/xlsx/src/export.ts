@@ -1,3 +1,4 @@
+import { pivotParts, type PivotExport } from "./pivot-parts.js";
 import { tableParts } from "./table-parts.js";
 import { layoutXml, outputCells, styleTable } from "./style-table.js";
 import {
@@ -101,6 +102,7 @@ function worksheet(
 export function encodeXlsx(
   book: Workbook,
   mode: "data-only" | "formatted" = "data-only",
+  pivot?: PivotExport,
 ) {
   if (book.tables?.length && mode !== "formatted")
     throw Error("Use formatted export for tables");
@@ -138,6 +140,17 @@ export function encodeXlsx(
       '/styles" Target="styles.xml"/>';
   }
   let total = files["xl/styles.xml"]?.length ?? 0;
+  let cache = "";
+  if (pivot) {
+    if (mode !== "formatted") throw Error("Use formatted export for pivots");
+    const p = pivotParts(book, pivot, escape);
+    book = p.book;
+    cache = p.cache;
+    types += p.types;
+    rels += p.link;
+    Object.assign(files, p.files);
+    for (const b of Object.values(p.files)) total += b.length;
+  }
   for (const [index, sheet] of book.sheets.entries()) {
     const id = index + 1;
     const path = "worksheets/sheet" + id + ".xml";
@@ -195,7 +208,7 @@ export function encodeXlsx(
   );
   files["xl/_rels/workbook.xml.rels"] = strToU8(rels + "</Relationships>");
   files["xl/workbook.xml"] = strToU8(
-    workbook + '</sheets><calcPr fullCalcOnLoad="1"/></workbook>',
+    workbook + '</sheets><calcPr fullCalcOnLoad="1"/>' + cache + "</workbook>",
   );
   const bytes = zipSync(files, { level: 3 });
   if (bytes.length > inputLimit)

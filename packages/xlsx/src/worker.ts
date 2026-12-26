@@ -1,3 +1,4 @@
+import type { PivotExport } from "./pivot-parts.js";
 import type { Workbook } from "@dattam/core";
 import { decodeXlsx } from "./import.js";
 import { encodeXlsx } from "./export.js";
@@ -7,11 +8,15 @@ self.onmessage = async ({
 }: {
   data:
     | { bytes: ArrayBuffer }
-    | { workbook: Workbook; mode: "data-only" | "formatted" };
+    | {
+        workbook: Workbook;
+        mode: "data-only" | "formatted";
+        pivot?: PivotExport;
+      };
 }) => {
   try {
     if ("workbook" in data) {
-      const bytes = encodeXlsx(data.workbook, data.mode);
+      const bytes = encodeXlsx(data.workbook, data.mode, data.pivot);
       self.postMessage({ result: bytes.buffer }, { transfer: [bytes.buffer] });
     } else {
       const start = performance.now();

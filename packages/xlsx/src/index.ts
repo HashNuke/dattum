@@ -1,3 +1,5 @@
+export type { PivotExport } from "./pivot-parts.js";
+import type { PivotExport } from "./pivot-parts.js";
 import {
   createSpreadsheet,
   createWorkbook,
@@ -83,7 +85,14 @@ export async function importXlsx(
 /** Pass importXlsx blocked reasons for data-only copies. Formatted export requires an explicit declaration of a newly authored source. */
 export type ExportOptions = XlsxOptions & {
   blocked: readonly string[];
-} & ({ mode: "data-only" } | { mode: "formatted"; source: "new" });
+} & (
+    | { mode: "data-only" }
+    | {
+        mode: "formatted";
+        source: "new";
+        /** Optional editable report rebuilt in the worker. */ pivot?: PivotExport;
+      }
+  );
 
 /**
  * Write a fresh XLSX package with literal values and supported arithmetic formulas.
@@ -109,13 +118,20 @@ export async function exportXlsx(
     blocked.length
   )
     throw new XlsxError("invalid", "Export must be explicitly permitted");
-  return runJob<ArrayBuffer>({ workbook, mode }, options);
+  return runJob<ArrayBuffer>(
+    { workbook, mode, pivot: mode === "formatted" ? options.pivot : undefined },
+    options,
+  );
 }
 
 async function runJob<T>(
   job:
     | { bytes: ArrayBuffer }
-    | { workbook: Workbook; mode: "data-only" | "formatted" },
+    | {
+        workbook: Workbook;
+        mode: "data-only" | "formatted";
+        pivot?: PivotExport;
+      },
   { signal, timeoutMs = 60000 }: XlsxOptions,
 ): Promise<T> {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647)
