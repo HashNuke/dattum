@@ -1,0 +1,153 @@
+import {
+  address,
+  storedCells,
+  type Workbook,
+  type Worksheet,
+  type StoredValue,
+} from "@dattam/core";
+import { strToU8, zipSync } from "fflate";
+import { inputLimit } from "./archive.js";
+import { sheetNS, pkgNS, typesNS, relNS } from "./xml.js";
+import { safeFormula } from "./formula.js";
+
+function escape(text: string) {
+  if (text.length > 32767 || /[\ud800-\udfff\ufffe\uffff]/u.test(text))
+    throw Error("Text outside XLSX limits");
+  for (const ch of text)
+    if (ch.charCodeAt(0) < 32 && !"\t\r\n".includes(ch))
+      throw Error("Unsupported control character");
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/\r/g, "&#13;")
+    .replace(/\n/g, "&#10;")
+    .replace(/\t/g, "&#9;");
+}
+function string(text: string) {
+  // Quoting a literal escape prefix prevents Excel interpreting it as an encoded character.
+  return escape(text).replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_");
+}
+function record(ref: string, value: StoredValue) {
+  const start = '<c r="' + ref + '"';
+  if (typeof value === "string")
+    return (
+      start +
+      ' t="inlineStr"><is><t xml:space="preserve">' +
+      string(value) +
+      "</t></is></c>"
+    );
+  if (typeof value === "boolean")
+    return start + ' t="b"><v>' + Number(value) + "</v></c>";
+  if (typeof value === "number" && Number.isFinite(value))
+    return start + "><v>" + value + "</v></c>";
+  if (typeof value === "object") {
+    if (
+      "error" in value &&
+      [
+        "#NULL!",
+        "#DIV/0!",
+        "#VALUE!",
+        "#REF!",
+        "#NAME?",
+        "#NUM!",
+        "#N/A",
+      ].includes(value.error)
+    )
+      return start + ' t="e"><v>' + escape(value.error) + "</v></c>";
+    if ("formula" in value && safeFormula(value.formula))
+      return start + "><f>" + escape(value.formula) + "</f></c>";
+  }
+  throw Error("Cannot safely export cell " + ref);
+}
+function worksheet(sheet: Worksheet, budget: { cells: number; text: number }) {
+  const xml = ['<worksheet xmlns="' + sheetNS + '"><sheetData>'];
+  let last = -1;
+  for (const cell of storedCells(sheet)) {
+    if (++budget.cells > 1000000) throw Error("Too many cells");
+    if (typeof cell.value === "string") budget.text += cell.value.length;
+    if (budget.text > 32 * 1024 * 1024) throw Error("Too much cell text");
+    if (last !== cell.row) {
+      if (last !== -1) xml.push("</row>");
+      last = cell.row;
+      xml.push('<row r="' + (last + 1) + '">');
+    }
+    xml.push(record(address(cell), cell.value));
+  }
+  if (last !== -1) xml.push("</row>");
+  xml.push("</sheetData></worksheet>");
+  return strToU8(xml.join(""));
+}
+
+/** Serialize a fresh data-only package. Deliberately omit cached formula values. */
+export function encodeXlsx(book: Workbook) {
+  if (!book.sheets.length || book.sheets.length > 128)
+    throw Error("Invalid worksheet count");
+  const files: Record<string, Uint8Array> = {};
+  const budget = { cells: 0, text: 0 };
+  const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
+  let types =
+    '<Types xmlns="' +
+    typesNS +
+    '"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' +
+    mime +
+    'sheet.main+xml"/>';
+  let rels = '<Relationships xmlns="' + pkgNS + '">';
+  let workbook =
+    '<workbook xmlns="' +
+    sheetNS +
+    '" xmlns:r="' +
+    relNS +
+    '"><workbookPr date1904="' +
+    Number(book.dateSystem === 1904) +
+    '"/><sheets>';
+  let total = 0;
+  for (const [index, sheet] of book.sheets.entries()) {
+    const id = index + 1;
+    const path = "worksheets/sheet" + id + ".xml";
+    const bytes = worksheet(sheet, budget);
+    total += bytes.length;
+    if (bytes.length > 96 * 1024 * 1024 || total > 127 * 1024 * 1024)
+      throw Error("Expanded workbook exceeds size limit");
+    files["xl/" + path] = bytes;
+    types +=
+      '<Override PartName="/xl/' +
+      path +
+      '" ContentType="' +
+      mime +
+      'worksheet+xml"/>';
+    rels +=
+      '<Relationship Id="r' +
+      id +
+      '" Type="' +
+      relNS +
+      '/worksheet" Target="' +
+      path +
+      '"/>';
+    workbook +=
+      '<sheet name="' +
+      string(sheet.name) +
+      '" sheetId="' +
+      id +
+      '" r:id="r' +
+      id +
+      '"/>';
+  }
+  files["[Content_Types].xml"] = strToU8(types + "</Types>");
+  files["_rels/.rels"] = strToU8(
+    '<Relationships xmlns="' +
+      pkgNS +
+      '"><Relationship Id="r1" Type="' +
+      relNS +
+      '/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+  );
+  files["xl/_rels/workbook.xml.rels"] = strToU8(rels + "</Relationships>");
+  files["xl/workbook.xml"] = strToU8(
+    workbook + '</sheets><calcPr fullCalcOnLoad="1"/></workbook>',
+  );
+  const bytes = zipSync(files, { level: 3 });
+  if (bytes.length > inputLimit)
+    throw Error("Compressed workbook exceeds limit");
+  return bytes;
+}

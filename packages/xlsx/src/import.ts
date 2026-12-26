@@ -5,6 +5,7 @@ import {
   type StoredCell,
   type SheetSource,
 } from "@dattam/core";
+import { safeFormula } from "./formula.js";
 import { unpack } from "./archive.js";
 import {
   scan,
@@ -24,6 +25,15 @@ const formulaWarning =
 const cellPath = "worksheet/sheetData/row/c";
 const limit = 1_000_000;
 
+function decodeText(text: string) {
+  return text.replace(/_x([0-9a-f]{4})_/gi, (_, code) =>
+    String.fromCharCode(parseInt(code, 16)),
+  );
+}
+function encoded(text: string) {
+  if (text.length > 32767 * 7) throw Error("Encoded text exceeds limit");
+  return text;
+}
 function checked(text: string) {
   if (text.length > 32767) throw Error("Cell text exceeds 32767 characters");
   return text;
@@ -43,10 +53,10 @@ function strings(parts: Parts, warnings: Set<string>) {
       },
       (path, text) => {
         if (path === "sst/si/t" || path === "sst/si/r/t")
-          current = checked(current + text);
+          current = encoded(current + text);
         if (path === "sst/si") {
           if (values.length >= limit) throw Error("Too many shared strings");
-          values.push(current);
+          values.push(checked(decodeText(current)));
         }
       },
     );
@@ -62,7 +72,7 @@ function literal(type: string, text: string, shared: string[]): Scalar {
       break;
     case "str":
     case "inlineStr":
-      return checked(text);
+      return checked(decodeText(text));
     case "e":
       if (text) return { error: checked(text) };
       break;
@@ -84,7 +94,7 @@ function worksheet(
   file: string,
   shared: string[],
   warnings: Set<string>,
-  budget: { cells: number; text: number },
+  budget: { cells: number; text: number; blocked: Set<string> },
 ) {
   const cells: StoredCell[] = [];
   let previous = -1,
@@ -159,10 +169,12 @@ function worksheet(
           throw Error("Invalid duplicate value");
         raw = text;
       } else if (path === cellPath + "/is/t" || path === cellPath + "/is/r/t")
-        raw = checked((raw ?? "") + text);
+        raw = encoded((raw ?? "") + text);
       else if (path === cellPath + "/f") {
         if (!text.trim() || text.length > 8192) throw Error("Invalid formula");
         formula = text;
+        if (!safeFormula(text))
+          budget.blocked.add("Formula beyond the supported arithmetic subset.");
       } else if (path === cellPath) {
         if (type === "inlineStr") raw ??= "";
         const scalar =
@@ -239,7 +251,7 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
   const shared = strings(parts, warnings);
   const sources: SheetSource[] = [];
   const used = new Set<string>();
-  const budget = { cells: 0, text: 0 };
+  const budget = { cells: 0, text: 0, blocked };
   let dateSystem: 1900 | 1904 = 1900;
   scan(parts, "xl/workbook.xml", sheetNS, "workbook", (path, tag) => {
     if (
@@ -267,7 +279,7 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
     used.add(file);
     sources.push({
       id: attribute(tag, "sheetId"),
-      name: attribute(tag, "name"),
+      name: decodeText(attribute(tag, "name")),
       cells: worksheet(parts, file, shared, warnings, budget),
     });
   });

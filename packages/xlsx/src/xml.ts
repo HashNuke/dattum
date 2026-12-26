@@ -49,7 +49,7 @@ export function scan(
   });
   const append = (value: string) => {
     text += value;
-    if (text.length > 65536) throw Error("XML text limit exceeded");
+    if (text.length > 32767 * 7) throw Error("XML text limit exceeded");
   };
   parser.on("text", append);
   parser.on("cdata", append);
