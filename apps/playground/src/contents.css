@@ -1,0 +1,137 @@
+.home-link {
+  margin-left: auto;
+  color: #2457ba;
+  font-size: 14px;
+  letter-spacing: normal;
+  font-weight: 550;
+  text-underline-offset: 4px;
+}
+main:focus {
+  outline: none;
+}
+.contents {
+  max-width: 980px;
+  margin: 40px auto;
+}
+.contents h1 {
+  font-size: clamp(28px, 4vw, 36px);
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  margin-bottom: 22px;
+}
+.contents a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: inherit;
+  text-decoration: none;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid #dbe1ec;
+}
+.contents a svg {
+  flex: none;
+  color: #52637c;
+}
+.contents a:hover strong,
+.contents a:hover svg {
+  color: #215ccf;
+}
+.contents a:focus-visible,
+.home-link:focus-visible {
+  outline: 3px solid #285ed5;
+  outline-offset: 3px;
+}
+.contents strong {
+  font-size: 16px;
+  font-weight: 620;
+}
+.contents p {
+  margin: 2px 0 0;
+  color: #526077;
+}
+.contents > a {
+  background: #e8efff;
+  color: #1848ab;
+  border: 1px solid #c6d6f9;
+  padding: 18px 22px;
+  border-radius: 8px;
+}
+.contents > a:hover {
+  background: #dce7ff;
+}
+.contents > a strong {
+  font-size: 20px;
+}
+.contents > a svg {
+  color: inherit;
+}
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7%;
+}
+.catalog h2 {
+  padding: 0;
+  height: auto;
+  color: #485874;
+  font-size: 14px;
+  margin: 34px 0 0;
+  padding-bottom: 10px;
+  border-color: #abb9cf;
+}
+main.blank-main {
+  width: 100%;
+  margin: 0;
+  max-width: none;
+  background: white;
+}
+.blank-sheet .dattam-viewport {
+  height: calc(100dvh - 166px);
+  min-height: 270px;
+}
+.blank-sheet textarea {
+  border: 1px solid #cad4e5;
+  border-radius: 4px;
+  color: inherit;
+}
+.blank-sheet footer {
+  padding: 10px 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+@media (max-width: 700px) {
+  .catalog {
+    display: block;
+  }
+  .contents {
+    margin: 24px auto;
+  }
+  .contents > a {
+    padding: 14px;
+  }
+  header {
+    flex-wrap: wrap;
+  }
+  header span {
+    padding-left: 8px;
+    margin-left: 0;
+  }
+  .blank-sheet .dattam-viewport {
+    height: calc(100dvh - 235px);
+  }
+}
+@media (max-width: 480px) {
+  header:has(.home-link) {
+    gap: 6px;
+    padding: 12px 10px;
+    font-size: 16px;
+  }
+  header:has(.home-link) span {
+    font-size: 12px;
+    max-width: 36%;
+  }
+  .home-link {
+    font-size: 12px;
+  }
+}

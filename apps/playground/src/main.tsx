@@ -1,3 +1,6 @@
+import { Contents, Blank, visit, useExample } from "./Contents";
+import { examplesByRoute } from "./routes";
+import { createWorkbook } from "@dattam/core";
 import { Pivots } from "./Pivots";
 import { Formatting } from "./Formatting";
 import { FormulaPanel } from "./FormulaPanel";
@@ -7,7 +10,7 @@ import { CopyPanel } from "./CopyPanel";
 import { Strict } from "./Strict";
 import { Ranges } from "./Ranges";
 import { WorkbookPanel } from "./WorkbookPanel";
-import { StrictMode, useLayoutEffect, useState, lazy, Suspense } from "react";
+import { StrictMode, useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   address,
@@ -24,9 +27,7 @@ import "@dattam/dom/style.css";
 import "./style.css";
 import { Presentation } from "./Presentation";
 
-const Panel = lazy(() =>
-  import("./bench/Panel").then((m) => ({ default: m.BenchmarkPanel })),
-);
+import { BenchmarkPanel } from "./bench/Panel";
 const columns = ["Item", "Material", "Color", "Stock", "Location"].map(
   (title) => ({ title, field: title.toLowerCase() }),
 );
@@ -115,18 +116,13 @@ function Sort() {
 }
 function App() {
   const [editors] = useState(examples);
-  const [mode, setMode] = useState<
-    | keyof typeof editors
-    | "presence"
-    | "agents"
-    | "formulas"
-    | "formatting"
-    | "pivots"
-    | "strict"
-    | "ranges"
-    | "bench"
-    | "presenter"
-  >("spreadsheet");
+  const mode = useExample();
+  const [presenterEditor] = useState(() => examples().table);
+  const [blank] = useState(() =>
+    createSpreadsheet({
+      workbook: createWorkbook([{ id: "first", name: "Sheet 1" }]),
+    }),
+  );
   return (
     <>
       <header>
@@ -137,79 +133,26 @@ function App() {
             d="M5 6h16v4H5zm0 6h4v8H5zm6 0h4v8h-4zm6 0h4v8h-4z"
           />
         </svg>
-        Dattam <span>Playground</span>
+        Dattam{" "}
+        {mode && (
+          <>
+            <span>{examplesByRoute[mode][1]}</span>
+            <a className="home-link" href="/" onClick={visit}>
+              All playgrounds
+            </a>
+          </>
+        )}
       </header>
-      <main>
-        <nav aria-label="Editor mode">
-          <button
-            aria-pressed={mode === "spreadsheet"}
-            onClick={() => setMode("spreadsheet")}
-          >
-            Spreadsheet
-          </button>
-          <button
-            aria-pressed={mode === "table"}
-            onClick={() => setMode("table")}
-          >
-            Data grid
-          </button>
-          <button
-            aria-pressed={mode === "bench"}
-            onClick={() => setMode("bench")}
-          >
-            Benchmarks
-          </button>
-          <button
-            aria-pressed={mode === "presenter"}
-            onClick={() => setMode("presenter")}
-          >
-            Presenter
-          </button>
-          <button
-            aria-pressed={mode === "ranges"}
-            onClick={() => setMode("ranges")}
-          >
-            Ranges
-          </button>
-          <button
-            aria-pressed={mode === "strict"}
-            onClick={() => setMode("strict")}
-          >
-            Strict
-          </button>
-          <button
-            aria-pressed={mode === "presence"}
-            onClick={() => setMode("presence")}
-          >
-            Presence
-          </button>
-          <button
-            aria-pressed={mode === "agents"}
-            onClick={() => setMode("agents")}
-          >
-            Agent tools
-          </button>
-          <button
-            aria-pressed={mode === "formulas"}
-            onClick={() => setMode("formulas")}
-          >
-            Formulas
-          </button>
-          <button
-            aria-pressed={mode === "formatting"}
-            onClick={() => setMode("formatting")}
-          >
-            Formatting
-          </button>
-          <button
-            aria-pressed={mode === "pivots"}
-            onClick={() => setMode("pivots")}
-          >
-            Pivots
-          </button>
-        </nav>
+      <main
+        tabIndex={-1}
+        className={mode === "blank" ? "blank-main" : undefined}
+      >
         <WorkbookPanel active={mode === "spreadsheet"}>
-          {mode === "pivots" ? (
+          {!mode ? (
+            <Contents />
+          ) : mode === "blank" ? (
+            <Blank editor={blank} />
+          ) : mode === "pivots" ? (
             <Pivots />
           ) : mode === "formatting" ? (
             <Formatting />
@@ -224,11 +167,9 @@ function App() {
           ) : mode === "ranges" ? (
             <Ranges />
           ) : mode === "presenter" ? (
-            <Presentation editor={editors.table} />
+            <Presentation editor={presenterEditor} />
           ) : mode === "bench" ? (
-            <Suspense fallback="Loading benchmarks…">
-              <Panel />
-            </Suspense>
+            <BenchmarkPanel />
           ) : (
             <>
               <DattamProvider editor={editors[mode]}>

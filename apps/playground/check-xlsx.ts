@@ -22,7 +22,7 @@ try {
     const open = (file: string) =>
       page.locator("input[type=file]").setInputFiles(file);
     const fixture = "packages/xlsx/fixtures/stock.xlsx";
-    await page.goto(server.resolvedUrls!.local[0]);
+    await page.goto(server.resolvedUrls!.local[0] + "demos/workbooks/");
     await page.getByText("Ready for offline use").waitFor();
     page.on("request", (r) => {
       if (/^https?:/.test(r.url())) requests.push(r.url());

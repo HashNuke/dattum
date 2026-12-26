@@ -28,7 +28,7 @@ try {
     page.on("pageerror", (error) => errors.push(error));
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
-    await page.goto(server.resolvedUrls!.local[0]);
+    await page.goto(server.resolvedUrls!.local[0] + "demos/workbooks/");
     await page.getByText("Ready for offline use").waitFor();
     await page.context().setOffline(true);
     const input = page.locator("input[type=file]");
