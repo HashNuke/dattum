@@ -242,7 +242,8 @@ function worksheet(
   return cells;
 }
 
-const unsupportedFormula = "Formula beyond the supported arithmetic subset.";
+const unsupportedFormula =
+  "Formula outside the supported arithmetic and single-range SUM subset.";
 const preservePivot = "Pivot data cannot be saved safely.";
 /** Never resolve external resources. Pivot verification recalculates local arithmetic in a temporary workbook. */
 export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
