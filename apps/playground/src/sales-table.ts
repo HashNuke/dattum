@@ -1,4 +1,9 @@
 import {
+  buildPivot,
+  filterRecords,
+  type ColumnFilter,
+  type PivotCell,
+  type PivotDefinition,
   createWorkbook,
   readStoredCell,
   createSpreadsheet,
@@ -54,19 +59,23 @@ export function salesTable(duplicate = false) {
   });
   const editor = createSpreadsheet({ workbook: draft.getWorkbook() }),
     source = createTableSource(editor, name);
-  let filter = "",
+  let filters: readonly ColumnFilter[] = [],
     descending: boolean | undefined;
   const listeners = new Set<() => void>();
+  let pivot = buildPivot(source.read(), {
+    row: "Region",
+    column: "Product",
+    value: "Amount",
+    aggregate: "sum",
+  });
   function snapshot() {
-    const {
-      records: rows,
-      revision,
-      table,
-    } = source.read({
-      filter: filter ? { field: "Product", equals: filter } : undefined,
-      sort:
-        descending === undefined ? undefined : { field: "Units", descending },
-    });
+    const { records, revision, table } = source.read();
+    const rows = [...filterRecords(records, table.fields, filters)];
+    if (descending !== undefined)
+      rows.sort(
+        (a, b) =>
+          (Number(a.values[2]) - Number(b.values[2])) * (descending ? -1 : 1),
+      );
     const total = source.sum("SalesData[Amount]"),
       fixed = source.sum("SalesData[Amount]", 4);
     return {
@@ -86,7 +95,9 @@ export function salesTable(duplicate = false) {
       area: "A1:E" + table.rows,
       total,
       fixed,
-      filter,
+      pivot,
+      stale: revision !== pivot.revision,
+      filters,
       descending,
       undo: editor.canUndo(),
       redo: editor.canRedo(),
@@ -118,9 +129,44 @@ export function salesTable(duplicate = false) {
         descending === undefined ? true : descending ? false : undefined;
       refresh();
     },
-    filter(product: string) {
-      filter = product;
+    setFilters(next: readonly ColumnFilter[]) {
+      const frozen = next.map((c) => Object.freeze({ ...c }));
+      filterRecords([], state.table.fields, frozen);
+      filters = Object.freeze(frozen);
       refresh();
+    },
+    refreshPivot(spec: PivotDefinition = pivot.definition) {
+      const input = source.read(),
+        report = buildPivot(input, spec);
+      // Reconcile independently of grouping, presentation filters and view sort.
+      const values = input.records.filter(
+        (r) =>
+          !spec.filter ||
+          r.values[input.table.fields.indexOf(spec.filter.field)] ===
+            spec.filter.equals,
+      );
+      const measure = input.table.fields.indexOf(spec.value);
+      const total = values.reduce((sum, r) => {
+        const value = r.values[measure];
+        if (value === undefined || value === "") return sum;
+        return sum + (spec.aggregate === "count" ? 1 : Number(value));
+      }, 0);
+      if (total !== report.total.value) throw Error("Check the source total");
+      pivot = report;
+      refresh();
+    },
+    drill(cell: PivotCell) {
+      if (
+        state.stale ||
+        !(
+          cell === pivot.total ||
+          pivot.totals.includes(cell) ||
+          pivot.rows.some((r) => r.total === cell || r.cells.includes(cell))
+        )
+      )
+        throw Error("Refresh the report first");
+      const wanted = new Set(cell.ids);
+      return source.read().records.filter((r) => wanted.has(r.id));
     },
     append() {
       editor.appendTable(state.revision, name, ["West", "Tea", 1, 4.5]);
