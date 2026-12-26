@@ -613,6 +613,7 @@ export {
 export type { DeletionExample, DeletionImpact } from "./delete-plan.js";
 export type { LineDeletion } from "./delete-references.js";
 export type { DeletionGeometry } from "./delete-geometry.js";
+export { deletionTools, type DeletionOptions } from "./deletion-tools.js";
 export { insertionTools } from "./insertion-tools.js";
 export { cellTools } from "./cell-tools.js";
 export { formulaTools } from "./formula-tools.js";

@@ -21,7 +21,13 @@ export type MenuCommand = Readonly<{
   pressed?: (context: MenuContext) => boolean | "mixed";
   /** Execute against the owning presenter with the current selection and originating surface. */
   run: (
-    context: MenuContext & Readonly<{ presenter: WorkbookPresenter }>,
+    context: MenuContext &
+      Readonly<{
+        presenter: WorkbookPresenter;
+        /** Supplied by the menu controller. Check after an asynchronous decision
+         * so unmounting a surface cancels a pending command. */
+        closed?: () => boolean;
+      }>,
   ) => void | Promise<void>;
 }>;
 /** An ordered ribbon option. Keys must be unique and cannot equal "mixed" or "custom". */
@@ -360,7 +366,10 @@ export function createWorksheetMenus(
           await command.choose(
             Object.freeze({ ...ctx, choice: key!, presenter: p }),
           );
-        else await command.run(Object.freeze({ ...ctx, presenter: p }));
+        else
+          await command.run(
+            Object.freeze({ ...ctx, presenter: p, closed: () => disposed }),
+          );
       } finally {
         busy = false;
       }

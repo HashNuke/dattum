@@ -84,6 +84,15 @@ export function reviewDeletion(
   axis: LineDeletion["axis"],
   policy?: ReferencePolicy,
 ): DeletionReview {
+  return reviewLines(p, axis, policy);
+}
+
+export function reviewLines(
+  p: WorkbookPresenter,
+  axis: LineDeletion["axis"],
+  policy?: ReferencePolicy,
+  closed?: () => boolean,
+): DeletionReview {
   const before = p.getSnapshot(),
     session = entrySession(p, before);
   if (axis !== "row" && axis !== "column")
@@ -108,6 +117,7 @@ export function reviewDeletion(
   function check() {
     if (protect(() => scope(policy)) !== version) throw Error("Policy changed");
     if (
+      closed?.() ||
       session.closed() ||
       p.getSnapshot() !== before ||
       editor.getWorkbook() !== book
