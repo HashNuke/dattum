@@ -50,7 +50,7 @@
   cursor: cell;
   position: relative;
 }
-.dattam td[aria-selected] {
+.dattam td[aria-selected="true"] {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   background: #eef4ff;
@@ -69,4 +69,33 @@
   color: inherit;
   font: inherit;
   background: white;
+}
+.dattam-sheet > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px;
+}
+.dattam-sheet textarea {
+  flex: 1;
+  min-width: 100px;
+  padding: 6px;
+  font: inherit;
+  resize: vertical;
+}
+.dattam-sheet [role="alert"] {
+  color: #a52518;
+}
+.dattam-sheet :is([role="status"], [role="alert"]):not(:empty) {
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+  max-height: 140px;
+  overflow: auto;
+}
+.dattam-sheet td[tabindex="0"] {
+  outline-width: 3px;
+}
+.dattam-sheet .dattam th:first-child {
+  width: 84px;
 }

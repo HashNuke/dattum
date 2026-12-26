@@ -1,10 +1,11 @@
-import type { Cell } from "./index.js";
+import { address, type Cell } from "./index.js";
 import { readStoredCell } from "./workbook.js";
 import { parseCellEdit, type WorkbookEditor } from "./transactions.js";
 
 import { previewPaste, rectangle } from "./paste.js";
 import type { TransactionPreview } from "./proposals.js";
 
+import { projectWorksheet } from "./worksheet.js";
 let nextPaste = 0;
 /**
  * Share worksheet selection, draft validation and undo controls across views.
@@ -91,6 +92,83 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     refresh();
   }
   return {
+    /** Project a bounded worksheet following the moving end of the range. */
+    project(
+      rows: number,
+      columns: number,
+      origin: Cell = { row: 0, column: 0 },
+    ) {
+      active();
+      const {
+        extent,
+        range,
+        book,
+        selection,
+        mode,
+        canUndo,
+        canRedo,
+        readOnly,
+      } = state;
+      const window = {
+        row: Math.max(
+          0,
+          Math.min(origin.row, extent.row),
+          extent.row - rows + 1,
+        ),
+        column: Math.max(
+          0,
+          Math.min(origin.column, extent.column),
+          extent.column - columns + 1,
+        ),
+        rows,
+        columns,
+      };
+      const sheet = projectWorksheet(book, sheetId, selection, window);
+      const single = range.rows === 1 && range.columns === 1;
+      const label = single
+        ? address(selection)
+        : address(range) +
+          ":" +
+          address({
+            row: range.row + range.rows - 1,
+            column: range.column + range.columns - 1,
+          });
+      return {
+        ...sheet,
+        origin: { row: window.row, column: window.column },
+        label,
+        actions: {
+          undo: canUndo && mode === "navigate",
+          redo: canRedo && mode === "navigate",
+          edit: !readOnly && mode !== "review",
+          apply: mode === "edit",
+          confirm: mode === "review",
+        },
+        rows: sheet.rows.map((r) => ({
+          ...r,
+          cells: r.cells.map((c) => ({
+            ...c,
+            active: c.row === extent.row && c.column === extent.column,
+            selected:
+              c.row >= range.row &&
+              c.row < range.row + range.rows &&
+              c.column >= range.column &&
+              c.column < range.column + range.columns,
+          })),
+        })),
+      };
+    },
+    /** Move or extend the active selection within worksheet bounds. Resolve edits first. */
+    move(rows: number, columns: number, extend: boolean) {
+      active();
+      if (state.mode !== "navigate") return;
+      const target = {
+        row: Math.min(1048575, Math.max(0, state.extent.row + rows)),
+        column: Math.min(16383, Math.max(0, state.extent.column + columns)),
+      };
+      if (extend) this.extend(target);
+      else this.select(target);
+    },
     /** Read the current display state. */
     getSnapshot: () => state,
     /** Listen until unsubscribe or disposal. */

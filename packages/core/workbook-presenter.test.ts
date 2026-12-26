@@ -146,3 +146,23 @@ it("restores both range endpoints per sheet", () => {
   });
   view.dispose();
 });
+it("projects range highlighting, actions and keyboard motion within an editable window", () => {
+  const view = createWorkbookPresenter(
+    createSpreadsheet({ workbook: createWorkbook([{ id: "s", name: "S" }]) }),
+  );
+  view.move(1, 1, false);
+  view.move(1, 1, true);
+  const projected = view.project(4, 4);
+  expect(
+    projected.rows.flatMap((r) => r.cells).filter((c) => c.selected),
+  ).toHaveLength(4);
+  expect(projected.rows[2].cells[2].active).toBe(true);
+  expect(projected.label).toBe("B2:C3");
+  view.previewPaste("a\tb\nc\td");
+  view.move(1, 1, false);
+  expect(view.project(4, 4).label).toBe("B2:C3");
+  view.cancel();
+  view.move(-3, -3, false);
+  expect(view.project(4, 4).label).toBe("A1");
+  view.dispose();
+});
