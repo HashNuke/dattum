@@ -21,6 +21,7 @@ import { save } from "./save";
 
 export type WorksheetTool =
   | TraceDirection
+  | "conditions"
   | "changes"
   | "copy"
   | "list"
@@ -96,6 +97,21 @@ export function sheetMenus(
       },
       inserts.group,
       {
+        label: "Format",
+        items: [
+          "bold",
+          "italic",
+          "underline",
+          null,
+          "currency",
+          "percent",
+          "groupDigits",
+          null,
+          "format:conditions",
+          "clearStyle",
+        ],
+      },
+      {
         ...formulas.group,
         items: [
           ...formulas.group.items,
@@ -130,6 +146,12 @@ export function sheetMenus(
     ],
     commands: [
       ...files.commands,
+      {
+        id: "format:conditions",
+        label: "Conditional formatting",
+        enabled: ({ snapshot }) => snapshot.canEditFormulas,
+        run: () => tool("conditions"),
+      },
       {
         id: "sheet:copyOptions",
         label: "Copy options",

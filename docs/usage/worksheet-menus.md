@@ -6,6 +6,10 @@ the value bar. On **Inventory**, changing the stock or reserved quantity
 updates the available count. Finish or cancel edits and paste previews
 before changing sheets. Undo applies across sheets within a workbook.
 
+Use [**Format → Conditional formatting**](number-formats.md#conditional-formatting)
+to highlight orders that reach a threshold.
+Choose [**Edit → Review changes**](changes.md) to compare stored values.
+
 Choose [**Data → Sort and filter**](filters.md#sort-and-filter-in-the-spreadsheet)
 to work with a selected list. The original worksheet row numbers stay visible
 after sorting, and each edit updates its source cell.

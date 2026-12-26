@@ -1,3 +1,4 @@
+import { exerciseConditionalFormatting } from "./conditional-scenario.js";
 import { exerciseChanges } from "./change-scenario.js";
 import { exerciseClipboardAndJump } from "./clipboard-jump-scenario.js";
 import { exerciseLocalXlsx } from "./local-file-scenario.js";
@@ -28,6 +29,7 @@ try {
     await exerciseLocalXlsx(browser, base);
     await exerciseClipboardAndJump(browser, base);
     await exerciseChanges(browser, base);
+    await exerciseConditionalFormatting(browser, base);
     await exerciseTouchRows(browser, base);
     await exerciseToolbar(browser, base);
     await exerciseViews(browser, base);

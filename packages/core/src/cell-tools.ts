@@ -7,7 +7,7 @@ import { blockIndex } from "./workbook.js";
 
 type State = MenuContext["snapshot"];
 
-export function cellTarget(state: State) {
+export function visualTarget(state: State) {
   const { book, sheetId, range, formatRange } = state;
   // The presenter snaps both endpoints to their owners. Each endpoint
   // therefore includes the full merged cell even on reversed selections.
@@ -29,6 +29,12 @@ export function cellTarget(state: State) {
     )
       throw Error("Select the entire merged area first.");
   }
+  return formatRange;
+}
+
+export function cellTarget(state: State) {
+  const formatRange = visualTarget(state);
+  const { book, sheetId } = state;
   if (
     book.tables?.some(
       (t) => t.sheetId === sheetId && intersects(t, formatRange),
