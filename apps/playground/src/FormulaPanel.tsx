@@ -1,4 +1,4 @@
-import type { insertPairWorkload } from "./bench/worksheet-insert";
+import type { insertPairWorkload } from "./bench/worksheet-lines";
 import type { traceWorkload } from "./bench/trace";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { TransformPanel } from "./TransformPanel";
@@ -164,15 +164,17 @@ function Bench() {
     <>
       <h2>Calculation benchmark</h2>
       <p>
-        {mode === "insertPair"
-          ? "Insert two rows inside a SUM. Undo, redo and enter 7 in the first new row. The total on a second sheet must increase by 7."
-          : mode === "trace"
-            ? "Trace one address and a whole column. Review a replacement, apply it, query again and undo. Timing starts after the initial calculation."
-            : mode === "insert"
-              ? "Insertion measures preview and commit separately on fresh sheets for three positions."
-              : mode === "lookup"
-                ? "Index timing excludes the first calculation. Refresh includes the first lookup after the observed address changes."
-                : "Run a separate worksheet in a worker. Build includes the first calculation. Edit includes invalidation and recalculation."}
+        {mode === "deletePair"
+          ? "Remove rows 2 and 3. Check that the total drops by 5. Undo, redo and change the new A2 from 4 to 11. The second sheet should gain 7."
+          : mode === "insertPair"
+            ? "Insert two rows inside a SUM. Undo, redo and enter 7 in the first new row. The total on a second sheet must increase by 7."
+            : mode === "trace"
+              ? "Trace one address and a whole column. Review a replacement, apply it, query again and undo. Timing starts after the initial calculation."
+              : mode === "insert"
+                ? "Insertion measures preview and commit separately on fresh sheets for three positions."
+                : mode === "lookup"
+                  ? "Index timing excludes the first calculation. Refresh includes the first lookup after the observed address changes."
+                  : "Run a separate worksheet in a worker. Build includes the first calculation. Edit includes invalidation and recalculation."}
       </p>
       <div className="agent-actions">
         <label>
@@ -199,6 +201,7 @@ function Bench() {
           >
             <option value="insert">Row insertion</option>
             <option value="insertPair">Insert two rows and recalculate</option>
+            <option value="deletePair">Delete two rows and recalculate</option>
             <option value="trace">Trace and replace</option>
             <option value="lookup">Dependency lookup</option>
             <option value="chain">Chain</option>
@@ -233,11 +236,12 @@ function Bench() {
       )}
       {report && "recalculated" in report && (
         <p data-scenario={report.scenario} data-size={report.rows}>
+          {report.removed > 0 ? report.removed + " removed · " : ""}
           {report.moved} moved cells · {report.formulas} formulas ·{" "}
           {report.previewMs.toFixed(1)} ms preview ·{" "}
           {report.commitMs.toFixed(1)} ms commit · {report.undoMs.toFixed(1)} ms
           undo · {report.redoMs.toFixed(1)} ms redo · {report.editMs.toFixed(1)}{" "}
-          ms edit · total {report.restored} → {report.recalculated}
+          ms edit · total {report.total} → {report.recalculated}
         </p>
       )}
       {report && "measurements" in report && (
