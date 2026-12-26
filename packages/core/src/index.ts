@@ -484,3 +484,11 @@ export * from "./agent-writes.js";
 export * from "./expression.js";
 export { copyFormula, type FormulaCell } from "./references.js";
 export { createCalculation, type Calculation } from "./calculation.js";
+export type {
+  DependencyArea,
+  DependencyAccess,
+  DependencyQuery,
+  DependencyMatch,
+  DependencyPage,
+  DependencyUpdate,
+} from "./dependencies.js";
