@@ -102,3 +102,36 @@ $1,234.50 and 12:00:00 and preserved the numeric values. It displayed
 1904-01-01 for serial zero in the 1904 file. **Serial 60 in the 1900 file
 differs**. Calc showed 1900-02-28 and Dattam showed 1900-02-29. Both retained 60. All six XML parts per sample passed the pinned ECMA-376 fifth edition
 Transitional and package schema checks. Desktop Excel remains unverified.
+
+## Visual styles
+
+Pass `appearance` instead of `code` in a range to replace its complete
+visual style. Each layer is independent. A numeric patch and an appearance
+patch can share one `applyFormats` call. Read the current style using
+`appearanceAt(book, {sheetId, row, column})`. Pass `appearance: null` to clear.
+Styles support bold, six-digit RGB text, solid fill, a thin border on all sides,
+left/center/right alignment and wrapping.
+
+```ts
+editor.applyFormats(editor.getChangeRevision(), [
+  {
+    sheetId: "s",
+    row: 0,
+    column: 0,
+    rows: 50000,
+    columns: 1,
+    appearance: { bold: true, fill: "#e5f0ff", align: "center", wrap: true },
+  },
+]);
+```
+
+**Formatting** changes individual attributes on the selection. To preserve
+existing properties, editing an already styled area is limited to 1,024
+cells in this demo. **Copy style** takes the anchor's appearance and numeric
+code. **Paste style** replaces both on the selection, including blanks,
+without touching values or the system clipboard. **Clear style** removes
+appearance only. The formatted XLSX writer currently refuses visual styles.
+
+The benchmark compares one shared style with 32 different fills across
+row bands. Metadata bytes count UTF-8 encoded JSON for stored ranges.
+The report excludes heap, DOM and undo history memory.

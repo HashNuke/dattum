@@ -112,3 +112,24 @@ it("takes a single snapshot of authoring options and bounds horizontal expansion
   });
   expect(reads).toBe(1);
 });
+it("refuses to silently omit visual style metadata", () => {
+  const b = sample(1900);
+  expect(() =>
+    encodeXlsx(
+      {
+        ...b,
+        formats: [
+          {
+            sheetId: "s",
+            column: 0,
+            row: 0,
+            rows: 1,
+            columns: 1,
+            appearance: { bold: true },
+          },
+        ],
+      },
+      "formatted",
+    ),
+  ).toThrow(/appearance/);
+});

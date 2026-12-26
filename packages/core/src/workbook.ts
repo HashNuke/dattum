@@ -116,7 +116,7 @@ export function copyValue(value: StoredValue): StoredValue {
 
 /**
  * Construct a detached, immutable document at revision zero.
- * Optional number format ranges are validated and copied along with the sheet data.
+ * Optional display format ranges are validated and copied along with the sheet data.
  * @throws Error if identities, coordinates or stored values are invalid or duplicated.
  * @example
  * ```ts
