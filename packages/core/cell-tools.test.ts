@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import {
+  appearanceAt,
   cellTools,
   createAuthoredWorkbook,
   createWorkbook,
@@ -298,4 +299,122 @@ it("uses the displayed rectangle when an endpoint widens a vertical selection", 
   ]);
   p.undo();
   expect(read("B2")).toBe(3);
+});
+it("merges a reversed selection, keeps formula targets and restores covered styles on unmerge", async () => {
+  const { p, editor, select, read, result, menu } = setup({
+    B1: { formula: "1+2" },
+    D1: { formula: "B1+1" },
+    E1: { formula: "C1+1" },
+  });
+  editor.applyFormats(0, [
+    { ...at("C1"), rows: 1, columns: 1, appearance: { bold: true } },
+  ]);
+  editor.applyLayout(1, [
+    { kind: "width", sheetId: "s", column: 2, pixels: 123 },
+  ]);
+  select("C2", "B1");
+  const listener = vi.fn();
+  editor.subscribeChanges(listener);
+  await menu.run("mergeCells", "bar");
+  expect(p.project(4, 5).label).toBe("B1:C2");
+  expect(p.getSnapshot().selection).toEqual(parseAddress("B1"));
+  expect(editor.getWorkbook().layout).toContainEqual({
+    kind: "merge",
+    ...at("B1"),
+    rows: 2,
+    columns: 2,
+  });
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(result("D1")).toBe(4);
+  expect(result("E1")).toBe(1);
+  select("C2");
+  p.draft("9");
+  p.commit();
+  expect(read("B1")).toBe(9);
+  expect(result("D1")).toBe(10);
+  p.undo();
+  expect(result("D1")).toBe(4);
+  await menu.run("unmergeCells", "context");
+  expect(editor.getWorkbook().layout).toEqual([
+    { kind: "width", sheetId: "s", column: 2, pixels: 123 },
+  ]);
+  expect(appearanceAt(editor.getWorkbook(), at("C1"))).toEqual({ bold: true });
+  p.undo();
+  expect(p.project(4, 5).label).toBe("B1:C2");
+  p.redo();
+  expect(read("B1")).toEqual({ formula: "1+2" });
+  expect(result("D1")).toBe(4);
+});
+it.each([false, 0, "", { formula: '""' }, { error: "#DIV/0!" }])(
+  "refuses to conceal an occupied non-owner %j",
+  async (value) => {
+    const { editor, select, menu } = setup({ A1: "Sales", B1: value });
+    select("A1", "B1");
+    await expect(menu.run("mergeCells", "bar")).rejects.toThrow(
+      /discard|populated/i,
+    );
+    expect(editor.getChangeRevision()).toBe(0);
+  },
+);
+it("unmerges every distinct selected area in one step and keeps other merges", async () => {
+  const { editor, p, select, menu } = setup({ A1: "Sales", B3: "Tea" }, false);
+  editor.applyLayout(0, [
+    { kind: "merge", ...at("A1"), rows: 1, columns: 3 },
+    { kind: "merge", ...at("B3"), rows: 2, columns: 1 },
+    { kind: "merge", ...at("A6"), rows: 1, columns: 3 },
+  ]);
+  select("D4", "A1");
+  await menu.run("unmergeCells", "bar");
+  expect(editor.getWorkbook().layout).toHaveLength(1);
+  expect(editor.getChangeRevision()).toBe(2);
+  p.undo();
+  expect(editor.getWorkbook().layout).toHaveLength(3);
+  p.selectRow(0);
+  await menu.run("unmergeCells", "bar");
+  expect(p.getSnapshot().wholeRows).toBe(true);
+  expect(editor.getWorkbook().layout).toHaveLength(2);
+});
+it("rejects single cells, existing overlaps, split areas, invalid dimensions, tables and whole axes", async () => {
+  const { editor, p, select, menu } = setup({
+    A1: "Food",
+    B1: "Units",
+    A2: "Jam",
+    B2: 3,
+  });
+  editor.defineTable(0, { name: "Foods", ...at("A1"), rows: 2, columns: 2 });
+  editor.applyLayout(1, [{ kind: "merge", ...at("D3"), rows: 2, columns: 2 }]);
+  const merge = () => menu.run("mergeCells", "bar");
+  const separate = () => menu.run("unmergeCells", "bar");
+  select("A1", "A2");
+  await expect(merge()).rejects.toThrow(/table/i);
+  select("C1");
+  await expect(merge()).rejects.toThrow(/two|2/);
+  await expect(separate()).rejects.toThrow(/no merged/i);
+  select("C1", "F4");
+  await expect(merge()).rejects.toThrow(/overlap|unmerge/i);
+  select("C1", "F3");
+  await expect(separate()).rejects.toThrow(/entire merged/i);
+  select("G1", "G257");
+  await expect(merge()).rejects.toThrow(/256/);
+  p.selectRow(6);
+  await expect(merge()).rejects.toThrow(/whole|rows/i);
+  p.selectColumn(7);
+  await expect(merge()).rejects.toThrow(/whole|columns/i);
+  expect(editor.getChangeRevision()).toBe(2);
+});
+it("protects the planned layout through validation and respects navigation after publication", async () => {
+  const { editor, p, select, menu } = setup({});
+  select("B2", "A1");
+  const off = editor.registerValidator(() => {
+    expect(() => select("C3")).toThrow(/progress/);
+    return [{ code: "layout", field: "position", message: "blocked" }];
+  });
+  await expect(menu.run("mergeCells", "bar")).rejects.toThrow(/blocked/i);
+  expect(editor.getWorkbook().layout ?? []).toHaveLength(0);
+  expect(editor.getChangeRevision()).toBe(0);
+  off();
+  editor.subscribe(() => select("D4"));
+  await menu.run("mergeCells", "bar");
+  expect(p.getSnapshot().selection).toEqual(parseAddress("D4"));
+  expect(editor.getChangeRevision()).toBe(1);
 });

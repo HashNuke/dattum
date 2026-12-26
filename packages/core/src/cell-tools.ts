@@ -1,6 +1,6 @@
 import { entryPermission } from "./authored.js";
 import { commitWorksheet, entrySession } from "./formula-session.js";
-import { intersects, mergeAt } from "./layout.js";
+import { intersects, mergeAt, type LayoutEdit } from "./layout.js";
 import type { MenuCommand, MenuContext, MenuGroup } from "./menus.js";
 import type { CellWrite } from "./transactions.js";
 import { blockIndex } from "./workbook.js";
@@ -76,6 +76,45 @@ function clearContents({
     );
 }
 
+function layout(
+  { presenter, snapshot }: Parameters<MenuCommand["run"]>[0],
+  merge: boolean,
+) {
+  const session = entrySession(presenter, snapshot);
+  const { book, sheetId, wholeRows, wholeColumns, revision } = snapshot;
+  if (merge && (wholeRows || wholeColumns))
+    throw Error("Select a rectangle instead of whole rows or columns.");
+  const area = target(snapshot);
+  const edits: LayoutEdit[] = [];
+  if (merge) {
+    if (area.rows * area.columns < 2)
+      throw Error("Select at least two cells to merge.");
+    if (area.rows > 256 || area.columns > 256)
+      throw Error("Merge at most 256 rows and 256 columns.");
+    // applyLayout checks for overlaps and a value in any non-owner cell.
+    // The presenter resolves both selection endpoints to the new owner.
+    edits.push({ kind: "merge", sheetId, ...area });
+  } else {
+    for (const item of book.layout ?? []) {
+      if (
+        item.kind === "merge" &&
+        item.sheetId === sheetId &&
+        intersects(item, area)
+      )
+        edits.push({
+          kind: "unmerge",
+          sheetId,
+          row: item.row,
+          column: item.column,
+        });
+    }
+    if (!edits.length) throw Error("No merged cells in the selection.");
+  }
+  commitWorksheet(presenter, session, snapshot, () =>
+    session.entry.editor.applyLayout(revision, edits),
+  );
+}
+
 /**
  * Compose selection commands on an authored worksheet. Clear contents removes
  * up to 100,000 stored values in one history entry, retaining formats and layout.
@@ -83,6 +122,10 @@ function clearContents({
  * partial interior merge rejects the entire action. A merged endpoint counts
  * in full, so a drag from C2 to a merged B1:C1 clears the displayed B1:C2
  * rectangle, including B2. An empty clear preserves redo.
+ *
+ * Merge cells combines a rectangle up to 256 rows by 256 columns. Only the
+ * top-left cell may contain data. Unmerge cells separates every fully selected
+ * merge in one transaction. Both preserve stored styles and column widths.
  * @example
  * ```ts
  * const tools = cellTools();
@@ -100,6 +143,18 @@ export function cellTools(): {
       label: "Clear contents",
       enabled,
       run: clearContents,
+    },
+    {
+      id: "mergeCells",
+      label: "Merge cells",
+      enabled,
+      run: (ctx) => layout(ctx, true),
+    },
+    {
+      id: "unmergeCells",
+      label: "Unmerge cells",
+      enabled,
+      run: (ctx) => layout(ctx, false),
     },
   ];
   return {
