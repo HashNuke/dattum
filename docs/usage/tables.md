@@ -54,3 +54,25 @@ calculated fields, merging across tables and inserting into a table sheet
 are blocked. Up to 32 non-overlapping tables, 100,000 data rows, 256 columns
 and one million cells per table are supported. Header names must be distinct
 ignoring case and cannot contain structured-reference delimiters.
+
+## Workbook download
+
+Choose **Download Sales table** after the append. The playground writes
+and reopens a fresh XLSX locally. The worksheet contains A1 formulas such
+as `C6*D6`. The table definition additionally describes the calculated
+column using qualified current-row references.
+
+Use `exportXlsx(book, { mode: "formatted", source: "new", blocked: [] })`
+for a newly authored table. The reader can bind simple worksheet tables
+with matching literal headers and this exact product form. Unsupported
+definitions can leave just the worksheet cells and a diagnostic. Check
+`blocked` before offering any save. Retain the original bytes for imported
+tables. Styles, filters, totals rows and general structured expressions
+are outside this round-trip check.
+
+For `packages/xlsx/fixtures/sales-table.xlsx`, LibreOffice Calc 26.2.7.3
+recognized SalesData at A1:E6 without prompting. Recalculation yielded
+18, 6, 13.50, 12 and 4.50. openpyxl 3.1.5 verified the table range,
+calculated column definition and currency formats in D6 and E6. All nine
+package parts passed the corresponding OPC or Transitional XML schema.
+Desktop Excel behavior remains unverified.

@@ -1,3 +1,4 @@
+import { tableParts } from "./table-parts.js";
 import { layoutXml, outputCells, styleTable } from "./style-table.js";
 import {
   address,
@@ -62,9 +63,17 @@ function worksheet(
   budget: { cells: number; text: number },
   styles?: Map<number, number>,
   layout?: import("@dattam/core").Layout,
+  refs = "",
 ) {
   const { cols, merges } = layoutXml(sheet.id, layout);
-  const xml = ['<worksheet xmlns="' + sheetNS + '">' + cols + "<sheetData>"];
+  const xml = [
+    '<worksheet xmlns="' +
+      sheetNS +
+      (refs ? '" xmlns:r="' + relNS : "") +
+      '">' +
+      cols +
+      "<sheetData>",
+  ];
   let last = -1;
   for (const cell of outputCells(sheet, styles)) {
     if (++budget.cells > 1000000) throw Error("Too many cells");
@@ -84,7 +93,7 @@ function worksheet(
     );
   }
   if (last !== -1) xml.push("</row>");
-  xml.push("</sheetData>" + merges + "</worksheet>");
+  xml.push("</sheetData>" + merges + refs + "</worksheet>");
   return strToU8(xml.join(""));
 }
 
@@ -93,7 +102,8 @@ export function encodeXlsx(
   book: Workbook,
   mode: "data-only" | "formatted" = "data-only",
 ) {
-  if (book.tables?.length) throw Error("Cannot export tables yet");
+  if (book.tables?.length && mode !== "formatted")
+    throw Error("Use formatted export for tables");
   if (book.conditions?.length) throw Error("Cannot export conditional rules");
   if (!book.sheets.length || book.sheets.length > 128)
     throw Error("Invalid worksheet count");
@@ -131,11 +141,22 @@ export function encodeXlsx(
   for (const [index, sheet] of book.sheets.entries()) {
     const id = index + 1;
     const path = "worksheets/sheet" + id + ".xml";
+    const native = tableParts(table?.tables ?? [], sheet.id, escape);
+    if (native.refs) {
+      Object.assign(files, native.files);
+      for (const part of Object.values(native.files)) total += part.length;
+      total += strToU8(native.rels).length;
+      files["xl/worksheets/_rels/sheet" + id + ".xml.rels"] = strToU8(
+        native.rels,
+      );
+      types += native.types;
+    }
     const bytes = worksheet(
       sheet,
       budget,
       table?.sheets.get(sheet.id),
       table?.layout,
+      native.refs,
     );
     total += bytes.length;
     if (bytes.length > 96 * 1024 * 1024 || total > 127 * 1024 * 1024)

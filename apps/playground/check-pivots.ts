@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { decodeXlsx } from "../../packages/xlsx/src/import.js";
+import { numberFormatAt } from "@dattam/core";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";
@@ -18,6 +21,8 @@ try {
     const b = (name: string) => p.getByRole("button", { name, exact: true });
     const see = (text: string) =>
       p.getByText(text, { exact: true }).first().waitFor();
+    await see("Ready for offline use");
+    await p.context().setOffline(true);
     await b("Pivots").click();
     await see("SalesData · A1:E5");
     await see("Table $40.50");
@@ -32,6 +37,24 @@ try {
     await see("Fixed $49.50");
     await see("Table $54.00");
     await see("C6*D6");
+    const download = p.waitForEvent("download");
+    await b("Download Sales table").click();
+    const file = await download;
+    const { workbook } = await decodeXlsx(
+      new Uint8Array(await readFile(await file.path())),
+    );
+    for (const column of [3, 4])
+      assert.equal(
+        numberFormatAt(workbook, {
+          sheetId: workbook.sheets[0].id,
+          row: 5,
+          column,
+        }),
+        '"$"#,##0.00',
+      );
+    if (process.env.DATTAM_OUTPUT)
+      await file.saveAs(process.env.DATTAM_OUTPUT + "/sales-table.xlsx");
+    await see("Reopened SalesData · 5 records · $54.00");
     await b("Undo source").click();
     await see("Table $49.50");
     await b("Redo source").click();

@@ -1,3 +1,4 @@
+import { readTables, tableTargets, tableMime } from "./table-parts.js";
 import { numericStyles } from "./numeric-styles.js";
 import {
   createWorkbook,
@@ -95,9 +96,11 @@ function worksheet(
   warnings: Set<string>,
   sheetId: string,
   styles: ReturnType<typeof numericStyles>,
+  refs: string[],
   budget: { cells: number; text: number; blocked: Set<string> },
 ) {
   const cells: StoredCell[] = [];
+  let tableCount: number | undefined;
   let previous = -1,
     row = -1,
     hasData = false;
@@ -111,6 +114,17 @@ function worksheet(
     sheetNS,
     "worksheet",
     (path, tag) => {
+      if (path === "worksheet/tableParts") {
+        if (tableCount !== undefined) throw Error("Duplicate table parts");
+        tableCount = Number(tag.attributes.count?.value ?? -1);
+      }
+      if (path === "worksheet/tableParts/tablePart") {
+        const id = Object.values(tag.attributes).find(
+          (a) => a.uri === relNS && a.local === "id",
+        )?.value;
+        if (!id || refs.length >= 32) throw Error("Invalid table reference");
+        refs.push(id);
+      }
       if (path === "worksheet/sheetData") {
         if (hasData) throw Error("Duplicate worksheet data");
         hasData = true;
@@ -195,6 +209,12 @@ function worksheet(
       }
     },
   );
+  if (
+    tableCount !== undefined &&
+    tableCount !== -1 &&
+    tableCount !== refs.length
+  )
+    throw Error("Invalid table count");
   if (!hasData) throw Error("Missing worksheet data");
   return cells;
 }
@@ -204,7 +224,10 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
   const parts = await unpack(bytes);
   const warnings = new Set<string>();
   const blocked = new Set<string>();
+  const preserveTable =
+    "Imported tables require the original package for preservation.";
   for (const file of parts.keys()) {
+    if (file.startsWith("xl/tables/")) blocked.add(preserveTable);
     if (
       /vbaProject|externalLinks|connections|embeddings|macrosheets/i.test(file)
     )
@@ -216,12 +239,22 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       file !== "_rels/.rels" &&
       file !== "xl/_rels/workbook.xml.rels"
     ) {
-      relationships(parts, file);
+      for (const link of relationships(parts, file).values())
+        if (link.type === relNS + "/table") blocked.add(preserveTable);
       warnings.add("Sheet attachments, comments and drawings are omitted.");
     }
   }
+  const content = new Set<string>(),
+    targets = new Map<string, string[]>();
   let valid = false;
   scan(parts, "[Content_Types].xml", typesNS, "Types", (path, tag) => {
+    if (tag.attributes.ContentType?.value === tableMime)
+      blocked.add(preserveTable);
+    if (
+      path === "Types/Override" &&
+      tag.attributes.ContentType?.value === tableMime
+    )
+      content.add(attribute(tag, "PartName").slice(1));
     if (
       path === "Types/Override" &&
       tag.attributes.PartName?.value === "/xl/workbook.xml"
@@ -281,6 +314,7 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
     if (used.has(file) || !/^xl\/worksheets\/[^/]+\.xml$/.test(file))
       throw Error("Invalid worksheet target");
     used.add(file);
+    const refs: string[] = [];
     sources.push({
       id: attribute(tag, "sheetId"),
       name: decodeText(attribute(tag, "name")),
@@ -291,12 +325,18 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
         warnings,
         attribute(tag, "sheetId"),
         styles,
+        refs,
         budget,
       ),
     });
+    if (refs.length)
+      targets.set(attribute(tag, "sheetId"), tableTargets(parts, file, refs));
   });
+  const book = createWorkbook(sources, dateSystem, styles.ranges);
   return {
-    workbook: createWorkbook(sources, dateSystem, styles.ranges),
+    workbook: targets.size
+      ? readTables(book, parts, targets, blocked, content)
+      : book,
     warnings: [...warnings],
     blocked: [...blocked],
   };

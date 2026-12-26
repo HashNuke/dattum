@@ -24,6 +24,8 @@
     "check-grid.ts",
     "check-agents.ts",
     "check-formulas.ts",
+    "check-formatting.ts",
+    "check-pivots.ts",
     "bench-xlsx.ts",
     "revision.ts"
   ]

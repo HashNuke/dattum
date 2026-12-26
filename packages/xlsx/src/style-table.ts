@@ -214,7 +214,7 @@ export function styleTable(book: Workbook) {
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
     styles.block("cellXfs", xfs) +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
-  return { xml, sheets, layout: checked.layout };
+  return { xml, sheets, layout: checked.layout, tables: checked.tables };
 }
 export function* outputCells(sheet: Worksheet, styles?: Map<number, number>) {
   if (!styles?.size) {

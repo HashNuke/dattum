@@ -1,3 +1,4 @@
+import { SalesDownload } from "./SalesDownload";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { money, salesTable, type SalesTable } from "./sales-table";
 export function Pivots() {
@@ -31,6 +32,7 @@ function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
         <button onClick={reset}>Reset Sales</button>
       </div>
       <div className="agent-actions">
+        <SalesDownload key={state.revision} book={model.editor.getWorkbook()} />
         <button onClick={model.sort}>Sort units</button>
         <label>
           Source filter{" "}
