@@ -23,6 +23,7 @@ export const examplesByRoute = {
     [
       "On the Sales sheet, click C2 once, type 4 and press Enter.",
       "Check the amount in E2 and the total in E10. Select E2 to see its formula.",
+      "Select F2. The sheet shows 12.5% and the value bar shows 0.125. Try General in Home’s Number group and undo.",
       "Choose Inventory below the sheet to try another example. Choose File → New blank workbook to start your own list.",
     ],
     "E2 changes to $18.00 and the sales total rises from $90.00 to $99.00.",

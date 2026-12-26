@@ -90,13 +90,13 @@ it("opts both the starter and a blank workbook into safe scalar entry", () => {
   for (const start of [true, false]) {
     if (!start) desk.newBlank();
     const p = desk.getSnapshot().active.presenter;
-    p.select({ row: 0, column: 6 });
+    p.select({ row: 0, column: 7 });
     p.draft("0.125");
     expect(p.commit()).toBe(true);
     expect(
       copySelection(p, { representation: "raw", format: "json" }).text,
     ).toContain('"type":"number"');
-    expect(p.project(1, 8).rows[0].cells[6].text).toBe("0.125");
+    expect(p.project(1, 8).rows[0].cells[7].text).toBe("0.125");
     p.draft("'0.125");
     expect(p.commit()).toBe(true);
     expect(p.getSnapshot().draft).toBe("'0.125");
@@ -108,5 +108,23 @@ it("opts both the starter and a blank workbook into safe scalar entry", () => {
     ]);
     p.cancel();
   }
+  desk.dispose();
+});
+it("shows the rate as a percentage while after-tax totals use the underlying fraction", () => {
+  const desk = createWorkspace(),
+    p = desk.getSnapshot().active.presenter;
+  const row = () =>
+    p
+      .project(10, 8)
+      .rows[1].cells.slice(4, 7)
+      .map((c) => c.text);
+  expect(row()).toEqual(["$9.00", "12.5%", "$10.13"]);
+  p.select({ row: 1, column: 5 });
+  expect(p.getSnapshot().draft).toBe("0.125");
+  p.draft("10%");
+  expect(p.commit()).toBe(true);
+  expect(row()).toEqual(["$9.00", "10.0%", "$9.90"]);
+  p.undo();
+  expect(row()[1]).toBe("12.5%");
   desk.dispose();
 });
