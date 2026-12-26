@@ -15,7 +15,7 @@ try {
     p.setDefaultTimeout(5000);
     const errors: Error[] = [];
     p.on("pageerror", (error) => errors.push(error));
-    await p.goto(server.resolvedUrls!.local[0]);
+    await p.goto(process.env.DATTAM_URL ?? server.resolvedUrls!.local[0]);
     const b = (name: string) => p.getByRole("button", { name, exact: true });
     async function openDemo(name: string) {
       if (new URL(p.url()).pathname !== "/")
@@ -79,6 +79,46 @@ try {
     await drag(td(0, 0), td(1, 3));
     assert.equal(await stock.inputValue(), "pending");
     await stock.press("Escape");
+    const rate = table.locator('td[data-id="p1"][data-field="rate"]');
+    const order = () => table.locator('td[data-field="rate"]').allInnerTexts();
+    assert.deepEqual(await order(), ["12.5%", "5.0%", "100.0%", ""]);
+    const recordHost = p.getByLabel("Record host");
+    const formatRate = p.getByLabel("Rate display");
+    const records = p.locator(".dattam-records");
+    const raw = records.getByRole("textbox", { name: "Rate", exact: true });
+    await rate.click();
+    assert.equal(await raw.inputValue(), "0.125");
+    await formatRate.selectOption("general");
+    assert.equal(await rate.innerText(), "0.125");
+    await recordHost.selectOption("js");
+    await formatRate.selectOption("percent");
+    assert.equal(await rate.innerText(), "12.5%");
+    assert.equal(
+      await table.locator('td[data-id="p1"][data-field="stock"]').innerText(),
+      "10",
+    );
+    const sortRate = table.locator('button[data-sort="rate"]');
+    await sortRate.click();
+    assert.deepEqual(await order(), ["5.0%", "12.5%", "100.0%", ""]);
+    assert.equal(await rate.getAttribute("tabindex"), "0");
+    await sortRate.press("Enter");
+    assert.deepEqual(await order(), ["100.0%", "12.5%", "5.0%", ""]);
+    await sortRate.press("Enter");
+    assert.deepEqual(await order(), ["12.5%", "5.0%", "100.0%", ""]);
+    await recordHost.selectOption("react");
+    await p.getByText("Stored values · revision 0", { exact: true }).waitFor();
+    assert.equal(await table.locator("td[data-dirty]").count(), 0);
+    await raw.fill("12.5%");
+    await raw.press("Enter");
+    assert.match(await records.getByRole("alert").innerText(), /invalidText/);
+    assert.equal(await raw.inputValue(), "12.5%");
+    await raw.fill("0.13");
+    await raw.press("Enter");
+    assert.equal(await rate.innerText(), "13.0%");
+    assert.equal(await raw.inputValue(), "0.13");
+    await table.locator("td[data-dirty]").waitFor();
+    await records.getByRole("button", { name: "Undo", exact: true }).click();
+    assert.equal(await rate.innerText(), "12.5%");
     await p.getByText("JavaScript formatters", { exact: true }).click();
     const display = p.getByRole("combobox", { name: "Stock display" });
     const value = table.locator('td[data-id="p1"][data-field="stock"]');
@@ -99,6 +139,7 @@ try {
     assert.equal(await value.innerText(), "$10.00");
     await p.getByLabel("Format locale").selectOption("de-DE");
     assert.match(await value.innerText(), /10,00/);
+    assert.match(await rate.innerText(), /^12,5\s%$/);
     await display.selectOption("default");
     assert.equal(await value.innerText(), "10");
     assert.equal(await table.locator("td[data-dirty]").count(), 0);

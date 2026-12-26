@@ -80,6 +80,60 @@ Enter to focus the field editor.
   operation. Invalid, stale or duplicate targets reject the batch. Undo
   and redo create new revisions. Sort is view-only. Nulls always sort last.
 
+## Display a number as a percentage
+
+In the **Strict** playground, select the first **Rate**. The grid shows
+12.5% and the editor shows 0.125. Sort Rate ascending to see 5.0%, 12.5%,
+100.0% and a blank. The same record stays selected. Enter 0.13 for 13.0%.
+Typing 12.5 or 12.5% fails validation. Correct the draft or press Escape.
+Switch **Rate display** to **General** to see the fractions.
+
+A small standalone example uses a nullable field and stores a fraction.
+
+```ts
+import {
+  createDataGrid,
+  createRecordPresenter,
+  copySelection,
+  formatNumber,
+} from "@dattam/core";
+
+// Column definition in the strict grid config
+const rate = {
+  field: "rate",
+  title: "Rate",
+  type: "number",
+  min: 0,
+  max: 1,
+  nullable: true,
+} as const;
+
+const grid = createDataGrid({
+  strict: true,
+  columns: [rate],
+  rows: [{ id: "p1", rate: 0.125 }],
+});
+const presenter = createRecordPresenter(grid);
+const remove = presenter.formatters.register(
+  { field: rate.field },
+  ({ value, locale }) =>
+    typeof value === "number" ? formatNumber(value, "0.0%", { locale }) : "",
+);
+presenter.select({ id: "p1", field: "rate" });
+const formatted = copySelection(presenter).text;
+const raw = copySelection(presenter, { representation: "raw" }).text;
+console.log(formatted, raw); // 12.5% and 0.125
+remove();
+presenter.dispose();
+```
+
+The schema sets the valid range. The registration controls only the local
+display. It leaves other numeric fields, stored values, history and dirty
+state alone. Copy uses displayed text by default. Choose **Raw values** in
+copy options to paste the fraction into a strict number field. The percentage
+string is invalid there. The [worksheet entry policy](worksheet-menus.md#enter-and-format-numbers)
+applies separately to the main spreadsheet.
+
 ## Review a schema change
 
 Use a separate dynamic schema session if field types can change. Typed
