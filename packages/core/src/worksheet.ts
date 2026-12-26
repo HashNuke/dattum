@@ -4,6 +4,7 @@ import { appearanceAt } from "./appearance.js";
 import { numericText } from "./styles.js";
 import { address, columnName, type Cell } from "./index.js";
 import {
+  sheetById,
   readStoredCell,
   type Scalar,
   type StoredValue,
@@ -85,7 +86,7 @@ export function projectWorksheet(
   calculated?: import("./calculation.js").Calculation["read"],
   showFormulas = false,
 ) {
-  const sheet = book.sheets.find((s) => s.id === sheetId);
+  const sheet = sheetById(book, sheetId);
   if (!sheet) throw new RangeError("Unknown worksheet");
   if (
     ![window.rows, window.columns].every((n) => Number.isInteger(n) && n > 0) ||
@@ -210,7 +211,7 @@ export function projectWorksheetOrder(
     state.calculated,
     state.showFormulas,
   );
-  const sheet = state.book.sheets.find((s) => s.id === state.sheetId)!;
+  const sheet = sheetById(state.book, state.sheetId)!;
   const body = view.rows.slice(Number(area.header));
   const rows = body.map((r) => ({
     ...r,

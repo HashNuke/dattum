@@ -1,7 +1,12 @@
 import { coversCell, validArea } from "./geometry.js";
 import { address } from "./index.js";
 import { intersects } from "./layout.js";
-import { readStoredCell, type Workbook, type StoredCell } from "./workbook.js";
+import {
+  sheetById,
+  readStoredCell,
+  type Workbook,
+  type StoredCell,
+} from "./workbook.js";
 import type { WorksheetWindow } from "./worksheet.js";
 
 /** A named rectangle including one header row. Optional product fills the last column. */
@@ -32,7 +37,7 @@ export function tableByName(book: Workbook, name: string) {
   return t;
 }
 function sheet(book: Workbook, id: string) {
-  const s = book.sheets.find((x) => x.id === id);
+  const s = sheetById(book, id);
   if (!s) throw Error("Unknown worksheet");
   return s;
 }

@@ -1,5 +1,5 @@
 import { coversCell } from "./geometry.js";
-import { readStoredCell, type Workbook } from "./workbook.js";
+import { sheetById, readStoredCell, type Workbook } from "./workbook.js";
 import type { Cell } from "./index.js";
 import type { WorksheetWindow } from "./worksheet.js";
 import type { Insertion } from "./structural.js";
@@ -56,7 +56,7 @@ export function patchLayout(
   for (let i = 0, length = edits.length; i < length; i++) {
     const edit: LayoutEdit = edits[i],
       { kind, sheetId, column } = edit;
-    const sheet = book.sheets.find((s) => s.id === sheetId);
+    const sheet = sheetById(book, sheetId);
     if (!sheet || !Number.isInteger(column) || column < 0 || column >= 16384)
       throw Error("Invalid layout position");
     if (kind === "width") {

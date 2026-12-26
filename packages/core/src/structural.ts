@@ -3,6 +3,7 @@ import { insertFormats, type Formats } from "./styles.js";
 import { parseFormula, type ReferencePoint } from "./expression.js";
 import { resolve, transformReference, type FormulaCell } from "./references.js";
 import {
+  sheetById,
   readStoredCell,
   storedCells,
   type Workbook,
@@ -80,7 +81,7 @@ function coordinate({ sheetId, row, column }: FormulaCell) {
 }
 function point(book: Workbook, at: FormulaCell) {
   const pos = coordinate(at);
-  const sheet = book.sheets.find((s) => s.id === pos.sheetId);
+  const sheet = sheetById(book, pos.sheetId);
   if (!sheet) throw Error("Unknown sheet");
   readStoredCell(sheet, pos);
   return pos;
@@ -114,7 +115,7 @@ function capture(book: Workbook, input: Insertion | Retarget) {
   if (kind === "insert") {
     const { axis, before, sheetId, count = 1 } = input;
     if (
-      !book.sheets.some((s) => s.id === sheetId) ||
+      !sheetById(book, sheetId) ||
       !["row", "column"].includes(axis) ||
       !Number.isInteger(before) ||
       !Number.isInteger(count) ||
@@ -245,9 +246,7 @@ function transform(book: Workbook, request: Request, policy?: ReferencePolicy) {
               column: destination.column,
             }));
             if (source.sheetId !== destination.sheetId) {
-              const target = book.sheets.find(
-                (s) => s.id === destination.sheetId,
-              )!;
+              const target = sheetById(book, destination.sheetId)!;
               next =
                 "'" +
                 target.name.replaceAll("'", "''") +

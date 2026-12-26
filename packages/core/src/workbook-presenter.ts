@@ -7,7 +7,7 @@ import { expandRange, mergeAt, columnWidthAt } from "./layout.js";
 import { localFormats, writable } from "./formatters.js";
 import { selectionBand } from "./selection.js";
 import { address, columnName, type Cell } from "./index.js";
-import { checkPosition, readStoredCell } from "./workbook.js";
+import { checkPosition, sheetById, readStoredCell } from "./workbook.js";
 import { parseCellEdit, type WorkbookEditor } from "./transactions.js";
 
 import { previewPaste, rectangle } from "./paste.js";
@@ -80,7 +80,7 @@ export function createWorkbookPresenter(
     };
     const last = extents.get(sheetId),
       extent = last && anchor(last);
-    const sheet = book.sheets.find((s) => s.id === sheetId)!;
+    const sheet = sheetById(book, sheetId)!;
     const selection = anchor(
       positions.get(sheetId) ?? Object.freeze({ row: 0, column: 0 }),
     );
@@ -443,8 +443,7 @@ export function createWorkbookPresenter(
     activate(id: string) {
       active();
       if (id === sheetId) return;
-      if (!state.book.sheets.some((s) => s.id === id))
-        throw Error("Unknown sheet");
+      if (!sheetById(state.book, id)) throw Error("Unknown sheet");
       // Record the transition before notifying listeners. An earlier listener
       // can switch right back before an open worksheet tool sees the change.
       visit++;
@@ -560,7 +559,7 @@ export function createWorkbookPresenter(
           );
         else if (entry) revision = entry.apply(pending.base, at, pending.text);
         else {
-          const sheet = state.book.sheets.find((s) => s.id === sheetId)!;
+          const sheet = sheetById(state.book, sheetId)!;
           const value = parseCellEdit(readStoredCell(sheet, at), pending.text);
           revision = editor.apply(pending.base, [{ ...at, value }]);
         }

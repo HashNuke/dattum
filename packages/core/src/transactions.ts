@@ -40,6 +40,7 @@ import {
   blockIndex,
   ownWorkbook,
   sealWorkbook,
+  sheetById,
   readStoredCell,
   type StoredValue,
   type Workbook,
@@ -290,7 +291,7 @@ export function workbookEditor(
         throw new Rejection({ code, field, message, operationIndex });
       }
       const { sheetId, row, column, value } = write;
-      const sheet = current.sheets.find((s) => s.id === sheetId);
+      const sheet = sheetById(current, sheetId);
       if (!sheet) return reject("bounds", "sheetId", "Unknown sheet");
       let previous;
       try {
