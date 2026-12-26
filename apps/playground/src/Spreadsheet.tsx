@@ -5,7 +5,11 @@ import {
 } from "./DeletionDialog";
 import { PivotPane } from "./PivotPane";
 import { TablePane } from "./TablePane";
-import { bindFormulaHighlights, createWorksheetToolbar } from "@dattam/dom";
+import {
+  bindFormulaHighlights,
+  bindWorksheetView,
+  createWorksheetToolbar,
+} from "@dattam/dom";
 import { TracePane } from "./TracePane";
 import { ListPane, WorksheetList, type ListSession } from "./WorksheetList";
 import { StepList } from "./Contents";
@@ -140,6 +144,7 @@ export function Spreadsheet({
             presenter={presenter}
             menus={menus}
             highlight={bindFormulaHighlights}
+            view={bindWorksheetView}
             rows={80}
             columns={26}
           />

@@ -1,3 +1,4 @@
+import { exerciseViews } from "./view-scenario.js";
 import { exerciseToolbar } from "./toolbar-scenario.js";
 import { exerciseTouchRows } from "./row-scenario.js";
 import { phoneNumbers } from "./number-scenario.js";
@@ -23,6 +24,7 @@ try {
     const base = process.env.DATTAM_URL ?? server.resolvedUrls!.local[0];
     await exerciseTouchRows(browser, base);
     await exerciseToolbar(browser, base);
+    await exerciseViews(browser, base);
     await p.goto(base);
     const links = p.locator("main a");
     await links.first().waitFor();
