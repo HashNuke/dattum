@@ -164,3 +164,54 @@ kbd {
     height: 50px;
   }
 }
+nav {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.presentation {
+  background: white;
+  border: 1px solid #dbe0e9;
+  border-radius: 0 10px 10px 10px;
+  overflow: hidden;
+}
+.presentation .controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 16px 20px;
+}
+.presentation .controls h1 {
+  margin-right: auto;
+}
+.presentation p {
+  margin: 0 20px 16px;
+  color: #495569;
+}
+.peers {
+  display: flex;
+  flex-wrap: wrap;
+  border-block: 1px solid #dbe0e9;
+}
+.peers > div {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+.peers .dattam-viewport {
+  height: clamp(195px, 36vh, 410px);
+}
+.presentation h2 {
+  height: 44px;
+  font-size: 14px;
+}
+.presentation aside {
+  border: 0;
+}
+.presentation dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  column-gap: 28px;
+}
+.presentation dd {
+  text-align: right;
+}

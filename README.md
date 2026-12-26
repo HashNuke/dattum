@@ -58,3 +58,7 @@ The core runs without a browser. Use `createCommand()` to define additional comm
 ## API documentation
 
 Run `npm run docs:api` to validate the public TSDoc comments and generate the reference at `dist/api/index.html`.
+
+## Custom views
+
+Use `createGridPresenter(editor)` from `@dattam/core` for a browser-free view model. Read `getSnapshot()`, subscribe to updates, and send actions such as `{ type: "beginEdit" }` and `{ type: "commit" }`. Pass a host-owned presenter to `mountGrid(host, editor, presenter)` or `<Grid presenter={presenter} />` and call `presenter.dispose()` when finished. The playground's **Presenter** tab lets you sort during an edit with Alt + S and compare both views.

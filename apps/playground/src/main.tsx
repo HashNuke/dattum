@@ -11,6 +11,7 @@ import {
 import { Grid, DattamProvider, useEditor, useEditorState } from "@dattam/react";
 import "@dattam/dom/style.css";
 import "./style.css";
+import { Presentation } from "./Presentation";
 
 const Panel = lazy(() =>
   import("./bench/Panel").then((m) => ({ default: m.BenchmarkPanel })),
@@ -90,12 +91,11 @@ function Inspector() {
 }
 function Sort() {
   const editor = useEditor();
-  const [descending, setDescending] = useState(false);
+  const descending = useEditorState().sort?.descending === false;
   return (
     <button
       onClick={() => {
         editor.dispatchCommand(SORT_COMMAND, { field: "item", descending });
-        setDescending(!descending);
       }}
     >
       Sort item {descending ? "Z–A" : "A–Z"}
@@ -104,9 +104,9 @@ function Sort() {
 }
 function App() {
   const [editors] = useState(examples);
-  const [mode, setMode] = useState<keyof typeof editors | "bench">(
-    "spreadsheet",
-  );
+  const [mode, setMode] = useState<
+    keyof typeof editors | "bench" | "presenter"
+  >("spreadsheet");
   return (
     <>
       <header>
@@ -139,8 +139,16 @@ function App() {
           >
             Benchmarks
           </button>
+          <button
+            aria-pressed={mode === "presenter"}
+            onClick={() => setMode("presenter")}
+          >
+            Presenter
+          </button>
         </nav>
-        {mode === "bench" ? (
+        {mode === "presenter" ? (
+          <Presentation editor={editors.table} />
+        ) : mode === "bench" ? (
           <Suspense fallback="Loading benchmarks…">
             <Panel />
           </Suspense>
