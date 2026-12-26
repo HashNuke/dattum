@@ -1,3 +1,4 @@
+import { correction, salesReport } from "./shared-report";
 export const guestActor = (session: string) => ({
   participant: "Guest",
   session,
@@ -31,6 +32,10 @@ export function salesBook() {
 export const amount = (book: Workbook, row: number) =>
   Number(readStoredCell(book.sheets[0], units(row)));
 export function sharedRoom() {
+  let allowed = true,
+    policyVersion = 0,
+    notice = "",
+    review: ReturnType<typeof correction> | undefined;
   let blocked = false,
     guest: Window | null = null,
     session = "";
@@ -39,6 +44,8 @@ export function sharedRoom() {
     salesBook(),
     (actor, edit) =>
       !(blocked && actor.participant === "Guest") &&
+      (actor.participant !== "Sales assistant" ||
+        (allowed && edit.cell.row === 1)) &&
       edit.cell.sheetId === "sales" &&
       edit.cell.column === 2 &&
       edit.cell.row >= 1 &&
@@ -48,6 +55,8 @@ export function sharedRoom() {
       edit.value >= 0 &&
       edit.value <= 9999,
   );
+  const assistant = { participant: "Sales assistant", session: "agent" },
+    agent = createReplica(room, assistant, authority.snapshot());
   const listeners = new Set<() => void>();
   const peers = new Set<(message: PresenceMessage, revision: number) => void>();
   let paused = false,
@@ -85,6 +94,7 @@ export function sharedRoom() {
       actor,
       replica,
       presence,
+      report: salesReport(replica.snapshot()),
       selected: 1,
       reason: "",
       draft: undefined as
@@ -154,12 +164,16 @@ export function sharedRoom() {
   }
   function snapshot() {
     return {
+      allowed,
+      notice,
+      proposal: review?.label,
       blocked,
       paused,
       count: queue.length,
       dirty: authority.dirty(),
       last,
       clients: clients.map((c) => ({
+        report: c.report,
         name: c.actor.participant,
         selected: c.selected,
         presence: c.presence,
@@ -195,6 +209,85 @@ export function sharedRoom() {
       return () => {
         listeners.delete(fn);
       };
+    },
+    previewAgent(value: number) {
+      review = undefined;
+      try {
+        review = correction(
+          authority.snapshot().workbook,
+          value,
+          () => allowed,
+          () => policyVersion,
+        );
+        notice = "";
+      } catch (e) {
+        notice = (e as Error).message;
+      }
+      refresh();
+    },
+    toggleAgent() {
+      allowed = !allowed;
+      policyVersion++;
+      refresh();
+    },
+    acceptAgent() {
+      if (!review) return;
+      const plan = review;
+      review = undefined;
+      try {
+        const checkpoint = authority.snapshot();
+        const value = plan.approve(checkpoint.workbook);
+        agent.sync(checkpoint);
+        const receipt = authority.submit(
+          assistant,
+          agent.propose(units(1), value),
+        );
+        agent.receive(receipt);
+        if (receipt.status !== "accepted") {
+          agent.resolve("theirs");
+          throw Error("Agent change rejected");
+        }
+        notice = "Accepted revision " + receipt.revision + ". Refresh reports.";
+        queue.push(receipt);
+        if (!paused) flush();
+      } catch (e) {
+        notice = (e as Error).message;
+      }
+      refresh();
+    },
+    mismatch() {
+      try {
+        createReplica(
+          { ...room, engine: "different" },
+          assistant,
+          authority.snapshot(),
+        );
+        return "Unexpected join";
+      } catch (e) {
+        return (e as Error).message;
+      }
+    },
+    refreshReports() {
+      for (const c of clients) c.report = salesReport(c.replica.snapshot());
+      refresh();
+    },
+    exportReport() {
+      const { workbook } = authority.snapshot();
+      const pivot = clients[0].report.pivot;
+      if (
+        queue.length ||
+        clients.some(
+          (c) =>
+            c.replica.pending() ||
+            c.draft ||
+            c.replica.snapshot().revision !== workbook.revision ||
+            c.report.pivot.revision !== workbook.revision ||
+            c.report.pivot.total.value !== pivot.total.value ||
+            c.report.first !== clients[0].report.first,
+        )
+      )
+        throw Error("Finish edits, deliver updates and refresh both reports.");
+      return { workbook, pivot };
     },
     openGuest() {
       if (guest && !guest.closed) {
