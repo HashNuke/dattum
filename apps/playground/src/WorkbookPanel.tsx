@@ -1,0 +1,641 @@
+import { matchesEvidence, xmlCheck } from "./compatibility";
+import {
+  useEffect,
+  useLayoutEffect,
+  useSyncExternalStore,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  projectWorksheet,
+  parseAddress,
+  address,
+  type Cell,
+  createSpreadsheet,
+  createWorkbookPresenter,
+  type WorkbookPresenter,
+} from "@dattam/core";
+import { windowAt, jumpTo, gutter } from "./window";
+import type { XlsxImport } from "@dattam/xlsx";
+
+type Codec = Pick<
+  typeof import("@dattam/xlsx"),
+  "inputLimit" | "importXlsx" | "exportXlsx"
+>;
+type Session = XlsxImport & {
+  write: Codec["exportXlsx"];
+  started: number;
+  firstGridMs?: number;
+  name: string;
+  original: ArrayBuffer;
+  presenter: WorkbookPresenter;
+  scroll: Map<string, [number, number]>;
+};
+
+function useFile(codec?: Codec) {
+  const [ready, setReady] = useState(codec);
+  const [session, setSession] = useState<Session>();
+  useEffect(() => () => session?.presenter.dispose(), [session]);
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => {
+    let alive = true;
+    if (!codec)
+      void import("@dattam/xlsx").then(
+        (m) => {
+          if (alive) setReady(m);
+        },
+        () => {
+          if (alive) setStatus("Could not load XLSX support. Reload to retry.");
+        },
+      );
+    return () => {
+      alive = false;
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [codec]);
+  function cancel() {
+    pending.current?.abort();
+    pending.current = null;
+    setBusy(false);
+    setStatus("Import cancelled");
+  }
+  async function open(file: File) {
+    if (!ready) return;
+    pending.current?.abort();
+    const started = performance.now();
+    const job = new AbortController();
+    pending.current = job;
+    setBusy(true);
+    setStatus("Reading file…");
+    try {
+      if (file.size > ready.inputLimit)
+        throw Error("Choose an XLSX file up to 32 MiB.");
+      const original = await file.arrayBuffer();
+      if (job.signal.aborted) return;
+      setStatus("Opening workbook…");
+      const result = await ready.importXlsx(original, { signal: job.signal });
+      // A newer selection or cancellation always owns the visible session.
+      if (pending.current !== job) return;
+      setSession({
+        ...result,
+        started,
+        original,
+        write: ready.exportXlsx,
+        name: file.name,
+        presenter: createWorkbookPresenter(
+          createSpreadsheet({ workbook: result.workbook }),
+        ),
+        scroll: new Map(),
+      });
+      setStatus("Opened locally");
+    } catch (error) {
+      if (pending.current === job)
+        setStatus(
+          error instanceof Error ? error.message : "Unable to read workbook",
+        );
+    } finally {
+      if (pending.current === job) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  return {
+    ready,
+    session,
+
+    status,
+    busy,
+    cancel,
+    open,
+    close() {
+      setSession(undefined);
+      setStatus("");
+    },
+  };
+}
+
+/** Keep the last successful import alive across playground mode switches. */
+export function WorkbookPanel({
+  children,
+  active = true,
+  codec,
+}: {
+  children: ReactNode;
+  active?: boolean;
+  codec?: Codec;
+}) {
+  const model = useFile(codec);
+  const picker = useRef<HTMLInputElement>(null);
+  if (!active) return children;
+  const { session } = model;
+  return (
+    <>
+      <div className="file-bar">
+        <input
+          hidden
+          type="file"
+          accept=".xlsx"
+          ref={picker}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void model.open(file);
+          }}
+        />
+        <button disabled={!model.ready} onClick={() => picker.current?.click()}>
+          Open XLSX
+        </button>
+        {model.busy ? (
+          <button onClick={model.cancel}>Cancel import</button>
+        ) : (
+          session && <button onClick={model.close}>Return to sample</button>
+        )}
+        <span role="status">
+          {model.status ||
+            (model.ready ? "Ready for offline use" : "Loading XLSX…")}
+        </span>
+      </div>
+      {session ? <WorkbookView session={session} /> : children}
+    </>
+  );
+}
+function WorkbookView({ session }: { session: Session }) {
+  const { presenter } = session;
+  const [firstGridMs, setFirstGridMs] = useState(session.firstGridMs);
+  useLayoutEffect(() => {
+    // The first committed grid can accept interaction at this point, before paint.
+    session.firstGridMs ??= performance.now() - session.started;
+    setFirstGridMs(session.firstGridMs);
+  }, [session]);
+  const state = useSyncExternalStore(
+    presenter.subscribe,
+    presenter.getSnapshot,
+  );
+  const { book, sheetId, selection } = state;
+  const sheet = book.sheets.find((sheet) => sheet.id === sheetId)!;
+  const viewport = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [jumpError, setJumpError] = useState("");
+  const [frame, setFrame] = useState({
+    width: 960,
+    height: 540,
+    left: 0,
+    top: 0,
+  });
+  const size = {
+    rows: Math.max(sheet.rows, selection.row + 1, 100),
+    columns: Math.max(sheet.columns, selection.column + 1, 26),
+    width: frame.width,
+    height: frame.height,
+  };
+  const layout = windowAt(size, frame.left, frame.top);
+  const view = projectWorksheet(book, sheetId, selection, layout.window);
+  const selectedMounted = view.rows.some((r) =>
+    r.cells.some((c) => c.selected),
+  );
+  const gridFocused = useRef(false);
+  useLayoutEffect(() => {
+    // A recycled cell can disappear without a blur target. Keep the viewport
+    // reachable so arrow keys still act on the presenter's selection.
+    const node = viewport.current!;
+    if (gridFocused.current && document.activeElement === document.body)
+      node.focus({ preventScroll: true });
+    if (document.activeElement === node && selectedMounted)
+      node
+        .querySelector<HTMLElement>("td[aria-selected]")
+        ?.focus({ preventScroll: true });
+  });
+  const requested = useRef<"jump" | "move" | null>(null);
+  useLayoutEffect(() => {
+    const node = viewport.current!;
+    const [left, top] = session.scroll.get(sheetId) ?? [0, 0];
+    node.scrollTop = top;
+    node.scrollLeft = left;
+    const measure = () =>
+      setFrame({
+        width: node.clientWidth || 960,
+        height: node.clientHeight || 540,
+        left: node.scrollLeft,
+        top: node.scrollTop,
+      });
+    measure();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(measure);
+    observer?.observe(node);
+    setJumpError("");
+    return () => {
+      observer?.disconnect();
+    };
+  }, [session, sheetId]);
+  useLayoutEffect(() => {
+    if (!requested.current) return;
+    const node = viewport.current!;
+    const target = node.querySelector<HTMLElement>("td[aria-selected]");
+    if (requested.current === "jump" || !target) {
+      const { left, top } = jumpTo(size, selection);
+      requested.current = "move";
+      node.scrollLeft = left;
+      node.scrollTop = top;
+      if (node.scrollLeft !== frame.left || node.scrollTop !== frame.top) {
+        session.scroll.set(sheetId, [node.scrollLeft, node.scrollTop]);
+        setFrame({ ...frame, left: node.scrollLeft, top: node.scrollTop });
+        return;
+      }
+    }
+    requested.current = null;
+    if (target) {
+      target.focus({ preventScroll: true });
+      const r = target.getBoundingClientRect(),
+        box = node.getBoundingClientRect();
+      const x = r.left - box.left,
+        y = r.top - box.top;
+      if (x < gutter) node.scrollLeft += x - gutter;
+      else if (x + r.width > node.clientWidth)
+        node.scrollLeft += x + r.width - node.clientWidth;
+      if (y < 36) node.scrollTop += y - 36;
+      else if (y + r.height > node.clientHeight)
+        node.scrollTop += y + r.height - node.clientHeight;
+    }
+  });
+  function moveTo(position: Cell, jump = false) {
+    if (
+      position.row < 0 ||
+      position.column < 0 ||
+      position.row >= 1048576 ||
+      position.column >= 16384
+    )
+      return;
+    requested.current = jump ? "jump" : "move";
+    presenter.select(position);
+    setFrame((current) => ({ ...current }));
+  }
+  return (
+    <section>
+      <div className="work">
+        <div className="bar">
+          <h1>{session.name}</h1>
+          <form
+            className="jump"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const input = event.currentTarget.elements.namedItem(
+                "address",
+              ) as HTMLInputElement;
+              try {
+                const dest = parseAddress(input.value.trim().toUpperCase());
+                setJumpError("");
+                moveTo(dest, true);
+              } catch {
+                setJumpError("Use an address from A1 through XFD1048576.");
+              }
+            }}
+          >
+            <input aria-label="Go to cell" name="address" placeholder="A1" />
+            <button>Go</button>
+          </form>
+          <button disabled={!state.canUndo} onClick={presenter.undo}>
+            Undo
+          </button>
+        </div>
+        {jumpError && <p role="alert">{jumpError}</p>}
+        <div className="sheet-tabs">
+          {book.sheets.map((sheet) => (
+            <button
+              key={sheet.id}
+              aria-pressed={sheetId === sheet.id}
+              onClick={() => presenter.activate(sheet.id)}
+            >
+              {sheet.name}
+            </button>
+          ))}
+        </div>
+        <form
+          className="formula-bar"
+          onSubmit={(event) => {
+            event.preventDefault();
+            presenter.commit();
+          }}
+        >
+          <strong>{view.inspector.address}</strong>
+          <textarea
+            rows={1}
+            aria-label="Cell value"
+            ref={field}
+            readOnly={state.readOnly}
+            value={
+              state.readOnly
+                ? view.inspector.source || view.inspector.text
+                : state.draft
+            }
+            onChange={(event) => presenter.draft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                presenter.commit();
+              }
+              if (event.key === "Escape") presenter.cancel();
+            }}
+          />
+          <button disabled={state.readOnly || !state.dirty}>Apply</button>
+        </form>
+        {state.error && <p role="alert">{state.error}</p>}
+        <div
+          className="dattam-viewport sheet-window"
+          ref={viewport}
+          tabIndex={selectedMounted ? -1 : 0}
+          onFocus={() => {
+            gridFocused.current = true;
+          }}
+          onBlur={(event) => {
+            if (
+              event.relatedTarget &&
+              !event.currentTarget.contains(event.relatedTarget as Node)
+            )
+              gridFocused.current = false;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              field.current?.select();
+              return;
+            }
+            const delta: Record<string, number[]> = {
+              ArrowLeft: [0, -1],
+              ArrowRight: [0, 1],
+              ArrowUp: [-1, 0],
+              ArrowDown: [1, 0],
+            };
+            const move = delta[e.key];
+            if (!move) return;
+            e.preventDefault();
+            moveTo({
+              row: selection.row + move[0],
+              column: selection.column + move[1],
+            });
+          }}
+
+          onScroll={(event) => {
+            const { scrollLeft: left, scrollTop: top } = event.currentTarget;
+            session.scroll.set(sheetId, [left, top]);
+            setFrame((current) => ({ ...current, left, top }));
+          }}
+        >
+          <div
+            style={{
+              position: "relative",
+              width: layout.width,
+              height: layout.height,
+            }}
+          >
+            <table
+              role="grid"
+              style={{
+                position: "absolute",
+                left: layout.left,
+                top: layout.top,
+                width: layout.tableWidth,
+              }}
+              aria-rowcount={size.rows + 1}
+              aria-colcount={size.columns + 1}
+              aria-readonly="true"
+              className="dattam"
+              aria-label={view.name}
+            >
+              <thead>
+                <tr>
+                  <th style={{ width: gutter }} />
+                  {view.headers.map((h) => (
+                    <th key={h}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {view.rows.map(({ row, cells }) => (
+                  <tr aria-rowindex={row + 2} key={row}>
+                    <th scope="row">{row + 1}</th>
+                    {cells.map(({ column, selected, text }) => (
+                      <td
+                        role="gridcell"
+                        aria-colindex={column + 2}
+                        key={column}
+                        aria-selected={selected || undefined}
+                        tabIndex={selected ? 0 : -1}
+                        onClick={(e) => {
+                          presenter.select({ row, column });
+                          e.currentTarget.focus();
+                        }}
+                        onDoubleClick={() => field.current?.select()}
+                      >
+                        {text.replace(/\r\n?|\n/g, " ↵ ")}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <aside>
+        <h2>Cell inspector</h2>
+        <dl>
+          {Object.entries(view.inspector)
+            .filter(([, v]) => v !== false && v !== "")
+            .map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{String(v)}</dd>
+              </div>
+            ))}
+        </dl>
+        <h3>Workbook</h3>
+        <Downloads key={session.name} session={session} />
+        <FixtureEvidence />
+        <p>
+          Mounted {address(layout.window)}:
+          {address({
+            row: layout.window.row + layout.window.rows - 1,
+            column: layout.window.column + layout.window.columns - 1,
+          })}{" "}
+          · {layout.window.rows * layout.window.columns} cells. Shift+Enter
+          inserts a line break.
+        </p>
+        <p
+          data-decode-ms={session.decodeMs}
+          data-delivery-ms={session.deliveryMs}
+          data-first-grid-ms={firstGridMs}
+        >
+          {session.workbook.sheets.length} sheets ·{" "}
+          {session.decodeMs.toFixed(1)} ms to decode ·{" "}
+          {session.deliveryMs.toFixed(1)} ms delivery ·{" "}
+          {firstGridMs?.toFixed(1)} ms to first grid
+        </p>
+        <p>
+          Revision {state.revision} · {view.name}
+        </p>
+        {state.cacheStatus && <p>Formula cache is {state.cacheStatus}.</p>}
+        <p>
+          Select a cell and press Enter to edit in the value bar. Apply with
+          Enter or discard with Escape. Formulas and errors are read-only.
+        </p>
+        {[...session.blocked, ...session.warnings].map((w) => (
+          <p key={w}>{w}</p>
+        ))}
+      </aside>
+    </section>
+  );
+}
+
+function save(bytes: ArrayBuffer, name: string) {
+  const url = URL.createObjectURL(
+    new Blob([bytes], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function Downloads({ session }: { session: Session }) {
+  const [exportMs, setExportMs] = useState<number>();
+  const [review, setReview] = useState(false);
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const { book, dirty } = session.presenter.getSnapshot();
+  useEffect(() => {
+    setReview(false);
+    setExportMs(undefined);
+    setBusy(false);
+    setStatus("");
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [session]);
+  async function write() {
+    const job = new AbortController();
+    pending.current = job;
+    setBusy(true);
+    setExportMs(undefined);
+    setStatus("Writing copy…");
+    try {
+      const start = performance.now();
+      const bytes = await session.write(book, {
+        mode: "data-only",
+        blocked: session.blocked,
+        signal: job.signal,
+      });
+      if (job.signal.aborted) return;
+      setExportMs(performance.now() - start);
+      save(bytes, "workbook-data.xlsx");
+      setStatus("Downloaded revision " + book.revision);
+      setReview(false);
+    } catch (error) {
+      if (pending.current === job)
+        setStatus(
+          job.signal.aborted
+            ? "Export cancelled"
+            : error instanceof Error
+              ? error.message
+              : "Export failed",
+        );
+    } finally {
+      if (pending.current === job) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  return (
+    <div className="downloads" data-export-ms={exportMs}>
+      <button onClick={() => save(session.original, "original.xlsx")}>
+        Download original
+      </button>
+      <button
+        disabled={busy || dirty || !!session.blocked.length}
+        onClick={() => setReview(true)}
+      >
+        Download data-only copy
+      </button>
+      {dirty && <span>Apply or discard the draft first.</span>}
+      {review && (
+        <>
+          <span>
+            Styles, drawings and document metadata are omitted. Only values and
+            supported arithmetic formulas are written. Cached results are
+            removed.
+          </span>
+          {busy ? (
+            <button onClick={() => pending.current?.abort()}>
+              Cancel export
+            </button>
+          ) : (
+            <>
+              <button
+                disabled={dirty || !!session.blocked.length}
+                onClick={write}
+              >
+                Confirm download
+              </button>
+              <button onClick={() => setReview(false)}>Keep editing</button>
+            </>
+          )}
+        </>
+      )}
+      {status && <span role="status">{status}</span>}
+      {exportMs !== undefined && (
+        <span>{exportMs.toFixed(1)} ms to export</span>
+      )}
+    </div>
+  );
+}
+
+function FixtureEvidence() {
+  const [choice, choose] = useState("ecma");
+  const target =
+    choice === "ecma"
+      ? xmlCheck
+      : {
+          ...xmlCheck,
+          edition: "ISO/IEC 29500 Parts 1 and 4 (2026)",
+          markupSource: "",
+        };
+  return (
+    <details className="fixture-evidence">
+      <summary>Fixture verification</summary>
+      <p>
+        This example records a past check of a synthetic export. Your file has
+        not been validated.
+      </p>
+      <label>
+        Validation target
+        <select value={choice} onChange={(event) => choose(event.target.value)}>
+          <option value="ecma">ECMA-376 Transitional</option>
+          <option value="iso">ISO/IEC 29500 (2026)</option>
+        </select>
+      </label>
+      {matchesEvidence(xmlCheck, target) ? (
+        <>
+          <p>Seven XML parts passed for edited-output.xlsx only.</p>
+          <p>
+            {xmlCheck.edition} · {xmlCheck.validator}
+          </p>
+          <p>SHA-256 · {xmlCheck.artifact}</p>
+        </>
+      ) : (
+        <p>No validation recorded for this edition.</p>
+      )}
+    </details>
+  );
+}

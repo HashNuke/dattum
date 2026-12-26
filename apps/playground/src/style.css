@@ -215,3 +215,102 @@ nav {
 .presentation dd {
   text-align: right;
 }
+.file-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  color: #465670;
+}
+.file-bar button:first-of-type {
+  background: #2358c5;
+  color: #fff;
+  border-color: #2358c5;
+}
+.file-bar button:disabled {
+  opacity: 0.6;
+}
+.bar h1 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+aside p {
+  color: #495569;
+  margin: 10px 20px;
+  overflow-wrap: anywhere;
+}
+.sheet-tabs,
+.formula-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  overflow: auto;
+  border-bottom: 1px solid #e2e6eb;
+}
+.sheet-tabs button {
+  white-space: nowrap;
+}
+.formula-bar textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid #bdc9dc;
+  border-radius: 4px;
+  font: inherit;
+}
+.formula-bar strong {
+  min-width: 46px;
+  color: #234991;
+}
+.work button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.work [role="alert"] {
+  color: #932f25;
+  margin: 6px 16px;
+}
+.downloads {
+  display: grid;
+  gap: 6px;
+  margin: 12px 20px;
+}
+.downloads button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sheet-window {
+  overflow-anchor: none;
+}
+.jump {
+  display: flex;
+  gap: 4px;
+  margin: 0 6px 0 auto;
+}
+.jump input {
+  width: 7em;
+  min-width: 0;
+  border: 1px solid #bdc9dc;
+  border-radius: 4px;
+  padding-inline: 6px;
+}
+.fixture-evidence {
+  margin: 14px 20px;
+}
+.fixture-evidence summary {
+  cursor: pointer;
+  color: #204fb5;
+}
+.fixture-evidence select {
+  display: block;
+  width: 100%;
+  margin: 4px 0;
+  font: inherit;
+}
+.fixture-evidence p {
+  margin: 8px 0;
+  font-size: 13px;
+}

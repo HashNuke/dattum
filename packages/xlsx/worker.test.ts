@@ -1,0 +1,113 @@
+import { it, expect, vi } from "vitest";
+import { importXlsx } from "./src/index.js";
+
+it("rejects oversized or cancelled requests before allocating a worker", async () => {
+  await expect(
+    importXlsx(new ArrayBuffer(32 * 1024 * 1024 + 1)),
+  ).rejects.toMatchObject({ code: "limit" });
+  await expect(
+    importXlsx(new ArrayBuffer(1), { signal: AbortSignal.abort() }),
+  ).rejects.toMatchObject({ code: "cancelled" });
+});
+it("transfers only an owned copy, terminates on cancellation and ignores stale replies", async () => {
+  const instances: FakeWorker[] = [];
+  class FakeWorker {
+    terminate = vi.fn();
+    onmessage?: (e: { data: unknown }) => void;
+    constructor() {
+      instances.push(this);
+    }
+    postMessage(data: { bytes: ArrayBuffer }, buffers: ArrayBuffer[]) {
+      expect(buffers).toEqual([data.bytes]);
+      structuredClone(data, { transfer: buffers });
+    }
+  }
+  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("Worker", FakeWorker);
+  const input = new ArrayBuffer(2);
+  const controller = new AbortController();
+  try {
+    const result = importXlsx(input, { signal: controller.signal });
+    controller.abort();
+    await expect(result).rejects.toMatchObject({ code: "cancelled" });
+    expect(input.byteLength).toBe(2);
+    expect(instances.at(-1)!.terminate).toHaveBeenCalledOnce();
+    instances.at(-1)!.onmessage?.({ data: {} });
+    await expect(importXlsx(input, { timeoutMs: 1 })).rejects.toMatchObject({
+      code: "timeout",
+    });
+    expect(instances.at(-1)!.terminate).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+it("normalizes copy and worker transport failures and cleans up", async () => {
+  const terminate = vi.fn();
+  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal(
+    "Worker",
+    class {
+      terminate = terminate;
+      postMessage() {
+        throw new DOMException("broken", "DataCloneError");
+      }
+    },
+  );
+  try {
+    const detached = new ArrayBuffer(1);
+    structuredClone(detached, { transfer: [detached] });
+    await expect(importXlsx(detached)).rejects.toMatchObject({
+      code: "invalid",
+    });
+    await expect(importXlsx(new ArrayBuffer(1))).rejects.toMatchObject({
+      code: "worker",
+    });
+    expect(terminate).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+import { exportXlsx } from "./src/index.js";
+import { createWorkbook } from "@dattam/core";
+it("requires a data-only decision and rejects blocked or cancelled exports", async () => {
+  const book = createWorkbook([{ id: "s", name: "Test" }]);
+  await expect(
+    exportXlsx(book, { mode: "data-only", blocked: ["Pivot"] }),
+  ).rejects.toMatchObject({ code: "invalid" });
+  await expect(
+    exportXlsx(book, {
+      mode: "data-only",
+      blocked: [],
+      signal: AbortSignal.abort(),
+    }),
+  ).rejects.toMatchObject({ code: "cancelled" });
+  await expect(
+    exportXlsx(book, { mode: "ordinary" as "data-only", blocked: [] }),
+  ).rejects.toMatchObject({ code: "invalid" });
+});
+it("separates decode time from cross-thread delivery", async () => {
+  const workbook = createWorkbook([{ id: "a", name: "Test" }]);
+  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal(
+    "Worker",
+    class {
+      onmessage!: (e: { data: unknown }) => void;
+      terminate() {}
+      postMessage() {
+        this.onmessage({
+          data: {
+            sentAt: performance.timeOrigin + performance.now() - 10,
+            result: { workbook, decodeMs: 5, warnings: [], blocked: [] },
+          },
+        });
+      }
+    },
+  );
+  try {
+    const result = await importXlsx(new ArrayBuffer(1));
+    expect(result.decodeMs).toBe(5);
+    expect(result.deliveryMs).toBeGreaterThanOrEqual(9);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

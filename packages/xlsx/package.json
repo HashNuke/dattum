@@ -1,0 +1,23 @@
+{
+  "name": "@dattam/xlsx",
+  "version": "0.0.0",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dattam/core": "^0.0.0",
+    "fflate": "^0.8.4",
+    "saxes": "^6.0.0"
+  }
+}

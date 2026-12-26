@@ -1,3 +1,4 @@
+import { WorkbookPanel } from "./WorkbookPanel";
 import { StrictMode, useState, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -146,40 +147,42 @@ function App() {
             Presenter
           </button>
         </nav>
-        {mode === "presenter" ? (
-          <Presentation editor={editors.table} />
-        ) : mode === "bench" ? (
-          <Suspense fallback="Loading benchmarks…">
-            <Panel />
-          </Suspense>
-        ) : (
-          <>
-            <DattamProvider editor={editors[mode]}>
-              <section>
-                <div className="work">
-                  <div className="bar">
-                    <h1>Studio inventory</h1>
-                    {mode === "table" && <Sort />}
+        <WorkbookPanel active={mode === "spreadsheet"}>
+          {mode === "presenter" ? (
+            <Presentation editor={editors.table} />
+          ) : mode === "bench" ? (
+            <Suspense fallback="Loading benchmarks…">
+              <Panel />
+            </Suspense>
+          ) : (
+            <>
+              <DattamProvider editor={editors[mode]}>
+                <section>
+                  <div className="work">
+                    <div className="bar">
+                      <h1>Studio inventory</h1>
+                      {mode === "table" && <Sort />}
+                    </div>
+                    <Grid />
                   </div>
-                  <Grid />
-                </div>
-                <Inspector />
-              </section>
-            </DattamProvider>
-            <footer>
-              <span>
-                <kbd>← ↑ ↓ →</kbd> Navigate
-              </span>
-              <span>Type to replace or double-click to edit</span>
-              <span>
-                <kbd>Enter</kbd> Commit
-              </span>
-              <span>
-                <kbd>Esc</kbd> Cancel
-              </span>
-            </footer>
-          </>
-        )}
+                  <Inspector />
+                </section>
+              </DattamProvider>
+              <footer>
+                <span>
+                  <kbd>← ↑ ↓ →</kbd> Navigate
+                </span>
+                <span>Type to replace or double-click to edit</span>
+                <span>
+                  <kbd>Enter</kbd> Commit
+                </span>
+                <span>
+                  <kbd>Esc</kbd> Cancel
+                </span>
+              </footer>
+            </>
+          )}
+        </WorkbookPanel>
       </main>
     </>
   );

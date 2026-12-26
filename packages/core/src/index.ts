@@ -1,3 +1,10 @@
+import { workbookEditor, type WorkbookEditor } from "./transactions.js";
+import type { Workbook } from "./workbook.js";
+export {
+  parseCellEdit,
+  type WorkbookEditor,
+  type CellWrite,
+} from "./transactions.js";
 /** A zero-based position in the current view. A table sort can change its record. */
 export type Cell = Readonly<{ row: number; column: number }>;
 /** Immutable editor snapshot. Read data.kind before accessing mode-specific fields. */
@@ -101,6 +108,10 @@ export interface Editor {
   dispatchCommand<T>(command: Command<T>, payload: NoInfer<T>): boolean;
 }
 
+/** Open an immutable document from createWorkbook or importXlsx for revisioned editing. */
+export function createSpreadsheet(config: {
+  workbook: Workbook;
+}): WorkbookEditor;
 /**
  * Create a sheet with at least 20 rows and 10 columns by default, growing to fit the input.
  * @throws RangeError if explicit dimensions are invalid or too small.
@@ -110,11 +121,16 @@ export interface Editor {
  * editor.dispatchCommand(SET_CELL_COMMAND, { row: 0, column: 1, value: "18" });
  * ```
  */
-export function createSpreadsheet({
-  initialData = [],
-  rows = Math.max(20, initialData.length),
-  columns = initialData.reduce((max, row) => Math.max(max, row.length), 10),
-}: SpreadsheetConfig = {}): Editor {
+export function createSpreadsheet(config?: SpreadsheetConfig): Editor;
+export function createSpreadsheet(
+  config: SpreadsheetConfig | { workbook: Workbook } = {},
+): Editor | WorkbookEditor {
+  if ("workbook" in config) return workbookEditor(config.workbook);
+  const {
+    initialData = [],
+    rows = Math.max(20, initialData.length),
+    columns = initialData.reduce((max, row) => Math.max(max, row.length), 10),
+  } = config;
   if (
     ![rows, columns].every((n) => Number.isSafeInteger(n) && n > 0) ||
     initialData.length > rows ||
@@ -301,3 +317,24 @@ function createEditor(
 }
 
 export * from "./presenter.js";
+export {
+  createWorkbook,
+  readStoredCell,
+  storedCells,
+  parseAddress,
+  type Scalar,
+  type StoredValue,
+  type StoredCell,
+  type Worksheet,
+  type Workbook,
+  type SheetSource,
+} from "./workbook.js";
+export {
+  projectWorksheet,
+  type WorksheetWindow,
+  type WorksheetView,
+} from "./worksheet.js";
+export {
+  createWorkbookPresenter,
+  type WorkbookPresenter,
+} from "./workbook-presenter.js";
