@@ -1,3 +1,4 @@
+import { ChangesPane, useChangeMarkers } from "./ChangesPane";
 import { WorksheetCopy } from "./WorksheetCopy";
 import { bindWorksheetMenus } from "@dattam/dom";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -24,12 +25,22 @@ export function ImportedWorksheet({
 }) {
   const host = useRef<HTMLDivElement>(null);
   const menus = useRef<HTMLDivElement>(null);
-  const [copy, setCopy] = useState(0);
+  const [tool, setTool] = useState<{
+    kind: "copy" | "changes";
+    visit: number;
+  }>();
+  const [jump, setJump] = useState(0);
+  useChangeMarkers(host, doc.changes);
+  function closeTool() {
+    setTool(undefined);
+    focusWorkbook(host.current!, doc);
+  }
   const [details, showDetails] = useState(false);
   const { session, presenter } = doc;
   useLayoutEffect(
-    () => (details || copy ? store.holdActivation(doc) : undefined),
-    [details, copy, store, doc],
+    () =>
+      details || tool?.kind === "copy" ? store.holdActivation(doc) : undefined,
+    [details, tool, store, doc],
   );
   useLayoutEffect(() => {
     const file = fileMenu(store, doc, documents, pick, {
@@ -37,9 +48,20 @@ export function ImportedWorksheet({
       label: "Import details and downloads",
       run: () => showDetails(true),
     });
+    function open(kind: "copy" | "changes") {
+      setTool((previous) => ({ kind, visit: (previous?.visit ?? 0) + 1 }));
+    }
     const edit = {
       label: "Edit",
-      items: ["undo", "redo", null, "copy", "copyCsv", "sheet:copyOptions"],
+      items: [
+        "undo",
+        "redo",
+        null,
+        "copy",
+        "copyCsv",
+        "sheet:copyOptions",
+        "sheet:changes",
+      ],
     };
     return bindWorksheetMenus(
       menus.current!,
@@ -52,7 +74,12 @@ export function ImportedWorksheet({
           {
             id: "sheet:copyOptions",
             label: "Copy options",
-            run: () => setCopy((current) => current + 1),
+            run: () => open("copy"),
+          },
+          {
+            id: "sheet:changes",
+            label: "Review changes",
+            run: () => open("changes"),
           },
         ],
         context: edit.items,
@@ -81,7 +108,8 @@ export function ImportedWorksheet({
         <WorkbookView
           session={session}
           inspector={false}
-          reveal={copy}
+          reveal={tool?.visit}
+          jump={jump}
           controls={
             <span className="import-info">
               Formulas are read-only. Saved results can be out of date.
@@ -90,16 +118,18 @@ export function ImportedWorksheet({
         />
         {details && <ImportReport doc={doc} close={() => showDetails(false)} />}
       </div>
-      {copy > 0 && (
-        <WorksheetCopy
-          key={copy}
-          doc={doc}
-          close={() => {
-            setCopy(0);
-            focusWorkbook(host.current!, doc);
-          }}
-        />
-      )}
+      {tool &&
+        (tool.kind === "changes" ? (
+          <ChangesPane
+            key={tool.visit}
+            doc={doc}
+            store={store}
+            close={closeTool}
+            reveal={() => setJump((value) => value + 1)}
+          />
+        ) : (
+          <WorksheetCopy key={tool.visit} doc={doc} close={closeTool} />
+        ))}
     </div>
   );
 }

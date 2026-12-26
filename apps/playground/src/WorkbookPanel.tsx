@@ -164,12 +164,15 @@ export function WorkbookView({
   inspector = true,
   controls,
   reveal,
+  jump,
 }: {
   session: Session | SheetSession;
   inspector?: boolean;
   controls?: ReactNode;
   /** Reveal a selection without moving keyboard focus out of a newly opened pane. */
   reveal?: number;
+  /** Focus an externally selected cell after the virtual window catches up. */
+  jump?: number;
 }) {
   const { presenter } = session;
   const [firstGridMs, setFirstGridMs] = useState(session.firstGridMs);
@@ -311,6 +314,9 @@ export function WorkbookView({
   useLayoutEffect(() => {
     if (reveal) requested.current = "reveal";
   }, [reveal]);
+  useLayoutEffect(() => {
+    if (jump) requested.current = "jump";
+  }, [jump]);
   useLayoutEffect(() => {
     if (!requested.current) return;
     const focus = requested.current !== "reveal";
@@ -530,6 +536,7 @@ export function WorkbookView({
           >
             <table
               role="grid"
+              data-sheet-id={sheetId}
               style={{
                 position: "absolute",
                 left: layout.left,

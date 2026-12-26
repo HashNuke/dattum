@@ -19,7 +19,18 @@ export function WorksheetPane({
     const first = focusControl
       ? pane.current?.querySelector<HTMLElement>(".pane-content select")
       : undefined;
-    (first ?? pane.current)?.focus({ preventScroll: true });
+    const target = first ?? pane.current;
+    target?.focus({ preventScroll: true });
+    // On a short landscape viewport the sheet and pane share the page's
+    // scroll area. Avoid leaving the initial keyboard target below the fold.
+    if (target) {
+      const area = target.getBoundingClientRect();
+      if (area.top < 0 || area.bottom > window.innerHeight) {
+        pane.current?.scrollIntoView({ block: "end" });
+        // Extra status lines can also require the pane itself to scroll.
+        first?.scrollIntoView({ block: "center" });
+      }
+    }
   }, [title, focusControl]);
   return (
     <aside
