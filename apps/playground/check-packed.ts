@@ -250,6 +250,15 @@ async function browserFixture(
     sizes[ext] = file.contents.length;
     sizes[ext + "Gzip"] = gzipSync(file.contents).length;
   }
+  if (plain) {
+    // Default copy needs displayed TSV and CSV only. Keep the optional
+    // exporters and the formula-specific text history off this path.
+    for (const marker of ["<table>", "&quot;", "historyRedo"])
+      assert(
+        !outputs.js.includes(marker),
+        "Unexpected optional code " + marker,
+      );
+  }
   // Initial compressed limits allow about 10% above the reference on each runtime.
   const ceiling = plain
     ? 32000
@@ -288,6 +297,53 @@ async function browserFixture(
     });
     await page.goto("https://example.test/");
     const firstEdit = await exerciseHost(page);
+    // Exercise the default menu projection on each installed package.
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          async writeText(text: string) {
+            document.body.dataset.copied = text;
+          },
+        },
+      });
+    });
+    const first = page.locator("td").first();
+    await first.click();
+    await page.keyboard.press("Shift+ArrowRight");
+    for (const [command, text] of [
+      ["Copy", "Mint\t"],
+      ["Copy as CSV", "Mint,"],
+    ]) {
+      await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+      await page.getByRole("menuitem", { name: command, exact: true }).click();
+      assert.equal(
+        await page.locator("body").getAttribute("data-copied"),
+        text,
+      );
+    }
+    await first.click();
+    await page.keyboard.press("Control+Space");
+    const denied = await first.evaluate((cell) => {
+      let blocked = false;
+      const data = new DataTransfer();
+      cell.closest("table")!.addEventListener(
+        "dattam-copy-error",
+        () => {
+          blocked = true;
+        },
+        { once: true },
+      );
+      cell.dispatchEvent(
+        new ClipboardEvent("copy", {
+          bubbles: true,
+          cancelable: true,
+          clipboardData: data,
+        }),
+      );
+      return { blocked, bytes: data.getData("text/plain").length };
+    });
+    assert.deepEqual(denied, { blocked: true, bytes: 0 });
+    await page.keyboard.press("Escape");
     if (full) {
       await page.context().setOffline(true);
       await page.locator("#file").click();

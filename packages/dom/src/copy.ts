@@ -5,6 +5,9 @@ import { copySelection, type CopyView } from "@dattam/core";
  * without cell data. Return cleanup for unmount.
  */
 export function bindGridCopy(host: HTMLElement, view: CopyView) {
+  return bindCopy(host, () => copySelection(view).text);
+}
+export function bindCopy(host: HTMLElement, serialize: () => string) {
   function copy(event: ClipboardEvent) {
     const target = event.target as HTMLElement;
     if (event.defaultPrevented || (target !== host && target.tagName !== "TD"))
@@ -12,7 +15,7 @@ export function bindGridCopy(host: HTMLElement, view: CopyView) {
     event.preventDefault();
     try {
       if (!event.clipboardData) throw Error("No clipboard");
-      event.clipboardData.setData("text/plain", copySelection(view).text);
+      event.clipboardData.setData("text/plain", serialize());
     } catch {
       const EventClass = host.ownerDocument.defaultView!.CustomEvent;
       host.dispatchEvent(

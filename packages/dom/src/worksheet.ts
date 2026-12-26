@@ -1,10 +1,14 @@
 import { bindCellEditing, bindDraft } from "./cell-edit.js";
 import { bindWorksheetMenus } from "./menus.js";
 import type { WorksheetMenuConfig } from "@dattam/core";
-import { bindGridCopy } from "./copy.js";
+import { bindCopy } from "./copy.js";
 import { sizeTable } from "./resize.js";
 import { bindRangeDrag } from "./drag.js";
-import { address, type WorkbookPresenter } from "@dattam/core";
+import {
+  address,
+  copyWorksheetText,
+  type WorkbookPresenter,
+} from "@dattam/core";
 
 /** Size of the visible window and the host-owned controller. At most 10,000 visible cells. */
 export type WorksheetOptions = {
@@ -296,7 +300,7 @@ export function mountWorksheet(
   render();
   const releaseEditing = bindCellEditing(grid, p, undefined, field);
   const stop = p.subscribe(render);
-  const releaseCopy = bindGridCopy(grid, p);
+  const releaseCopy = bindCopy(grid, () => copyWorksheetText(p).text);
   const releaseDrag = bindRangeDrag(
     grid,
     (td) => ({

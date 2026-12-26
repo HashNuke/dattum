@@ -491,13 +491,14 @@ export {
   type RecordMapping,
 } from "./migration.js";
 export { selectionBand, type SelectionBand } from "./selection.js";
+export { copySelection } from "./copy.js";
 export {
-  copySelection,
+  copyWorksheetText,
   registerCopyPolicy,
   type CopyView,
   type CopyOptions,
   type CopyTarget,
-} from "./copy.js";
+} from "./copy-workbook.js";
 export {
   createDirtyTracker,
   type DirtyRow,

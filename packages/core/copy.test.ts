@@ -7,6 +7,9 @@ import {
   createGridPresenter,
   createDataGrid,
   copySelection,
+  copyWorksheetText,
+  createCalculation,
+  type CopyTarget,
   registerCopyPolicy,
 } from "./src/index.js";
 const a = { row: 0, column: 0 };
@@ -133,4 +136,88 @@ it("copies an internally consistent selection in an earlier editor listener", ()
   const p = createGridPresenter(editor);
   p.send({ type: "sort", field: "x" });
   expect(text).toBe("Zed");
+});
+
+it("copies workbook text with the same displays and ordered policy targets as full export", () => {
+  const view = workbook();
+  view.select({ row: 3, column: 1 });
+  view.extend(a);
+  const calls: CopyTarget[] = [];
+  registerCopyPolicy(view, (t) => {
+    expect(Object.isFrozen(t)).toBe(true);
+    calls.push(t);
+    return true;
+  });
+  for (const format of ["csv", "tsv"] as const) {
+    const expected = copySelection(view, { format });
+    const targets = calls.splice(0);
+    expect(copyWorksheetText(view, format)).toStrictEqual(expected);
+    expect(calls.splice(0)).toStrictEqual(targets);
+    expect(expected.text).toContain("'  =sum(A1)");
+    expect(expected.text).not.toContain("SECRET");
+  }
+  expect(() => copyWorksheetText(view, "json" as "tsv")).toThrow(
+    "Invalid copy settings",
+  );
+  registerCopyPolicy(view, (t) => t.row !== 1);
+  expect(() => copyWorksheetText(view)).toThrow("Copy not permitted");
+  view.dispose();
+});
+it("copies calculated values with number formats and detects stale selections", () => {
+  const editor = createSpreadsheet({
+    workbook: createWorkbook([
+      {
+        id: "s",
+        name: "Sales",
+        cells: [
+          { ...a, value: 0.125 },
+          { ...a, column: 1, value: { formula: "A1*2", cached: 12 } },
+          { ...a, column: 2, value: { error: "=BAD" } },
+        ],
+      },
+    ]),
+  });
+  editor.applyFormats(0, [
+    { sheetId: "s", row: 0, column: 0, rows: 1, columns: 2, code: "0.0%" },
+  ]);
+  const plain = createWorkbookPresenter(editor);
+  const live = createWorkbookPresenter(editor, {
+    calculate: createCalculation,
+  });
+  for (const view of [plain, live]) view.extend({ ...a, column: 2 });
+  expect(copyWorksheetText(plain).text).toBe("12.5%\tStale\t'=BAD");
+  expect(copyWorksheetText(live, "csv").text).toBe("12.5%,25.0%,'=BAD");
+  registerCopyPolicy(live, () => {
+    live.select(a);
+    return true;
+  });
+  expect(() => copyWorksheetText(live)).toThrow("Selection changed");
+  live.dispose();
+  plain.dispose();
+});
+it("rejects merged, oversized or non-workbook native copies", () => {
+  const editor = createSpreadsheet({
+    workbook: createWorkbook([
+      {
+        id: "s",
+        name: "Sales",
+        cells: [{ ...a, value: "🥭".repeat(300000) }],
+      },
+    ]),
+  });
+  const p = createWorkbookPresenter(editor);
+  expect(() => copyWorksheetText(p)).toThrow(/MiB/);
+  p.extend({ ...a, row: 10000 });
+  expect(() => copyWorksheetText(p)).toThrow(/10,000/);
+  p.select(a);
+  editor.applyLayout(0, [
+    { kind: "merge", sheetId: "s", ...a, rows: 1, columns: 2 },
+  ]);
+  expect(() => copyWorksheetText(p)).toThrow(/merged/);
+  const sheet = createGridPresenter(createSpreadsheet({ rows: 2, columns: 2 }));
+  expect(() => copyWorksheetText(sheet as unknown as typeof p)).toThrow(
+    /workbook/i,
+  );
+  p.dispose();
+  sheet.dispose();
 });
