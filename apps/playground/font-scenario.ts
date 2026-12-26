@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { Locator } from "playwright";
+import type { Locator, Page } from "playwright";
 
 /** A formatted blank must reserve its line. Neighbors use the actual row height. */
 export async function checkFontEditor(cell: Locator, replace: boolean) {
@@ -25,4 +25,104 @@ export async function checkFontEditor(cell: Locator, replace: boolean) {
     JSON.stringify(geometry),
   );
   await inline.press("Escape");
+}
+
+/** Change the sample in place and leave its chosen formats for the download check. */
+export async function exerciseFonts(p: Page) {
+  const toolbar = p.getByRole("toolbar", { name: "Home" });
+  const tool = (name: string) =>
+    toolbar.getByRole("button", { name, exact: true });
+  const option = (name: string) =>
+    p.getByRole("menuitemradio", { name, exact: true });
+  const pick = async (name: string, label: string) => {
+    await tool(name).click();
+    await option(label).click();
+  };
+  const cell = (row: number, col: number) =>
+    p.locator('td[data-row="' + row + '"][data-column="' + col + '"]');
+  const product = cell(1, 1);
+  await product.click();
+  await tool("Font").focus();
+  await p.keyboard.press("ArrowDown");
+  await option("Georgia").press("Enter");
+  assert(
+    await product.evaluate(
+      (e) =>
+        document.activeElement === e &&
+        getComputedStyle(e).fontFamily.includes("Georgia"),
+    ),
+  );
+  await pick("Size", "14");
+  await tool("Text color").click();
+  assert(
+    await option("Blue").evaluate(
+      (b) =>
+        getComputedStyle(b, "::before").backgroundColor === "rgb(37, 84, 159)",
+    ),
+    "The popup should show named swatches",
+  );
+  await option("Blue").click();
+  await pick("Fill color", "Mint");
+  await checkFontEditor(product, false);
+  await p.keyboard.press("Shift+ArrowDown");
+  assert.equal(await tool("Font").getAttribute("aria-description"), "Mixed");
+  await pick("Size", "16");
+  await tool("Undo").click();
+  assert.equal(
+    await product.evaluate((td: HTMLElement) => td.style.fontSize),
+    "14pt",
+  );
+  assert.equal(
+    await cell(2, 1).evaluate((td: HTMLElement) => td.style.fontSize),
+    "",
+  );
+  await product.click();
+  await pick("Size", "Default size");
+  assert.equal(
+    await product.evaluate((td: HTMLElement) => td.style.fontSize),
+    "",
+  );
+  await tool("Undo").click();
+  await product.press("F2");
+  assert.equal(await tool("Font").getAttribute("aria-disabled"), "true");
+  await p.keyboard.press("Escape");
+  assert.deepEqual(
+    await product.evaluate((td: HTMLElement) => [
+      td.style.fontSize,
+      td.style.color,
+      td.style.backgroundColor,
+    ]),
+    ["14pt", "rgb(37, 84, 159)", "rgb(216, 243, 222)"],
+  );
+  const blank = cell(1, 5);
+  await blank.click();
+  await pick("Size", "72");
+  await checkFontEditor(blank, true);
+  await checkFontEditor(cell(1, 2), false);
+  await tool("Undo").click();
+}
+export async function phoneFonts(p: Page) {
+  const toolbar = p.getByRole("toolbar", { name: "Home" });
+  await toolbar
+    .getByRole("button", { name: "Fill color", exact: true })
+    .click();
+  const menu = p.getByRole("menu");
+  assert(
+    await menu.evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      return (
+        r.left >= 0 &&
+        r.right <= innerWidth &&
+        r.top >= 0 &&
+        r.bottom <= innerHeight
+      );
+    }),
+  );
+  await p.getByRole("menuitemradio", { name: "Mint", exact: true }).click();
+  assert.equal(
+    await p
+      .locator('td[tabindex="0"]')
+      .evaluate((td) => (td as HTMLElement).style.backgroundColor),
+    "rgb(216, 243, 222)",
+  );
 }
