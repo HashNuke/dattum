@@ -1,3 +1,4 @@
+import { exerciseFormulaEntry } from "./formula-entry-scenario.js";
 import { exerciseNumbers } from "./number-scenario.js";
 import { exerciseFonts } from "./font-scenario.js";
 import assert from "node:assert/strict";
@@ -118,6 +119,7 @@ export async function exerciseStarter(p: Page) {
     await file.saveAs(process.env.DATTAM_OUTPUT + "/starter.xlsx");
   await fileAction(p, "New blank workbook");
   assert.equal(await cell("A1").innerText(), "");
+  await exerciseFormulaEntry(p);
   await cell("A1").click();
   await p.keyboard.type("List");
   await p.keyboard.press("Enter");

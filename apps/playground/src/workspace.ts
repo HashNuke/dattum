@@ -1,5 +1,4 @@
 import {
-  createCalculation,
   createAuthoredWorkbook,
   createWorkbook,
   createWorkbookPresenter,
@@ -161,9 +160,9 @@ function authored(id: number, name: string, book: Workbook) {
   const { editor, entry } = createAuthoredWorkbook({
     source: "new",
     workbook: book,
+    formulas: true,
   });
   const presenter = createWorkbookPresenter(editor, {
-    calculate: createCalculation,
     entry,
   });
   const release = registerCopyPolicy(presenter, () => true);

@@ -144,3 +144,28 @@ it("continues the Sales tax column for new entries while preserving labels and i
   expect(shown(0)).toBe("Tax rate");
   desk.dispose();
 });
+it("opts both authored sheets and blank documents into direct formula editing", () => {
+  const desk = createWorkspace();
+  const starter = desk.getSnapshot().active.presenter;
+  starter.select({ row: 1, column: 4 });
+  expect(starter.getSnapshot()).toMatchObject({
+    formulaDraft: true,
+    readOnly: false,
+    draft: "=C2*D2",
+  });
+  starter.draft("=C2*D2*2", "formula");
+  desk.newBlank();
+  const blank = desk.getSnapshot().active.presenter;
+  blank.draft("=2+2", "formula");
+  expect(blank.commit()).toBe(true);
+  expect(blank.project(1, 1).rows[0].cells[0].text).toBe("4");
+  desk.switchTo(0);
+  expect(starter.getSnapshot()).toMatchObject({
+    mode: "edit",
+    formulaDraft: true,
+    draft: "=C2*D2*2",
+  });
+  expect(starter.commit()).toBe(true);
+  expect(starter.project(10, 6).rows[9].cells[4].text).toBe("$99.00");
+  desk.dispose();
+});
