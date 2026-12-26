@@ -183,3 +183,4 @@ export function mountGrid(
   };
 }
 export { mountWorksheet, type WorksheetOptions } from "./worksheet.js";
+export { mountRecords } from "./records.js";

@@ -70,7 +70,16 @@ export function Spreadsheet({
   });
 }
 /** Ready-to-use record grid. Remount to replace the initial configuration. */
-export function DataGrid({ initialConfig }: { initialConfig: DataGridConfig }) {
+export function DataGrid({
+  initialConfig,
+}: {
+  initialConfig: DataGridConfig | StrictConfig;
+}) {
+  return initialConfig.strict
+    ? createElement(StrictPreset, { config: initialConfig })
+    : createElement(StringPreset, { initialConfig });
+}
+function StringPreset({ initialConfig }: { initialConfig: DataGridConfig }) {
   const [editor] = useState(() => createDataGrid(initialConfig));
   return createElement(DattamProvider, {
     editor,
@@ -86,5 +95,31 @@ export function WorksheetGrid({ presenter, rows, columns }: WorksheetOptions) {
     () => mountWorksheet(ref.current!, { presenter, rows, columns }),
     [presenter, rows, columns],
   );
+  return createElement("div", { ref });
+}
+
+import {
+  createRecordPresenter,
+  type StrictConfig,
+  type RecordPresenter,
+} from "@dattam/core";
+import { mountRecords } from "@dattam/dom";
+/** Render a strict record view with a host-owned presenter. */
+export function RecordGrid({ presenter }: { presenter: RecordPresenter }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => mountRecords(ref.current!, presenter), [presenter]);
+  return createElement("div", { ref });
+}
+function StrictPreset({ config }: { config: StrictConfig }) {
+  const [grid] = useState(() => createDataGrid(config));
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const p = createRecordPresenter(grid);
+    const release = mountRecords(ref.current!, p);
+    return () => {
+      release();
+      p.dispose();
+    };
+  }, [grid]);
   return createElement("div", { ref });
 }

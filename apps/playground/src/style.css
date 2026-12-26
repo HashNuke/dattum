@@ -333,3 +333,39 @@ aside p {
   opacity: 0.55;
   cursor: default;
 }
+.typed-records {
+  overflow: auto;
+}
+.typed-records table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+}
+.typed-records :is(th, td) {
+  padding: 12px 20px;
+  white-space: nowrap;
+  border-top: 1px solid #dbe0e9;
+}
+.typed-records th {
+  background: #f7f8fb;
+}
+.typed-records small {
+  display: block;
+  color: #54677d;
+  font-weight: 400;
+  font-family: monospace;
+}
+.presentation .dattam-records .dattam-viewport {
+  height: auto;
+  max-height: 42dvh;
+}
+.presentation .controls :is(select, textarea) {
+  font: inherit;
+  vertical-align: middle;
+  border: 1px solid #b6c1d1;
+  border-radius: 6px;
+  max-width: 100%;
+  padding: 6px;
+  box-sizing: border-box;
+  tab-size: 4;
+}

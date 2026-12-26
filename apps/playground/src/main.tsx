@@ -1,3 +1,4 @@
+import { Strict } from "./Strict";
 import { Ranges } from "./Ranges";
 import { WorkbookPanel } from "./WorkbookPanel";
 import { StrictMode, useState, lazy, Suspense } from "react";
@@ -107,7 +108,7 @@ function Sort() {
 function App() {
   const [editors] = useState(examples);
   const [mode, setMode] = useState<
-    keyof typeof editors | "ranges" | "bench" | "presenter"
+    keyof typeof editors | "strict" | "ranges" | "bench" | "presenter"
   >("spreadsheet");
   return (
     <>
@@ -153,9 +154,17 @@ function App() {
           >
             Ranges
           </button>
+          <button
+            aria-pressed={mode === "strict"}
+            onClick={() => setMode("strict")}
+          >
+            Strict
+          </button>
         </nav>
         <WorkbookPanel active={mode === "spreadsheet"}>
-          {mode === "ranges" ? (
+          {mode === "strict" ? (
+            <Strict />
+          ) : mode === "ranges" ? (
             <Ranges />
           ) : mode === "presenter" ? (
             <Presentation editor={editors.table} />
