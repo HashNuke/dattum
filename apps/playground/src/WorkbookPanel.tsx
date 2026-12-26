@@ -1,3 +1,4 @@
+import { bindRangeDrag } from "@dattam/dom";
 import { matchesEvidence, xmlCheck } from "./compatibility";
 import {
   useEffect,
@@ -185,9 +186,26 @@ export function WorkbookView({
     presenter.subscribe,
     presenter.getSnapshot,
   );
-  const { book, sheetId, selection } = state;
+  const { book, sheetId, extent: selection } = state;
   const sheet = book.sheets.find((sheet) => sheet.id === sheetId)!;
   const viewport = useRef<HTMLDivElement>(null);
+  useLayoutEffect(
+    () =>
+      bindRangeDrag(
+        viewport.current!.querySelector("table")!,
+        (td) => ({
+          row: Number(td.dataset.row),
+          column: Number(td.dataset.column),
+        }),
+        (position, extend) => {
+          if (presenter.getSnapshot().mode !== "navigate") return;
+          if (extend) presenter.extend(position);
+          else presenter.select(position);
+          viewport.current?.focus({ preventScroll: true });
+        },
+      ),
+    [presenter, sheetId],
+  );
   const field = useRef<HTMLTextAreaElement>(null);
   const [jumpError, setJumpError] = useState("");
   const [frame, setFrame] = useState({
@@ -197,15 +215,22 @@ export function WorkbookView({
     top: 0,
   });
   const size = {
-    rows: Math.max(sheet.rows, selection.row + 1, 100),
-    columns: Math.max(sheet.columns, selection.column + 1, 26),
+    rows: Math.max(sheet.rows, state.selection.row + 1, selection.row + 1, 100),
+    columns: Math.max(
+      sheet.columns,
+      state.selection.column + 1,
+      selection.column + 1,
+      26,
+    ),
     width: frame.width,
     height: frame.height,
   };
   const layout = windowAt(size, frame.left, frame.top);
-  const view = projectWorksheet(book, sheetId, selection, layout.window);
-  const selectedMounted = view.rows.some((r) =>
-    r.cells.some((c) => c.selected),
+  const view = projectWorksheet(book, sheetId, state.selection, layout.window);
+  const selectedMounted = view.rows.some(
+    (r) =>
+      r.row === selection.row &&
+      r.cells.some((c) => c.column === selection.column),
   );
   const gridFocused = useRef(false);
   useLayoutEffect(() => {
@@ -216,7 +241,7 @@ export function WorkbookView({
       node.focus({ preventScroll: true });
     if (document.activeElement === node && selectedMounted)
       node
-        .querySelector<HTMLElement>("td[aria-selected]")
+        .querySelector<HTMLElement>("td[tabindex='0']")
         ?.focus({ preventScroll: true });
   });
   const requested = useRef<"jump" | "move" | null>(null);
@@ -246,7 +271,7 @@ export function WorkbookView({
   useLayoutEffect(() => {
     if (!requested.current) return;
     const node = viewport.current!;
-    const target = node.querySelector<HTMLElement>("td[aria-selected]");
+    const target = node.querySelector<HTMLElement>("td[tabindex='0']");
     if (requested.current === "jump" || !target) {
       const { left, top } = jumpTo(size, selection);
       requested.current = "move";
@@ -273,7 +298,7 @@ export function WorkbookView({
         node.scrollTop += y + r.height - node.clientHeight;
     }
   });
-  function moveTo(position: Cell, jump = false) {
+  function moveTo(position: Cell, jump = false, extend = false) {
     if (
       position.row < 0 ||
       position.column < 0 ||
@@ -282,7 +307,8 @@ export function WorkbookView({
     )
       return;
     requested.current = jump ? "jump" : "move";
-    presenter.select(position);
+    if (extend) presenter.extend(position);
+    else presenter.select(position);
     setFrame((current) => ({ ...current }));
   }
   return (
@@ -387,10 +413,14 @@ export function WorkbookView({
             const move = delta[e.key];
             if (!move) return;
             e.preventDefault();
-            moveTo({
-              row: selection.row + move[0],
-              column: selection.column + move[1],
-            });
+            moveTo(
+              {
+                row: selection.row + move[0],
+                column: selection.column + move[1],
+              },
+              false,
+              e.shiftKey,
+            );
           }}
 
           onScroll={(event) => {
@@ -432,15 +462,26 @@ export function WorkbookView({
                 {view.rows.map(({ row, cells }) => (
                   <tr aria-rowindex={row + 2} key={row}>
                     <th scope="row">{row + 1}</th>
-                    {cells.map(({ column, selected, text }) => (
+                    {cells.map(({ column, text }) => (
                       <td
                         role="gridcell"
                         aria-colindex={column + 2}
                         key={column}
-                        aria-selected={selected || undefined}
-                        tabIndex={selected ? 0 : -1}
+                        data-row={row}
+                        data-column={column}
+                        data-edges={state.band.edges({ row, column })}
+                        aria-selected={
+                          state.band.edges({ row, column }) !== undefined ||
+                          undefined
+                        }
+                        tabIndex={
+                          row === selection.row && column === selection.column
+                            ? 0
+                            : -1
+                        }
                         onClick={(e) => {
-                          presenter.select({ row, column });
+                          if (e.shiftKey) presenter.extend({ row, column });
+                          else presenter.select({ row, column });
                           e.currentTarget.focus();
                         }}
                         onDoubleClick={() => field.current?.select()}
@@ -469,6 +510,12 @@ export function WorkbookView({
       {inspector && (
         <aside>
           <h2>Cell inspector</h2>
+          {state.band.count > 1 && (
+            <p data-range>
+              Anchor {address(state.selection)} · Active {address(state.extent)}{" "}
+              · {state.band.count} cells
+            </p>
+          )}
           <dl>
             {Object.entries(view.inspector)
               .filter(([, v]) => v !== false && v !== "")

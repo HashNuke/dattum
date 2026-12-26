@@ -387,3 +387,4 @@ export {
   type SchemaSession,
   type RecordMapping,
 } from "./migration.js";
+export { selectionBand, type SelectionBand } from "./selection.js";

@@ -1,3 +1,4 @@
+import { selectionBand, reorder, type SelectionBand } from "./selection.js";
 import {
   address,
   columnName,
@@ -15,8 +16,12 @@ import {
 
 /** Browser-independent interactions accepted by a grid presenter. */
 export type GridAction =
-  | { type: "select"; position: Cell }
-  | { type: "navigate"; direction: "left" | "right" | "up" | "down" }
+  | { type: "select"; position: Cell; extend?: boolean }
+  | {
+      type: "navigate";
+      extend?: boolean;
+      direction: "left" | "right" | "up" | "down";
+    }
   | { type: "beginEdit"; position?: Cell; text?: string }
   | { type: "changeDraft"; text: string }
   | { type: "commit"; blur?: boolean }
@@ -43,6 +48,7 @@ export interface GridSnapshot {
     read: (cell: Cell) => string;
   }>;
   readonly selection: Cell;
+  readonly band: SelectionBand;
   readonly selectionLabel: string;
   readonly draft: GridDraft | null;
   readonly sort: EditorState["sort"];
@@ -98,6 +104,7 @@ export function createGridPresenter(editor: Editor): GridPresenter {
   let draft: GridDraft | null = null;
   let focus: GridSnapshot["focus"] = null;
   let state = editor.getState();
+  let band = selectionBand(state.selection);
   const data = state.data;
   const label = data.kind === "table" ? "Data grid" : "Spreadsheet";
   const headers = Object.freeze(
@@ -123,6 +130,7 @@ export function createGridPresenter(editor: Editor): GridPresenter {
       rows,
       display,
       selection,
+      band,
       sort,
       draft,
       focus,
@@ -136,6 +144,18 @@ export function createGridPresenter(editor: Editor): GridPresenter {
     const next = editor.getState();
     if (next === state && draft === current.draft && focus === current.focus)
       return;
+    if (
+      next.data.kind === "table" &&
+      state.data.kind === "table" &&
+      next.data.rows !== state.data.rows
+    ) {
+      band = reorder(band, state.data.rows, next.data.rows);
+    }
+    if (
+      next.selection.row !== band.anchor.row ||
+      next.selection.column !== band.anchor.column
+    )
+      band = selectionBand(next.selection);
     if (next.data !== state.data) {
       display = project(next);
       if (draft && "id" in draft.target && next.data.kind === "table") {
@@ -170,8 +190,10 @@ export function createGridPresenter(editor: Editor): GridPresenter {
     return actual.row === position.row && actual.column === position.column;
   }
   function apply(action: GridAction): boolean {
+    // A subscriber registered before this presenter may send during dispatch.
+    if (editor.getState() !== state) refresh();
     const live = editor.getState();
-    const { row, column } = live.selection;
+    const { row, column } = band.extent;
     switch (action.type) {
       case "sort": {
         const descending =
@@ -197,13 +219,28 @@ export function createGridPresenter(editor: Editor): GridPresenter {
                   Number(action.direction === "right") -
                   Number(action.direction === "left"),
               };
-        if (!select(position)) return false;
+        if (action.extend) {
+          if (
+            !Number.isInteger(position.row) ||
+            !Number.isInteger(position.column) ||
+            position.row < 0 ||
+            position.column < 0 ||
+            position.row >= live.rows ||
+            position.column >= live.columns
+          )
+            return false;
+          band = selectionBand(live.selection, position);
+        } else {
+          if (!select(position)) return false;
+          band = selectionBand(position);
+        }
         request("cell");
         return true;
       }
       case "beginEdit": {
         if (action.position && !select(action.position)) return false;
         const source = editor.getState();
+        band = selectionBand(source.selection);
         const position = source.selection;
         const target =
           source.data.kind === "table"

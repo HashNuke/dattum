@@ -1,3 +1,4 @@
+import { selectionBand } from "./selection.js";
 import { address, type Cell } from "./index.js";
 import { readStoredCell } from "./workbook.js";
 import { parseCellEdit, type WorkbookEditor } from "./transactions.js";
@@ -44,6 +45,7 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
       sheetId,
       selection,
       extent: extent ?? selection,
+      band: selectionBand(selection, extent),
       range: rectangle(selection, extent ?? selection),
       paste: proposal?.changes,
       mode: proposal
@@ -149,6 +151,7 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
           cells: r.cells.map((c) => ({
             ...c,
             active: c.row === extent.row && c.column === extent.column,
+            edges: state.band.edges(c),
             selected:
               c.row >= range.row &&
               c.row < range.row + range.rows &&

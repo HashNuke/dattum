@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { chromium, type Locator } from "playwright";
+import { preview } from "vite";
+
+const server = await preview({
+  root: "apps/playground",
+  preview: { host: "127.0.0.1", port: 43127 },
+});
+try {
+  const browser = await chromium.launch({
+    executablePath: process.env.DATTAM_CHROMIUM,
+  });
+  try {
+    const p = await browser.newPage({ viewport: { width: 1250, height: 800 } });
+    p.setDefaultTimeout(5000);
+    const errors: Error[] = [];
+    p.on("pageerror", (error) => errors.push(error));
+    await p.goto(server.resolvedUrls!.local[0]);
+    const b = (name: string) => p.getByRole("button", { name, exact: true });
+    const table = p.locator("table.dattam").first();
+    const td = (i: number, j: number) =>
+      table.locator("tbody tr").nth(i).locator("td").nth(j);
+    const point = async (el: Locator): Promise<[number, number]> => {
+      const r = await el.boundingBox();
+      assert(r);
+      return [r.x + r.width / 2, r.y + r.height / 2];
+    };
+    const drag = async (a: Locator, c: Locator) => {
+      await p.mouse.move(...(await point(a)));
+      await p.mouse.down();
+      await p.mouse.move(...(await point(c)), { steps: 8 });
+      await p.mouse.up();
+    };
+    const count = () => table.locator('td[aria-selected="true"]').count();
+    for (const name of ["Ranges", "Spreadsheet", "Data grid", "Strict"]) {
+      await b(name).click();
+      const n = name === "Strict" ? 1 : 3;
+      await drag(td(0, 0), td(n, 3));
+      assert.equal(await count(), (n + 1) * 4, name);
+      assert.equal(await p.evaluate(() => getSelection()?.toString()), "");
+      if (n > 1) {
+        assert.deepEqual(
+          await td(1, 1).evaluate((e) => [
+            getComputedStyle(e).outlineStyle,
+            e.dataset.edges,
+          ]),
+          ["none", ""],
+        );
+      }
+      await drag(td(n, 3), td(0, 0));
+      assert.equal(await count(), (n + 1) * 4, name + " reverse");
+      await td(0, 0).click();
+      assert.equal(await count(), 1);
+      await p.keyboard.press("Shift+ArrowRight");
+      assert.equal(await count(), 2);
+      await p.mouse.move(...(await point(td(0, 0))));
+      await p.mouse.down();
+      await p.mouse.move(...(await point(td(1, 2))));
+      await p.keyboard.press("Escape");
+      await p.mouse.move(...(await point(td(0, 0))));
+      await p.mouse.up();
+      assert.equal(await count(), 6);
+    }
+    await td(0, 1).click();
+    const stock = p.locator(".dattam-records").getByLabel("Stock");
+    await stock.fill("pending");
+    await drag(td(0, 0), td(1, 3));
+    assert.equal(await stock.inputValue(), "pending");
+    await stock.press("Escape");
+    await b("Benchmarks").click();
+    await b("Large sheets").click();
+    for (const rows of ["50000", "100000"]) {
+      await p.getByRole("combobox", { name: "Rows" }).selectOption(rows);
+      await b("Load sheet").click();
+      const viewport = p.locator(".sheet-window");
+      await viewport.scrollIntoViewIfNeeded();
+      const box = await viewport.boundingBox();
+      assert(box);
+      await p.mouse.move(...(await point(td(0, 0))));
+      await p.mouse.down();
+      await p.mouse.move(box.x + box.width + 10, box.y + box.height + 10, {
+        steps: 4,
+      });
+      await p.waitForFunction(() => {
+        const el = document.querySelector(".sheet-window")!;
+        return el.scrollTop > 600 && el.scrollLeft > 600;
+      });
+      await p.mouse.up();
+      const range = await p.locator("[data-range]").innerText();
+      assert.match(range, /Anchor A1/);
+      assert(await b("Undo").isDisabled());
+      const cells = await table.locator("td").count();
+      assert(cells < 400);
+      console.log(rows, range, cells, "mounted");
+      await p.getByLabel("Go to cell").fill("BC" + (Number(rows) + 1));
+      await b("Go").click();
+      await p.keyboard.press("Shift+ArrowUp");
+      await p.keyboard.press("Shift+ArrowLeft");
+      assert.equal(await count(), 4);
+      const field = p.getByLabel("Cell value");
+      await field.fill("unsaved");
+      const visible = table.locator('td[aria-selected="true"]');
+      await drag(visible.first(), visible.last());
+      assert.equal(await field.inputValue(), "unsaved");
+      await field.press("Escape");
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await server.close();
+}

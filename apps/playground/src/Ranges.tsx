@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
+  address,
   createWorkbookPresenter,
   type WorkbookPresenter,
   type WorkbookEditor,
@@ -166,6 +167,9 @@ function Example({
             {Object.entries({
               Selection: presenter.project(1, 1).label,
               Mode: state.mode,
+              Selected: state.band.count,
+              Anchor: address(state.selection),
+              Extent: address(state.extent),
               Undo: history.undo,
               Redo: history.redo,
               "Retained cells": history.cells,

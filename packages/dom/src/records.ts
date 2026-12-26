@@ -1,3 +1,4 @@
+import { bindRangeDrag } from "./drag.js";
 import type { RecordPresenter } from "@dattam/core";
 
 /** Mount a bounded typed grid with a native editor for the active field.
@@ -42,7 +43,7 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
   grid.setAttribute("role", "grid");
   grid.setAttribute("aria-label", "Records");
   function focus() {
-    grid.querySelector<HTMLElement>("td[aria-selected]")?.focus();
+    grid.querySelector<HTMLElement>("td[tabindex='0']")?.focus();
   }
   viewport.append(grid);
   root.append(bar, error, viewport);
@@ -103,7 +104,8 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
           .filter(Boolean)
           .join(" · ")
       : "";
-    const repaint = changed || state !== previous?.state;
+    const repaint =
+      view.band !== previous?.band || changed || state !== previous?.state;
     previous = view;
     if (!repaint) return;
     const focused = grid.contains(doc.activeElement);
@@ -139,7 +141,8 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
         td.textContent = c.text;
         td.dataset.id = row.id;
         td.dataset.field = c.field;
-        td.tabIndex = c.selected ? 0 : -1;
+        if (c.edges !== undefined) td.dataset.edges = c.edges;
+        td.tabIndex = c.active ? 0 : -1;
         if (c.selected) td.setAttribute("aria-selected", "true");
       }
     }
@@ -198,7 +201,8 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
       const { sort, id, field } = node.dataset;
       if (sort) p.sort(sort);
       if (id && field) {
-        p.select({ id, field });
+        if (e.shiftKey) p.extend({ id, field });
+        else p.select({ id, field });
         focus();
       }
     },
@@ -235,10 +239,10 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
       else if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
         if (key === "y" || e.shiftKey) p.redo();
         else p.undo();
-      } else if (key === "arrowleft") p.move(0, -1);
-      else if (key === "arrowright") p.move(0, 1);
-      else if (key === "arrowup") p.move(-1, 0);
-      else if (key === "arrowdown") p.move(1, 0);
+      } else if (key === "arrowleft") p.move(0, -1, e.shiftKey);
+      else if (key === "arrowright") p.move(0, 1, e.shiftKey);
+      else if (key === "arrowup") p.move(-1, 0, e.shiftKey);
+      else if (key === "arrowdown") p.move(1, 0, e.shiftKey);
       else return;
       e.preventDefault();
       focus();
@@ -248,7 +252,26 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
   render();
   host.append(root);
   const stop = p.subscribe(render);
+  const releaseDrag = bindRangeDrag(
+    grid,
+    (td) => ({ id: td.dataset.id!, field: td.dataset.field! }),
+    (pos, extend) => {
+      if (p.getSnapshot().draft !== undefined) return;
+      if (extend) p.extend(pos);
+      else p.select(pos);
+      focus();
+    },
+    (rows, columns) => {
+      if (p.getSnapshot().draft !== undefined) return false;
+      const before = p.getSnapshot().band.extent;
+      if (rows) p.move(rows, 0, true);
+      if (columns) p.move(0, columns, true);
+      const after = p.getSnapshot().band.extent;
+      return before.row !== after.row || before.column !== after.column;
+    },
+  );
   return () => {
+    releaseDrag();
     events.abort();
     stop();
     root.remove();

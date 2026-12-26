@@ -1,3 +1,4 @@
+import { selectionBand, reorder, type SelectionBand } from "./selection.js";
 import type { Field } from "./index.js";
 import { measure } from "./paste.js";
 import {
@@ -13,6 +14,7 @@ import type { RecordSession, FieldWrite } from "./strict-grid.js";
  */
 export function createRecordPresenter(grid: RecordSession) {
   let target: Field | undefined;
+  let band: SelectionBand | undefined;
   let pending: { text: string; revision: number } | undefined;
   let error: FieldIssue | undefined;
   let disposed = false;
@@ -35,11 +37,14 @@ export function createRecordPresenter(grid: RecordSession) {
               field: state.columns[0].field,
             });
       pending = undefined;
+      band = undefined;
     }
+    band ??= selectionBand({ row: index, column: columnIndex });
     const column = state.columns[columnIndex];
     const value = target ? state.rows[index][column.field] : undefined;
     return Object.freeze({
       state,
+      band,
       target,
       index,
       columnIndex,
@@ -57,7 +62,10 @@ export function createRecordPresenter(grid: RecordSession) {
     view = snapshot();
     for (const notify of [...listeners]) notify();
   }
-  const release = grid.subscribe(refresh);
+  const release = grid.subscribe(() => {
+    band = reorder(view.band, view.state.rows, grid.getState().rows);
+    refresh();
+  });
   function cancel() {
     active();
     pending = undefined;
@@ -88,9 +96,24 @@ export function createRecordPresenter(grid: RecordSession) {
       !view.state.columns.some((c) => c.field === next.field)
     )
       throw Error("Unknown field target");
-    if (target?.id === next.id && target.field === next.field) return;
+    if (
+      target?.id === next.id &&
+      target.field === next.field &&
+      band?.count === 1
+    )
+      return;
+    band = undefined;
     target = Object.freeze({ id: next.id, field: next.field });
     cancel();
+  }
+  function extend(next: Field) {
+    active();
+    if (pending) return;
+    const row = view.state.rows.findIndex((r) => r.id === next.id),
+      column = view.state.columns.findIndex((c) => c.field === next.field);
+    if (row < 0 || column < 0) throw Error("Unknown field target");
+    band = selectionBand(view.band.anchor, { row, column });
+    refresh();
   }
   function choose(value: FieldValue) {
     active();
@@ -102,7 +125,8 @@ export function createRecordPresenter(grid: RecordSession) {
     /** Project up to 20 records and 12 columns, retaining the current origin while the target is visible. */
     project(origin = { row: 0, column: 0 }) {
       active();
-      const { state, index, columnIndex, target } = view;
+      const { state, band } = view;
+      const { row: index, column: columnIndex } = band.extent;
       const row = Math.max(0, Math.min(origin.row, index), index - 19);
       const column = Math.max(
         0,
@@ -110,12 +134,15 @@ export function createRecordPresenter(grid: RecordSession) {
         columnIndex - 11,
       );
       const columns = state.columns.slice(column, column + 12);
-      const rows = state.rows.slice(row, row + 20).map((record) => ({
+      const rows = state.rows.slice(row, row + 20).map((record, i) => ({
         id: record.id,
-        cells: columns.map((c) => ({
+        cells: columns.map((c, j) => ({
           field: c.field,
           text: formatField(c, record[c.field]),
-          selected: target?.id === record.id && target.field === c.field,
+          selected:
+            band.edges({ row: row + i, column: column + j }) !== undefined,
+          active: index === row + i && columnIndex === column + j,
+          edges: band.edges({ row: row + i, column: column + j }),
         })),
       }));
       return { origin: { row, column }, columns, rows };
@@ -130,13 +157,16 @@ export function createRecordPresenter(grid: RecordSession) {
     },
     /** Select by stable identity. Changing targets abandons the current draft. */
     select,
+    /** Extend from the selected record to another in visible order. */
+    extend,
     /** Move by a row and column offset in sorted order. */
-    move(rows: number, columns: number) {
+    move(rows: number, columns: number, expand = false) {
       active();
       if (pending) return;
-      const row = view.state.rows[view.index + rows],
-        column = view.state.columns[view.columnIndex + columns];
-      if (row && column) select({ id: row.id, field: column.field });
+      const row = view.state.rows[view.band.extent.row + rows],
+        column = view.state.columns[view.band.extent.column + columns];
+      if (row && column)
+        (expand ? extend : select)({ id: row.id, field: column.field });
     },
     /** Save unparsed text and the revision at which typing began. */
     input(text: string) {
@@ -173,7 +203,15 @@ export function createRecordPresenter(grid: RecordSession) {
     paste(source: string) {
       active();
       if (pending || !target) return false;
-      const { index, columnIndex, state } = view;
+      if (view.band.disjoint)
+        return reject({
+          ...target,
+          expected: "contiguous records",
+          code: "disjoint",
+        });
+      const { state } = view;
+      const index = view.band.top,
+        columnIndex = Math.min(view.columnIndex, view.band.extent.column);
       let shape;
       try {
         shape = measure(source);
@@ -184,6 +222,16 @@ export function createRecordPresenter(grid: RecordSession) {
           code: "paste",
         });
       }
+      const width = Math.abs(view.columnIndex - view.band.extent.column) + 1;
+      if (
+        view.band.count > 1 &&
+        (shape.columns !== width || shape.rows * width !== view.band.count)
+      )
+        return reject({
+          ...target,
+          expected: "selection dimensions",
+          code: "paste",
+        });
       if (
         index + shape.rows > state.rows.length ||
         columnIndex + shape.columns > state.columns.length
