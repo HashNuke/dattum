@@ -74,3 +74,74 @@ it("requires the expected fixture and timings for each observed stage", async ()
     ).toThrow();
   }
 });
+it("opts into large sheets separately from presentation paths", () => {
+  const args = ["--scenario", "view.scroll"];
+  expect(browserOptions(args)).toMatchObject({
+    rows: "50000",
+    inspector: "on",
+    preset: "smoke",
+  });
+  expect(
+    browserOptions([...args, "--rows", "100000", "--inspector", "off"]),
+  ).toMatchObject({ rows: "100000", inspector: "off" });
+  for (const flags of [
+    ["--inspector", "on"],
+    [...args, "--path", "react"],
+    [...args, "--rows", "200"],
+    [...args, "--inspector", "no"],
+  ])
+    expect(() => browserOptions(flags)).toThrow();
+});
+import { metrics } from "./compare";
+it("validates the requested grid and the final revision of the downloaded view", () => {
+  const opts = browserOptions(["--scenario", "view.scroll"]);
+  const run = {
+    scenario: "view.scroll",
+    version: 1,
+    fixture: "stock-wide-v1",
+    inputDigest: "4fbb13e5",
+    seed: 42,
+    rows: 50000,
+    columns: 52,
+    inspector: true,
+    preset: "smoke",
+    source: "production",
+    environment: {
+      runtime: "Chromium",
+      target: "browser",
+      os: "linux",
+      locale: "en",
+      cpu: null,
+      memoryBytes: null,
+      revision: null,
+      dirty: false,
+      lockHash: null,
+      viewport: { width: 1250, height: 800, scale: 1 },
+    },
+    status: "passed",
+    mounted: 242,
+    bound: 242,
+    gridWidth: 856,
+    gridHeight: 505,
+    inspectorNodes: 13,
+    peakMemoryBytes: null,
+    digest: "AZ49999=-7@1",
+    timings: Object.fromEntries(metrics.map((m) => [m, [10]])),
+  };
+  verifyReport(run, opts);
+  for (const patch of [
+    { rows: 100000 },
+    {
+      environment: {
+        ...run.environment,
+        viewport: { width: 390, height: 844, scale: 2 },
+      },
+    },
+    { digest: "AZ49999=-7@2" },
+    { inputDigest: "bogus" },
+    { timings: {} },
+    { status: "failed" },
+    { source: "development" },
+  ])
+    expect(() => verifyReport({ ...run, ...patch }, opts)).toThrow();
+});
