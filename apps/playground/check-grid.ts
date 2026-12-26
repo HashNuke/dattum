@@ -62,7 +62,9 @@ try {
       assert.equal(await count(), 6);
     }
     await td(0, 1).click();
-    const stock = p.locator(".dattam-records").getByLabel("Stock");
+    const stock = p
+      .locator(".dattam-records")
+      .getByLabel("Stock", { exact: true });
     await stock.fill("pending");
     await drag(td(0, 0), td(1, 3));
     assert.equal(await stock.inputValue(), "pending");
@@ -112,6 +114,38 @@ try {
       await b("Load sheet").click();
       const viewport = p.locator(".sheet-window");
       await viewport.scrollIntoViewIfNeeded();
+      const col = table.getByRole("separator", {
+        name: "Resize column A",
+        exact: true,
+      });
+      const row = table.getByRole("separator", {
+        name: "Resize row 1",
+        exact: true,
+      });
+      const [x, y] = await point(col);
+      await p.mouse.move(x, y);
+      await p.mouse.down();
+      await p.mouse.move(x + 50, y, { steps: 4 });
+      await p.mouse.up();
+      await row.press("ArrowDown");
+      const sized = async (width: number, height: number) => {
+        const cell = await td(0, 0).boundingBox();
+        assert(cell);
+        assert.equal(cell.width, width);
+        assert.equal(cell.height, height);
+      };
+      await sized(200, 44);
+      await p.getByLabel("Go to cell").fill("AZ" + (Number(rows) - 1));
+      await b("Go").click();
+      await table.locator('td[tabindex="0"][data-column="51"]').waitFor();
+      await p.getByLabel("Go to cell").fill("A1");
+      await b("Go").click();
+      await viewport.scrollIntoViewIfNeeded();
+      await sized(200, 44);
+      await col.dblclick();
+      await sized(150, 44);
+      await row.press("Home");
+      await sized(150, 36);
       const box = await viewport.boundingBox();
       assert(box);
       await p.mouse.move(...(await point(td(0, 0))));

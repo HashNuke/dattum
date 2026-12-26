@@ -135,3 +135,17 @@ editor and release each registration separately. Only install trusted host
 code. In the demo, hide **Toolbar** and try the negative programmatic write
 with **Stock rule** enabled and disabled. Switch hosts to check the same
 state in both views.
+
+## Resize rows and columns
+
+Drag the right edge of a column header or the bottom edge of a row header.
+A pixel preview follows the pointer. Release to apply or press Escape to cancel.
+Focus a separator and use Left and Right for column width or Up and Down for
+row height. Each step is 8 pixels. Home or a double-click restores the default.
+Widths range from 60 to 1,000 pixels and heights from 24 to 480 pixels.
+Content can increase the actual height of an HTML table row.
+
+Sizes belong to the view. Sorting keeps record heights with their IDs. Resizing
+does not edit the data, add undo entries or write workbook dimensions to XLSX.
+Try **Benchmarks → Large sheets** to see how many custom dimensions remain
+after you jump to the last row and back.

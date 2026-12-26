@@ -1,3 +1,4 @@
+import { dimensions, useResizeHandles } from "./sizing";
 import { bindRangeDrag, handleLineBreak } from "@dattam/dom";
 import { matchesEvidence, xmlCheck } from "./compatibility";
 import {
@@ -214,7 +215,10 @@ export function WorkbookView({
     left: 0,
     top: 0,
   });
+  const axes = dimensions(session, sheetId);
   const size = {
+    heights: axes.heights.overrideCount ? axes.heights : undefined,
+    widths: axes.widths.overrideCount ? axes.widths : undefined,
     rows: Math.max(sheet.rows, state.selection.row + 1, selection.row + 1, 100),
     columns: Math.max(
       sheet.columns,
@@ -226,6 +230,7 @@ export function WorkbookView({
     height: frame.height,
   };
   const layout = windowAt(size, frame.left, frame.top);
+  useResizeHandles(viewport, axes, layout.window);
   const view = projectWorksheet(book, sheetId, state.selection, layout.window);
   const selectedMounted = view.rows.some(
     (r) =>
@@ -462,14 +467,29 @@ export function WorkbookView({
               <thead>
                 <tr>
                   <th style={{ width: gutter }} />
-                  {view.headers.map((h) => (
-                    <th key={h}>{h}</th>
+                  {view.headers.map((h, i) => (
+                    <th
+                      key={h}
+                      style={{
+                        width: axes.widths.size(layout.window.column + i),
+                      }}
+                    >
+                      {h}
+                    </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {view.rows.map(({ row, cells }) => (
-                  <tr aria-rowindex={row + 2} key={row}>
+                  <tr
+                    aria-rowindex={row + 2}
+                    key={row}
+                    style={
+                      {
+                        "--dattam-height": axes.heights.size(row) + "px",
+                      } as React.CSSProperties
+                    }
+                  >
                     <th scope="row">{row + 1}</th>
                     {cells.map(({ column, text }) => (
                       <td
@@ -519,6 +539,11 @@ export function WorkbookView({
       {inspector && (
         <aside>
           <h2>Cell inspector</h2>
+          <p>
+            Drag a header edge to resize. Use arrows to adjust or Home to reset.{" "}
+            {axes.heights.overrideCount} custom rows ·{" "}
+            {axes.widths.overrideCount} custom columns
+          </p>
           {state.band.count > 1 && (
             <p data-range>
               Anchor {address(state.selection)} · Active {address(state.extent)}{" "}
