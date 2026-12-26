@@ -1,3 +1,4 @@
+import { navigate } from "./Contents";
 import type { Workspace, WorkspaceDocument } from "./workspace";
 import {
   fontTools,
@@ -13,10 +14,20 @@ export function sheetMenus(
   signal: AbortSignal,
   store: Workspace,
   doc: WorkspaceDocument,
+  documents: readonly WorkspaceDocument[],
+  showSteps: () => void,
 ): WorksheetMenuConfig {
   const fonts = fontTools(),
     numbers = numberTools(),
     formulas = formulaTools();
+  const books = documents
+    .filter((book) => book !== doc)
+    .map((book) => ({
+      id: "book:" + book.id,
+      label: "Switch to " + book.name,
+      whileEditing: true,
+      run: () => store.switchTo(book.id),
+    }));
   return {
     ribbon: [
       ...fonts.ribbon.slice(0, 3),
@@ -31,14 +42,28 @@ export function sheetMenus(
           "sheet:new",
           "sheet:download",
           ...(doc.id === 0 ? [] : ["sheet:close"]),
+          null,
+          ...books.map((book) => book.id),
+          "app:home",
         ],
       },
       worksheetMenus.bar[0],
       formulas.group,
-      worksheetMenus.bar[1],
+      {
+        ...worksheetMenus.bar[1],
+        items: [...worksheetMenus.bar[1].items, null, "app:steps"],
+      },
     ],
     context: worksheetMenus.context,
     commands: [
+      ...books,
+      {
+        id: "app:home",
+        label: "All playgrounds",
+        whileEditing: true,
+        run: () => navigate("/"),
+      },
+      { id: "app:steps", label: "Show steps", run: showSteps },
       ...fonts.commands,
       ...numbers.commands,
       ...formulas.commands,

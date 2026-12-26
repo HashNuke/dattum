@@ -1,4 +1,6 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { StepList } from "./Contents";
+import { blankSteps, examplesByRoute } from "./routes";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { WorksheetGrid } from "@dattam/react";
 import { sheetMenus } from "./sheet-menus";
 import {
@@ -25,43 +27,42 @@ export function useWorkspace() {
   return workspace;
 }
 
-export function WorkbookPicker({
-  workspace,
-}: {
-  workspace: NonNullable<ReturnType<typeof useWorkspace>>;
-}) {
-  return (
-    <select
-      aria-label="Workbook"
-      className="workbook-picker"
-      value={workspace.active.id}
-      onChange={(e) => workspace.store.switchTo(Number(e.currentTarget.value))}
-    >
-      {workspace.documents.map((doc) => (
-        <option key={doc.id} value={doc.id}>
-          {doc.name}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 export function Spreadsheet({
   store,
   document: doc,
+  documents,
 }: {
   store: Workspace;
   document: WorkspaceDocument;
+  documents: readonly WorkspaceDocument[];
 }) {
+  const host = useRef<HTMLDivElement>(null);
+  const guide = useRef<HTMLDialogElement>(null);
   const [menus, setMenus] = useState<ReturnType<typeof sheetMenus>>();
   const { presenter } = doc;
   useLayoutEffect(() => {
     const controller = new AbortController();
-    setMenus(sheetMenus(controller.signal, store, doc));
+    setMenus(
+      sheetMenus(controller.signal, store, doc, documents, () =>
+        guide.current?.showModal(),
+      ),
+    );
     return () => controller.abort();
-  }, [store, doc]);
+  }, [store, doc, documents]);
+  // File navigation mounts a new surface after the previous menu closes.
+  // Resume the shared draft or active coordinate instead of losing keyboard focus.
+  useLayoutEffect(() => {
+    if (!menus) return;
+    const editing = presenter.getSnapshot().mode === "edit";
+    const field = host.current?.querySelector<HTMLElement>(
+      editing ? ".dattam-value-bar textarea" : 'td[tabindex="0"]',
+    );
+    field?.focus();
+    if (field instanceof HTMLTextAreaElement)
+      field.setSelectionRange(field.value.length, field.value.length);
+  }, [menus, presenter]);
   return (
-    <div className="workspace-sheet">
+    <div className="workspace-sheet" ref={host}>
       {menus && (
         <WorksheetGrid
           presenter={presenter}
@@ -71,6 +72,18 @@ export function Spreadsheet({
         />
       )}
       <SheetStatus document={doc} />
+      <dialog
+        ref={guide}
+        aria-label="Spreadsheet steps"
+        className="workspace-guide"
+      >
+        <StepList
+          example={doc.id === 0 ? examplesByRoute.workspace : blankSteps}
+        />
+        <form method="dialog">
+          <button type="submit">Hide steps</button>
+        </form>
+      </dialog>
     </div>
   );
 }

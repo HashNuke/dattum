@@ -13,6 +13,10 @@ export type MenuCommand = Readonly<{
   label: string;
   /** Return true synchronously when the command is available for this target. */
   enabled?: (context: MenuContext) => boolean;
+  /** Keep a non-writing navigation action available from the menu bar
+   * during cell editing and paste review. Default false. Context and
+   * ribbon commands still require navigation mode. */
+  whileEditing?: boolean;
   /** Reflect the selection state of a toggle. */
   pressed?: (context: MenuContext) => boolean | "mixed";
   /** Execute against the owning presenter with the current selection and originating surface. */
@@ -113,15 +117,16 @@ export function defineMenuCommand(command: Command): Command {
       choose,
     });
   } else {
-    const { run, pressed } = command;
+    const { run, pressed, whileEditing } = command;
     if (
       typeof run !== "function" ||
+      (whileEditing !== undefined && typeof whileEditing !== "boolean") ||
       (pressed !== undefined && typeof pressed !== "function") ||
       "current" in command ||
       "choose" in command
     )
       throw Error("Invalid menu command");
-    return Object.freeze({ id, label, enabled, run, pressed });
+    return Object.freeze({ id, label, enabled, run, pressed, whileEditing });
   }
 }
 const edit = Object.freeze(["undo", "redo", null, "copy", "paste"]);
@@ -247,7 +252,8 @@ export function createWorksheetMenus(
     if (
       disposed ||
       busy ||
-      ctx.snapshot.mode !== "navigate" ||
+      (ctx.snapshot.mode !== "navigate" &&
+        !(ctx.origin === "bar" && "run" in c && c.whileEditing)) ||
       ctx.snapshot !== p.getSnapshot()
     )
       return false;

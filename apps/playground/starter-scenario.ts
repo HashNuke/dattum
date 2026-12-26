@@ -26,10 +26,9 @@ export async function exerciseStarter(p: Page) {
     p
       .getByRole("navigation", { name: "Worksheets" })
       .getByRole("button", { name, exact: true });
-  const books = p.getByRole("combobox", { name: "Workbook", exact: true });
   const toolbar = p.getByRole("toolbar", { name: "Home" });
   const value = p.getByLabel("Cell value", { exact: true });
-  const home = () => p.getByRole("link", { name: "All playgrounds" }).click();
+  const home = () => fileAction(p, "All playgrounds");
   const back = () =>
     p.getByRole("link", { name: "Spreadsheet", exact: true }).click();
   assert.equal(await cell("A1").innerText(), "Region");
@@ -50,12 +49,52 @@ export async function exerciseStarter(p: Page) {
   );
   await inside.press("Escape");
   await cell("C2").click();
+  await p.keyboard.press("F2");
+  await p.keyboard.type("9");
+  const fileMenu = p.getByRole("menuitem", { name: "File", exact: true });
+  async function keyboardFile() {
+    await p.keyboard.press("F10");
+    assert(
+      await fileMenu.evaluate((e) => document.activeElement === e),
+      "F10 must reach File",
+    );
+    await p.keyboard.press("ArrowDown");
+    assert.equal(
+      await p
+        .getByRole("menuitem", { name: "New blank workbook", exact: true })
+        .getAttribute("aria-disabled"),
+      "true",
+    );
+    assert.equal(
+      await p
+        .getByRole("menuitem", { name: "All playgrounds", exact: true })
+        .getAttribute("aria-disabled"),
+      "false",
+    );
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Escape");
+  }
+  await keyboardFile();
+  assert.equal(await cell("C2").locator("textarea:focus").count(), 1);
+  await p.keyboard.type("8");
+  assert.equal(await value.inputValue(), "298");
+  await value.click();
+  await p.keyboard.press("Home");
+  await p.keyboard.type("3");
+  await keyboardFile();
+  await p.keyboard.type("1");
+  assert.equal(await value.inputValue(), "31298", "Keep the value bar caret");
+  assert(await value.evaluate((e) => e === document.activeElement));
+  await p.keyboard.press("Escape");
   await p.keyboard.type("4");
   assert(await sheet("Inventory").isDisabled());
   await home();
   await back();
   assert.equal(await value.inputValue(), "4");
-  await value.press("Enter");
+  assert(await p.locator("textarea:focus").count());
+  await keyboardFile();
+  assert(await p.locator("textarea:focus").count());
+  await p.keyboard.press("Enter");
   assert.equal(await cell("E2").innerText(), "$18.00");
   assert.equal(await cell("E10").innerText(), "$99.00");
   await exerciseSalesSum(p);
@@ -102,6 +141,7 @@ export async function exerciseStarter(p: Page) {
     );
   });
   assert(await sheet("Inventory").isDisabled());
+  await keyboardFile();
   await home();
   await back();
   assert(await sheet("Inventory").isDisabled());
@@ -125,9 +165,10 @@ export async function exerciseStarter(p: Page) {
   await cell("A1").click();
   await p.keyboard.type("List");
   await p.keyboard.press("Enter");
-  await books.selectOption({ label: "Sales workbook" });
+  await fileAction(p, "Switch to Sales workbook");
   assert.equal(await cell("E10").innerText(), "$99.00");
-  await books.selectOption({ label: "Book 1" });
+  await fileAction(p, "Switch to Book 1");
+  assert.equal(await p.locator("td:focus").count(), 1);
   assert.equal(await cell("A1").innerText(), "List");
   p.once("dialog", (dialog) => dialog.dismiss());
   await fileAction(p, "Close workbook");

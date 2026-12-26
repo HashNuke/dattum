@@ -7,8 +7,10 @@ updates the available count. Finish or cancel edits and paste previews
 before changing sheets. Undo applies across sheets within a workbook.
 
 Choose **File → New blank workbook** to practice on an empty sheet.
-The workbook picker beside Dattam switches between open documents,
-including your edited sales workbook. Working copies live in memory in
+Choose **File → Switch to Sales workbook** to return to the sample.
+The File menu lists the other open workbooks and **All playgrounds**.
+Choose **Go to → Show steps** to open instructions for this workbook.
+Press Escape to dismiss them. Working copies live in memory in
 this tab. Use **File → Download XLSX** before a reload or closing a copy.
 **File → Close workbook** asks before discarding a new workbook. The
 starter stays available throughout the session.
@@ -24,7 +26,7 @@ the same draft. Selecting another cell commits a valid change.
 | Edit existing text              | F2 or Enter                                                |
 | Commit an in-cell edit and move | Enter moves down, Tab moves right, Shift+Tab moves left    |
 | Add a line to text              | Alt, Ctrl, Command or Shift with Enter                     |
-| Open the menu bar from a cell   | F10, then Down                                             |
+| Reach menus during editing      | F10, then Down                                             |
 | Open the selection menu         | Shift+F10 or Context Menu                                  |
 | Select the current column       | Ctrl+Space                                                 |
 | Extend a column selection       | Shift+Left or Shift+Right, or Shift+click a column heading |
@@ -103,8 +105,11 @@ Built-in IDs are `undo`, `redo`, `copy`, `copyCsv`, `paste`, `first`,
 `rowStart` and `columnStart`. Unknown references and duplicate command
 definitions fail during setup. Use the supplied snapshot in synchronous
 availability checks so a right-click on another cell sees the new target.
-Keep checks cheap and free of side effects. Actions are unavailable during
-an edit or paste review. The host owns permission checks for custom actions.
+Keep checks cheap and free of side effects. By default, actions are unavailable
+during an edit or paste review. For a trusted menu bar action that navigates
+without writing or clearing the draft, set `whileEditing: true`. The host
+remains responsible for permissions and preserving the pending edit. This
+option has no effect on ribbon or context actions.
 
 For a separate menu host use `bindWorksheetMenus(host, table, presenter, menus)`
 and call its cleanup on unmount. For a custom renderer use
