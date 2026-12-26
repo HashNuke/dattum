@@ -95,6 +95,14 @@ export async function checkDensity(browser: Browser, dir: string) {
     // A wide host cannot distribute its spare space into the sticky
     // corner. Otherwise the first resize actually shrinks the data column.
     await page.setViewportSize({ width: 2400, height: 800 });
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('[aria-label="Resize column B"]')
+          ?.getAttribute("aria-valuenow") === "108",
+      null,
+      { timeout: 2000 },
+    );
     const start = await size();
     assert.deepEqual(
       [start.gutter, start.title, start.row, start.col],
@@ -167,6 +175,33 @@ export async function checkDensity(browser: Browser, dir: string) {
       await handle("column B").press("ArrowRight");
       assert.equal((await size()).col, 124 * zoom);
       await handle("column B").press("ArrowLeft");
+      await viewport.evaluate((el) => {
+        el.scrollTop = 0;
+        el.scrollLeft = 0;
+      });
+      for (const axis of ["column B", "row 1"]) {
+        const col = axis === "column B";
+        const box = (await handle(axis).boundingBox())!;
+        const x = box.x + box.width / 2,
+          y = box.y + box.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        const delta = 16 * zoom;
+        await page.mouse.move(col ? x + delta : x, col ? y : y + delta, {
+          steps: 4,
+        });
+        await page.mouse.up();
+        const after = (await handle(axis).boundingBox())!;
+        assert.equal(
+          col ? after.x - box.x : after.y - box.y,
+          delta,
+          axis + " drag at " + zoom,
+        );
+        if (col) {
+          await handle(axis).press("ArrowLeft");
+          await handle(axis).press("ArrowLeft");
+        } else await handle(axis).press("Home");
+      }
     }
     await handle("column B").press("Home");
     assert.equal((await size()).col, 108);

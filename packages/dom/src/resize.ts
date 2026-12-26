@@ -73,10 +73,15 @@ export function bindGridResize(grid: HTMLTableElement) {
     if (!drag || drag.id !== e.pointerId) return;
     const { target, tip } = drag;
     const pos = target.axis === "row" ? e.clientY : e.clientX;
+    // Pointer deltas are in screen pixels. Store the unzoomed size so
+    // changing worksheet zoom cannot compound a manual resize.
     drag.size =
       pos === drag.start
         ? Math.round(target.size)
-        : clamp(target, target.size + pos - drag.start);
+        : clamp(
+            target,
+            target.size + (pos - drag.start) / (grid.currentCSSZoom || 1),
+          );
     tip.style.left =
       Math.max(0, Math.min(win.innerWidth - 100, e.clientX + 10)) + "px";
     tip.style.top =

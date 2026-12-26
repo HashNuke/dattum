@@ -150,6 +150,22 @@ row height. Each step is 8 pixels. Home or a double-click restores the default.
 Widths range from 60 to 1,000 pixels and heights from 24 to 480 pixels.
 Content can increase the actual height of an HTML table row.
 
+The main **Spreadsheet** uses a compact worksheet. At desktop width it starts
+with 108 px columns, 24 px rows and a 36 px gutter for one or two digits.
+The gutter grows when the visible window needs more digits. A phone or a
+coarse pointer gets 28 px rows and a minimum 44 px gutter. Resizing one
+column leaves the other columns responsive, even after jumping to a distant
+row. Home restores the current density.
+
+To use these dimensions in a DOM or React host, import
+`@dattam/dom/compact.css` after `@dattam/dom/style.css` and add
+`class="dattam-compact"` to the worksheet's container. Other worksheets
+retain the original dimensions. Record tables keep their own label widths.
+The optional stylesheet leaves spare space after the last column when the
+whole grid fits. Its `--dattam-height` and `--dattam-header` properties
+accept pixel lengths. Keep `--dattam-height` at least 24px to match the
+minimum row resize size.
+
 Sizes belong to the view. Sorting keeps record heights with their IDs. Resizing
 does not edit the data, add undo entries or write workbook dimensions to XLSX.
 Try **Benchmarks → Large sheets** to see how many custom dimensions remain
