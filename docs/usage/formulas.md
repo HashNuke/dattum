@@ -195,6 +195,52 @@ after rechecking row and column permissions. Dirty markers compare stored
 content at fixed coordinates. For large operations use **Row insertion**
 in the worker benchmark. Structural edits in the editor itself are synchronous.
 
+## Review a deletion
+
+`reviewDeletion` uses the full rows or columns of the current selection on
+a trusted authored worksheet. Each presenter can hold one pending decision.
+The editor’s public insertion and retarget preview is independent. A real
+change to the workbook invalidates both kinds of review.
+
+```ts
+import { reviewDeletion } from "@dattam/core";
+
+const review = reviewDeletion(presenter, "row");
+try {
+  if (review.summary.changed) {
+    const accepted = await askUser(review.summary);
+    review.commit(accepted);
+  }
+} finally {
+  review.cancel();
+}
+```
+
+The summary includes up to 20 examples of lost, moved or rewritten
+formulas. Counts may overlap. A moved owner can also have a new formula.
+`brokenFormulas` counts surviving formulas that acquire at least one new
+`#REF!` token. `brokenReferences` counts the occurrences. If row 2 is
+deleted, `SUM(A1:A3)` becomes `SUM(A1:A2)`, `SUM(A1:A2)` becomes
+`SUM(A1:A1)`, and `$A$2+1` becomes `#REF!+1`. A full-column
+`SUM(A:A)` keeps its text and can return a different total. Quoted
+addresses used by INDIRECT remain unchanged. The current XLSX writer
+refuses formula sources with error literals.
+
+A partial merge, table or conditional rules on the target worksheet,
+unresolved or unsupported formula, denied coordinate, or unsafe cache
+blocks deletion. A reference policy cannot grant permission to move
+formatting or layout. Verification of cached formulas follows static
+inputs transitively and refuses uncertain dynamic paths. It stops at a
+separate limit of 500,000 visits to formula owners, references, index nodes
+and candidate cells.
+
+Review and commit each validate up to 500,000 unique writes. They run
+synchronously. Accepting a change clears redo. A large change can evict
+earlier history, and the review warns conservatively using the current
+combined undo and redo size. One undo restores the values, source and
+geometry together, subject to current permissions. Rebind integrations
+when the structure revision changes.
+
 ## Show live results in a trusted worksheet
 
 Pass a calculation factory when creating the presenter for a workbook you

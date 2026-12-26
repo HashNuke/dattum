@@ -203,6 +203,53 @@ completely unused space changes only the selection and preserves redo.
 See the [structural edit limits](formulas.md#insert-rows-or-columns-and-retarget-references)
 for cache, history and metadata restrictions.
 
+## Delete rows and columns
+
+In a fresh **Sales** workbook, select C2 and choose **Edit → Delete rows**. The question
+names row 2 and warns that six of the seven populated cells are outside
+your selection. Cancel is initially focused. Press Enter or Escape to
+leave the sheet unchanged. Open the dialog again and choose **Delete**.
+Coffee moves up, and the total in E9 is $81. One undo restores the Tea
+order and the $90 total in E10.
+
+Whole-line deletion also works from the context menu. Select adjacent
+headings to remove several lines together. Right-click a selected heading,
+or press Shift+F10 from a cell. Check the range in the question before
+confirming. To keep the layout and remove only the selected values, use
+**Clear contents** or the Delete key.
+
+Try deleting column C. The question warns about eight formulas that would
+contain `#REF!`. Those formulas stop XLSX download. Undo the deletion or
+repair the formulas before saving. An empty line can still affect later
+data, a formula range, stored widths, merges and formatting. No question
+is needed when there is no effect on the document.
+
+### Embed a confirmation
+
+Use a formula-enabled authored workbook for editing formulas. The host
+provides the dialog and chooses what to display. Include the sheet and
+entire affected lines, occupied cells outside the selection, geometry,
+broken references and undo warnings. The callback may return a Promise.
+
+```ts
+import { deletionTools, type DeletionSummary } from "@dattam/core";
+
+function deleteMenus(ask: (details: DeletionSummary) => Promise<boolean>) {
+  const commands = deletionTools({ confirm: ask });
+  return {
+    bar: [commands.group],
+    context: commands.group.items,
+    commands: commands.commands,
+  };
+}
+```
+
+Only `true` accepts. The menu rejects stale approvals after a new selection,
+sheet, revision, or policy version. Dispose menus before disposing the
+presenter, and settle any open host dialogs on unmount. An optional
+`policy` follows the same contract as insertion. To integrate with your
+own controls, use [reviewDeletion](formulas.md#review-a-deletion).
+
 ## Clear and merge cells
 
 In a fresh **Sales** workbook, select C2 through E2 and press Delete. The total in E10

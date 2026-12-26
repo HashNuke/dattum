@@ -140,3 +140,17 @@ and edit include synchronous recalculation. The worker checks that one undo
 restores the original source and total, then checks that entering 7 after redo
 increases the second sheet's total by 7. Fixture creation, initial calculation,
 correctness checks, rendering and download are outside those timings.
+
+### Delete two rows and recalculate
+
+In the same panel, choose **Delete two rows and recalculate**. Both
+two-row workloads use a formula-enabled presenter and the same starting
+document. Runs of the earlier insertion workload used a standalone
+calculation observer. Use the same version for direct comparisons.
+
+`worksheet.delete` removes rows 2 and 3. The second sheet’s total drops
+by 5. The benchmark checks the restored original after undo, redoes the
+change, then edits the new A2 from 4 to 11. The smaller total increases
+by 7. The JSON reports `previewMs` for the synchronous review and
+`commitMs` for accepting, revalidating and calculating. Time spent in the
+confirmation dialog and browser rendering are outside this worker sample.
