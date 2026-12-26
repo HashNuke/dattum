@@ -184,3 +184,4 @@ export function mountGrid(
 }
 export { mountWorksheet, type WorksheetOptions } from "./worksheet.js";
 export { mountRecords } from "./records.js";
+export { createAxis, type Axis } from "./axis.js";
