@@ -1,3 +1,4 @@
+import { sizeTable } from "./resize.js";
 import { handleLineBreak } from "./newline.js";
 import { bindRangeDrag } from "./drag.js";
 import { address, type WorkbookPresenter } from "@dattam/core";
@@ -63,6 +64,7 @@ export function mountWorksheet(
     body.querySelector<HTMLElement>('td[tabindex="0"]')?.focus();
   }
   let origin = { row: 0, column: 0 };
+  const sizing = sizeTable(grid, p);
   function render() {
     const state = p.getSnapshot(),
       view = p.project(rows, columns, origin);
@@ -125,6 +127,11 @@ export function mountWorksheet(
         };
       });
     });
+    sizing.render(
+      state.sheetId,
+      (i) => String(view.rows[i].row),
+      (i) => String(view.origin.column + i),
+    );
   }
   field.oninput = () => p.draft(field.value);
   field.onkeydown = (e) => {
@@ -180,8 +187,8 @@ export function mountWorksheet(
     e.preventDefault();
     focusCell();
   };
-  render();
   host.append(root);
+  render();
   const stop = p.subscribe(render);
   const releaseDrag = bindRangeDrag(
     grid,
@@ -205,6 +212,7 @@ export function mountWorksheet(
     },
   );
   return () => {
+    sizing.dispose();
     releaseDrag();
     stop();
     field.oninput = null;

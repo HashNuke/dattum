@@ -69,6 +69,10 @@ export function createAxis(base: number, count: number) {
       }
       return start;
     },
+    /** Number of custom sizes without copying the overrides. */
+    get overrideCount() {
+      return sizes.size;
+    },
     /** Copy the nondefault dimensions as zero-based index and pixel pairs. */
     overrides: () => Array.from(sizes.entries()),
   };

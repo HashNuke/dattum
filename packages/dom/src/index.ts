@@ -1,3 +1,4 @@
+import { sizeTable } from "./resize.js";
 import { handleLineBreak } from "./newline.js";
 import { bindRangeDrag } from "./drag.js";
 import {
@@ -122,6 +123,7 @@ export function mountGrid(
     commit(true);
   }
   let previous: GridSnapshot | undefined;
+  const sizing = sizeTable(grid, view);
   function render() {
     const state = view.getSnapshot();
     const { display, draft, selection, focus } = state;
@@ -137,6 +139,12 @@ export function mountGrid(
       cellAt(old).textContent = display.read(old);
     }
     if (previous?.display !== display) {
+      const { data } = editor.getState();
+      sizing.render(
+        "",
+        (i) => (data.kind === "table" ? data.rows[i].id : String(i)),
+        (i) => (data.kind === "table" ? data.columns[i].field : String(i)),
+      );
       for (let row = 0; row < rows; row++) {
         for (let column = 0; column < headers.length; column++) {
           const cell = { row, column };
@@ -209,6 +217,7 @@ export function mountGrid(
     (position, extend) => view.send({ type: "select", position, extend }),
   );
   return () => {
+    sizing.dispose();
     releaseDrag();
     off();
     input.onblur = null;
@@ -223,3 +232,5 @@ export { createAxis, type Axis } from "./axis.js";
 export { bindRangeDrag } from "./drag.js";
 
 export { handleLineBreak } from "./newline.js";
+
+export { bindGridResize, type ResizeTarget } from "./resize.js";
