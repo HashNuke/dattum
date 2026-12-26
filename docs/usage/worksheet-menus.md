@@ -9,6 +9,9 @@ before changing sheets. Undo applies across sheets within a workbook.
 Choose [**Data → Sort and filter**](filters.md#sort-and-filter-in-the-spreadsheet)
 to work with a selected list. The original worksheet row numbers stay visible
 after sorting, and each edit updates its source cell.
+Use [**Data → Create table**](tables.md#create-a-table-on-your-worksheet)
+to name a header range and optionally calculate the last column.
+**Data → Tables** selects the range or adds a record when space is available.
 
 Choose **File → New blank workbook** to practice on an empty sheet.
 Choose **File → Switch to Sales workbook** to return to the sample.
