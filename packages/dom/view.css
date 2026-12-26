@@ -1,0 +1,14 @@
+/* Import after style.css. Authored borders have their own inset shadow. */
+.dattam-sheet[data-no-gridlines] .dattam td {
+  --line: transparent;
+}
+
+/* A host draft or a remounted editor may have no in-cell textarea.
+   Temporarily show the bar until that draft has been resolved. */
+.dattam-sheet[data-hidden-bar="navigate"] > .dattam-value-bar,
+.dattam-sheet[data-hidden-bar="edit"]:has(.dattam-editor) > .dattam-value-bar,
+.dattam-sheet[data-hidden-bar="review"]
+  > .dattam-value-bar
+  > :is(:not(button), button:disabled, .dattam-history-action) {
+  display: none;
+}

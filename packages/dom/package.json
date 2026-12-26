@@ -8,6 +8,7 @@
     "formula.css",
     "toolbar.css",
     "compact.css",
+    "view.css",
     "THIRD_PARTY_NOTICES"
   ],
   "exports": {
@@ -18,6 +19,7 @@
     "./style.css": "./style.css",
     "./formula.css": "./formula.css",
     "./toolbar.css": "./toolbar.css",
+    "./view.css": "./view.css",
     "./compact.css": "./compact.css"
   },
   "scripts": {

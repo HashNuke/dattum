@@ -1,3 +1,4 @@
+import { arrowDelta } from "./keys.js";
 import type { WorkbookPresenter } from "@dattam/core";
 import { handleLineBreak } from "./newline.js";
 
@@ -30,6 +31,7 @@ export function bindDraft(field: HTMLTextAreaElement, p: WorkbookPresenter) {
  * Edit a worksheet cell in place using the same draft as the value bar.
  * The renderer must preserve the textarea while its cell remains mounted.
  * A windowed renderer can supply reveal() to scroll after keyboard movement.
+ * Use revealEditor to bring a mounted editor clear of sticky headings before focus.
  * Return cleanup for unmount.
  */
 export function bindCellEditing(
@@ -37,6 +39,7 @@ export function bindCellEditing(
   p: WorkbookPresenter,
   reveal?: () => void,
   fallback?: HTMLTextAreaElement,
+  revealEditor?: (cell: HTMLElement) => void,
 ) {
   const doc = grid.ownerDocument,
     win = doc.defaultView!;
@@ -96,6 +99,7 @@ export function bindCellEditing(
     cell.append(inline);
     center();
     size?.observe(cell);
+    revealEditor?.(cell);
     inline.focus();
     inline.setSelectionRange(inline.value.length, inline.value.length);
   }
@@ -104,12 +108,6 @@ export function bindCellEditing(
     e.stopPropagation();
     if (e.isComposing) return;
     if (lineBreak(e)) return;
-    const arrows: Record<string, [number, number]> = {
-      ArrowUp: [-1, 0],
-      ArrowDown: [1, 0],
-      ArrowLeft: [0, -1],
-      ArrowRight: [0, 1],
-    };
     if (e.key === "Escape") {
       e.preventDefault();
       p.cancel();
@@ -121,8 +119,8 @@ export function bindCellEditing(
         ? [1, 0]
         : e.key === "Tab"
           ? [0, e.shiftKey ? -1 : 1]
-          : replacing && !e.shiftKey && Object.hasOwn(arrows, e.key)
-            ? arrows[e.key]
+          : replacing && !e.shiftKey
+            ? arrowDelta(e.key)
             : null;
     if (!delta) return;
     e.preventDefault();

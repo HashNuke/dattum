@@ -68,3 +68,45 @@ it("does not clamp a host-sized column on a click without dragging", () => {
     grid.remove();
   }
 });
+it.each([1, -1, 3, -3])(
+  "rounds a %i px drag symmetrically at double zoom without currentCSSZoom",
+  (delta) => {
+    const grid = document.body.appendChild(document.createElement("table"));
+    const resize = bindGridResize(grid);
+    grid.style.zoom = "2";
+    Object.defineProperty(grid, "currentCSSZoom", { value: undefined });
+    try {
+      const th = grid
+        .createTHead()
+        .insertRow()
+        .appendChild(document.createElement("th"));
+      let size: number | undefined;
+      resize.handle(th, {
+        axis: "column",
+        label: "X",
+        size: 110,
+        set: (value) => {
+          size = value;
+        },
+      });
+      for (const [type, x] of [
+        ["pointerdown", 104],
+        ["pointerup", 104 + delta],
+      ] as const)
+        th.firstElementChild!.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            pointerId: 3,
+            isPrimary: true,
+            clientX: x,
+          }),
+        );
+      expect(size).toBe(
+        110 + Math.sign(delta) * Math.round(Math.abs(delta) / 2),
+      );
+    } finally {
+      resize.dispose();
+      grid.remove();
+    }
+  },
+);

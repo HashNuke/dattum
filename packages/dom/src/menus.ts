@@ -1,3 +1,4 @@
+import { arrowDelta } from "./keys.js";
 import { mountRibbon } from "./ribbon.js";
 import {
   createWorksheetMenus,
@@ -46,10 +47,12 @@ export function bindWorksheetMenus(
   if (model.bar.length) tabs.append(bar);
   if (model.bar.length || model.ribbon.length) host.append(tabs);
   host.append(status);
-  function focusCell() {
+  function focusCell(preserve = false) {
     const cell = activeCell();
     const state = p.getSnapshot();
-    cell?.focus({ preventScroll: state.wholeColumns || state.wholeRows });
+    cell?.focus({
+      preventScroll: preserve || state.wholeColumns || state.wholeRows,
+    });
     return cell;
   }
   // All surfaces move focus before running a command. A host focus handler
@@ -61,10 +64,18 @@ export function bindWorksheetMenus(
     key?: string,
   ) {
     status.textContent = "";
-    const prior = focusCell();
+    // A view change preserves a manually scrolled position. Navigation
+    // should expose the destination even if it is already selected.
+    const prior = focusCell(id.startsWith("view:"));
     if (p.getSnapshot() !== snapshot) return;
     const restore = () => {
-      if (prior && prior === doc.activeElement && !signal.aborted) focusCell();
+      if (
+        prior &&
+        prior === doc.activeElement &&
+        !signal.aborted &&
+        p.getSnapshot() !== snapshot
+      )
+        focusCell();
     };
     try {
       const pending = model.run(
@@ -126,10 +137,9 @@ export function bindWorksheetMenus(
   let updates = 0;
   let popup: HTMLElement | undefined, expanded: HTMLButtonElement | undefined;
   function close() {
-    const restore =
-      popup?.contains(doc.activeElement) && expanded?.dataset.command
-        ? expanded
-        : undefined;
+    const restore = popup?.contains(doc.activeElement)
+      ? (expanded ?? activeCell())
+      : undefined;
     popup?.remove();
     popup = undefined;
     if (expanded) expanded.ariaExpanded = "false";
@@ -215,6 +225,7 @@ export function bindWorksheetMenus(
       menu.append(b);
     }
     menu.onkeydown = (e) => {
+      const [dy, dx] = arrowDelta(e.key) ?? [];
       const n = actions.indexOf(doc.activeElement as HTMLButtonElement);
       if (e.key === "Tab" || e.key === "Escape") {
         close();
@@ -223,16 +234,8 @@ export function bindWorksheetMenus(
         if (e.key === "Tab") return;
       } else if (e.key === "Home") actions[0].focus();
       else if (e.key === "End") actions.at(-1)!.focus();
-      else if (e.key === "ArrowUp" || e.key === "ArrowDown")
-        actions[
-          (n + actions.length + (e.key === "ArrowUp" ? -1 : 1)) % actions.length
-        ].focus();
-      else if (
-        !trigger &&
-        i >= 0 &&
-        (e.key === "ArrowLeft" || e.key === "ArrowRight")
-      )
-        open(focusBar(i + (e.key === "ArrowLeft" ? -1 : 1)));
+      else if (dy) actions[(n + actions.length + dy) % actions.length].focus();
+      else if (!trigger && i >= 0 && dx) open(focusBar(i + dx));
       else return;
       e.preventDefault();
       e.stopPropagation();
@@ -267,11 +270,11 @@ export function bindWorksheetMenus(
       else open(i);
     };
     b.onkeydown = (e) => {
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      const [dy, dx] = arrowDelta(e.key) ?? [];
+      if (dx) {
         close();
-        focusBar(i + (e.key === "ArrowRight" ? 1 : -1));
-      } else if (e.key === "ArrowDown" || e.key === "ArrowUp")
-        open(i, undefined, undefined, e.key === "ArrowUp");
+        focusBar(i + dx);
+      } else if (dy) open(i, undefined, undefined, dy < 0);
       else if (e.key === "Escape") {
         close();
         focusCell();
@@ -356,6 +359,7 @@ export function bindWorksheetMenus(
   }
   doc.addEventListener("pointerdown", outside, { signal, capture: true });
   doc.addEventListener("focusin", outside, { signal });
+  grid.addEventListener("dattamview", close, { signal });
   win.addEventListener("blur", close, { signal });
   win.addEventListener("resize", close, { signal });
   const off = p.subscribe(() => {

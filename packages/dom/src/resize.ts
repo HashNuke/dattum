@@ -1,3 +1,4 @@
+import { arrowDelta } from "./keys.js";
 /** A view-owned size preference. Undefined restores the original header size. */
 export type ResizeTarget = {
   axis: "row" | "column";
@@ -75,12 +76,16 @@ export function bindGridResize(grid: HTMLTableElement) {
     const pos = target.axis === "row" ? e.clientY : e.clientX;
     // Pointer deltas are in screen pixels. Store the unzoomed size so
     // changing worksheet zoom cannot compound a manual resize.
+    const delta =
+      (pos - drag.start) /
+      (grid.currentCSSZoom || Number(grid.style.zoom) || 1);
     drag.size =
       pos === drag.start
         ? Math.round(target.size)
         : clamp(
             target,
-            target.size + (pos - drag.start) / (grid.currentCSSZoom || 1),
+            Math.round(target.size) +
+              Math.sign(delta) * Math.round(Math.abs(delta)),
           );
     tip.style.left =
       Math.max(0, Math.min(win.innerWidth - 100, e.clientX + 10)) + "px";
@@ -154,6 +159,7 @@ export function bindGridResize(grid: HTMLTableElement) {
       },
       { signal },
     );
+  grid.addEventListener("dattamview", stop, { signal });
   win.addEventListener("blur", stop, { signal });
   doc.addEventListener(
     "keydown",
@@ -173,16 +179,13 @@ export function bindGridResize(grid: HTMLTableElement) {
       const target = targets.get(e.target!);
       if (!target) return;
       e.stopPropagation();
-      const [dec, inc] =
-        target.axis === "row"
-          ? ["ArrowUp", "ArrowDown"]
-          : ["ArrowLeft", "ArrowRight"];
+      const step = arrowDelta(e.key)?.[target.axis === "row" ? 0 : 1];
       if (e.key === "Home") {
         e.preventDefault();
         target.set(undefined);
-      } else if (e.key === dec || e.key === inc) {
+      } else if (step) {
         e.preventDefault();
-        target.set(clamp(target, target.size + (e.key === dec ? -8 : 8)));
+        target.set(clamp(target, target.size + 8 * step));
       }
     },
     { signal, capture: true },

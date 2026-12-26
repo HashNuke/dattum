@@ -1,3 +1,4 @@
+import { arrowDelta } from "./keys.js";
 import { bindCellEditing, bindDraft } from "./cell-edit.js";
 import { bindWorksheetMenus, type WorksheetMenuOptions } from "./menus.js";
 import { bindCopy } from "./copy.js";
@@ -16,6 +17,8 @@ export type WorksheetOptions = {
   columns: number;
   /** Opt into the default menu surfaces with true, or supply a layout and commands. */
   menus?: boolean | WorksheetMenuOptions;
+  /** Bind independent display preferences with bindWorksheetView and @dattam/dom/view.css. */
+  view?: typeof import("./view.js").bindWorksheetView;
   /** Supply bindFormulaHighlights to color the two native formula editors. */
   highlight?: typeof import("./formula-highlights.js").bindFormulaHighlights;
 };
@@ -27,7 +30,14 @@ export type WorksheetOptions = {
  */
 export function mountWorksheet(
   host: HTMLElement,
-  { presenter: p, rows, columns, menus, highlight }: WorksheetOptions,
+  {
+    presenter: p,
+    rows,
+    columns,
+    menus,
+    highlight,
+    view: bindView,
+  }: WorksheetOptions,
 ) {
   const doc = host.ownerDocument;
   const root = doc.createElement("div");
@@ -85,23 +95,23 @@ export function mountWorksheet(
     const corner = head.cells[0].getBoundingClientRect();
     if (axis !== "row")
       viewport.scrollLeft += Math.min(
-        cell.left - corner.right,
+        Math.floor(cell.left - corner.right),
         Math.max(0, Math.ceil(cell.right - bounds.left - viewport.clientWidth)),
       );
     if (axis !== "column")
       viewport.scrollTop += Math.min(
-        cell.top - corner.bottom,
+        Math.floor(cell.top - corner.bottom),
         Math.max(
           0,
           Math.ceil(cell.bottom - bounds.top - viewport.clientHeight),
         ),
       );
   }
-  function focusCell(fromHeading = false) {
+  function focusCell() {
     const { wholeColumns, wholeRows } = p.getSnapshot();
     const active = body.querySelector<HTMLElement>('td[tabindex="0"]');
     active?.focus({ preventScroll: wholeColumns || wholeRows });
-    if (fromHeading && !wholeColumns && !wholeRows && active) reveal(active);
+    if (!wholeColumns && !wholeRows && active) reveal(active);
   }
   let previousBand: ReturnType<typeof p.getSnapshot>["band"] | undefined;
   let origin = { row: 0, column: 0 };
@@ -311,12 +321,7 @@ export function mountWorksheet(
     if (e.isComposing) return;
     const key = e.key.toLowerCase(),
       state = p.getSnapshot();
-    const arrow: Record<string, [number, number]> = {
-      arrowleft: [0, -1],
-      arrowright: [0, 1],
-      arrowup: [-1, 0],
-      arrowdown: [1, 0],
-    };
+    const delta = arrowDelta(key);
     if (key === "escape") p.cancel();
     else if (state.mode === "review" && key === "enter") p.confirmPaste();
     else if (state.mode !== "navigate") return;
@@ -332,16 +337,17 @@ export function mountWorksheet(
     } else if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
       if (key === "y" || e.shiftKey) p.redo();
       else p.undo();
-    } else if (Object.hasOwn(arrow, key)) p.move(...arrow[key], e.shiftKey);
+    } else if (delta) p.move(...delta, e.shiftKey);
     else return;
     e.preventDefault();
-    focusCell(state.wholeColumns || state.wholeRows);
+    focusCell();
   };
   host.append(root);
   render();
-  const releaseEditing = bindCellEditing(grid, p, undefined, field);
+  const releaseEditing = bindCellEditing(grid, p, focusCell, field, reveal);
   const releaseHighlights = highlight?.(root, p);
   const stop = p.subscribe(render);
+  const releaseView = bindView?.(root, p);
   const releaseCopy = bindCopy(grid, () => copyWorksheetText(p).text);
   const releaseDrag = bindRangeDrag(
     grid,
@@ -365,6 +371,7 @@ export function mountWorksheet(
     },
   );
   return () => {
+    releaseView?.();
     releaseHighlights?.();
     releaseEditing();
     releaseMenus?.();

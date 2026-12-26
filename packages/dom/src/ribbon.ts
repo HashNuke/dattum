@@ -1,3 +1,4 @@
+import { arrowDelta } from "./keys.js";
 import { artwork } from "./artwork.js";
 import type { createWorksheetMenus } from "@dattam/core";
 import {
@@ -100,9 +101,10 @@ export function mountRibbon(
         b.ariaHasPopup = "menu";
         b.ariaExpanded = "false";
         b.onkeydown = (e) => {
-          if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+          const dy = arrowDelta(e.key)?.[0];
+          if (!dy) return;
           e.preventDefault();
-          if (!signal.aborted) choose(i, b, e.key === "ArrowUp");
+          if (!signal.aborted) choose(i, b, dy < 0);
         };
       } else if (Object.hasOwn(icons, id)) {
         b.append(artwork(doc, icons[id]));
@@ -161,12 +163,10 @@ export function mountRibbon(
       focus();
       return;
     }
+    const dx = arrowDelta(e.key)?.[1];
     if (e.key === "Home") cursor = 0;
     else if (e.key === "End") cursor = buttons.length - 1;
-    else if (e.key === "ArrowLeft" || e.key === "ArrowRight")
-      cursor =
-        (cursor + (e.key === "ArrowLeft" ? -1 : 1) + buttons.length) %
-        buttons.length;
+    else if (dx) cursor = (cursor + dx + buttons.length) % buttons.length;
     else return;
     e.preventDefault();
     buttons.forEach((b, j) => (b.tabIndex = j === cursor ? 0 : -1));
