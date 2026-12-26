@@ -1,6 +1,5 @@
 import { bindCellEditing, bindDraft } from "./cell-edit.js";
-import { bindWorksheetMenus } from "./menus.js";
-import type { WorksheetMenuConfig } from "@dattam/core";
+import { bindWorksheetMenus, type WorksheetMenuOptions } from "./menus.js";
 import { bindCopy } from "./copy.js";
 import { sizeTable } from "./resize.js";
 import { bindRangeDrag } from "./drag.js";
@@ -16,7 +15,7 @@ export type WorksheetOptions = {
   rows: number;
   columns: number;
   /** Opt into the default menu surfaces with true, or supply a layout and commands. */
-  menus?: boolean | WorksheetMenuConfig;
+  menus?: boolean | WorksheetMenuOptions;
   /** Supply bindFormulaHighlights to color the two native formula editors. */
   highlight?: typeof import("./formula-highlights.js").bindFormulaHighlights;
 };

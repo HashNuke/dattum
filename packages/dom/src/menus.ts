@@ -5,6 +5,12 @@ import {
   type WorksheetMenuConfig,
 } from "@dattam/core";
 
+/** Headless menu configuration with an optional DOM toolbar presentation. */
+export type WorksheetMenuOptions = WorksheetMenuConfig & {
+  /** Supply createWorksheetToolbar() to switch between compact and grouped layouts. */
+  toolbar?: ReturnType<typeof import("./toolbar.js").createWorksheetToolbar>;
+};
+
 /**
  * Install a command bar in a host and context actions on a worksheet grid.
  * Cells expose data-row, data-column and aria-selected. Return cleanup for unmount.
@@ -14,7 +20,7 @@ export function bindWorksheetMenus(
   host: HTMLElement,
   grid: HTMLTableElement,
   p: WorkbookPresenter,
-  options: WorksheetMenuConfig = {},
+  options: WorksheetMenuOptions = {},
 ) {
   const doc = grid.ownerDocument,
     win = doc.defaultView!;
@@ -45,6 +51,38 @@ export function bindWorksheetMenus(
     cell?.focus({ preventScroll: state.wholeColumns || state.wholeRows });
     return cell;
   }
+  // All surfaces move focus before running a command. A host focus handler
+  // can change the target, so compare against the pre-focus selection.
+  async function invoke(
+    id: string,
+    origin: Parameters<typeof model.run>[1] = "ribbon",
+    snapshot = p.getSnapshot(),
+    key?: string,
+  ) {
+    status.textContent = "";
+    const prior = focusCell();
+    if (p.getSnapshot() !== snapshot) return;
+    const restore = () => {
+      if (prior && prior === doc.activeElement && !signal.aborted) focusCell();
+    };
+    try {
+      const pending = model.run(
+        id,
+        origin,
+        key ? { key, snapshot } : undefined,
+      );
+      // Go to moves synchronously. A host action can finish after an await.
+      restore();
+      await pending;
+    } catch (error) {
+      if (!signal.aborted)
+        status.textContent =
+          error instanceof Error ? error.message : "Command failed";
+    } finally {
+      ribbon?.update();
+      restore();
+    }
+  }
   const ribbon = mountRibbon(
     host,
     grid,
@@ -52,6 +90,7 @@ export function bindWorksheetMenus(
     status,
     signal,
     focusCell,
+    invoke,
     (i, trigger, last) => {
       if (expanded === trigger) close();
       else open(i, undefined, undefined, last, trigger);
@@ -71,9 +110,11 @@ export function bindWorksheetMenus(
     };
     tabs.prepend(toggle);
   }
+  const detach = ribbon && options.toolbar?.attach(tabs, ribbon.root, p, close);
   const surface = grid.closest<HTMLElement>(".dattam-sheet") ?? grid;
   // Both editors mirror the same draft, but each has its own caret.
-  let editingField: HTMLTextAreaElement | undefined;
+  let editingField =
+    surface.querySelector<HTMLTextAreaElement>("textarea:focus");
   const activeCell = () =>
     p.getSnapshot().mode === "edit"
       ? editingField?.isConnected
@@ -123,6 +164,7 @@ export function bindWorksheetMenus(
       disabled: boolean;
       key?: string;
       swatch?: string;
+      pressed?: boolean | "mixed";
     }[] =
       control?.choices?.map((choice) => ({
         ...choice,
@@ -141,7 +183,7 @@ export function bindWorksheetMenus(
     expanded?.setAttribute("aria-expanded", "true");
     const actions: HTMLButtonElement[] = [];
     let selected = 0;
-    for (const { id, label, disabled, key, swatch } of entries) {
+    for (const { id, label, disabled, key, swatch, pressed } of entries) {
       if (id === null) {
         const line = doc.createElement("div");
         line.setAttribute("role", "separator");
@@ -151,30 +193,26 @@ export function bindWorksheetMenus(
       const b = doc.createElement("button");
       b.type = "button";
       b.tabIndex = -1;
-      b.setAttribute("role", key ? "menuitemradio" : "menuitem");
-      if (key) {
-        b.setAttribute("aria-label", label);
-        b.setAttribute("aria-checked", String(key === control?.current));
-        if (key === control?.current) selected = actions.length;
-        if (swatch) b.style.setProperty("--swatch", swatch);
-      }
+      b.setAttribute(
+        "role",
+        key
+          ? "menuitemradio"
+          : pressed === undefined
+            ? "menuitem"
+            : "menuitemcheckbox",
+      );
+      const checked = key ? key === control?.current : pressed;
+      if (checked !== undefined)
+        b.setAttribute("aria-checked", String(checked));
+      b.setAttribute("aria-label", label);
+      if (key && checked) selected = actions.length;
+      if (swatch) b.style.setProperty("--swatch", swatch);
       b.setAttribute("aria-disabled", String(disabled));
       b.textContent = label;
       b.onclick = () => {
         if (disabled || popup !== menu) return;
         close();
-        const prior = focusCell();
-        if (p.getSnapshot() !== snapshot) return;
-        void model
-          .run(id, origin, key ? { key, snapshot } : undefined)
-          .catch((error) => {
-            if (!signal.aborted)
-              status.textContent =
-                error instanceof Error ? error.message : "Command failed";
-          })
-          .finally(() => ribbon?.update());
-        if (prior && doc.activeElement === prior && !signal.aborted)
-          focusCell();
+        void invoke(id, origin, snapshot, key);
       };
       actions.push(b);
       menu.append(b);
@@ -280,8 +318,6 @@ export function bindWorksheetMenus(
     (e) => {
       if (e.isComposing || e.defaultPrevented) return;
       if (e.key === "F10" && !e.shiftKey && buttons.length) {
-        if (e.target instanceof win.HTMLTextAreaElement)
-          editingField = e.target;
         focusBar(0);
       } else if (
         (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) &&
@@ -296,6 +332,13 @@ export function bindWorksheetMenus(
     { signal, capture: true },
   );
   function outside(e: Event) {
+    // Both pointer navigation and F10 should return to the last focused
+    // worksheet field, even when the shared draft is published again.
+    if (
+      e.target instanceof win.HTMLTextAreaElement &&
+      surface.contains(e.target)
+    )
+      editingField = e.target;
     if (
       !popup ||
       popup.contains(e.target as Node) ||
@@ -310,7 +353,7 @@ export function bindWorksheetMenus(
   win.addEventListener("blur", close, { signal });
   win.addEventListener("resize", close, { signal });
   const off = p.subscribe(() => {
-    editingField = undefined;
+    if (p.getSnapshot().mode !== "edit") editingField = null;
     close();
     ribbon?.update();
     status.textContent = "";
@@ -320,6 +363,7 @@ export function bindWorksheetMenus(
     controller.abort();
     model.dispose();
     close();
+    detach?.();
     ribbon?.root.remove();
     tabs.remove();
     status.remove();

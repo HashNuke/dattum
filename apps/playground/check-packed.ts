@@ -1,3 +1,4 @@
+import { checkToolbar } from "./packed-toolbar.js";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -428,6 +429,7 @@ try {
       instance(dir);
       await checkCommands(dir);
       await checkHighlights(browser, dir);
+      await checkToolbar(browser, dir);
       for (const kind of [
         "plain",
         "plain-overload",

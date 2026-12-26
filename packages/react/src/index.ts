@@ -159,6 +159,7 @@ function WorksheetSurface({
     if (!menus) return;
     const table = ref.current!.querySelector("table")!;
     binding.current = bindWorksheetMenus(bar.current!, table, active.current!, {
+      toolbar: layout?.toolbar,
       bar: layout?.bar,
       ribbon: layout?.ribbon,
       context: layout?.context,
@@ -197,7 +198,7 @@ function WorksheetSurface({
       binding.current?.();
       binding.current = null;
     };
-  }, [presenter, editor, rows, columns, highlight, signature]);
+  }, [presenter, editor, rows, columns, highlight, signature, layout?.toolbar]);
   return createElement(
     "div",
     null,
