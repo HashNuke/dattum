@@ -15,6 +15,7 @@ import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { chromium, type Browser } from "playwright";
 import { build } from "esbuild";
+import { checkCommands } from "./packed-commands.js";
 import { exerciseHost } from "./embed-scenario.js";
 
 const root = mkdtempSync(join(tmpdir(), "dattam-pack-"));
@@ -323,6 +324,7 @@ try {
       const dir = join(root, "consumer-" + major);
       install(dir, major, tarballs);
       instance(dir);
+      await checkCommands(dir);
       for (const kind of [
         "plain",
         "plain-overload",
