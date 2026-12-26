@@ -5,6 +5,7 @@
   "files": [
     "dist",
     "style.css",
+    "formula.css",
     "THIRD_PARTY_NOTICES"
   ],
   "exports": {
@@ -12,7 +13,8 @@
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
     },
-    "./style.css": "./style.css"
+    "./style.css": "./style.css",
+    "./formula.css": "./formula.css"
   },
   "scripts": {
     "build": "tsdown src/index.ts --format esm --dts",
