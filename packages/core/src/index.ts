@@ -412,3 +412,10 @@ export {
   type RecordMapping,
 } from "./migration.js";
 export { selectionBand, type SelectionBand } from "./selection.js";
+export {
+  copySelection,
+  registerCopyPolicy,
+  type CopyView,
+  type CopyOptions,
+  type CopyTarget,
+} from "./copy.js";

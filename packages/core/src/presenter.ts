@@ -43,6 +43,8 @@ export type GridDraft = Readonly<{
 export interface GridSnapshot {
   readonly label: string;
   readonly headers: readonly string[];
+  /** Immutable source used by this projection, including its row order. */
+  readonly data: EditorState["data"];
   readonly rows: number;
   readonly display: Readonly<{
     /** Read display text from this snapshot, even after subsequent edits. */
@@ -128,6 +130,7 @@ export function createGridPresenter(editor: Editor): GridPresenter {
     const { selection, sort, rows } = state;
     return Object.freeze({
       headers,
+      data: state.data,
       rows,
       display,
       selection,
