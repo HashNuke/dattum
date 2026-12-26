@@ -201,7 +201,8 @@
   }
 }
 .dattam tbody :is(td, th) {
-  height: var(--dattam-height, 36px);
+  /* Reserve a full line even on a formatted blank before typing starts. */
+  height: max(var(--dattam-height, 36px), 1lh);
 }
 .dattam-size {
   position: absolute;

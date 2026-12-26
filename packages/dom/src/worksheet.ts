@@ -130,6 +130,20 @@ export function mountWorksheet(
           // Windowing reuses td elements. Remove prior appearance when the source changes.
           if (appearance || cell.dataset.styled) {
             const css = cell.style;
+            const family = appearance?.fontFamily;
+            css.fontFamily = family
+              ? '"' +
+                family +
+                '", ' +
+                (family === "Courier New"
+                  ? "monospace"
+                  : family === "Georgia" || family === "Times New Roman"
+                    ? "serif"
+                    : "sans-serif")
+              : "";
+            css.fontSize = appearance?.fontSize
+              ? appearance.fontSize + "pt"
+              : "";
             css.fontStyle = appearance?.italic ? "italic" : "";
             css.textDecoration = appearance?.underline ? "underline" : "";
             css.fontWeight = appearance?.bold ? "700" : "";
