@@ -5,6 +5,33 @@ opens at `/spreadsheet/`. On a fresh Sales sheet change C2 from 2 to 4
 and press Enter. E2 becomes $18.00 and E10 becomes $99.00. Double-click
 E2 to see `=C2*D2` in the cell. Press Escape to leave the formula intact.
 
+## Follow an exercise beside the grid
+
+Choose **Go to → Show steps → Start exercise**. Previous and Next change
+the instructions. You make each edit with the sheet controls. Opening a
+list or formatting tool temporarily replaces the instructions. Close it
+to continue at the same step. Finish closes the pane and keeps your
+edits. Switching workbooks or visiting another page ends the exercise.
+
+- On an untouched **Sales** sheet change C2 to 4, make it bold and merge
+  the total label across A10:D10. Sorting the eight records in A1:G9
+  leaves E10 at $99.00.
+- In **File → New blank workbook** enter the three orders shown in the
+  exercise. Click column A at the start of each row. Use Tab between
+  fields and Enter after the last field. In C5 enter `=SUM(C2:C4)`.
+  Apply Currency to C2:C5 to see a total of $38.00.
+- Try downloading with one conditional rule. After the refusal, undo
+  that rule, download at 50% zoom, select A1 and switch to 200%. Widen
+  column A and download again. The two copies keep the original row order,
+  numbers, merged label and formula. The manually dragged width and zoom
+  stay out of both files.
+
+Reopen a copy with **File → Open XLSX** to inspect the saved values and
+formula source. This import view omits some styling and layout. The
+writer leaves formula results for another spreadsheet application to
+calculate. In a calculating spreadsheet try setting Sales C2 to 6 for a
+$108.00 total or changing the new sheet's C2 to 9 for a $41.00 total.
+
 ## Keep a working copy
 
 **File → New blank workbook** opens an empty sheet alongside Sales.
