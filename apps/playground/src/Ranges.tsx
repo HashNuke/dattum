@@ -1,7 +1,5 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  createSpreadsheet,
-  createWorkbook,
   createWorkbookPresenter,
   type WorkbookPresenter,
   type WorkbookEditor,
@@ -10,25 +8,15 @@ import { WorksheetGrid } from "@dattam/react";
 import { historyPaste } from "./bench/history";
 import { browserEnvironment, downloadJson } from "./bench/browser";
 
-function inventory() {
-  const sample = [
-    ["Product", "Stock", "Reserved", "Status", "Location"],
-    ["Lamp", 24, 4, { formula: "B2-C2", cached: 20 }, "Studio"],
-    ["Tray", 16, 1, { formula: "B3-C3", cached: 15 }, "Warehouse"],
-    ["Mirror", 8, 5, { formula: "B4-C4", cached: 3 }, "Showroom"],
-    ["Clock", 32, 7, { formula: "B5-C5", cached: 25 }, "Studio"],
-  ];
-  return createSpreadsheet({
-    workbook: createWorkbook([
-      {
-        name: "Inventory",
-        id: "inventory",
-        cells: sample.flatMap((values, row) =>
-          values.map((value, column) => ({ row, column, value })),
-        ),
-      },
-    ]),
-  });
+import { mountWorksheet } from "@dattam/dom";
+import { inventory, installRestock, stockRule, RESTOCK } from "./inventory";
+function Plain({ presenter }: { presenter: WorkbookPresenter }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(
+    () => mountWorksheet(ref.current!, { presenter, rows: 10, columns: 5 }),
+    [presenter],
+  );
+  return <div ref={ref} />;
 }
 export function Ranges() {
   const [editor] = useState(inventory);
@@ -55,15 +43,98 @@ function Example({
   const host = useRef<HTMLElement>(null);
   const [text, setText] = useState("31\t12\n18\t14");
   const history = editor.history();
+  const [mode, choose] = useState("react");
+  const [toolbar, toggle] = useState(true);
+  const [rule, validate] = useState(true);
+  const [feedback, setFeedback] = useState<{
+    snapshot: typeof state;
+    message: string;
+  }>();
+  const report = (message: string) =>
+    setFeedback({ snapshot: presenter.getSnapshot(), message });
+  useLayoutEffect(() => installRestock(editor), [editor]);
+  useLayoutEffect(
+    () => (rule ? editor.registerValidator(stockRule) : undefined),
+    [rule, editor],
+  );
+  const target = { sheetId: state.sheetId, row: state.selection.row };
+  const disabled =
+    state.mode !== "navigate" || target.row < 1 || target.row > 4;
+  function attempt(command: boolean) {
+    try {
+      if (command) {
+        if (!editor.dispatchCommand(RESTOCK, target))
+          throw Error("Choose a numeric stock cell");
+      } else
+        editor.apply(state.revision, [{ ...target, column: 1, value: -1 }]);
+      report(
+        editor.getWorkbook().revision === state.revision
+          ? "Stock unchanged"
+          : command
+            ? "Restocked"
+            : "API accepted −1",
+      );
+    } catch (e) {
+      report(
+        (command ? "Action blocked · " : "API blocked · ") +
+          (e instanceof Error ? e.message : String(e)),
+      );
+    }
+  }
   return (
     <>
+      <div className="file-bar">
+        <label>
+          Host{" "}
+          <select
+            aria-label="Host"
+            value={mode}
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="react">React preset</option>
+            <option value="js">Plain JS</option>
+          </select>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={rule}
+            onChange={(e) => {
+              validate(e.target.checked);
+              report("");
+            }}
+          />
+          Stock rule
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={toolbar}
+            onChange={(e) => toggle(e.target.checked)}
+          />
+          Toolbar
+        </label>
+        {toolbar && (
+          <button disabled={disabled} onClick={() => attempt(true)}>
+            Restock +10
+          </button>
+        )}
+        <button disabled={disabled} onClick={() => attempt(false)}>
+          Try −1 via API
+        </button>
+        <span>{feedback?.snapshot === state ? feedback.message : ""}</span>
+      </div>
       <section ref={host}>
         <div className="work">
           <div className="bar">
             <h1>Inventory</h1>
             <span>Revision {state.revision}</span>
           </div>
-          <WorksheetGrid presenter={presenter} rows={10} columns={5} />
+          {mode === "react" ? (
+            <WorksheetGrid presenter={presenter} rows={10} columns={5} />
+          ) : (
+            <Plain presenter={presenter} />
+          )}
         </div>
         <aside className="ranges">
           <h2>Range inspector</h2>

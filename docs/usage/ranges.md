@@ -1,0 +1,123 @@
+# Edit a worksheet range
+
+Select **Ranges** in the playground. B2 starts selected. Shift-click C3 or
+use Shift with the arrow keys. Choose **Preview paste** to review four
+numeric changes. Press Escape to cancel or Enter to confirm. Undo and redo
+each change all four cells in one revision.
+
+Paste tab-separated plain text directly into the grid to review it. While
+editing in the value bar, the browser handles clipboard, selection and text
+undo. Use Enter to apply or Escape to cancel. On the grid, use Ctrl or Cmd
+with Z to undo, and Ctrl+Y or Cmd+Shift+Z to redo.
+
+## Use the same editor with JavaScript or React
+
+```ts
+import {
+  createSpreadsheet,
+  createWorkbook,
+  createWorkbookPresenter,
+} from "@dattam/core";
+import { mountWorksheet } from "@dattam/dom";
+import "@dattam/dom/style.css";
+
+const workbook = createWorkbook([
+  {
+    id: "stock",
+    name: "Stock",
+    cells: [{ row: 1, column: 1, value: 4 }],
+  },
+]);
+const editor = createSpreadsheet({ workbook });
+const presenter = createWorkbookPresenter(editor);
+const host = document.getElementById("sheet");
+if (!host) throw Error("Missing worksheet host");
+const unmount = mountWorksheet(host, { presenter, rows: 10, columns: 5 });
+
+// When the host closes
+unmount();
+presenter.dispose();
+```
+
+With React, pass the same props to the component. It releases the mounted
+view on unmount. Dispose the presenter after its last consumer unmounts.
+
+```tsx
+import { WorksheetGrid } from "@dattam/react";
+
+<WorksheetGrid presenter={presenter} rows={10} columns={5} />;
+```
+
+The window follows the moving endpoint. Choose positive dimensions with at
+most 10,000 visible cells. The value bar edits the anchor. Inspect the
+presenter's snapshot for the full selection, pending changes and diagnostics.
+The default review displays the first eight changes and the total count.
+
+## Review a headless edit
+
+```ts
+import { parseAddress, previewPaste } from "@dattam/core";
+
+const preview = previewPaste(editor, {
+  transactionId: "inventory-1",
+  sheetId: "stock",
+  anchor: parseAddress("B2"),
+  extent: parseAddress("C3"),
+  text: "12\tred\n8\tblue",
+});
+if (preview.ok) {
+  console.log(preview.changes);
+  // After approval, or call editor.cancelPreview(preview.previewId)
+  const receipt = editor.commit(preview.previewId);
+  console.log(receipt.revision);
+} else {
+  console.warn(preview.error);
+}
+```
+
+A single-cell selection expands to fit. A larger rectangle must match the
+input shape. Use LF or CRLF and at most one optional final newline.
+Quotes are literal. Tabs and line breaks always separate cells and rows.
+Empty fields clear values. Populated numbers and Booleans require valid
+typed text. A blank cell takes literal text, including leading equals signs.
+Formula and error destinations reject the entire batch. Input is limited
+to 1 MiB UTF-8 and 10,000 cells. General transaction limits also apply.
+
+The session keeps up to 100 undo and redo entries covering at most 100,000
+changed cells in total. The oldest entries expire first. New edits discard
+redo. A no-op keeps the revision and history intact.
+
+## Enforce a rule independently of the toolbar
+
+```ts
+const release = editor.registerValidator((changes) => {
+  const operationIndex = changes.findIndex(
+    (c) =>
+      c.sheetId === "stock" &&
+      c.column === 1 &&
+      c.row > 0 &&
+      (typeof c.value !== "number" || c.value < 0),
+  );
+  return operationIndex < 0
+    ? []
+    : [
+        {
+          operationIndex,
+          field: "value",
+          code: "stock",
+          message: "Enter nonnegative stock",
+        },
+      ];
+});
+// When the rule is no longer needed
+release();
+```
+
+Rules run synchronously on actual changes, including preview, commit, undo
+and redo. A new rule may block history navigation. Validators receive a
+frozen batch and the current workbook. Keep them free of editor mutations.
+Commands use shared tokens from createCommand. Register handlers on the
+editor and release each registration separately. Only install trusted host
+code. In the demo, hide **Toolbar** and try the negative programmatic write
+with **Stock rule** enabled and disabled. Switch hosts to check the same
+state in both views.
