@@ -1,6 +1,7 @@
 import type { Workspace, WorkspaceDocument } from "./workspace";
 import {
   fontTools,
+  formulaTools,
   numberTools,
   worksheetMenus,
   type WorksheetMenuConfig,
@@ -14,9 +15,15 @@ export function sheetMenus(
   doc: WorkspaceDocument,
 ): WorksheetMenuConfig {
   const fonts = fontTools(),
-    numbers = numberTools();
+    numbers = numberTools(),
+    formulas = formulaTools();
   return {
-    ribbon: [...fonts.ribbon.slice(0, 3), numbers.group, fonts.ribbon[3]],
+    ribbon: [
+      ...fonts.ribbon.slice(0, 3),
+      numbers.group,
+      formulas.group,
+      fonts.ribbon[3],
+    ],
     bar: [
       {
         label: "File",
@@ -27,12 +34,14 @@ export function sheetMenus(
         ],
       },
       worksheetMenus.bar[0],
+      formulas.group,
       worksheetMenus.bar[1],
     ],
     context: worksheetMenus.context,
     commands: [
       ...fonts.commands,
       ...numbers.commands,
+      ...formulas.commands,
       { id: "sheet:new", label: "New blank workbook", run: store.newBlank },
       {
         id: "sheet:close",
