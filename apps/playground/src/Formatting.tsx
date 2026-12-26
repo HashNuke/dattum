@@ -1,3 +1,4 @@
+import { DataMeasurements } from "./DataMeasurements";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { FormattedCopy } from "./FormattedCopy";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -43,6 +44,7 @@ export function Formatting() {
           <span>Changing the date system resets the sample.</span>
         </div>
         <Measure />
+        <DataMeasurements kind="clear" />
       </DeveloperDetails>
     </>
   );

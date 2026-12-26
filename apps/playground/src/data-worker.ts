@@ -1,12 +1,21 @@
+import { clearWorkload } from "./bench/worksheet-clear";
 import { worksheetPivotWorkload } from "./bench/worksheet-pivots";
 import { tableWorkload } from "./bench/named-tables";
 import { listWorkload } from "./bench/lists";
 // Terminating the worker cancels the fixture and its workload in one step.
-self.onmessage = ({ data }) =>
-  self.postMessage(
-    data.kind === "pivot"
-      ? worksheetPivotWorkload(data.rows)
-      : data.kind === "table"
-        ? tableWorkload(data.rows)
-        : listWorkload(data.rows),
-  );
+self.onmessage = async ({ data }) => {
+  try {
+    self.postMessage(
+      data.kind === "clear"
+        ? await clearWorkload(data.rows)
+        : data.kind === "pivot"
+          ? worksheetPivotWorkload(data.rows)
+          : data.kind === "table"
+            ? tableWorkload(data.rows)
+            : listWorkload(data.rows),
+    );
+  } catch {
+    // A rejected promise does not trigger the parent worker's error handler.
+    self.postMessage(null);
+  }
+};
