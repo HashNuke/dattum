@@ -620,3 +620,13 @@ export {
   type WorksheetTableField,
   type WorksheetTableOptions,
 } from "./worksheet-tables.js";
+export {
+  createWorksheetPivot,
+  type WorksheetPivot,
+  type WorksheetPivotReport,
+  type PivotDetails,
+} from "./worksheet-pivot.js";
+export type {
+  WorksheetPivotSource,
+  WorksheetPivotField,
+} from "./pivot-source.js";

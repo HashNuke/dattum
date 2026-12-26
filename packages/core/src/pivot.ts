@@ -66,6 +66,21 @@ export function buildPivot(
   input: TableSnapshot,
   definition: PivotDefinition,
 ): PivotReport {
+  return aggregatePivot(input, definition);
+}
+
+// Range reports have neither a named workbook binding nor a product
+// definition. Keep the same completeness, identity and group limits for both.
+type PivotInput = Pick<TableSnapshot, "records" | "revision"> & {
+  table: Pick<
+    TableSnapshot["table"],
+    "name" | "row" | "rows" | "columns" | "fields" | "ids"
+  >;
+};
+export function aggregatePivot(
+  input: PivotInput,
+  definition: PivotDefinition,
+): PivotReport {
   const {
     row: rowField,
     column: columnField,

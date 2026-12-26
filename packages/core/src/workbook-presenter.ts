@@ -49,6 +49,7 @@ export function createWorkbookPresenter(
     if (submitting !== undefined && submitting === editor.getChangeRevision())
       throw Error("Edit in progress");
   }
+  let visit = 0;
   let sheetId = editor.getWorkbook().sheets[0].id;
   const positions = new Map<string, Cell>();
   const listeners = new Set<() => void>();
@@ -269,13 +270,12 @@ export function createWorkbookPresenter(
         state.calculated,
         showFormulas,
       );
+      const end = {
+        row: range.row + range.rows - 1,
+        column: range.column + range.columns - 1,
+      };
       const visualBand =
-        range === state.range
-          ? state.band
-          : selectionBand(range, {
-              row: range.row + range.rows - 1,
-              column: range.column + range.columns - 1,
-            });
+        range === state.range ? state.band : selectionBand(range, end);
       const single = range.rows === 1 && range.columns === 1;
       const label = state.wholeColumns
         ? columnName(range.column) +
@@ -283,12 +283,7 @@ export function createWorkbookPresenter(
           columnName(range.column + range.columns - 1)
         : single
           ? address(selection)
-          : address(range) +
-            ":" +
-            address({
-              row: range.row + range.rows - 1,
-              column: range.column + range.columns - 1,
-            });
+          : address(range) + ":" + address(end);
       return {
         ...sheet,
         widths: sheet.headers.map((_, i) =>
@@ -305,27 +300,27 @@ export function createWorkbookPresenter(
         },
         rows: sheet.rows.map((r) => ({
           ...r,
-          cells: r.cells.map((c) => ({
-            ...c,
-            active: c.row === extent.row && c.column === extent.column,
-            edges:
-              c.span && visualBand.edges(c) !== undefined
-                ? [
-                    visualBand.edges(c)?.replace(/[br]/g, ""),
-                    visualBand
+          cells: r.cells.map((c) => {
+            // An empty edge string is a selected interior cell. Only a
+            // missing edge result means this coordinate is outside the band.
+            const edges = visualBand.edges(c);
+            const selected = edges !== undefined;
+            return {
+              ...c,
+              active: c.row === extent.row && c.column === extent.column,
+              selected,
+              edges:
+                c.span && selected
+                  ? edges.replace(/[br]/g, "") +
+                    (visualBand
                       .edges({
                         row: c.row + c.span.rows - 1,
                         column: c.column + c.span.columns - 1,
                       })
-                      ?.replace(/[tl]/g, ""),
-                  ].join("")
-                : visualBand.edges(c),
-            selected:
-              c.row >= range.row &&
-              c.row < range.row + range.rows &&
-              c.column >= range.column &&
-              c.column < range.column + range.columns,
-          })),
+                      ?.replace(/[tl]/g, "") ?? "")
+                  : edges,
+            };
+          }),
         })),
       };
     },
@@ -402,6 +397,9 @@ export function createWorkbookPresenter(
       if (id === sheetId) return;
       if (!state.book.sheets.some((s) => s.id === id))
         throw Error("Unknown sheet");
+      // Record the transition before notifying listeners. An earlier listener
+      // can switch right back before an open worksheet tool sees the change.
+      visit++;
       sheetId = id;
       cancel();
     },
@@ -581,6 +579,7 @@ export function createWorkbookPresenter(
       entry: formulas.entry,
       calculation: calculation!,
       closed: () => disposed,
+      visit: () => visit,
       current() {
         active();
         return state;
