@@ -297,3 +297,20 @@ aside p {
   border-radius: 4px;
   padding-inline: 6px;
 }
+.fixture-evidence {
+  margin: 14px 20px;
+}
+.fixture-evidence summary {
+  cursor: pointer;
+  color: #204fb5;
+}
+.fixture-evidence select {
+  display: block;
+  width: 100%;
+  margin: 4px 0;
+  font: inherit;
+}
+.fixture-evidence p {
+  margin: 8px 0;
+  font-size: 13px;
+}

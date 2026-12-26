@@ -30,6 +30,17 @@ try {
     await page.context().setOffline(true);
     await open(fixture);
     await button("Orders").waitFor();
+    await page.getByText("Fixture verification", { exact: true }).click();
+    await page
+      .getByText("Seven XML parts passed for edited-output.xlsx only.", {
+        exact: true,
+      })
+      .waitFor();
+    await page.getByLabel("Validation target").selectOption("iso");
+    await page
+      .getByText("No validation recorded for this edition.", { exact: true })
+      .waitFor();
+    await page.getByText("Fixture verification", { exact: true }).click();
     const edit = async (text: string) => {
       const field = page.getByLabel("Cell value");
       await field.fill(text);

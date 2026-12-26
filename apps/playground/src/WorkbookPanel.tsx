@@ -1,3 +1,4 @@
+import { matchesEvidence, xmlCheck } from "./compatibility";
 import {
   useEffect,
   useLayoutEffect,
@@ -457,6 +458,7 @@ function WorkbookView({ session }: { session: Session }) {
         </dl>
         <h3>Workbook</h3>
         <Downloads key={session.name} session={session} />
+        <FixtureEvidence />
         <p>
           Mounted {address(layout.window)}:
           {address({
@@ -596,5 +598,44 @@ function Downloads({ session }: { session: Session }) {
         <span>{exportMs.toFixed(1)} ms to export</span>
       )}
     </div>
+  );
+}
+
+function FixtureEvidence() {
+  const [choice, choose] = useState("ecma");
+  const target =
+    choice === "ecma"
+      ? xmlCheck
+      : {
+          ...xmlCheck,
+          edition: "ISO/IEC 29500 Parts 1 and 4 (2026)",
+          markupSource: "",
+        };
+  return (
+    <details className="fixture-evidence">
+      <summary>Fixture verification</summary>
+      <p>
+        This example records a past check of a synthetic export. Your file has
+        not been validated.
+      </p>
+      <label>
+        Validation target
+        <select value={choice} onChange={(event) => choose(event.target.value)}>
+          <option value="ecma">ECMA-376 Transitional</option>
+          <option value="iso">ISO/IEC 29500 (2026)</option>
+        </select>
+      </label>
+      {matchesEvidence(xmlCheck, target) ? (
+        <>
+          <p>Seven XML parts passed for edited-output.xlsx only.</p>
+          <p>
+            {xmlCheck.edition} · {xmlCheck.validator}
+          </p>
+          <p>SHA-256 · {xmlCheck.artifact}</p>
+        </>
+      ) : (
+        <p>No validation recorded for this edition.</p>
+      )}
+    </details>
   );
 }

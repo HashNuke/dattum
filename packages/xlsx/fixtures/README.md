@@ -6,3 +6,5 @@
 Both files are independent of the Dattam writer. Expect typed values in tests and keep reference inputs unchanged across round trips.
 
 - `typed-calc.xlsx` was created through LibreOffice Calc 26.2.7.3's UNO API using the Calc Office Open XML filter. The independent inputs are Items A1 text Café, C2 number 12 and D2 formula =C2*2, plus an empty sheet Spare. Expect 24 as the formula cache. SHA-256 is `a18f083ea1c2635a56939f8324697cb781ab2ce2570e8ed0947871b8d5315d71`.
+
+- `edited-output.xlsx` is a saved Dattam output from the offline walkthrough. It is the artifact inspected independently in LibreOffice Calc, openpyxl and the Transitional schema checks. Do not use this output as the source of expected results. The usage guide and browser assertions describe the independent expectations.
