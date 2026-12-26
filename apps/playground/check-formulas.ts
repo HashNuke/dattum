@@ -19,6 +19,41 @@ try {
     const see = (text: string) =>
       p.getByText(text, { exact: true }).first().waitFor();
     await b("Formulas").click();
+    await b("Reference edits").click();
+    await b("Insert before row 5").click();
+    await see("Summary!A1 =SUM(Sales!B2:B10) → Summary!A1 =SUM(Sales!B2:B11)");
+    await b("Commit changes").click();
+    await see("Sales!D9");
+    await b("Undo changes").click();
+    await see("Sales!D8");
+    await b("Redo changes").click();
+    await see("Sales!D9");
+    await b("Reset formulas").click();
+    await b("Insert before column B").click();
+    await see("Sales!D2 =$B$5+B5 → Sales!E2 =$C$5+C5");
+    await b("Cancel preview").click();
+    await see("Cancelled");
+    await p.getByLabel("Protect D2").check();
+    await b("Retarget B5 to C5").click();
+    await see("Protected reference");
+    await p.getByLabel("Protect D2").uncheck();
+    await b("Retarget B5 to C5").click();
+    await b("Change A1").click();
+    await b("Commit changes").click();
+    await see("Stale revision");
+    await b("Retarget B5 to C5").click();
+    await b("Commit changes").click();
+    await see("=$C$5+C5");
+    for (const n of ["50000", "100000"]) {
+      await p.getByLabel("Formula rows").selectOption(n);
+      await p.getByLabel("Formula workload").selectOption("insert");
+      await b("Run calculation").click();
+      const report = p.locator(
+        '[data-scenario="formula.insert"][data-size="' + n + '"]',
+      );
+      await report.waitFor({ timeout: 30000 });
+      console.log(await report.innerText());
+    }
     await b("Dependencies").click();
     await see("4 occurrences · 3 owners");
     assert.equal(await p.locator("[data-owner]").count(), 3);

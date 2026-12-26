@@ -103,3 +103,75 @@ resubscribe whenever access changes. Restricted results conservatively
 report incomplete coverage. Keep the editor and unrestricted inspector
 private. Use **Dependency lookup** in the benchmark to compare index build,
 first page, full enumeration and a changed runtime edge.
+
+## Insert a row or column and retarget references
+
+Open **Formulas → Reference edits**. Preview insertion before row 5.
+The owner D8 moves to D9 while the range on Summary expands. Commit,
+undo and redo. Reset before trying column B or retargeting. Use **Change
+A1** between preview and commit to see a stale proposal rejected.
+
+```js
+const preview = editor.previewReferences({
+  kind: "insert",
+  revision: editor.getChangeRevision(),
+  sheetId: "sales",
+  axis: "row",
+  before: 4,
+});
+if (await hostApproves(preview.formulas))
+  editor.commitReferences(preview.token);
+else editor.cancelReferences(preview.token);
+```
+
+Insertion moves stored cells and adjusts references to shifted coordinates
+even with dollar signs. A whole column stays compact. Unsupported formulas,
+out-of-bounds moves and unresolved sheet references block insertion. Supply
+a ReferencePolicy with unsupportedMetadata set if the host has additional
+structures it cannot move. Only one live preview is held per editor.
+
+For a targeted correction use a fresh dependency page. The host chooses
+exact single-cell occurrences to review. Here the owner is D2.
+
+```js
+const revision = editor.getChangeRevision();
+const page = inspector.dependents({
+  sheetId: "sales",
+  area: "B5",
+  match: "exact",
+  revision,
+  limit: 100,
+});
+const ids = page.matches
+  .filter(
+    ({ owner, kind }) =>
+      kind === "static" &&
+      owner.sheetId === "sales" &&
+      owner.row === 1 &&
+      owner.column === 3,
+  )
+  .map(({ id }) => id);
+const correction = editor.previewReferences(
+  {
+    kind: "retarget",
+    revision,
+    ids,
+    from: { sheetId: "sales", row: 4, column: 1 },
+    to: { sheetId: "sales", row: 4, column: 2 },
+  },
+  policy,
+);
+```
+
+Use the same approval and cancellation steps as insertion. The host must
+authorize the full formula text and affected coordinates. Set synchronous
+`policy.allow(cell, action)` for reads and writes and increment
+`policy.version()` when rights change. The excluded count covers readable
+unselected static overlaps. Dynamic targets, literal strings, partial range
+overlaps and downstream consumers are never retargeted automatically.
+
+Insertion, its undo and its redo advance `editor.getStructureRevision()`.
+Rebind integrations based on coordinates, including scoped agent tables,
+after rechecking row and column permissions. Dirty markers compare stored
+content at fixed coordinates. For large operations use **Row insertion**
+in the worker benchmark. Structural edits in the editor itself are synchronous.
