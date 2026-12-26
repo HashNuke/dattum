@@ -38,7 +38,7 @@ it("shows a committed value beside an independent draft and toggles the DOM peer
     click("Sort item A–Z");
     expect(host.querySelector("aside")!.textContent).toContain("Sortitem A–Z");
     expect(
-      grids()[0].querySelectorAll("td")[1].querySelector("input")!.value,
+      grids()[0].querySelectorAll("td")[1].querySelector("textarea")!.value,
     ).toBe("M");
     click("Commit");
     expect(grids()[1].querySelectorAll("td")[1].textContent).toBe("M");

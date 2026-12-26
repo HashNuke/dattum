@@ -68,15 +68,15 @@ it.each(["plain", "react"])(
       if (action.type === "select") cell.click();
       if (action.type === "beginEdit") press(cell, "Enter");
       if (action.type === "changeDraft") {
-        const input = host.querySelector("input")!;
+        const input = host.querySelector("textarea")!;
         input.value = action.text;
         input.dispatchEvent(new Event("input", { bubbles: true }));
         press(input, "Enter", true);
         press(input, "Escape", true);
-        expect(host.querySelector("input")).toBe(input);
+        expect(host.querySelector("textarea")).toBe(input);
       }
       if (action.type === "commit")
-        press(host.querySelector("input")!, "Enter");
+        press(host.querySelector("textarea")!, "Enter");
       const expected = reference.view.getSnapshot();
       expect(editor.getState()).toEqual(reference.editor.getState());
       expect(view.getSnapshot().draft).toEqual(expected.draft);
@@ -97,7 +97,7 @@ it("preserves input, caret and stable record target on reorder and commits on bl
   const writes = vi.fn(() => false);
   editor.registerCommand(SET_FIELD_COMMAND, writes);
   press(host.querySelector("td")!, "Enter");
-  const input = host.querySelector("input")!;
+  const input = host.querySelector("textarea")!;
   input.value = "Mint";
   input.dispatchEvent(new Event("input"));
   input.setSelectionRange(2, 2);
@@ -171,7 +171,7 @@ it("keeps the caret after same-character replacement and follows focused selecti
   });
   for (let n = 0; n < 2; n++) {
     press(cells[1], "X");
-    const input = host.querySelector("input")!;
+    const input = host.querySelector("textarea")!;
     expect(input.selectionStart).toBe(1);
     input.select();
     press(input, "Escape");
@@ -180,3 +180,42 @@ it("keeps the caret after same-character replacement and follows focused selecti
   view.dispose();
   host.remove();
 });
+it.each(["ctrlKey", "metaKey"])(
+  "inserts LF with %s and Enter, preserving a text draft",
+  (modifier) => {
+    const { editor, view, host } = setup();
+    const dispose = mountGrid(host, editor, view);
+    try {
+      view.send({ type: "beginEdit" });
+      const input = host.querySelector("textarea")!;
+      expect(input).toBeTruthy();
+      input.setSelectionRange(1, 2);
+      const enter = (isComposing: boolean) =>
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Enter",
+            [modifier]: true,
+            bubbles: true,
+            cancelable: true,
+            isComposing,
+          }),
+        );
+      expect(enter(true)).toBe(true);
+      expect(input.value).toBe("Tea");
+      expect(enter(false)).toBe(false);
+      expect(input.selectionStart).toBe(2);
+      expect(view.getSnapshot().draft?.text).toBe("T\na");
+      expect(view.getSnapshot().display.read({ row: 0, column: 0 })).toBe(
+        "Tea",
+      );
+      press(input, "Escape");
+      expect(view.getSnapshot().display.read({ row: 0, column: 0 })).toBe(
+        "Tea",
+      );
+    } finally {
+      dispose();
+      view.dispose();
+      host.remove();
+    }
+  },
+);

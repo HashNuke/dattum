@@ -5,6 +5,20 @@ use Shift with the arrow keys. Choose **Preview paste** to review four
 numeric changes. Press Escape to cancel or Enter to confirm. Undo and redo
 each change all four cells in one revision.
 
+Drag from B2 to D5 with the primary mouse button or pen to select twelve cells.
+Shift-click or Shift-arrow extends the range. Touch keeps native panning.
+
+Double-click A2 and press End. While editing text, press Command+Enter on
+macOS or Ctrl+Enter on Windows and Linux to insert a line break. Shift+Enter
+also works. Type a second line and press Enter. The inspector shows the
+stored newline as `\n`. Undo and redo the edit, then reopen A2. Number and
+boolean fields stay single-line. Text undo for modified Enter depends on
+browser editing command support.
+
+The default stylesheet in `@dattam/dom/style.css` insets the arrow on
+single-choice record dropdowns. Add the `dattam-controls` class to a toolbar
+to opt its selects into the same style. Forced colors use native indicators.
+
 Paste tab-separated plain text directly into the grid to review it. While
 editing in the value bar, the browser handles clipboard, selection and text
 undo. Use Enter to apply or Escape to cancel. On the grid, use Ctrl or Cmd

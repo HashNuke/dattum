@@ -124,3 +124,24 @@ it("keeps clicks stable after scrolling and detaches old controls", () => {
   presenter.dispose();
   host.remove();
 });
+it.each([24, false])("keeps modified Enter out of %s", (value) => {
+  const host = document.createElement("div");
+  const editor = createSpreadsheet({
+    workbook: createWorkbook([
+      { id: "s", name: "Inventory", cells: [{ row: 0, column: 0, value }] },
+    ]),
+  });
+  const presenter = createWorkbookPresenter(editor);
+  const dispose = mountWorksheet(host, { presenter, rows: 1, columns: 1 });
+  try {
+    const field = host.querySelector("textarea")!;
+    for (const modifier of ["ctrlKey", "metaKey", "shiftKey"]) {
+      expect(key(field, "Enter", { [modifier]: true })).toBe(true);
+      expect(field.value).toBe(String(value));
+      expect(presenter.getSnapshot().dirty).toBe(false);
+    }
+  } finally {
+    dispose();
+    presenter.dispose();
+  }
+});

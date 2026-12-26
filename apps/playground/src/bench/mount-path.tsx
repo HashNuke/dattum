@@ -67,7 +67,7 @@ export function mountPath(
             break;
           case "type":
           case "replace": {
-            const input = td.querySelector("input")!;
+            const input = td.querySelector("textarea")!;
             input.value = step === "type" ? "502" : "999";
             input.dispatchEvent(new Event("input", { bubbles: true }));
             break;
@@ -75,7 +75,7 @@ export function mountPath(
           case "commit":
           case "cancel":
             press(
-              td.querySelector("input")!,
+              td.querySelector("textarea")!,
               step === "commit" ? "Enter" : "Escape",
             );
             break;
@@ -104,7 +104,7 @@ export function mountPath(
           area.querySelectorAll('[aria-selected="true"]').length !== 1 ||
           selected.getAttribute("aria-selected") !== "true" ||
           selected.textContent !== "502" ||
-          area.querySelector("input")
+          area.querySelector("textarea")
         )
           throw Error("Incorrect rendered state or focus");
         return count;

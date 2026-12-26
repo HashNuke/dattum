@@ -38,7 +38,7 @@ test("plain DOM editing follows the selected record after a sort", () => {
   const selected = host.querySelector("[aria-selected]")!;
   expect(selected.textContent).toBe("Tea");
   key(selected, "Enter");
-  const input = host.querySelector("input")!;
+  const input = host.querySelector("textarea")!;
   input.value = "Green tea";
   key(input, "Enter");
   expect(editor.getState().data).toMatchObject({
@@ -70,7 +70,7 @@ test("React selection and committed data share one editor with the DOM grid", ()
   expect(host.querySelector("output")?.textContent).toBe("B2");
   for (const end of ["Escape", "Enter"]) {
     key(cells[3], "X");
-    flushSync(() => key(host.querySelector("input")!, end));
+    flushSync(() => key(host.querySelector("textarea")!, end));
     expect(readCell(editor.getState(), { row: 1, column: 1 })).toBe(
       end === "Escape" ? "" : "X",
     );

@@ -58,6 +58,7 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
       revision: book.revision,
       canUndo: editor.canUndo(),
       readOnly,
+      multiline: value === undefined || typeof value === "string",
       cacheStatus: cached
         ? book.revision
           ? "stale"

@@ -67,6 +67,44 @@ try {
     await drag(td(0, 0), td(1, 3));
     assert.equal(await stock.inputValue(), "pending");
     await stock.press("Escape");
+    await b("Ranges").click();
+    const host = p.getByLabel("Host", { exact: true });
+    assert.equal(
+      await host.evaluate((e) => getComputedStyle(e).paddingInlineEnd),
+      "32px",
+    );
+    await host.evaluate((e) => e.setAttribute("dir", "rtl"));
+    assert.match(
+      await host.evaluate((e) => getComputedStyle(e).backgroundPosition),
+      /^10px/,
+    );
+    await p.emulateMedia({ forcedColors: "active" });
+    assert.equal(
+      await host.evaluate((e) => getComputedStyle(e).appearance),
+      "auto",
+    );
+    await p.emulateMedia({ forcedColors: "none" });
+    const draft = p.getByLabel("Cell value");
+    for (const key of ["Shift+Enter", "Control+Enter", "Meta+Enter"]) {
+      await td(1, 0).dblclick();
+      await draft.press("End");
+      await draft.press(key);
+      assert.equal(await draft.inputValue(), "Lamp\n");
+      await draft.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
+      assert.equal(await draft.inputValue(), "Lamp");
+      await draft.press("Escape");
+    }
+    await td(1, 0).dblclick();
+    await draft.press("End");
+    await draft.press("Control+Enter");
+    await p.keyboard.type("shade");
+    await draft.press("Enter");
+    await b("Undo").click();
+    assert.equal(await td(1, 0).textContent(), "Lamp");
+    await b("Redo").click();
+    await td(1, 0).dblclick();
+    assert.equal(await draft.inputValue(), "Lamp\nshade");
+    await draft.press("Escape");
     await b("Benchmarks").click();
     await b("Large sheets").click();
     for (const rows of ["50000", "100000"]) {
