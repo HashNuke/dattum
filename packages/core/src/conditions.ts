@@ -1,12 +1,17 @@
+import { coversCell, validArea } from "./geometry.js";
 import {
   appearanceAt,
   internAppearance,
   type CellAppearance,
 } from "./appearance.js";
-import { parseFormula, type Expression } from "./expression.js";
-import { binary } from "./evaluate.js";
-import { copyFormula, type FormulaCell } from "./references.js";
-import { readStoredCell, type Workbook } from "./workbook.js";
+import {
+  parseFormula,
+  type Expression,
+  type ReferencePoint,
+} from "./expression.js";
+import { compare, isComparison } from "./evaluate.js";
+import type { FormulaCell } from "./references.js";
+import { readStoredCell, checkPosition, type Workbook } from "./workbook.js";
 import type { WorksheetWindow } from "./worksheet.js";
 
 /** Comparison anchored to the range's top left. Earlier rules have higher priority. */
@@ -23,6 +28,14 @@ const parsed = new WeakMap<
   ConditionalRule,
   Extract<Expression, { kind: "binary" }>
 >();
+// Comparisons accept only local, single-cell references. Use the same
+// displacement for far-corner validation and each rendered operand.
+function position(p: ReferencePoint, row: number, column: number) {
+  return {
+    row: p.row! + (p.fixedRow ? 0 : row),
+    column: p.column! + (p.fixedColumn ? 0 : column),
+  };
+}
 function comparison(rule: ConditionalRule) {
   const saved = parsed.get(rule);
   if (saved) return saved;
@@ -30,7 +43,7 @@ function comparison(rule: ConditionalRule) {
   if (
     problem ||
     tree?.kind !== "binary" ||
-    !["=", "<>", ">", "<", ">=", "<="].includes(tree.op) ||
+    !isComparison(tree.op) ||
     tree.left.kind !== "reference" ||
     !["literal", "reference"].includes(tree.right.kind) ||
     references.some(
@@ -42,11 +55,8 @@ function comparison(rule: ConditionalRule) {
     )
   )
     throw Error("Unsupported conditional comparison");
-  // Copying to the far corner checks every relative endpoint for overflow.
-  copyFormula(rule.expression, {
-    row: rule.rows - 1,
-    column: rule.columns - 1,
-  });
+  for (const ref of references)
+    checkPosition(position(ref.first, rule.rows - 1, rule.columns - 1));
   parsed.set(rule, tree);
   return tree;
 }
@@ -68,13 +78,7 @@ export function checkConditions(book: Workbook, input: Conditions) {
     }: ConditionalRule = input[i];
     if (
       !book.sheets.some((s) => s.id === sheetId) ||
-      ![row, column, rows, columns].every(Number.isInteger) ||
-      row < 0 ||
-      column < 0 ||
-      rows < 1 ||
-      columns < 1 ||
-      row + rows > 1048576 ||
-      column + columns > 16384 ||
+      !validArea({ row, column, rows, columns }) ||
       typeof expression !== "string" ||
       expression.length > 256 ||
       !appearance ||
@@ -109,26 +113,18 @@ export function conditionalStyle(book: Workbook, at: FormulaCell) {
   if (!sheet) throw Error("Unknown sheet");
   readStoredCell(sheet, at);
   for (const [index, r] of (book.conditions ?? emptyConditions).entries()) {
-    if (
-      r.sheetId !== at.sheetId ||
-      at.row < r.row ||
-      at.row >= r.row + r.rows ||
-      at.column < r.column ||
-      at.column >= r.column + r.columns
-    )
-      continue;
+    if (!coversCell(r, at.sheetId, at.row, at.column)) continue;
     const tree = comparison(r);
     const operand = (node: Expression) => {
       if (node.kind === "literal") return node.value;
       if (node.kind !== "reference") throw Error("Invalid comparison");
-      const p = node.first;
-      const v = readStoredCell(sheet, {
-        row: p.row! + (p.fixedRow ? 0 : at.row - r.row),
-        column: p.column! + (p.fixedColumn ? 0 : at.column - r.column),
-      });
+      const v = readStoredCell(
+        sheet,
+        position(node.first, at.row - r.row, at.column - r.column),
+      );
       return typeof v === "object" && "formula" in v ? { error: "#N/A" } : v;
     };
-    const value = binary(tree.op, operand(tree.left), operand(tree.right));
+    const value = compare(tree.op, operand(tree.left), operand(tree.right));
     if (typeof value === "object") errors.push(index);
     if (value === true) {
       matches.push(index);

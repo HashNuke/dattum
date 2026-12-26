@@ -163,7 +163,14 @@ export function bindCellEditing(
       if (!target(e) || e.isComposing || p.getSnapshot().mode !== "navigate")
         return;
       const edit = e.key === "Enter" || e.key === "F2";
-      if (!edit && (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey))
+      if (
+        !edit &&
+        (e.key.length !== 1 ||
+          (e.shiftKey && e.key === " ") ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.altKey)
+      )
         return;
       e.preventDefault();
       e.stopImmediatePropagation();

@@ -66,7 +66,8 @@ Change subscribers receive `formatting.previous` and `formatting.value`.
 The dirty tracker exposes a separate `formatting` flag. Its cell count
 covers value changes only. Inserting before a rectangle shifts it. Inserting
 inside expands it. A full-height column format stays in place on row
-insertion. A reference policy that only authorizes cells cannot
+insertion. A full-width row format stays in place on column insertion.
+A reference policy that only authorizes cells cannot
 authorize moving a styled area, so that insertion is blocked.
 
 Data-only XLSX export discards formats. Keep the original file for unchanged
@@ -90,18 +91,26 @@ const bytes = await exportXlsx(editor.getWorkbook(), {
 });
 ```
 
-This format writes supported numeric codes into a new style table, including
-explicit blank cells. A full column starts at row 0 and covers exactly
-1,048,576 rows. The writer stores its default on a column span and combines
-it with any width settings. Individual cells can override that default,
-including with General. The reader distinguishes a missing cell style,
-which inherits the column format, from an explicit style index of zero.
+The writer uses column spans for defaults covering all 1,048,576 rows
+and a row style for each row covering all 16,384 columns. It combines width
+and default style in the same column span. A blank row with a default needs
+no cell records unless a cell overrides that default.
 
-The writer allows 500,000 style positions including overlaps. A finite range
-counts once per covered cell. A full-height range counts once per covered
-column. A separate limit of 1,024 runs includes finite style runs and numeric
-column spans. A stored width can split a numeric span into several runs.
-Widths alone do not count toward the run limit.
+Dattam applies number and appearance changes independently in edit order.
+The XLSX writer resolves differences at the intersections with explicit
+cell styles. The reader uses an explicit cell style first, then an enabled
+row default (`customFormat`), then the column default. An explicit cell
+style index of zero selects the normal style even in a formatted band.
+The reader imports supported numeric codes only.
+
+The writer allows 500,000 style positions including overlaps. Each finite
+patch counts once per covered cell. A full-height patch counts once per
+column, a full-width patch once per row. Each intersection of a styled row
+and column counts once more. A separate limit of 1,024 runs covers finite
+exceptions, row styles and numeric column spans. Widths alone consume no
+runs, but can split a span. Keep large regions uniform to avoid these
+limits.
+
 The reader warns if an unknown cell format falls back to General. More than
 1,024 runs cause all numeric styles to be dropped with a warning. Built-in
 IDs 0, 2, 4, 9 and 10 have explicit mappings. Locale-sensitive short date
@@ -109,8 +118,12 @@ IDs 0, 2, 4, 9 and 10 have explicit mappings. Locale-sensitive short date
 
 Try the Calc sample `packages/xlsx/fixtures/calc-column.xlsx` in
 **Open an XLSX file**. B2 displays 12.5%, B3 overrides the column with
-General and shows 0.125, and B4 remains text 007. Row defaults and arbitrary
-overlapping column styles are outside this subset.
+General and shows 0.125, and B4 remains text 007. Overlapping column
+definitions are unsupported.
+
+Open `packages/xlsx/fixtures/calc-row.xlsx` to see row defaults. All six
+values are 0.125. B2 shows 0.13 because the row overrides column B, B3
+shows 12.5%, and C3 overrides its row and shows 0.125.
 
 In the same example, load `packages/xlsx/fixtures/calc-numbers.xlsx`.
 LibreOffice Calc 26.2.7.3 created the five input cells. Dattam matched the

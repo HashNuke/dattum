@@ -62,19 +62,23 @@ export function numericStyles(
       }
     });
   }
-  // Consecutive rows with the same column format share one range.
-  const ranges: FormatRange[] = [],
+  // Keep the layers separate until all worksheets have been read. A run
+  // of explicit cells can cross a new row default and still takes priority.
+  const axes: FormatRange[] = [],
+    ranges: FormatRange[] = [],
     last = new Map<string, number>();
   let exceeded = false,
     currentSheet = "";
   const defaults = new Map<number, NumberFormatCode>();
+  let hasNumericColumn = false;
+  let rowDefault: NumberFormatCode | undefined;
   function room() {
-    if (ranges.length >= 1024) {
+    if (ranges.length + axes.length >= 1024) {
       warnings.add(
         "Number format range limit exceeded. All numeric styles omitted.",
       );
       exceeded = true;
-      ranges.length = 0;
+      ranges.length = axes.length = 0;
     }
     return !exceeded;
   }
@@ -91,15 +95,44 @@ export function numericStyles(
       const code = lookup(style);
       if (sheetId !== currentSheet) {
         defaults.clear();
+        hasNumericColumn = false;
         currentSheet = sheetId;
       }
       for (let i = column; i < column + columns; i++) defaults.set(i, code);
       if (code === "General" || !room()) return;
-      ranges.push({ sheetId, row: 0, column, columns, rows: 1048576, code });
+      hasNumericColumn = true;
+      axes.push({ sheetId, row: 0, column, columns, rows: 1048576, code });
+    },
+    row(sheetId: string, row: number, custom?: string, style?: string) {
+      rowDefault = undefined;
+      if (custom === undefined || custom === "0" || custom === "false") return;
+      if (custom !== "1" && custom !== "true")
+        throw Error("Invalid row format flag");
+      const code = lookup(style);
+      rowDefault = code;
+      // An explicit General row can mask a non-General column.
+      if (
+        exceeded ||
+        (code === "General" && (sheetId !== currentSheet || !hasNumericColumn))
+      )
+        return;
+      const previous = axes.at(-1);
+      if (
+        previous &&
+        previous.sheetId === sheetId &&
+        previous.columns === 16384 &&
+        previous.row + previous.rows === row &&
+        previous.code === code
+      ) {
+        axes[axes.length - 1] = { ...previous, rows: previous.rows + 1 };
+      } else if (room()) {
+        axes.push({ sheetId, row, column: 0, rows: 1, columns: 16384, code });
+      }
     },
     add(sheetId: string, at: Cell, s?: string) {
       const inherited =
-        sheetId === currentSheet ? defaults.get(at.column) : undefined;
+        rowDefault ??
+        (sheetId === currentSheet ? defaults.get(at.column) : undefined);
       // Calc distinguishes a missing XF (inherit) from an explicit zero
       // (use the normal XF). A General exception must survive this read.
       if (s === undefined && (inherited || !xfs.length)) return;
@@ -118,6 +151,8 @@ export function numericStyles(
       last.set(key, ranges.length);
       ranges.push({ sheetId, ...at, code, rows: 1, columns: 1 });
     },
-    ranges,
+    get ranges() {
+      return [...axes, ...ranges];
+    },
   };
 }

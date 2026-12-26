@@ -1,3 +1,4 @@
+import { coversCell } from "./geometry.js";
 import type { Workbook } from "./workbook.js";
 import type { Cell } from "./index.js";
 
@@ -97,11 +98,7 @@ export function appearanceAt(
     const r = ranges[i];
     if (
       r.appearance !== undefined &&
-      r.sheetId === at.sheetId &&
-      r.row <= at.row &&
-      r.column <= at.column &&
-      r.row + r.rows > at.row &&
-      r.column + r.columns > at.column
+      coversCell(r, at.sheetId, at.row, at.column)
     )
       return r.appearance ?? undefined;
   }

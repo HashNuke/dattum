@@ -291,3 +291,150 @@ it("labels inferred paste types before one confirm or cancellation", () => {
   release();
   presenter.dispose();
 });
+
+it.each(["plain", "react"])(
+  "%s row headers track the current window and share navigation with the column shortcut",
+  (kind) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const editor = createSpreadsheet({
+      workbook: createWorkbook([{ id: "s", name: "Inventory" }]),
+    });
+    const presenter = createWorkbookPresenter(editor);
+    const props = { presenter, rows: 4, columns: 3 };
+    const root = kind === "react" ? createRoot(host) : undefined;
+    if (root) flushSync(() => root.render(<WorksheetGrid {...props} />));
+    const unmount = root ? () => root.unmount() : mountWorksheet(host, props);
+    const active = () =>
+      host.querySelector<HTMLTableCellElement>('td[tabindex="0"]')!;
+    const heading = (n: number) =>
+      host.querySelector<HTMLTableCellElement>(
+        'tbody th[aria-label="' + n + '"]',
+      )!;
+    const address = () =>
+      host.querySelector(".dattam-value-bar strong")!.textContent;
+    try {
+      presenter.select({ row: 99999, column: 19 });
+      expect(heading(100000).scope).toBe("row");
+      expect(heading(100000).title).toMatch(/Shift\+Space/);
+      heading(100000).click();
+      expect(address()).toBe("100000:100000");
+      expect(heading(100000).getAttribute("aria-selected")).toBe("true");
+      expect(document.activeElement).toBe(active());
+      expect(host.querySelectorAll('td[aria-selected="true"]')).toHaveLength(3);
+      const handle =
+        heading(99999).querySelector<HTMLElement>('[role="separator"]')!;
+      handle.click();
+      expect(address()).toBe("100000:100000");
+      heading(99998).dispatchEvent(
+        new MouseEvent("click", { bubbles: true, shiftKey: true }),
+      );
+      expect(address()).toBe("99998:100000");
+      expect(host.querySelectorAll('th[aria-selected="true"]')).toHaveLength(3);
+      key(active(), "ArrowUp", { shiftKey: true });
+      expect(address()).toBe("99997:100000");
+      key(active(), "Escape");
+      expect(address()).toBe("T100000");
+      expect(key(active(), " ", { shiftKey: true, ctrlKey: true })).toBe(false);
+      expect(key(active(), " ", { shiftKey: true, isComposing: true })).toBe(
+        false,
+      );
+      expect(address()).toBe("T100000");
+      expect(key(active(), " ", { shiftKey: true })).toBe(true);
+      expect(address()).toBe("100000:100000");
+      expect(host.querySelector(".dattam-editor")).toBeNull();
+      key(active(), " ", { ctrlKey: true });
+      expect(address()).toBe("T:T");
+      expect(
+        host.querySelectorAll('tbody th[aria-selected="true"]'),
+      ).toHaveLength(0);
+      key(active(), "Escape");
+      key(active(), "F2");
+      const inline = host.querySelector(".dattam-editor")!;
+      expect(key(inline, " ", { shiftKey: true })).toBe(false);
+      expect(
+        key(host.querySelector(".dattam-value-bar textarea")!, " ", {
+          shiftKey: true,
+        }),
+      ).toBe(false);
+      expect(presenter.getSnapshot().mode).toBe("edit");
+      const remove = editor.registerValidator(() => [
+        { code: "stop", field: "value", message: "Try again" },
+      ]);
+      presenter.draft("proposed");
+      heading(99998).click();
+      expect(presenter.getSnapshot().mode).toBe("edit");
+      expect(document.activeElement).toBe(inline);
+      remove();
+      heading(99998).click();
+      expect(address()).toBe("99998:99998");
+      expect(editor.getChangeRevision()).toBe(1);
+      key(active(), "Escape");
+      paste(active());
+      heading(99997).click();
+      expect(presenter.getSnapshot().mode).toBe("review");
+      expect(presenter.getSnapshot().wholeRows).toBe(false);
+      key(active(), "Escape");
+      presenter.select({ row: 1048575, column: 16383 });
+      expect(key(active(), " ", { shiftKey: true })).toBe(true);
+      expect(address()).toBe("1048576:1048576");
+      expect(heading(1048576).getAttribute("aria-selected")).toBe("true");
+      expect(host.querySelectorAll("td")).toHaveLength(12);
+    } finally {
+      unmount();
+      presenter.dispose();
+      host.remove();
+    }
+  },
+);
+it.each(["switch", "unmount"])(
+  "ignores a heading click if a commit subscriber can %s the worksheet",
+  (action) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const editor = createSpreadsheet({
+      workbook: createWorkbook([
+        { id: "s", name: "Inventory" },
+        { id: "other", name: "Stock" },
+      ]),
+    });
+    const p = createWorkbookPresenter(editor);
+    const unmount = mountWorksheet(host, { presenter: p, rows: 8, columns: 5 });
+    p.select({ row: 6, column: 2 });
+    p.draft("new entry");
+    const remove = p.subscribe(() => {
+      if (p.getSnapshot().revision !== 1) return;
+      remove();
+      if (action === "switch") p.activate("other");
+      else {
+        unmount();
+        p.dispose();
+      }
+    });
+    const errors: ErrorEvent[] = [];
+    const report = (e: ErrorEvent) => {
+      errors.push(e);
+      e.preventDefault();
+    };
+    window.addEventListener("error", report);
+    try {
+      host.querySelector<HTMLElement>('tbody th[aria-label="6"]')!.click();
+      expect(editor.getChangeRevision()).toBe(1);
+      expect(errors.map((e) => e.message)).toEqual([]);
+      if (action === "switch")
+        expect(p.getSnapshot()).toMatchObject({
+          sheetId: "other",
+          wholeRows: false,
+          selection: { row: 0, column: 0 },
+        });
+      else expect(host.firstChild).toBeNull();
+    } finally {
+      window.removeEventListener("error", report);
+      if (action === "switch") {
+        unmount();
+        p.dispose();
+      }
+      host.remove();
+    }
+  },
+);

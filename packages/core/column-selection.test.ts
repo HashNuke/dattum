@@ -137,7 +137,7 @@ it("refuses partial horizontal merges, including changes by another editor", () 
 it("avoids fragmenting a full-height style into millions of cells with partial overlays", () => {
   const { editor, p, menu } = setup();
   editor.applyFormats(0, [
-    { ...at, rows: 1, columns: 1, appearance: { bold: true } },
+    { ...at, rows: 500000, columns: 1, appearance: { bold: true } },
   ]);
   p.selectColumn(1);
   expect(menu.items("ribbon")[0].disabled).toBe(false);

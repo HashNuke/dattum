@@ -1,3 +1,4 @@
+import { fitsClipboard } from "./clipboard-size.js";
 import { intersects } from "./layout.js";
 import type { Cell } from "./index.js";
 import type { TransactionPreview, TransactionRequest } from "./proposals.js";
@@ -22,16 +23,9 @@ export function rectangle(a: Cell, b: Cell) {
     columns: Math.abs(a.column - b.column) + 1,
   });
 }
-const limit = 1024 * 1024;
 export function measure(source: string) {
-  if (typeof source !== "string" || source.length > limit)
+  if (typeof source !== "string" || !fitsClipboard(source))
     throw Error("Paste up to 1 MiB of text");
-  let bytes = 0;
-  for (const ch of source) {
-    const n = ch.codePointAt(0)!;
-    bytes += n < 128 ? 1 : n < 2048 ? 2 : n < 65536 ? 3 : 4;
-    if (bytes > limit) throw Error("Paste up to 1 MiB of text");
-  }
   const text = source.replaceAll("\r\n", "\n").replace(/\n$/, "");
   if (text.includes("\r")) throw Error("Use LF or CRLF line breaks");
   // Count separators before splitting so a megabyte of tabs cannot allocate a million fields.

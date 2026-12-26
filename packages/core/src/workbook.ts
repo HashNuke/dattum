@@ -42,7 +42,7 @@ export type SheetSource = Readonly<{
 export function blockIndex(row: number) {
   return Math.floor(row / 256);
 }
-function check({ row, column }: Cell) {
+export function checkPosition({ row, column }: Cell) {
   if (
     !Number.isInteger(row) ||
     row < 0 ||
@@ -61,7 +61,7 @@ export function parseAddress(text: string): Cell {
   let n = 0;
   for (const c of match[1]) n = n * 26 + c.charCodeAt(0) - 64;
   const position = { row: Number(match[2]) - 1, column: n - 1 };
-  check(position);
+  checkPosition(position);
   return position;
 }
 
@@ -70,7 +70,7 @@ export function readStoredCell(
   sheet: Worksheet,
   position: Cell,
 ): StoredValue | undefined {
-  check(position);
+  checkPosition(position);
   return sheet.blocks[blockIndex(position.row)]?.[position.row]?.[
     position.column
   ];
@@ -160,7 +160,7 @@ export function createWorkbook(
     let rows = 0,
       columns = 0;
     for (const cell of cells) {
-      check(cell);
+      checkPosition(cell);
       const { row, column, value } = cell;
       const block = (blocks[blockIndex(row)] ??= {});
       const line = (block[row] ??= {});

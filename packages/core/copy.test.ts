@@ -221,3 +221,36 @@ it("rejects merged, oversized or non-workbook native copies", () => {
   p.dispose();
   sheet.dispose();
 });
+it("shares calculated and custom displays while keeping missing formula caches private", () => {
+  const editor = createSpreadsheet({
+    workbook: createWorkbook([
+      {
+        id: "s",
+        name: "Sales",
+        cells: [
+          { ...a, value: { formula: "1+2" } },
+          { ...a, column: 1, value: { formula: "1+2", cached: 3 } },
+          { ...a, column: 2, value: true },
+          { ...a, column: 3, value: { error: "#VALUE!" } },
+        ],
+      },
+    ]),
+  });
+  const p = createWorkbookPresenter(editor);
+  p.extend({ row: 0, column: 3 });
+  expect(p.project(1, 4).rows[0].cells[0].text).toBe("=1+2");
+  expect(copyWorksheetText(p).text).toBe("\t3\tTRUE\t#VALUE!");
+  p.formatters.register({ sheetId: "s", column: 1 }, ({ value }) =>
+    value === undefined ? "hidden" : String(value) + " units",
+  );
+  for (const phase of ["3 units", "hidden"]) {
+    const values = p.project(1, 4).rows[0].cells;
+    expect(values[1].text).toBe(phase);
+    expect(copyWorksheetText(p)).toEqual(copySelection(p));
+    expect(copyWorksheetText(p).text).toBe("\t" + phase + "\tTRUE\t#VALUE!");
+    editor.apply(editor.getChangeRevision(), [
+      { ...a, sheetId: "s", row: 1, value: 1 },
+    ]);
+  }
+  p.dispose();
+});

@@ -41,7 +41,8 @@ export function bindWorksheetMenus(
   host.append(status);
   function focusCell() {
     const cell = activeCell();
-    cell?.focus({ preventScroll: p.getSnapshot().wholeColumns });
+    const state = p.getSnapshot();
+    cell?.focus({ preventScroll: state.wholeColumns || state.wholeRows });
     return cell;
   }
   const ribbon = mountRibbon(
@@ -180,14 +181,11 @@ export function bindWorksheetMenus(
     }
     menu.onkeydown = (e) => {
       const n = actions.indexOf(doc.activeElement as HTMLButtonElement);
-      if (e.key === "Tab") {
+      if (e.key === "Tab" || e.key === "Escape") {
         close();
-        anchor.focus();
-        return;
-      }
-      if (e.key === "Escape") {
-        close();
-        anchor.focus();
+        if (origin === "context") focusCell();
+        else anchor.focus();
+        if (e.key === "Tab") return;
       } else if (e.key === "Home") actions[0].focus();
       else if (e.key === "End") actions.at(-1)!.focus();
       else if (e.key === "ArrowUp" || e.key === "ArrowDown")

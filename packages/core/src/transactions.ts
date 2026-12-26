@@ -23,7 +23,7 @@ import { emptyFormats, patchFormats, type Formats } from "./styles.js";
 import { referenceActions, type ReferenceActions } from "./structural.js";
 import { parseFormula } from "./expression.js";
 import { writable } from "./formatters.js";
-import { changeFeed, type ChangeSource } from "./changes.js";
+import { changeFeed, type ChangeSet, type ChangeSource } from "./changes.js";
 import { commands } from "./commands.js";
 import type { Editor } from "./index.js";
 import {
@@ -210,42 +210,20 @@ export function workbookEditor(
   const feed = changeFeed();
   type Batch = readonly CellChange[];
   // Tie sparse before/after metadata to the same history entry as its cell changes.
-  const formatting = new WeakMap<
-    Batch,
-    Readonly<{ previous: Formats; value: Formats }>
-  >();
-  function remember(changes: Batch, value: Formats) {
-    const previous = current.formats ?? emptyFormats;
-    if (JSON.stringify(previous) !== JSON.stringify(value))
-      formatting.set(changes, Object.freeze({ previous, value }));
+  type Metadata = Pick<
+    ChangeSet,
+    "formatting" | "layout" | "conditions" | "tables"
+  >;
+  const metadata = new WeakMap<Batch, Metadata>();
+  function difference<T>(previous: T, value?: T) {
+    if (value && JSON.stringify(previous) !== JSON.stringify(value))
+      return Object.freeze({ previous, value });
   }
-  const layouts = new WeakMap<
-    Batch,
-    Readonly<{ previous: Layout; value: Layout }>
-  >();
-  const conditions = new WeakMap<
-    Batch,
-    Readonly<{ previous: Conditions; value: Conditions }>
-  >();
-  const tableHistory = new WeakMap<
-    Batch,
-    Readonly<{ previous: Tables; value: Tables }>
-  >();
   let structureRevision = 0;
   const protections = new WeakMap<
     Batch,
     { insertion: boolean; coordinates: number; check: () => void }
   >();
-  function recheck(batch: Batch) {
-    const hooks = protections.get(batch);
-    if (!hooks) return;
-    preparing = true;
-    try {
-      hooks.check();
-    } finally {
-      preparing = false;
-    }
-  }
   const past: Batch[] = [],
     future: Batch[] = [];
   const listeners = new Set<() => void>();
@@ -263,30 +241,19 @@ export function workbookEditor(
     writable({ getChangeRevision, subscribeChanges: feed.subscribeChanges });
     if (preparing) throw Error("Cannot change the editor during validation");
   }
-  function prepare(
-    baseRevision: number,
-    writes: readonly Replacement[],
-    mode: WriteMode = "scalar",
-    formats?: Formats,
-    layout?: Layout,
-    next?: Conditions,
-    tables?: Tables,
-  ): Batch {
+  // Hold the same guard through caller-owned input reads and validation.
+  // Publish only after releasing it so listeners can submit the next write.
+  function protectedRead<T>(read: () => T) {
     guard();
     preparing = true;
     try {
-      return validate(
-        baseRevision,
-        writes,
-        mode,
-        formats,
-        layout,
-        next,
-        tables,
-      );
+      return read();
     } finally {
       preparing = false;
     }
+  }
+  function prepare(...args: Parameters<typeof validate>) {
+    return protectedRead(() => validate(...args));
   }
   function validate(
     baseRevision: number,
@@ -431,17 +398,6 @@ export function workbookEditor(
         }),
       );
     }
-    if (formats) remember(changes, formats);
-    if (layout) {
-      const previous = current.layout ?? emptyLayout;
-      if (JSON.stringify(previous) !== JSON.stringify(layout))
-        layouts.set(changes, Object.freeze({ previous, value: layout }));
-    }
-    if (next) {
-      const previous = current.conditions ?? emptyConditions;
-      if (JSON.stringify(previous) !== JSON.stringify(next))
-        conditions.set(changes, Object.freeze({ previous, value: next }));
-    }
     if (
       layout?.some(
         (m) =>
@@ -452,20 +408,22 @@ export function workbookEditor(
       )
     )
       throw Error("Merge overlaps a table");
-    if (tables)
-      tableHistory.set(
-        changes,
-        Object.freeze({
-          previous: current.tables ?? emptyTables,
-          value: tables,
+    const formatting = difference(current.formats ?? emptyFormats, formats);
+    const geometry = difference(current.layout ?? emptyLayout, layout);
+    const conditions = difference(current.conditions ?? emptyConditions, next);
+    if (formatting || geometry || conditions || tables)
+      metadata.set(changes, {
+        ...(formatting && { formatting }),
+        ...(geometry && { layout: geometry }),
+        ...(conditions && { conditions }),
+        ...(tables && {
+          tables: Object.freeze({
+            previous: current.tables ?? emptyTables,
+            value: tables,
+          }),
         }),
-      );
-    const changed =
-      changes.length ||
-      formatting.has(changes) ||
-      layouts.has(changes) ||
-      conditions.has(changes) ||
-      tableHistory.has(changes);
+      });
+    const changed = changes.length || metadata.has(changes);
     if (changed && current.revision === Number.MAX_SAFE_INTEGER)
       throw new RangeError("Revision exhausted");
     Object.freeze(changes);
@@ -498,13 +456,10 @@ export function workbookEditor(
     revision: number,
     plan: () => { tables: Tables; writes: readonly Replacement[] },
   ) {
-    guard();
-    if (revision !== current.revision) throw Error("Stale workbook revision");
-    preparing = true;
-    let batch: Batch;
-    try {
+    const batch = protectedRead(() => {
+      if (revision !== current.revision) throw Error("Stale workbook revision");
       const { tables, writes } = plan();
-      batch = validate(
+      return validate(
         revision,
         writes,
         "history",
@@ -513,9 +468,7 @@ export function workbookEditor(
         undefined,
         tables,
       );
-    } finally {
-      preparing = false;
-    }
+    });
     return publish(batch, "apply");
   }
   function publish(
@@ -524,11 +477,8 @@ export function workbookEditor(
     accept?: (revision: number) => void,
     transactionId?: string,
   ) {
-    const style = formatting.get(changes);
-    const layout = layouts.get(changes);
-    const conditional = conditions.get(changes);
-    const table = tableHistory.get(changes);
-    if (!changes.length && !style && !layout && !conditional && !table) {
+    const extra = metadata.get(changes);
+    if (!changes.length && !extra) {
       accept?.(current.revision);
       return current.revision;
     }
@@ -544,14 +494,15 @@ export function workbookEditor(
     const revision = current.revision + 1;
     current = sealWorkbook({
       ...current,
-      ...(style ? { formats: style.value } : {}),
-      ...(layout ? { layout: layout.value } : {}),
-      ...(conditional ? { conditions: conditional.value } : {}),
-      ...(table ? { tables: table.value } : {}),
+      ...(extra?.formatting && { formats: extra.formatting.value }),
+      ...(extra?.layout && { layout: extra.layout.value }),
+      ...(extra?.conditions && { conditions: extra.conditions.value }),
+      ...(extra?.tables && { tables: extra.tables.value }),
       revision,
       sheets: Object.freeze(sheets),
     });
-    if (table || protections.get(changes)?.insertion) structureRevision++;
+    if (extra?.tables || protections.get(changes)?.insertion)
+      structureRevision++;
     if (kind !== "undo" && kind !== "redo") {
       future.length = 0;
       past.push(changes);
@@ -565,10 +516,7 @@ export function workbookEditor(
       transactionId,
       origin: kind,
       changes,
-      ...(style ? { formatting: style } : {}),
-      ...(layout ? { layout } : {}),
-      ...(conditional ? { conditions: conditional } : {}),
-      ...(table ? { tables: table } : {}),
+      ...extra,
     });
     // A listener cannot roll back an accepted write or starve later subscribers.
     for (const notify of [...listeners]) {
@@ -580,48 +528,70 @@ export function workbookEditor(
     }
     return revision;
   }
-  // Keep the entry parser's plans separate from version-one transactions.
-  // The same limits, validation and commit-time checks apply to both.
-  if (attach) {
-    const entry = localTransactions(
-      (base, writes) => prepare(base, writes, "entry"),
-      (batch, accept, id) => publish(batch, "entry", accept, id),
+  function replay(direction: "undo" | "redo") {
+    guard();
+    const undo = direction === "undo";
+    const item = (undo ? past : future).at(-1);
+    if (!item) return false;
+
+    // Revalidate the whole batch against current rules before moving either stack.
+    const writes = undo
+      ? item.map((change) => ({ ...change, value: change.previous }))
+      : item;
+    const extra = metadata.get(item);
+    const key = undo ? "previous" : "value";
+    const changes = prepare(
+      current.revision,
+      writes,
+      "history",
+      extra?.formatting?.[key],
+      extra?.layout?.[key],
+      extra?.conditions?.[key],
+      extra?.tables?.[key],
     );
-    attach({
-      replace: (base, write) =>
-        publish(prepare(base, [write], "formula-entry"), "formula-entry"),
-      apply: (base, writes) => publish(prepare(base, writes, "entry"), "entry"),
+    const hooks = protections.get(item);
+    if (hooks) {
+      protectedRead(hooks.check);
+      protections.set(changes, hooks);
+    }
+    publish(changes, direction);
+    return true;
+  }
+  // Keep entry and version-one proposal IDs and receipts in separate caches.
+  function proposals(origin: "apply" | "entry"): Transactions {
+    const local = localTransactions(
+      (base, writes) =>
+        prepare(base, writes, origin === "entry" ? "entry" : "scalar"),
+      (batch, accept, id) => publish(batch, origin, accept, id),
+    );
+    return {
       preview(request) {
         guard();
-        return entry.preview(request);
+        return local.preview(request);
       },
       commit(id) {
         guard();
-        return entry.commit(id);
+        return local.commit(id);
       },
       cancelPreview(id) {
         guard();
-        entry.cancelPreview(id);
+        local.cancelPreview(id);
       },
-    });
+    };
   }
-  const transactions = localTransactions(prepare, (batch, accept, id) =>
-    publish(batch, "apply", accept, id),
-  );
+  attach?.({
+    ...proposals("entry"),
+    replace: (base, write) =>
+      publish(prepare(base, [write], "formula-entry"), "formula-entry"),
+    apply: (base, writes) => publish(prepare(base, writes, "entry"), "entry"),
+  });
   return {
+    ...proposals("apply"),
     ...commands(guard),
     ...referenceActions(
       () => current,
       guard,
-      (fn) => {
-        guard();
-        preparing = true;
-        try {
-          return fn();
-        } finally {
-          preparing = false;
-        }
-      },
+      protectedRead,
       (revision, writes, formats, layout) =>
         prepare(revision, writes, "history", formats, layout),
       (changes, insertion, coordinates, check) => {
@@ -638,28 +608,9 @@ export function workbookEditor(
       };
     },
     getChangeRevision,
-    preview(request) {
-      guard();
-      return transactions.preview(request);
-    },
-    commit(id) {
-      guard();
-      return transactions.commit(id);
-    },
-    cancelPreview(id) {
-      guard();
-      transactions.cancelPreview(id);
-    },
     registerValidator(validate) {
       guard();
-      const rule: WorkbookValidator = (
-        changes,
-        book,
-        formats,
-        layout,
-        next,
-        tables,
-      ) => validate(changes, book, formats, layout, next, tables);
+      const rule: WorkbookValidator = (...args) => validate(...args);
       rules.add(rule);
       return () => {
         guard();
@@ -684,115 +635,53 @@ export function workbookEditor(
         redo: future.length,
         cells: retained(),
       }),
-    undo() {
-      guard();
-      const last = past.at(-1);
-      if (!last) return false;
-      // Revalidate the inverse before moving either stack, including newly installed rules.
-      const inverse = last.map((change) => ({
-        ...change,
-        value: change.previous,
-      }));
-      const changes = prepare(
-        current.revision,
-        inverse,
-        "history",
-        formatting.get(last)?.previous,
-        layouts.get(last)?.previous,
-        conditions.get(last)?.previous,
-        tableHistory.get(last)?.previous,
-      );
-      const hooks = protections.get(last);
-      if (hooks) {
-        recheck(last);
-        protections.set(changes, hooks);
-      }
-      publish(changes, "undo");
-      return true;
-    },
-    redo() {
-      guard();
-      const next = future.at(-1);
-      if (!next) return false;
-      const changes = prepare(
-        current.revision,
-        next,
-        "history",
-        formatting.get(next)?.value,
-        layouts.get(next)?.value,
-        conditions.get(next)?.value,
-        tableHistory.get(next)?.value,
-      );
-      const hooks = protections.get(next);
-      if (hooks) {
-        recheck(next);
-        protections.set(changes, hooks);
-      }
-      publish(changes, "redo");
-      return true;
-    },
+    undo: () => replay("undo"),
+    redo: () => replay("redo"),
     defineTable: (revision, input) =>
       changeTable(revision, () => define(current, input)),
     appendTable: (revision, name, values) =>
       changeTable(revision, () => append(current, name, values)),
     setConditions(baseRevision, input) {
-      guard();
-      preparing = true;
-      let batch: Batch;
-      try {
-        batch = validate(
+      const batch = protectedRead(() =>
+        validate(
           baseRevision,
           [],
           "history",
           undefined,
           undefined,
           checkConditions(current, input),
-        );
-      } finally {
-        preparing = false;
-      }
+        ),
+      );
       return publish(batch, "apply");
     },
     applyLayout(baseRevision, edits) {
-      guard();
-      preparing = true;
-      let batch: Batch;
-      try {
-        batch = validate(
+      const batch = protectedRead(() =>
+        validate(
           baseRevision,
           [],
           "history",
           undefined,
           patchLayout(current, edits),
-        );
-      } finally {
-        preparing = false;
-      }
+        ),
+      );
       return publish(batch, "apply");
     },
     applyFormats(baseRevision, ranges) {
-      guard();
-      if (baseRevision !== current.revision)
-        throw Error("Stale workbook revision");
-      let batch: Batch;
-      preparing = true;
-      try {
-        batch = validate(
+      const batch = protectedRead(() => {
+        if (baseRevision !== current.revision)
+          throw Error("Stale workbook revision");
+        return validate(
           baseRevision,
           [],
           "history",
           patchFormats(current, ranges),
         );
-      } finally {
-        preparing = false;
-      }
+      });
       return publish(batch, "apply");
     },
     applyFormulas(baseRevision, writes) {
-      guard();
-      preparing = true;
-      const replacements: Replacement[] = [];
-      try {
+      const batch = protectedRead(() => {
+        const replacements: Replacement[] = [];
         const size = writes.length;
         if (
           !Array.isArray(writes) ||
@@ -818,10 +707,9 @@ export function workbookEditor(
               formula === undefined ? undefined : Object.freeze({ formula }),
           });
         }
-      } finally {
-        preparing = false;
-      }
-      return publish(prepare(baseRevision, replacements, "formula"), "apply");
+        return validate(baseRevision, replacements, "formula");
+      });
+      return publish(batch, "apply");
     },
     apply(baseRevision, writes) {
       return publish(prepare(baseRevision, writes), "apply");

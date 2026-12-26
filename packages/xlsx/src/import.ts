@@ -137,8 +137,12 @@ function worksheet(
         if (!Number.isInteger(index) || index <= row || index >= 1048576)
           throw Error("Invalid row index");
         row = index;
-        if (["1", "true"].includes(tag.attributes.customFormat?.value))
-          warnings.add("Row style defaults are omitted.");
+        styles.row(
+          sheetId,
+          row,
+          tag.attributes.customFormat?.value,
+          tag.attributes.s?.value,
+        );
         if (
           tag.attributes.hidden?.value === "1" ||
           tag.attributes.hidden?.value === "true"

@@ -78,6 +78,7 @@ function worksheet(
   budget: { cells: number; text: number },
   styles?: Map<number, number>,
   columns?: Map<number, number>,
+  rows?: Map<number, number>,
   layout?: { cols: string; merges: string },
   refs = "",
 ) {
@@ -90,6 +91,23 @@ function worksheet(
       cols +
       "<sheetData>",
   ];
+  // Merge two sorted streams. Empty formatted rows need a row tag but
+  // no placeholder cells, even at the last worksheet coordinate.
+  const styled = [...(rows?.keys() ?? [])].sort((a, b) => a - b);
+  function rowTag(row: number) {
+    const style = rows?.get(row);
+    return (
+      '<row r="' +
+      (row + 1) +
+      '"' +
+      (style === undefined ? "" : ' s="' + style + '" customFormat="1"')
+    );
+  }
+  let index = 0;
+  function emitBefore(row: number) {
+    while (index < styled.length && styled[index] < row)
+      xml.push(rowTag(styled[index++]) + "/>");
+  }
   let last = -1;
   for (const cell of outputCells(sheet, styles)) {
     if (++budget.cells > 1000000) throw Error("Too many cells");
@@ -98,7 +116,9 @@ function worksheet(
     if (last !== cell.row) {
       if (last !== -1) xml.push("</row>");
       last = cell.row;
-      xml.push('<row r="' + (last + 1) + '">');
+      emitBefore(last);
+      if (styled[index] === last) index++;
+      xml.push(rowTag(last) + ">");
     }
     xml.push(
       record(
@@ -106,11 +126,13 @@ function worksheet(
         address(cell),
         cell.value,
         styles?.get(cell.row * 16384 + cell.column) ??
+          rows?.get(cell.row) ??
           columns?.get(cell.column),
       ),
     );
   }
   if (last !== -1) xml.push("</row>");
+  emitBefore(1048576);
   xml.push("</sheetData>" + merges + refs + "</worksheet>");
   return strToU8(xml.join(""));
 }
@@ -186,6 +208,7 @@ export function encodeXlsx(
       budget,
       table?.sheets.get(sheet.id),
       table?.columns.get(sheet.id),
+      table?.rows.get(sheet.id),
       table?.layouts.get(sheet.id),
       native.refs,
     );

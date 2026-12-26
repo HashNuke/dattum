@@ -45,6 +45,30 @@ export function describe(value?: StoredValue) {
   };
 }
 
+// Copy and grid rendering use the same calculation, cache freshness and
+// formatter path. Only the worksheet may show an unverified formula with
+// no cached value. Copying its source requires a separate authorized action.
+export function displayCell(
+  book: Workbook,
+  at: Cell & { sheetId: string },
+  value: StoredValue | undefined,
+  format?: import("./formatters.js").FormatText,
+  calculated?: import("./calculation.js").Calculation["read"],
+  revealSource = false,
+) {
+  const formula = typeof value === "object" && "formula" in value;
+  const cached = formula && !calculated;
+  const result = formula ? (calculated ? calculated(at) : value.cached) : value;
+  const stale = cached && book.revision > 0 && typeof result === "number";
+  const raw = stale ? undefined : result;
+  const fallback = stale
+    ? "Stale"
+    : cached && raw === undefined && revealSource
+      ? "=" + value.formula
+      : numericText(book, at, raw, display(raw), format?.locale);
+  return { value: result, text: format ? format(at, raw, fallback) : fallback };
+}
+
 /**
  * Present a bounded worksheet window independently of the selected cell.
  * Selection may be off screen. Cached formula results are unverified.
@@ -107,27 +131,6 @@ export function projectWorksheet(
               : undefined;
           const value = covered ? undefined : readStoredCell(sheet, at);
           const formula = typeof value === "object" && "formula" in value;
-          const stale =
-            !calculated &&
-            book.revision > 0 &&
-            formula &&
-            typeof value.cached === "number";
-          const raw = stale
-            ? undefined
-            : formula
-              ? calculated
-                ? calculated(at)
-                : value.cached
-              : value;
-          const fallback = stale
-            ? "Stale"
-            : numericText(
-                book,
-                at,
-                raw,
-                describe(calculated && formula ? raw : value).text,
-                format?.locale,
-              );
           return {
             row,
             column,
@@ -144,9 +147,7 @@ export function projectWorksheet(
               ? ""
               : showFormulas && formula
                 ? "=" + value.formula
-                : format
-                  ? format(at, raw, fallback)
-                  : fallback,
+                : displayCell(book, at, value, format, calculated, true).text,
           };
         }),
       };

@@ -110,7 +110,11 @@ function TableForm({
   const range =
     custom ??
     (suggestion ||
-      (sample && !state.wholeColumns ? (sales ? "A1:E9" : "A1:C5") : ""));
+      (sample && !state.wholeColumns && !state.wholeRows
+        ? sales
+          ? "A1:E9"
+          : "A1:C5"
+        : ""));
   const normalized = range.trim().toUpperCase();
   const product = calculate ?? (sales && normalized === "A1:E9");
   const busy = state.mode !== "navigate";

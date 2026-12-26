@@ -194,18 +194,21 @@ export function styleTable(book: Workbook) {
   const codes = new Map<NumberFormatCode, number>(),
     appearances = new Map<CellAppearance, number>();
   const sheets = new Map<string, Map<number, number>>();
-  // Whole columns are defaults. Remember the order independently for each
-  // layer so a later column format can mask part of an older finite rectangle.
-  type Column = { code: number; appearance: number; packed: number };
-  const defaults = new Map<string, Map<number, Column>>();
+  // OOXML gives a row style priority over a column style, but a Dattam
+  // patch replaces only its own layer. Keep each layer's last write order
+  // until we can resolve the intersections and finite exceptions.
+  type AxisStyle = { code: number; appearance: number; packed: number };
+  const columnDefaults = new Map<string, Map<number, AxisStyle>>();
+  const rowDefaults = new Map<string, Map<number, AxisStyle>>();
   const ranges = checked.formats ?? [];
   const finite: { order: number; id: number }[] = [];
   const combine = (old: number, id: number, numberLayer: boolean) =>
     numberLayer ? (old & ~15) | id : (old & 15) | (id << 4);
   let expanded = 0;
   for (const [order, r] of ranges.entries()) {
-    const full = r.row === 0 && r.rows === 1048576;
-    expanded += (full ? 1 : r.rows) * r.columns;
+    const fullColumn = r.rows === 1048576;
+    const fullRow = r.columns === 16384;
+    expanded += fullColumn ? r.columns : fullRow ? r.rows : r.rows * r.columns;
     if (expanded > 500000)
       throw Error("Formatted cell expansion limit exceeded");
     if (r.code && r.code !== "General" && !codes.has(r.code))
@@ -217,35 +220,60 @@ export function styleTable(book: Workbook) {
       : r.appearance
         ? appearances.get(r.appearance)!
         : 0;
-    if (!full) {
+    if (!fullColumn && !fullRow) {
       finite.push({ order, id });
       continue;
     }
-    const columns = defaults.get(r.sheetId) ?? new Map<number, Column>();
-    defaults.set(r.sheetId, columns);
-    for (let i = r.column; i < r.column + r.columns; i++) {
-      const column = columns.get(i) ?? { code: -1, appearance: -1, packed: 0 };
-      column[r.code ? "code" : "appearance"] = order;
-      column.packed = combine(column.packed, id, !!r.code);
-      columns.set(i, column);
+    const defaults = fullColumn ? columnDefaults : rowDefaults;
+    const entries = defaults.get(r.sheetId) ?? new Map<number, AxisStyle>();
+    defaults.set(r.sheetId, entries);
+    const start = fullColumn ? r.column : r.row;
+    const end = start + (fullColumn ? r.columns : r.rows);
+    for (let i = start; i < end; i++) {
+      const entry = entries.get(i) ?? { code: -1, appearance: -1, packed: 0 };
+      entry[r.code ? "code" : "appearance"] = order;
+      entry.packed = combine(entry.packed, id, !!r.code);
+      entries.set(i, entry);
     }
+  }
+  for (const [sheetId, rows] of rowDefaults) {
+    const columns = columnDefaults.get(sheetId);
+    if (!columns) continue;
+    expanded += rows.size * columns.size;
+    if (expanded > 500000)
+      throw Error("Formatted row and column intersection limit exceeded");
+    const cells = new Map<number, number>();
+    sheets.set(sheetId, cells);
+    for (const [row, y] of rows)
+      for (const [column, x] of columns) {
+        const number = x.code > y.code ? x : y;
+        const visual = x.appearance > y.appearance ? x : y;
+        const packed = combine(visual.packed, number.packed & 15, true);
+        // Emit a blank override only when row precedence loses information.
+        if (packed !== y.packed) cells.set(row * 16384 + column, packed);
+      }
   }
   for (const { order, id } of finite) {
     const r = ranges[order],
-      columns = defaults.get(r.sheetId);
+      columns = columnDefaults.get(r.sheetId),
+      rows = rowDefaults.get(r.sheetId);
     const cells = sheets.get(r.sheetId) ?? new Map<number, number>();
     sheets.set(r.sheetId, cells);
-    for (let row = r.row; row < r.row + r.rows; row++)
+    const layer = r.code ? "code" : "appearance";
+    for (let row = r.row; row < r.row + r.rows; row++) {
+      const y = rows?.get(row);
+      if (y && y[layer] > order) continue;
       for (let col = r.column; col < r.column + r.columns; col++) {
-        const base = columns?.get(col);
-        if (base && base[r.code ? "code" : "appearance"] > order) continue;
+        const x = columns?.get(col);
+        if (x && x[layer] > order) continue;
         const key = row * 16384 + col;
-        const inherited = base?.packed ?? 0;
+        const inherited = y?.packed ?? x?.packed ?? 0;
         const packed = combine(cells.get(key) ?? inherited, id, !!r.code);
-        // Keep zero for a deliberate General or visual reset inside a column.
+        // Keep zero for a deliberate General or visual reset inside a band.
         if (packed !== inherited) cells.set(key, packed);
         else cells.delete(key);
       }
+    }
   }
   const formats: string[] = [];
   for (const [code, id] of codes)
@@ -271,16 +299,21 @@ export function styleTable(book: Workbook) {
     return ids.get(packed)!;
   }
   const columns = new Map<string, Map<number, number>>();
-  for (const [sheetId, entries] of defaults) {
+  for (const [sheetId, entries] of columnDefaults) {
     const list = new Map<number, number>();
     for (const [index, entry] of entries)
       if (entry.packed) list.set(index, styleId(entry.packed));
     columns.set(sheetId, list);
   }
-  // The reader spends one run per emitted numeric column span (widths
-  // can split it), in addition to finite exceptions. Bound the total here.
+  // Budget the same sparse runs the reader can represent. Adjacent row
+  // defaults may coalesce. A width may split a numeric column span.
   const layouts = new Map<string, ReturnType<typeof layoutXml>>();
+  const rows = new Map<string, Map<number, number>>();
   let count = 0;
+  function charge(runs = 1) {
+    count += runs;
+    if (count > 1024) throw Error("Formatted row or column run limit exceeded");
+  }
   for (const sheet of checked.sheets) {
     const layout = layoutXml(
       sheet.id,
@@ -288,14 +321,33 @@ export function styleTable(book: Workbook) {
       checked.layout,
       columns.get(sheet.id),
     );
-    count += layout.runs;
-    if (count > 1024) throw Error("Formatted column run limit exceeded");
+    charge(layout.runs);
     layouts.set(sheet.id, layout);
+    const entries = rowDefaults.get(sheet.id);
+    if (!entries) continue;
+    const list = new Map<number, number>();
+    for (const [row, entry] of entries) {
+      if (
+        (layout.runs || entry.packed & 15) &&
+        entries.get(row - 1)?.packed !== entry.packed
+      )
+        charge();
+      list.set(row, styleId(entry.packed));
+    }
+    rows.set(sheet.id, list);
   }
-  for (const cells of sheets.values()) {
-    for (const [key, packed] of cells)
-      if (cells.get(key - 16384) !== packed && ++count > 1024)
-        throw Error("Formatted column run limit exceeded");
+  for (const [id, cells] of sheets) {
+    const y = rowDefaults.get(id);
+    for (const [key, packed] of cells) {
+      const row = Math.floor(key / 16384);
+      // A repeated explicit style may be redundant on one row but a
+      // genuine exception on the next. Count the new run conservatively.
+      if (
+        cells.get(key - 16384) !== packed ||
+        y?.get(row)?.packed !== y?.get(row - 1)?.packed
+      )
+        charge();
+    }
     for (const [key, packed] of cells) cells.set(key, styleId(packed));
   }
   const xml =
@@ -311,6 +363,7 @@ export function styleTable(book: Workbook) {
     xml,
     sheets,
     columns,
+    rows,
     layouts,
     tables: checked.tables,
   };

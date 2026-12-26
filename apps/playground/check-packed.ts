@@ -325,6 +325,21 @@ async function browserFixture(
       );
     }
     await first.click();
+    await page.keyboard.press("Shift+Space");
+    const row = page.getByRole("rowheader", { name: "1", exact: true });
+    assert.equal(await row.getAttribute("aria-selected"), "true");
+    await page.keyboard.press("Shift+ArrowDown");
+    assert.equal(
+      await page.locator('tbody th[aria-selected="true"]').count(),
+      2,
+    );
+    await page.keyboard.press("Escape");
+    await page.getByRole("rowheader", { name: "2", exact: true }).click();
+    assert.equal(
+      await page.locator(".dattam-value-bar strong").innerText(),
+      "2:2",
+    );
+    await first.click();
     await page.keyboard.press("Control+Space");
     const denied = await first.evaluate((cell) => {
       let blocked = false;
