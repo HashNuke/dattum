@@ -106,6 +106,8 @@ it("tracks schema-only saves and field identity across sort and revision changes
   editor.sort("x");
   expect(t.hasCell(key)).toBe(true);
   expect(t.hasRow({ id: "b" })).toBe(true);
+  expect(t.sheetCount()).toBe(0);
+  expect(t.listSheet()).toEqual([]);
   editor.setField({ ...key, value: null });
   expect(t.getSnapshot().dirty).toBe(false);
 });
@@ -114,6 +116,8 @@ it("does not mark single-sheet navigation or returns to blank", () => {
   const t = createDirtyTracker(editor);
   editor.dispatchCommand(SET_CELL_COMMAND, { row: 0, column: 0, value: "A" });
   expect(t.hasCell({ row: 0, column: 0 })).toBe(true);
+  expect(t.sheetCount()).toBe(1);
+  expect(t.listSheet()).toEqual([{ row: 0, column: 0 }]);
   editor.dispatchCommand(SET_CELL_COMMAND, { row: 0, column: 0, value: "" });
   expect(t.getSnapshot().dirty).toBe(false);
 });
@@ -135,4 +139,87 @@ it("retains the snapshot captured immediately before a save observer edits", () 
   expect(t.hasCell(a)).toBe(true);
   editor.undo();
   expect(t.getSnapshot().dirty).toBe(false);
+});
+
+it("indexes changed worksheet cells separately without letting earlier sheets exhaust the result limit", () => {
+  const editor = createSpreadsheet({
+    workbook: createWorkbook([
+      { name: "Top", id: "s" },
+      { name: "Other", id: "t" },
+    ]),
+  });
+  const tracker = createDirtyTracker(editor);
+  const elsewhere = { ...a, sheetId: "t" };
+  editor.apply(0, [
+    { ...a, value: 1 },
+    { ...a, row: 1, value: 2 },
+    { ...elsewhere, value: 3 },
+  ]);
+  expect(tracker.sheetCount("s")).toBe(2);
+  expect(tracker.sheetCount("t")).toBe(1);
+  expect(tracker.sheetCount("missing")).toBe(0);
+  expect(tracker.listSheet("t", 1)).toEqual([elsewhere]);
+  expect(tracker.listSheet("s", 1)).toEqual([a]);
+  expect(tracker.listSheet("t", 0)).toEqual([]);
+  expect(tracker.listSheet("missing")).toEqual([]);
+  expect(() => tracker.listSheet("s", -1)).toThrow();
+  expect(() => tracker.listSheet("missing", 10001)).toThrow();
+  expect(Object.isFrozen(tracker.listSheet("t"))).toBe(true);
+  expect(Object.isFrozen(tracker.listSheet("t")[0])).toBe(true);
+  const token = tracker.checkpoint();
+  editor.apply(1, [{ ...elsewhere, value: undefined }]);
+  expect(tracker.listSheet("t")).toEqual([]);
+  expect(tracker.hasSheet("t")).toBe(false);
+  tracker.acknowledge(token);
+  expect(tracker.listSheet("t")).toEqual([elsewhere]);
+  expect(tracker.sheetCount("s")).toBe(0);
+  editor.undo();
+  expect(tracker.sheetCount("t")).toBe(0);
+  editor.redo();
+  const before = tracker.getSnapshot();
+  tracker.dispose();
+  expect(before.count).toBe(1);
+  expect(tracker.getSnapshot().count).toBe(0);
+  expect(tracker.list()).toEqual([]);
+  expect(tracker.listSheet("t")).toEqual([]);
+  expect(tracker.hasRow(elsewhere)).toBe(false);
+  expect(tracker.hasSheet("t")).toBe(false);
+});
+
+it.each(["unsubscribe", "dispose"])(
+  "stops queued listeners on %s",
+  (action) => {
+    const editor = sample(),
+      tracker = createDirtyTracker(editor);
+    const second = vi.fn();
+    tracker.subscribe(() =>
+      action === "unsubscribe" ? off() : tracker.dispose(),
+    );
+    const off = tracker.subscribe(second);
+    editor.apply(0, [{ ...a, value: 1 }]);
+    expect(second).not.toHaveBeenCalled();
+    tracker.dispose();
+  },
+);
+
+it("allows retry after unsubscribe fails and ignores late feed events after disposal", () => {
+  const editor = sample();
+  const stop = vi.fn().mockImplementationOnce(() => {
+    throw Error("protected");
+  });
+  const tracker = createDirtyTracker({
+    getChangeRevision: editor.getChangeRevision,
+    subscribeChanges(listener) {
+      editor.subscribeChanges(listener);
+      return stop;
+    },
+  });
+  expect(() => tracker.dispose()).toThrow("protected");
+  editor.apply(0, [{ ...a, value: 1 }]);
+  expect(tracker.sheetCount("s")).toBe(1);
+  tracker.dispose();
+  tracker.dispose();
+  editor.apply(1, [{ ...a, value: 2 }]);
+  expect(stop).toHaveBeenCalledTimes(2);
+  expect(tracker.getSnapshot()).toMatchObject({ revision: 1, count: 0 });
 });

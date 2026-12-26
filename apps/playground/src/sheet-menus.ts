@@ -20,7 +20,13 @@ import {
 import { save } from "./save";
 
 export type WorksheetTool =
-  TraceDirection | "copy" | "list" | "createTable" | "tables" | "pivot";
+  | TraceDirection
+  | "changes"
+  | "copy"
+  | "list"
+  | "createTable"
+  | "tables"
+  | "pivot";
 
 /** The example host adds a download and formatting to the built-in Edit and Go to menus. */
 export function sheetMenus(
@@ -77,6 +83,7 @@ export function sheetMenus(
         items: [
           ...worksheetMenus.bar[0].items,
           "sheet:copyOptions",
+          "sheet:changes",
           null,
           ...cells.group.items,
           null,
@@ -127,6 +134,11 @@ export function sheetMenus(
         id: "sheet:copyOptions",
         label: "Copy options",
         run: () => tool("copy"),
+      },
+      {
+        id: "sheet:changes",
+        label: "Review changes",
+        run: () => tool("changes"),
       },
       ...cells.commands,
       ...inserts.commands,

@@ -1,3 +1,4 @@
+import type { reviewWorkload } from "./bench/change-review";
 import type { clearWorkload } from "./bench/worksheet-clear";
 import { useLayoutEffect, useRef, useState } from "react";
 import { browserEnvironment, downloadJson } from "./bench/browser";
@@ -7,6 +8,7 @@ import type { worksheetPivotWorkload } from "./bench/worksheet-pivots";
 import type { tableWorkload } from "./bench/named-tables";
 type Report = Awaited<
   ReturnType<
+    | typeof reviewWorkload
     | typeof clearWorkload
     | typeof listWorkload
     | typeof tableWorkload
@@ -20,7 +22,7 @@ type Report = Awaited<
 export function DataMeasurements({
   kind,
 }: {
-  kind: "list" | "table" | "pivot" | "clear";
+  kind: "list" | "table" | "pivot" | "clear" | "changes";
 }) {
   const worker = useRef<Worker | null>(null);
   const [report, setReport] = useState<Report>();
@@ -63,8 +65,18 @@ export function DataMeasurements({
   }
   return (
     <div aria-label={"Worksheet " + kind + " measurements"} role="region">
-      <h2>Measure a worksheet {kind}</h2>
-      {kind === "clear" ? (
+      <h2>
+        {kind === "changes"
+          ? "Measure change tracking"
+          : "Measure a worksheet " + kind}
+      </h2>
+      {kind === "changes" ? (
+        <p>
+          Change every row and apply 20 formats with and without tracking in a
+          worker. Read 100 changes at a time, jump to a second sheet, then check
+          undo and redo across a new baseline. Times exclude rendering.
+        </p>
+      ) : kind === "clear" ? (
         <p>
           Clear the last row, undo, then clear the whole column with 256 merged
           cells nearby. Check every restored value and the single undo step in a
@@ -126,6 +138,15 @@ export function DataMeasurements({
 
 function summary(report: Report) {
   switch (report.scenario) {
+    case "worksheet.changes":
+      return (
+        report.changed +
+        " changed cells · " +
+        report.details +
+        " read per call · jumped to " +
+        report.found +
+        " · undo and redo verified"
+      );
     case "worksheet.clear":
       return (
         report.cleared +
@@ -173,6 +194,17 @@ function summary(report: Report) {
 }
 function timings(report: Report): [string, number][] {
   switch (report.scenario) {
+    case "worksheet.changes":
+      return [
+        ["Setup", report.setupMs],
+        ["Bulk edit", report.plainMs],
+        ["Tracked edit", report.trackedMs],
+        ["20 formats", report.plainStyleMs],
+        ["20 tracked formats", report.trackedStyleMs],
+        ["20 reads", report.readMs],
+        ["Jump", report.jumpMs],
+        ["New baseline", report.acceptMs],
+      ];
     case "worksheet.clear":
       return [
         ["Setup", report.setupMs],

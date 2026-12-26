@@ -1,0 +1,81 @@
+.worksheet-changes > strong {
+  font-size: 15px;
+}
+.worksheet-changes label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.worksheet-changes select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 6px 26px 6px 8px;
+  border: 1px solid #bdc9dc;
+  border-radius: 4px;
+  background-color: white;
+  color: inherit;
+}
+.worksheet-changes .change-flags {
+  margin-top: 4px;
+  color: #465f80;
+}
+.change-line {
+  display: grid;
+  grid-template-columns: minmax(46px, 0.65fr) minmax(0, 1fr) 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  padding: 6px 4px;
+  overflow-wrap: anywhere;
+  width: 100%;
+  box-sizing: border-box;
+  color: #4c607a;
+  font-size: 12px;
+}
+.change-line span:last-child {
+  grid-column: 4;
+}
+.worksheet-pane button.change-line {
+  min-height: 36px;
+  border: 0;
+  border-top: 1px solid #e4e9f1;
+  border-radius: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: #203550;
+  background: white;
+}
+.worksheet-pane button.change-line:hover {
+  background: #edf3fb;
+}
+.change-line svg {
+  color: #60748d;
+}
+button.change-line span:first-child {
+  color: #2256bf;
+  font-weight: 600;
+}
+.change-baseline {
+  margin-top: 14px;
+  border-top: 1px solid #dfe4ec;
+  padding-top: 14px;
+}
+.change-baseline p {
+  color: #50647e;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.change-baseline p:first-child {
+  margin-top: 0;
+  font-size: 14px;
+  color: inherit;
+}
+/* A corner flag stays clear of right-aligned numeric text. */
+.workspace-body .dattam td[data-dirty]::before {
+  top: 1px;
+  right: 1px;
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}

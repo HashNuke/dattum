@@ -1,3 +1,4 @@
+import { ChangesPane, useChangeMarkers } from "./ChangesPane";
 import { WorksheetCopy, ClipboardNotice } from "./WorksheetCopy";
 import { GoToCell } from "./GoToCell";
 import { focusWorkbook } from "./worksheet-files";
@@ -166,7 +167,14 @@ function AuthoredWorksheet({
     kind: WorksheetTool;
     visit: number;
   }>();
-  const held = !!(tool || list || deletion || guiding || jumping);
+  useChangeMarkers(host, doc.changes);
+  const held = !!(
+    (tool && tool.kind !== "changes") ||
+    list ||
+    deletion ||
+    guiding ||
+    jumping
+  );
   useLayoutEffect(
     () => (held ? store.holdActivation(doc) : undefined),
     [store, doc, held],
@@ -231,7 +239,10 @@ function AuthoredWorksheet({
   }
   useLayoutEffect(() => {
     // Narrowing the viewport to make room for a tool can hide the selection.
-    if (tool)
+    // If the whole workspace needs scrolling, keep the newly focused pane
+    // on screen instead of pulling the page back to the grid.
+    const workspace = host.current?.parentElement;
+    if (tool && workspace && workspace.clientHeight <= window.innerHeight)
       host.current
         ?.querySelector('td[tabindex="0"]')
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -305,7 +316,15 @@ function AuthoredWorksheet({
         />
       )}
       {tool &&
-        (tool.kind === "copy" ? (
+        (tool.kind === "changes" ? (
+          <ChangesPane
+            key={tool.visit}
+            doc={doc}
+            store={store}
+            reveal={focusSelection}
+            close={closeTool}
+          />
+        ) : tool.kind === "copy" ? (
           <WorksheetCopy key={tool.visit} doc={doc} close={closeTool} />
         ) : tool.kind === "list" ? (
           <ListPane

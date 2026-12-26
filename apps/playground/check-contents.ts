@@ -1,3 +1,4 @@
+import { exerciseChanges } from "./change-scenario.js";
 import { exerciseClipboardAndJump } from "./clipboard-jump-scenario.js";
 import { exerciseLocalXlsx } from "./local-file-scenario.js";
 import { exerciseViews } from "./view-scenario.js";
@@ -26,6 +27,7 @@ try {
     const base = process.env.DATTAM_URL ?? server.resolvedUrls!.local[0];
     await exerciseLocalXlsx(browser, base);
     await exerciseClipboardAndJump(browser, base);
+    await exerciseChanges(browser, base);
     await exerciseTouchRows(browser, base);
     await exerciseToolbar(browser, base);
     await exerciseViews(browser, base);

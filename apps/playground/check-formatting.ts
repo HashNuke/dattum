@@ -173,6 +173,27 @@ try {
       assert.equal(data.environment.target, "browser");
       console.log(JSON.stringify(data));
     }
+    for (const rows of [50000, 100000]) {
+      await b("Measure changes with " + rows + " rows").click();
+      const panel = p.getByLabel("Worksheet changes measurements");
+      await panel
+        .getByText(rows + 1 + " changed cells", { exact: false })
+        .waitFor({ timeout: 40000 });
+      const [download] = await Promise.all([
+        p.waitForEvent("download"),
+        b("Download changes report").click(),
+      ]);
+      const fs = await import("node:fs/promises");
+      const data = JSON.parse(await fs.readFile(await download.path(), "utf8"));
+      assert.equal(data.scenario, "worksheet.changes");
+      assert.equal(data.changed, rows + 1);
+      assert.equal(data.details, 100);
+      assert.equal(data.found, "Z" + rows);
+      assert.equal(data.afterUndo, 1);
+      assert.equal(data.afterRedo, 0);
+      assert.equal(data.environment.target, "browser");
+      console.log(JSON.stringify(data));
+    }
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
