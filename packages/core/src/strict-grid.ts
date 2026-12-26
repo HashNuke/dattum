@@ -3,6 +3,7 @@ import {
   createCommand,
   SET_FIELD_COMMAND,
   SORT_COMMAND,
+  RESET_SORT_COMMAND,
   type Field,
   type Editor,
 } from "./index.js";
@@ -263,6 +264,13 @@ export function records(config: { columns: unknown; rows: unknown }) {
     undo: () => history(past, future),
     redo: () => history(future, past),
   };
+  grid.registerCommand(RESET_SORT_COMMAND, () => {
+    if (sort) {
+      sort = undefined;
+      publish();
+    }
+    return true;
+  });
   grid.registerCommand(SORT_COMMAND, ({ field, descending }) =>
     grid.sort(field, descending),
   );

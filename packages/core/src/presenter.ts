@@ -8,6 +8,7 @@ import {
   SET_CELL_COMMAND,
   SET_FIELD_COMMAND,
   SORT_COMMAND,
+  RESET_SORT_COMMAND,
   type Cell,
   type Editor,
   type EditorState,
@@ -196,6 +197,12 @@ export function createGridPresenter(editor: Editor): GridPresenter {
     const { row, column } = band.extent;
     switch (action.type) {
       case "sort": {
+        if (
+          action.descending === undefined &&
+          live.sort?.field === action.field &&
+          live.sort.descending
+        )
+          return editor.dispatchCommand(RESET_SORT_COMMAND, undefined);
         const descending =
           action.descending ??
           (live.sort?.field === action.field && !live.sort.descending);
