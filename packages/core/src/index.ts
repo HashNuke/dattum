@@ -468,3 +468,14 @@ export type {
   FormatText,
 } from "./formatters.js";
 export * from "./presence.js";
+export {
+  createAgentReader,
+  type AgentTable,
+  type AgentAccess,
+  type ScanLimits,
+  type AgentLiteral,
+  type ReadRange,
+  type GroupQuery,
+  type ReadFailure,
+  type AgentPage,
+} from "./agent-reader.js";
