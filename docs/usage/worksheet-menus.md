@@ -167,6 +167,67 @@ controller. Omit the View group and its commands if your host handles switching.
 Both layouts render the configured items in the same keyboard order. Override
 `--dattam-tool-bg` on `.dattam-toolbar` to change the compact strip's tint.
 
+## Change the worksheet view
+
+Open **View** on Sales. Uncheck **Gridlines** to hide the default cell
+lines. Column letters, row numbers, selection edges and any borders you
+applied stay visible. Uncheck **Formula bar** to work in the grid alone.
+Double-click a cell or press F2 to edit in place. Paste confirmation stays
+available. If you switch workbooks during a draft, the bar can reappear
+temporarily when you return so that you can finish or cancel the edit.
+
+Choose **Zoom 150%** to enlarge the cells. **Zoom 100%** resets the scale.
+The toolbar, menus and browser zoom stay independent. Use F10 to reach the
+menu bar, arrow keys to reach View and an item, and Enter to choose it.
+While editing you can change zoom or gridlines. Finish or cancel the edit
+before hiding the formula bar.
+
+These three preferences follow the active workbook across sheet changes
+and visits to another example in this tab. Try **File → New blank workbook**
+to start with defaults. Undo and redo affect workbook changes. Saved files
+omit these local view preferences.
+
+### Embed view controls
+
+Use a presenter you own. Include the optional stylesheet and binding on
+each surface that should reflect its display settings.
+
+```ts
+import { viewTools } from "@dattam/core";
+import { bindWorksheetView, mountWorksheet } from "@dattam/dom";
+import "@dattam/dom/style.css";
+import "@dattam/dom/view.css";
+
+const display = viewTools(presenter);
+const options = {
+  presenter,
+  rows: 80,
+  columns: 26,
+  view: bindWorksheetView,
+  menus: { bar: [display.group], commands: display.commands },
+};
+const stop = mountWorksheet(host, options);
+display.setZoom(125);
+// Later, unmount the surface before disposing its presenter.
+stop();
+```
+
+For React use `<WorksheetGrid {...options} />` with the same options.
+To combine the settings and [toolbar layouts](#switch-toolbar-layouts),
+join their group items with a `null` separator and include both command
+lists. The supported zoom levels are 50, 75, 100, 125, 150 and 200.
+Scale applies to a fixed-size projection. A large viewport at low zoom
+can show unused space beyond the last mounted cell. Use the arrow keys
+to move the projection or configure more rows and columns within the
+10,000-cell limit.
+
+Read `display.getSnapshot()` or call `display.subscribe(listener)` and
+keep the returned cleanup function. Use `setFormulaBar(false)` or
+`setGridlines(false)` to change those preferences from your own controls.
+Create a second presenter on the same editor for a separate view. Stop
+subscriptions on unmount. Calls that change settings after presenter
+disposal throw.
+
 ## Insert rows and columns
 
 Open the starter spreadsheet, choose C3 and select **Insert → Insert rows

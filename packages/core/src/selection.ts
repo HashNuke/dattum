@@ -14,29 +14,22 @@ export type SelectionBand = Readonly<{
   /** Selected exterior edges t, b, l, r. Interior cells return an empty string. Outside returns undefined. */
   edges: (position: Cell) => string | undefined;
 }>;
-function make(first: Cell, last: Cell, indices?: number[]): SelectionBand {
-  const anchor = Object.freeze({ ...first }),
-    extent = Object.freeze({ ...last });
-  const top = Math.min(anchor.row, extent.row),
-    bottom = Math.max(anchor.row, extent.row);
-  const left = Math.min(anchor.column, extent.column),
-    right = Math.max(anchor.column, extent.column);
-  const selected = indices && new Set(indices);
-  const hasRow = (row: number) =>
-    selected ? selected.has(row) : row >= top && row <= bottom;
+// Keep the index set and disjoint-row handling in the record-sort path.
+// Worksheet-only bundles need just the constant-space contiguous case.
+function make(
+  first: Cell,
+  last: Cell,
+  selected: Pick<SelectionBand, "top" | "hasRow" | "rows" | "disjoint">,
+  rowCount: number,
+): SelectionBand {
+  const { hasRow } = selected;
+  const left = Math.min(first.column, last.column),
+    right = Math.max(first.column, last.column);
   return Object.freeze({
-    anchor,
-    extent,
-    hasRow,
-    *rows() {
-      if (indices) yield* indices;
-      else for (let i = top; i <= bottom; i++) yield i;
-    },
-    top: indices?.[0] ?? top,
-    count: (selected?.size ?? bottom - top + 1) * (right - left + 1),
-    disjoint: indices?.length
-      ? indices.at(-1)! - indices[0] + 1 !== indices.length
-      : false,
+    anchor: Object.freeze(first),
+    extent: Object.freeze(last),
+    ...selected,
+    count: rowCount * (right - left + 1),
     edges: ({ row, column }: Cell) => {
       if (!hasRow(row) || column < left || column > right) return;
       return (
@@ -53,10 +46,23 @@ export function selectionBand(
   anchor: Cell,
   extent: Cell = anchor,
 ): SelectionBand {
+  const first = { ...anchor },
+    last = { ...extent };
+  const top = Math.min(first.row, last.row);
+  const bottom =
+    first.row < 0 || first.column < 0 ? top - 1 : Math.max(first.row, last.row);
   return make(
-    anchor,
-    extent,
-    anchor.row < 0 || anchor.column < 0 ? [] : undefined,
+    first,
+    last,
+    {
+      top,
+      disjoint: false,
+      hasRow: (row) => row >= top && row <= bottom,
+      *rows() {
+        for (let i = top; i <= bottom; i++) yield i;
+      },
+    },
+    bottom - top + 1,
   );
 }
 type Ids = readonly { id: string }[];
@@ -82,9 +88,20 @@ export function reorder(
     if (r.id === a) anchor = i;
     if (r.id === b) extent = i;
   });
+  const selected = new Set(indices);
   return make(
     { ...band.anchor, row: anchor },
     { ...band.extent, row: extent },
-    indices,
+    {
+      top: indices[0] ?? Math.min(anchor, extent),
+      disjoint:
+        indices.length > 0 &&
+        indices.at(-1)! - indices[0] + 1 !== indices.length,
+      hasRow: (row) => selected.has(row),
+      *rows() {
+        yield* indices;
+      },
+    },
+    indices.length,
   );
 }

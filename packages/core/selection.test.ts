@@ -113,3 +113,21 @@ it("does not paint an empty grid", () => {
   expect(p.getSnapshot().band.count).toBe(0);
   expect(p.getSnapshot().band.hasRow(-1)).toBe(false);
 });
+it("keeps an empty selection empty and snapshots both coordinates before lazy iteration", () => {
+  for (const empty of [
+    { row: -1, column: 0 },
+    { row: 0, column: -1 },
+  ]) {
+    const band = selectionBand(empty, end);
+    expect(band.count).toBe(0);
+    expect([...band.rows()]).toEqual([]);
+    expect(band.hasRow(0)).toBe(false);
+    expect(band.edges(a)).toBeUndefined();
+  }
+  const anchor = { row: 4, column: 1 };
+  const band = selectionBand(anchor, end);
+  anchor.row = 10;
+  expect([...band.rows()]).toEqual([1, 2, 3, 4]);
+  expect(band.count).toBe(4);
+  expect(band.hasRow(5)).toBe(false);
+});

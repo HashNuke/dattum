@@ -9,6 +9,7 @@ import {
   fontTools,
   formulaTools,
   numberTools,
+  viewTools,
   worksheetMenus,
   type TraceDirection,
 } from "@dattam/core";
@@ -33,6 +34,7 @@ export function sheetMenus(
     deletions = deletionTools({ confirm }),
     fonts = fontTools({ repeatColors: true }),
     numbers = numberTools(),
+    view = viewTools(doc.presenter),
     formulas = formulaTools();
   const books = documents
     .filter((book) => book !== doc)
@@ -78,7 +80,10 @@ export function sheetMenus(
           ...deletions.group.items,
         ],
       },
-      toolbar.group,
+      {
+        ...toolbar.group,
+        items: [...toolbar.group.items, null, ...view.group.items],
+      },
       inserts.group,
       {
         ...formulas.group,
@@ -119,6 +124,7 @@ export function sheetMenus(
       ...inserts.commands,
       ...deletions.commands,
       ...toolbar.commands,
+      ...view.commands,
       {
         id: "data:createTable",
         label: "Create table",

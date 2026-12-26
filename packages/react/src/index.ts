@@ -106,6 +106,7 @@ function WorksheetSurface({
   rows,
   columns,
   menus,
+  view: bindView,
   highlight,
 }: Omit<WorksheetOptions, "presenter"> & {
   presenter?: WorkbookPresenter;
@@ -128,9 +129,10 @@ function WorksheetSurface({
         presenter: active.current!,
         rows,
         columns,
+        view: bindView,
         highlight,
       }),
-    [presenter, editor, rows, columns, highlight],
+    [presenter, editor, rows, columns, bindView, highlight],
   );
   const layout = typeof menus === "object" ? menus : undefined;
   const commands = layout?.commands?.map(defineMenuCommand);
@@ -198,7 +200,16 @@ function WorksheetSurface({
       binding.current?.();
       binding.current = null;
     };
-  }, [presenter, editor, rows, columns, highlight, signature, layout?.toolbar]);
+  }, [
+    presenter,
+    editor,
+    rows,
+    columns,
+    bindView,
+    highlight,
+    signature,
+    layout?.toolbar,
+  ]);
   return createElement(
     "div",
     null,

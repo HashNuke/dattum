@@ -603,6 +603,11 @@ export {
   type FormulaEntry,
 } from "./authored.js";
 export { numberTools } from "./number-tools.js";
+export {
+  viewTools,
+  type WorksheetZoom,
+  type WorksheetDisplay,
+} from "./view-tools.js";
 
 export type { FormulaInput } from "./formula-input.js";
 export {

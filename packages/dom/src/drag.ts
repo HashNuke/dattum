@@ -161,6 +161,7 @@ export function bindRangeDrag<T>(
       },
       { signal },
     );
+  grid.addEventListener("dattamview", stop, { signal });
   win.addEventListener("blur", stop, { signal });
   doc.addEventListener(
     "keydown",

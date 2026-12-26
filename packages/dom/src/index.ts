@@ -292,4 +292,5 @@ export { createWorksheetToolbar, type ToolbarLayout } from "./toolbar.js";
 export { bindWorksheetMenus, type WorksheetMenuOptions } from "./menus.js";
 export { bindCellEditing } from "./cell-edit.js";
 export { mountFilterGrid } from "./filter-grid.js";
+export { bindWorksheetView } from "./view.js";
 export { bindFormulaHighlights } from "./formula-highlights.js";
