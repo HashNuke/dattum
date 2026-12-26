@@ -19,6 +19,51 @@ try {
     const see = (text: string) =>
       p.getByText(text, { exact: true }).first().waitFor();
     await b("Formulas").click();
+    await b("Dependencies").click();
+    await see("4 occurrences · 3 owners");
+    assert.equal(await p.locator("[data-owner]").count(), 3);
+    await b("Column B").click();
+    await p.getByLabel("Include downstream").check();
+    await see("5 occurrences · 4 owners");
+    await b("B2:B10").click();
+    await b("Observe B5").click();
+    await see("6 occurrences · 5 owners");
+    await b("Calculation").click();
+    await b("Dependencies").click();
+    assert.equal(await p.getByLabel("Target area").inputValue(), "B2:B10");
+    await see("6 occurrences · 5 owners");
+    await b("Unresolved target").click();
+    await see("Incomplete coverage");
+    await b("Observe C5").click();
+    await see("5 occurrences · 4 owners");
+    await p.getByLabel("Target area").fill("bad");
+    await p.setViewportSize({ width: 390, height: 844 });
+    await p
+      .getByLabel("Target area")
+      .fill("(".repeat(110) + "A1" + ")".repeat(110));
+    await b("Find dependents").click();
+    assert.equal(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+      390,
+    );
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await p.getByLabel("Target area").fill("bad");
+    await b("Find dependents").click();
+    await p.getByText(/Enter a cell, range/).waitFor();
+    await b("B5").click();
+    await see("5 occurrences · 4 owners");
+    for (const n of ["50000", "100000"]) {
+      await p.getByLabel("Formula rows").selectOption(n);
+      await p.getByLabel("Formula workload").selectOption("lookup");
+      await p.getByText(/Index timing excludes/).waitFor();
+      await b("Run calculation").click();
+      const output = p.locator(
+        '[data-scenario="dependency.lookup"][data-size="' + n + '"]',
+      );
+      await output.waitFor({ timeout: 30000 });
+      console.log(await output.innerText());
+    }
+    await b("Calculation").click();
     await see("E2 · 9");
     await b("Set C2 to 4").click();
     await see("E2 · 18");
@@ -40,6 +85,7 @@ try {
     await b("Save formula").click();
     await see("F3 · 49.5");
     await b("Reset formulas").click();
+    await b("Calculation").click();
     await see("E2 · 9");
     await source.fill("=1+");
     await b("Reset formulas").click();

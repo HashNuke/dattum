@@ -496,3 +496,38 @@ nav {
 [data-expression] {
   overflow-wrap: anywhere;
 }
+.dependency-grid {
+  border-collapse: collapse;
+  min-width: 540px;
+  width: 100%;
+  text-align: center;
+}
+.dependency-grid td,
+.dependency-grid th {
+  border: 1px solid #dbe0e9;
+  padding: 0;
+}
+.dependency-grid th {
+  background: #f7f8fb;
+  min-width: 36px;
+}
+.dependency-grid button {
+  background: transparent;
+  border: 0;
+  width: 100%;
+  border-radius: 0;
+}
+.dependency-grid td button {
+  min-height: 44px;
+}
+.dependency-grid td[data-owner] {
+  background: #e6f4ee;
+  box-shadow: inset 0 -3px #10724b;
+}
+.dependency-grid small {
+  display: block;
+  color: #2d4852;
+}
+.dependency-grid button:hover {
+  background: #e9f0ff;
+}

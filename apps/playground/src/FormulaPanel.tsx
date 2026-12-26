@@ -1,3 +1,5 @@
+import { DependencyPanel } from "./DependencyPanel";
+import type { dependencyWorkload } from "./dependency-model";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { WorksheetGrid } from "@dattam/react";
 import { formulaModel, type calculateWorkload } from "./formulas";
@@ -5,6 +7,7 @@ import { browserEnvironment, downloadJson } from "./bench/browser";
 type Model = ReturnType<typeof formulaModel>;
 export function FormulaPanel() {
   const [session, set] = useState<{ model: Model; generation: number }>();
+  const [trace, toggle] = useState(false);
   const [reset, restart] = useState(0);
   useLayoutEffect(() => {
     const instance = formulaModel();
@@ -17,7 +20,20 @@ export function FormulaPanel() {
         <h1>Formula inspector</h1>
         <button onClick={() => restart(reset + 1)}>Reset formulas</button>
       </div>
-      {session && <Sales key={session.generation} model={session.model} />}
+      <div className="agent-actions">
+        <button aria-pressed={!trace} onClick={() => toggle(false)}>
+          Calculation
+        </button>
+        <button aria-pressed={trace} onClick={() => toggle(true)}>
+          Dependencies
+        </button>
+      </div>
+      <div hidden={trace}>
+        {session && <Sales key={session.generation} model={session.model} />}
+      </div>
+      <div hidden={!trace}>
+        <DependencyPanel key={reset} />
+      </div>
       <Bench />
     </div>
   );
@@ -72,7 +88,9 @@ function Sales({ model }: { model: Model }) {
     </>
   );
 }
-type Report = ReturnType<typeof calculateWorkload> & {
+type Report = ReturnType<
+  typeof calculateWorkload | typeof dependencyWorkload
+> & {
   environment: ReturnType<typeof browserEnvironment>;
 };
 function Bench() {
@@ -121,8 +139,9 @@ function Bench() {
     <>
       <h2>Calculation benchmark</h2>
       <p>
-        Run a separate worksheet in a worker. Build includes the first
-        calculation. Edit includes invalidation and recalculation.
+        {mode === "lookup"
+          ? "Index timing excludes the first calculation. Refresh includes the first lookup after the observed address changes."
+          : "Run a separate worksheet in a worker. Build includes the first calculation. Edit includes invalidation and recalculation."}
       </p>
       <div className="agent-actions">
         <label>
@@ -147,6 +166,7 @@ function Bench() {
               choose(e.target.value);
             }}
           >
+            <option value="lookup">Dependency lookup</option>
             <option value="chain">Chain</option>
             <option value="fanout">Fan-out</option>
             <option value="independent">Independent</option>
@@ -166,7 +186,18 @@ function Bench() {
         )}
       </div>
       <div role="status">{status}</div>
-      {report && (
+      {report && "whole" in report && (
+        <p data-scenario={report.scenario} data-size={report.rows}>
+          Index and first point {report.buildMs.toFixed(2)} ms · point{" "}
+          {report.pointMs.toFixed(2)} ms · rectangle{" "}
+          {report.rectangleMs.toFixed(2)} ms · first column page{" "}
+          {report.firstPageMs.toFixed(2)} ms · all {report.whole} matches{" "}
+          {report.enumerateMs.toFixed(2)} ms · retarget{" "}
+          {report.editMs.toFixed(2)} ms · refresh {report.refreshMs.toFixed(2)}{" "}
+          ms
+        </p>
+      )}
+      {report && "evaluated" in report && (
         <p data-scenario={report.scenario} data-size={report.rows}>
           {report.scenario} · {report.rows} rows · {report.buildMs.toFixed(1)}{" "}
           ms build · {report.editMs.toFixed(1)} ms edit · {report.evaluated}{" "}

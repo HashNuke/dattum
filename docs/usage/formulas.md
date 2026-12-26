@@ -51,3 +51,55 @@ The synthetic Sales arithmetic, SUM and mixed copy examples above were
 checked independently with LibreOffice Calc 26.2.7.3. Desktop Excel
 comparison remains pending. Parsing or evaluating a formula locally does
 not extend the XLSX export subset.
+
+## Find dependents
+
+In **Formulas → Dependencies**, select B5. D2 has two direct occurrences
+and D3 and D4 each have one range occurrence. Choose **Column B** or
+**B2:B10** to change the query. Include downstream results to see E1
+through D2. **Observe B5** changes the address read by A2 through
+INDIRECT. **Unresolved target** demonstrates incomplete coverage.
+
+```js
+// Insert before results.dispose() in the first example.
+const inspector = results.dependencies();
+const request = {
+  sheetId: "sales",
+  area: "B5",
+  revision: results.stats().revision,
+  match: "intersects",
+  downstream: true,
+  limit: 100,
+};
+const page = inspector.dependents(request);
+const inputs = inspector.precedents(e2, request.revision);
+const stop = inspector.watchDependents(
+  { sheetId: "sales", area: "B:B", limit: 100 },
+  ({ added, removed }) => renderChanges(added, removed),
+);
+```
+
+Call the returned cleanup to stop watching. Watches follow fixed addresses
+and compare the first page at the latest committed revision. Nested writes
+can coalesce. A query cursor is single-use, local to the inspector and valid
+for the original request, revision and permission version. Up to 16 cursors
+are retained. Pass it as `cursor` on the next request. Read through the last
+page for cycle status. Pages contain up to 1,000 matches. Traversal stops
+at 64 levels, 100,000 expanded owners or 500,000 candidate visits and marks
+coverage incomplete.
+
+Use `exact` for identical geometry, `contained` for references wholly inside
+the query, or `intersects` for overlaps. A direct match has a one-cell path.
+A downstream match shows one witness path. Static spans are offsets in the
+owner's source. Runtime targets have no text to rewrite. The current INDIRECT
+subset follows observed reads and the address expression. It does not force
+full volatile recalculation on every edit.
+
+For restricted clients pass `{ version, allow }` to `results.dependencies`.
+The host must authorize the entire inclusive zero-based rectangle
+`{ sheetId, top, bottom, left, right }`. Authorizing an owner permits its
+reference tokens to be returned. Bump the numeric policy version and
+resubscribe whenever access changes. Restricted results conservatively
+report incomplete coverage. Keep the editor and unrestricted inspector
+private. Use **Dependency lookup** in the benchmark to compare index build,
+first page, full enumeration and a changed runtime edge.
