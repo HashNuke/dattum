@@ -20,6 +20,7 @@
     "bench": "npm run build -w @dattam/core >&2 && tsx apps/playground/bench.ts",
     "bench:browser": "npm run build >&2 && tsx apps/playground/bench-browser.ts",
     "test:xlsx": "npm run build && tsx apps/playground/check-xlsx.ts",
+    "test:grid": "npm run build && tsx apps/playground/check-grid.ts",
     "bench:xlsx": "npm run build >&2 && tsx apps/playground/bench-xlsx.ts",
     "bench:compare": "npm run build -w @dattam/core >&2 && tsx apps/playground/bench-compare.ts"
   },

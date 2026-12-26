@@ -1,3 +1,4 @@
+import { bindRangeDrag } from "./drag.js";
 import { address, type WorkbookPresenter } from "@dattam/core";
 
 /** Size of the visible window and the host-owned controller. At most 10,000 visible cells. */
@@ -99,8 +100,12 @@ export function mountWorksheet(
       const th = tr.cells[0] ?? tr.appendChild(doc.createElement("th"));
       th.textContent = String(row + 1);
       while (tr.cells.length > cells.length + 1) tr.deleteCell(-1);
-      cells.forEach(({ column, text, selected, active }, j) => {
+      cells.forEach(({ column, text, selected, active, edges }, j) => {
         const cell = tr.cells[j + 1] ?? tr.insertCell();
+        cell.dataset.row = String(row);
+        cell.dataset.column = String(column);
+        if (edges !== undefined) cell.dataset.edges = edges;
+        else delete cell.dataset.edges;
         cell.tabIndex = active ? 0 : -1;
         cell.setAttribute("aria-selected", String(selected));
         if (cell.textContent !== text) cell.textContent = text;
@@ -168,7 +173,29 @@ export function mountWorksheet(
   render();
   host.append(root);
   const stop = p.subscribe(render);
+  const releaseDrag = bindRangeDrag(
+    grid,
+    (td) => ({
+      row: Number(td.dataset.row),
+      column: Number(td.dataset.column),
+    }),
+    (pos, extend) => {
+      if (p.getSnapshot().mode !== "navigate") return;
+      if (extend) p.extend(pos);
+      else p.select(pos);
+      focusCell();
+    },
+    (rows, columns) => {
+      if (p.getSnapshot().mode !== "navigate") return false;
+      const before = p.getSnapshot().band.extent;
+      if (rows) p.move(rows, 0, true);
+      if (columns) p.move(0, columns, true);
+      const after = p.getSnapshot().band.extent;
+      return before.row !== after.row || before.column !== after.column;
+    },
+  );
   return () => {
+    releaseDrag();
     stop();
     field.oninput = null;
     field.onkeydown = null;

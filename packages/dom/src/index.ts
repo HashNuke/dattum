@@ -1,3 +1,4 @@
+import { bindRangeDrag } from "./drag.js";
 import {
   createGridPresenter,
   type Cell,
@@ -59,7 +60,11 @@ export function mountGrid(
       td.setAttribute("role", "gridcell");
       td.onclick = (e) => {
         if (e.target === td)
-          view.send({ type: "select", position: { row, column } });
+          view.send({
+            type: "select",
+            extend: e.shiftKey,
+            position: { row, column },
+          });
       };
       td.ondblclick = (e) => {
         if (e.target === td)
@@ -82,6 +87,7 @@ export function mountGrid(
     if (Object.hasOwn(arrows, e.key))
       view.send({
         type: "navigate",
+        extend: e.shiftKey,
         direction: arrows[e.key as keyof typeof arrows],
       });
     else if (e.key === "Enter" || e.key === "F2")
@@ -138,15 +144,30 @@ export function mountGrid(
         }
       }
     }
-    if (previous?.selection !== selection) {
-      if (previous) {
-        const old = cellAt(previous.selection);
-        old.tabIndex = -1;
-        old.removeAttribute("aria-selected");
+    if (previous?.band !== state.band) {
+      function paint(position: Cell) {
+        const td = cellAt(position);
+        const edges = state.band.edges(position);
+        if (edges === undefined) {
+          td.removeAttribute("aria-selected");
+          delete td.dataset.edges;
+        } else {
+          td.setAttribute("aria-selected", "true");
+          td.dataset.edges = edges;
+        }
       }
-      const active = cellAt(selection);
-      active.tabIndex = 0;
-      active.setAttribute("aria-selected", "true");
+      if (previous) cellAt(previous.band.extent).tabIndex = -1;
+      if (state.band.count === 1 && (!previous || previous.band.count === 1)) {
+        if (previous) paint(previous.selection);
+        paint(selection);
+      } else {
+        for (let row = 0; row < rows; row++) {
+          if (!previous?.band.hasRow(row) && !state.band.hasRow(row)) continue;
+          for (let column = 0; column < headers.length; column++)
+            paint({ row, column });
+        }
+      }
+      cellAt(state.band.extent).tabIndex = 0;
     }
     if (draft && editing) {
       input.setAttribute("aria-label", draft.label);
@@ -160,9 +181,10 @@ export function mountGrid(
     const followSelection =
       previous &&
       previous.selection !== selection &&
-      doc.activeElement === cellAt(previous.selection);
+      doc.activeElement === cellAt(previous.band.extent);
     previous = state;
-    if (request?.kind === "cell" || followSelection) cellAt(selection).focus();
+    if (request?.kind === "cell" || followSelection)
+      cellAt(state.band.extent).focus();
     if (restore || request?.kind === "input") {
       input.focus();
       if (restore) input.setSelectionRange(start, end);
@@ -175,7 +197,16 @@ export function mountGrid(
   host.append(grid);
   render();
   const off = view.subscribe(render);
+  const releaseDrag = bindRangeDrag(
+    grid,
+    (td) => ({
+      row: (td.parentNode as HTMLTableRowElement).sectionRowIndex,
+      column: td.cellIndex - 1,
+    }),
+    (position, extend) => view.send({ type: "select", position, extend }),
+  );
   return () => {
+    releaseDrag();
     off();
     input.onblur = null;
     grid.remove();
@@ -185,3 +216,5 @@ export function mountGrid(
 export { mountWorksheet, type WorksheetOptions } from "./worksheet.js";
 export { mountRecords } from "./records.js";
 export { createAxis, type Axis } from "./axis.js";
+
+export { bindRangeDrag } from "./drag.js";
