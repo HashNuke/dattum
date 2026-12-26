@@ -334,3 +334,7 @@ export {
   type WorksheetWindow,
   type WorksheetView,
 } from "./worksheet.js";
+export {
+  createWorkbookPresenter,
+  type WorkbookPresenter,
+} from "./workbook-presenter.js";
