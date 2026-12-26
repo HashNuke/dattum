@@ -72,3 +72,45 @@ Reference measurements use Node 26.8.1, TypeScript 6.0.3, Chromium 159.0.8154.6 
 | Prebuilt plus XLSX         |                   118,020 |                   141,337 |
 
 Compare like-for-like builds. The harness enforces gzip ceilings of 32,000 bytes for plain JS, 83,000 and 109,000 for the respective React builds, 52,000 more for XLSX and 3,200 for CSS. Each page requests HTML, JS and CSS. The playground includes all demos and currently emits a Vite warning for an initial chunk above 500 kB. Its bundle is separate from the packed host measurements.
+
+## Check XLSX with the Open XML SDK
+
+Run this optional check on the original synthetic downloads before
+opening and saving them with another application. Use a separate console
+project and [DocumentFormat.OpenXml 3.5.1](https://www.nuget.org/packages/DocumentFormat.OpenXml/3.5.1).
+The recorded run used .NET SDK 10.0.405 on Linux.
+
+```sh
+dotnet new console -o Check
+cd Check
+dotnet add package DocumentFormat.OpenXml --version 3.5.1
+```
+
+Replace `Program.cs` with the following code.
+
+```cs
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
+
+var validator = new OpenXmlValidator(FileFormatVersions.Microsoft365);
+foreach (var file in args) {
+    using var book = SpreadsheetDocument.Open(file, false);
+    var errors = validator.Validate(book).ToList();
+    Console.WriteLine($"{file} has {errors.Count} errors");
+    foreach (var error in errors)
+        Console.WriteLine($"{error.Id} {error.Path?.XPath} {error.Description}");
+    if (errors.Count != 0) Environment.ExitCode = 1;
+}
+```
+
+Run `dotnet run -- /path/to/downloads/exercise-*.xlsx`. Expect zero
+errors on the four current exercise files. As a negative control run it
+on the historical `packages/xlsx/fixtures/styles.xlsx`. Expect an error
+for the third font in the style sheet. The old writer put color before
+size. The SDK rejected that order even though Calc and the ECMA XML
+schemas accepted the file.
+
+Keep validator, schema and application checks separate. This SDK target
+does not run Excel. Check the original XML against the matching schema
+before any library converts namespaces or changes the package.
