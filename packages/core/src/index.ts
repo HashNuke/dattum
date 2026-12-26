@@ -591,3 +591,5 @@ export {
   type FormulaEntry,
 } from "./authored.js";
 export { numberTools } from "./number-tools.js";
+
+export type { FormulaInput } from "./formula-input.js";

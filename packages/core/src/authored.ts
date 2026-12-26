@@ -1,3 +1,4 @@
+import { formulaInput } from "./formula-input.js";
 import { createCalculation, type Calculation } from "./calculation.js";
 import { parseFormula } from "./expression.js";
 import { numberFormatAt } from "./styles.js";
@@ -17,7 +18,11 @@ import { readStoredCell, type StoredValue, type Workbook } from "./workbook.js";
 // over another document. Only this module creates and binds entry handles.
 type Permission = {
   editor: WorkbookEditor;
-  formulas?: { entry: FormulaEntry; calculate: () => Calculation };
+  formulas?: {
+    entry: FormulaEntry;
+    calculate: () => Calculation;
+    input: typeof formulaInput;
+  };
 };
 const owners = new WeakMap<WorkbookEntry, Permission>();
 export function entryPermission(editor: WorkbookEditor, entry: WorkbookEntry) {
@@ -171,6 +176,7 @@ export function createAuthoredWorkbook({
       editor,
       formulas: {
         entry: authorized,
+        input: formulaInput,
         calculate: () => createCalculation(editor),
       },
     });

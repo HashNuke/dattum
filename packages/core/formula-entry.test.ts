@@ -284,3 +284,35 @@ it("cannot redirect a rejected draft from A1 to B1 during validation", () => {
   expect(read(1)).toBeUndefined();
   p.dispose();
 });
+
+it("tracks coalesced field edits, intent-only undo and recovery after a rejected formula", () => {
+  const { p, editor } = setup();
+  const plain = createWorkbookPresenter(editor);
+  expect(plain.createFormulaInput).toBeUndefined();
+  const input = p.createFormulaInput!();
+  input.select(0);
+  input.change("=2+2", 4, "insertFromPaste");
+  expect(p.getSnapshot().formulaDraft).toBe(false);
+  input.select(0);
+  input.change("=2+2", 1, "insertText", "=");
+  expect(p.getSnapshot().formulaDraft).toBe(true);
+  input.change("=2+2", 4, "historyUndo");
+  expect(p.getSnapshot().formulaDraft).toBe(false);
+  input.change("=2+2", 4, "historyRedo");
+  expect(p.getSnapshot().formulaDraft).toBe(true);
+  input.select(4);
+  input.change("=2+2+", 5, "insertText", "+");
+  input.select(5);
+  input.change("=2+2+(", 6, "insertText", "(");
+  expect(p.commit()).toBe(false);
+  input.change("=2+2", 4, "historyUndo");
+  expect(p.getSnapshot().formulaDraft).toBe(true);
+  expect(p.commit()).toBe(true);
+  p.select(b);
+  input.change("=2+2", 4, "historyUndo");
+  expect(p.getSnapshot().formulaDraft).toBe(false);
+  p.cancel();
+  p.dispose();
+  expect(() => input.change("=1", 2, "insertText", "1")).toThrow(/disposed/);
+  plain.dispose();
+});

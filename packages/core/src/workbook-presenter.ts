@@ -194,7 +194,30 @@ export function createWorkbookPresenter(
     error = "";
     refresh();
   }
+  function replaceDraft(text: string, intent?: "formula") {
+    active();
+    if (state.readOnly || proposal) return;
+    const formula = intent === "formula";
+    if (formula && (!formulas || !text.startsWith("=")))
+      throw Error("Invalid formula intent");
+    draft = { base: draft?.base ?? state.revision, text, formula };
+    error = "";
+    refresh();
+  }
   return {
+    /** Make a separate text input adapter for each trusted editing surface.
+     * Absent without formula permission. Drop the adapter on unmount. */
+    createFormulaInput:
+      formulas &&
+      (() =>
+        formulas.input(
+          () => ({
+            token: draft,
+            text: state.draft,
+            formula: state.formulaDraft,
+          }),
+          replaceDraft,
+        )),
     formatters: formats.api,
     /** Project a bounded worksheet following the moving end of the range. */
     project(
@@ -477,16 +500,7 @@ export function createWorkbookPresenter(
     /** Replace the draft at its original revision. Explicit formula intent
      * requires a formula-enabled entry and a leading equals sign.
      * Text from an untrusted source must omit this flag. */
-    draft(text: string, intent?: "formula") {
-      active();
-      if (state.readOnly || proposal) return;
-      const formula = intent === "formula";
-      if (formula && (!formulas || !text.startsWith("=")))
-        throw Error("Invalid formula intent");
-      draft = { base: draft?.base ?? state.revision, text, formula };
-      error = "";
-      refresh();
-    },
+    draft: replaceDraft,
     /** Apply a pending edit. On rejection the draft and reason remain available. */
     commit() {
       active();
