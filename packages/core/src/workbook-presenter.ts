@@ -1,3 +1,4 @@
+import { coversArea } from "./geometry.js";
 import { tableAt } from "./tables.js";
 import { entryPermission, type WorkbookEntry } from "./authored.js";
 import type { Calculation } from "./calculation.js";
@@ -423,14 +424,7 @@ export function createWorkbookPresenter(
       active();
       if (expected !== state) throw Error("Selection changed");
       if (
-        owned.some(
-          (r) =>
-            r.sheetId !== state.sheetId ||
-            r.row < area.row ||
-            r.column < area.column ||
-            r.row + r.rows > area.row + area.rows ||
-            r.column + r.columns > area.column + area.columns,
-        )
+        owned.some((r) => r.sheetId !== state.sheetId || !coversArea(area, r))
       )
         throw Error("Format outside selection");
       editor.applyFormats(state.revision, owned);

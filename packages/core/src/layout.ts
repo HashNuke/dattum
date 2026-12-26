@@ -156,17 +156,11 @@ export function insertLayout(
     if (r.sheetId !== sheetId || (r.kind === "width" && axis === "row"))
       return r;
     const start = axis === "column" ? r.column : r.kind === "merge" ? r.row : 0;
-    if (before > start) {
-      if (
-        r.kind === "merge" &&
-        before < start + (axis === "column" ? r.columns : r.rows)
-      )
-        throw Error("Insertion splits a merge");
-      return r;
-    }
-    if (restricted) throw Error("Protected layout");
     const length =
       r.kind === "width" ? 1 : axis === "column" ? r.columns : r.rows;
+    if (before >= start + length) return r;
+    if (before > start) throw Error("Insertion splits a merge");
+    if (restricted) throw Error("Protected layout");
     if (start + length + count > (axis === "column" ? 16384 : 1048576))
       throw Error("Layout overflow");
     return Object.freeze({ ...r, [axis]: start + count });

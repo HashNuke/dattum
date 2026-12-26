@@ -1,4 +1,4 @@
-import { coversCell, validArea } from "./geometry.js";
+import { coversArea, coversCell, validArea } from "./geometry.js";
 import { intersects } from "./layout.js";
 import { internAppearance, type CellAppearance } from "./appearance.js";
 import { checkCode, formatNumber, type NumberFormatCode } from "./numbers.js";
@@ -19,13 +19,7 @@ export type Formats = readonly FormatRange[];
 export const emptyFormats: Formats = Object.freeze([]);
 type Region = WorksheetWindow & { sheetId: string };
 function contains(a: Region, b: Region) {
-  return (
-    a.sheetId === b.sheetId &&
-    a.row <= b.row &&
-    a.column <= b.column &&
-    a.row + a.rows >= b.row + b.rows &&
-    a.column + a.columns >= b.column + b.columns
-  );
+  return a.sheetId === b.sheetId && coversArea(a, b);
 }
 export function splitsMerge(book: Workbook, range: Region) {
   return book.layout?.some(
