@@ -1,3 +1,4 @@
+import { LargeSheets } from "./LargeSheets";
 import { useEffect, useRef, useState } from "react";
 import { run, reportsSchema, type Options, type Report } from "./runner";
 import { names } from "./scenarios";
@@ -11,6 +12,7 @@ export function BenchmarkPanel() {
   const panels = {
     Core: CorePanel,
     Presentation: Comparison,
+    "Large sheets": LargeSheets,
     "Compare reports": CompareReports,
   };
   const [tab, setTab] = useState<keyof typeof panels>("Core");
