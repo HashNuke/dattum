@@ -523,3 +523,4 @@ export {
   type SourceRecord,
   type TableView,
 } from "./table-source.js";
+export * from "./menus.js";

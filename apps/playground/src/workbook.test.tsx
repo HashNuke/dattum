@@ -69,7 +69,7 @@ it("opens and inspects a typed sheet, preserving the previous session on failure
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(
       host.querySelector(
-        '[role="grid"][aria-readonly="true"] [role="gridcell"][aria-selected="true"]',
+        '[role="grid"]:not([aria-readonly="true"]) [role="gridcell"][aria-selected="true"]',
       )?.textContent,
     ).toBe("FALSE");
     expect(host.textContent).toContain("cancelled");

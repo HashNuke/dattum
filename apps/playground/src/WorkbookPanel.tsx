@@ -2,7 +2,7 @@ import { save } from "./save";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
 import { inspectExpression, readStoredCell } from "@dattam/core";
 import { CopyPanel } from "./CopyPanel";
-import { bindGridCopy } from "@dattam/dom";
+import { bindCellEditing, bindGridCopy } from "@dattam/dom";
 import { dimensions, useResizeHandles } from "./sizing";
 import { bindRangeDrag, handleLineBreak } from "@dattam/dom";
 import { matchesEvidence, xmlCheck } from "./compatibility";
@@ -271,14 +271,30 @@ export function WorkbookView({
     // A recycled cell can disappear without a blur target. Keep the viewport
     // reachable so arrow keys still act on the presenter's selection.
     const node = viewport.current!;
-    if (gridFocused.current && document.activeElement === document.body)
-      node.focus({ preventScroll: true });
+    if (gridFocused.current && document.activeElement === document.body) {
+      // A scrolled-out editor loses its DOM node. Keep the same uncommitted draft.
+      if (state.mode === "edit") field.current?.focus({ preventScroll: true });
+      else node.focus({ preventScroll: true });
+    }
     if (document.activeElement === node && selectedMounted)
       node
         .querySelector<HTMLElement>("td[tabindex='0']")
         ?.focus({ preventScroll: true });
   });
   const requested = useRef<"jump" | "move" | null>(null);
+  useLayoutEffect(
+    () =>
+      bindCellEditing(
+        viewport.current!.querySelector("table")!,
+        presenter,
+        () => {
+          requested.current = "move";
+          setFrame((frame) => ({ ...frame }));
+        },
+        field.current!,
+      ),
+    [presenter, sheetId],
+  );
   useLayoutEffect(() => {
     const node = viewport.current!;
     const [left, top] = session.scroll.get(sheetId) ?? [0, 0];
@@ -442,11 +458,12 @@ export function WorkbookView({
               gridFocused.current = false;
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              field.current?.select();
+            if (
+              presenter.getSnapshot().mode !== "navigate" ||
+              e.target instanceof HTMLTextAreaElement ||
+              e.nativeEvent.isComposing
+            )
               return;
-            }
             const delta: Record<string, number[]> = {
               ArrowLeft: [0, -1],
               ArrowRight: [0, 1],
@@ -489,7 +506,7 @@ export function WorkbookView({
               }}
               aria-rowcount={size.rows + 1}
               aria-colcount={size.columns + 1}
-              aria-readonly="true"
+
               className="dattam"
               aria-label={view.name}
             >
@@ -545,7 +562,6 @@ export function WorkbookView({
                           else presenter.select({ row, column });
                           e.currentTarget.focus();
                         }}
-                        onDoubleClick={() => field.current?.select()}
                       >
                         {text.replace(/\r\n?|\n/g, " ↵ ")}
                       </td>

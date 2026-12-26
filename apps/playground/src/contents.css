@@ -87,10 +87,10 @@ main.blank-main {
   background: white;
 }
 .blank-sheet .dattam-viewport {
-  height: calc(100dvh - 166px);
+  height: calc(100dvh - 204px);
   min-height: 270px;
 }
-.blank-sheet textarea {
+.blank-sheet .dattam-value-bar textarea {
   border: 1px solid #cad4e5;
   border-radius: 4px;
   color: inherit;
@@ -118,7 +118,7 @@ main.blank-main {
     margin-left: 0;
   }
   .blank-sheet .dattam-viewport {
-    height: calc(100dvh - 235px);
+    height: calc(100dvh - 273px);
   }
 }
 @media (max-width: 480px) {

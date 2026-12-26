@@ -1,3 +1,6 @@
+import { bindCellEditing } from "./cell-edit.js";
+import { bindWorksheetMenus } from "./menus.js";
+import type { WorksheetMenuConfig } from "@dattam/core";
 import { bindGridCopy } from "./copy.js";
 import { sizeTable } from "./resize.js";
 import { handleLineBreak } from "./newline.js";
@@ -9,6 +12,8 @@ export type WorksheetOptions = {
   presenter: WorkbookPresenter;
   rows: number;
   columns: number;
+  /** Opt into the default menu surfaces with true, or supply a layout and commands. */
+  menus?: boolean | WorksheetMenuConfig;
 };
 
 /**
@@ -18,12 +23,13 @@ export type WorksheetOptions = {
  */
 export function mountWorksheet(
   host: HTMLElement,
-  { presenter: p, rows, columns }: WorksheetOptions,
+  { presenter: p, rows, columns, menus }: WorksheetOptions,
 ) {
   const doc = host.ownerDocument;
   const root = doc.createElement("div");
   root.className = "dattam-sheet";
   const bar = doc.createElement("div");
+  bar.className = "dattam-value-bar";
   const label = doc.createElement("strong");
   const field = doc.createElement("textarea");
   field.rows = 1;
@@ -57,7 +63,12 @@ export function mountWorksheet(
   grid.setAttribute("role", "grid");
   grid.setAttribute("aria-multiselectable", "true");
   viewport.append(grid);
+  const menuHost = doc.createElement("div");
+  if (menus) root.append(menuHost);
   root.append(bar, error, preview, viewport);
+  const releaseMenus = menus
+    ? bindWorksheetMenus(menuHost, grid, p, menus === true ? {} : menus)
+    : undefined;
   const head = grid.createTHead().insertRow();
   head.append(doc.createElement("th"));
   const body = grid.createTBody();
@@ -135,7 +146,8 @@ export function mountWorksheet(
           else delete cell.dataset.edges;
           cell.tabIndex = active ? 0 : -1;
           cell.setAttribute("aria-selected", String(selected));
-          if (cell.textContent !== text) cell.textContent = text;
+          if (cell.textContent !== text && !cell.firstElementChild)
+            cell.textContent = text;
           cell.onclick = (e) => {
             if (state.mode !== "navigate") {
               if (state.mode === "edit") field.focus();
@@ -145,9 +157,6 @@ export function mountWorksheet(
             if (e.shiftKey) p.extend({ row, column });
             else p.select({ row, column });
             focusCell();
-          };
-          cell.ondblclick = () => {
-            if (!field.readOnly) field.select();
           };
         },
       );
@@ -204,17 +213,13 @@ export function mountWorksheet(
       if (key === "y" || e.shiftKey) p.redo();
       else p.undo();
     } else if (Object.hasOwn(arrow, key)) p.move(...arrow[key], e.shiftKey);
-    else if (key === "enter" && !field.readOnly) {
-      e.preventDefault();
-      field.focus();
-      field.select();
-      return;
-    } else return;
+    else return;
     e.preventDefault();
     focusCell();
   };
   host.append(root);
   render();
+  const releaseEditing = bindCellEditing(grid, p, undefined, field);
   const stop = p.subscribe(render);
   const releaseCopy = bindGridCopy(grid, p);
   const releaseDrag = bindRangeDrag(
@@ -239,6 +244,8 @@ export function mountWorksheet(
     },
   );
   return () => {
+    releaseEditing();
+    releaseMenus?.();
     sizing.dispose();
     releaseCopy();
     releaseDrag();

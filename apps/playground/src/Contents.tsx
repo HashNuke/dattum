@@ -1,3 +1,4 @@
+import { sheetMenus } from "./sheet-menus";
 import { useLayoutEffect, useState, type MouseEvent } from "react";
 import {
   createWorkbookPresenter,
@@ -83,17 +84,24 @@ export function Contents() {
   );
 }
 export function Blank({ editor }: { editor: WorkbookEditor }) {
-  const [view, set] = useState<WorkbookPresenter>();
+  const [view, set] = useState<{
+    presenter: WorkbookPresenter;
+    menus: ReturnType<typeof sheetMenus>;
+  }>();
   useLayoutEffect(() => {
     const presenter = createWorkbookPresenter(editor);
-    set(presenter);
-    return () => presenter.dispose();
+    const task = new AbortController();
+    set({ presenter, menus: sheetMenus(editor, task.signal) });
+    return () => {
+      task.abort();
+      presenter.dispose();
+    };
   }, [editor]);
   return (
     <div className="blank-sheet">
-      {view && <WorksheetGrid presenter={view} rows={80} columns={26} />}
+      {view && <WorksheetGrid {...view} rows={80} columns={26} />}
       <footer>
-        <span>Enter to edit</span>
+        <span>Type to replace · Double-click or F2 to edit</span>
         <span>Changes stay in this tab until reload</span>
       </footer>
     </div>

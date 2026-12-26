@@ -85,11 +85,135 @@ try {
       await handle.press("Home");
       assert.equal(await size(), before);
     }
+    const inline = p.locator("td textarea:focus");
+    const top = p.getByLabel("Cell value");
+    await cell.dblclick();
+    await inline.fill("Tea");
+    const geometry = await cell.evaluate((td) => {
+      const editor = td.querySelector("textarea")!;
+      const box = td.getBoundingClientRect(),
+        inside = editor.getBoundingClientRect(),
+        style = getComputedStyle(editor);
+      return {
+        delta: [
+          inside.left - box.left,
+          inside.top - box.top,
+          box.right - inside.right,
+          box.bottom - inside.bottom,
+        ],
+        start: style.paddingInlineStart,
+        expected: getComputedStyle(td).paddingInlineStart,
+        offset: parseFloat(style.paddingTop),
+        center: (box.height - parseFloat(style.lineHeight)) / 2,
+      };
+    });
+    assert.deepEqual(geometry.delta, [0, 0, 0, 0]);
+    assert.equal(geometry.start, geometry.expected);
+    assert(Math.abs(geometry.offset - geometry.center) < 1);
+    assert.equal(await top.inputValue(), "Tea");
+    await p.keyboard.press("Enter");
+    assert.equal(await cell.innerText(), "Tea");
+    const active = () => p.locator('tbody td[tabindex="0"]');
+    assert.equal(await active().getAttribute("data-row"), "1");
+    await cell.dblclick();
+    await p.keyboard.press("End");
+    await p.keyboard.type(" cup");
+    assert.equal(await inline.inputValue(), "Tea cup");
+    await p.keyboard.press("Escape");
+    assert.equal(await cell.innerText(), "Tea");
+    await p.keyboard.type("Coffee");
+    await p.keyboard.press("Tab");
+    assert.equal(await cell.innerText(), "Coffee");
+    assert.equal(await active().getAttribute("data-column"), "1");
+    await cell.click();
+    await p.keyboard.press("F2");
+    await p.keyboard.press("End");
+    await p.keyboard.press("Alt+Enter");
+    await p.keyboard.type("Hot");
+    assert.equal(await inline.inputValue(), "Coffee\nHot");
+    await p.locator("tbody td").nth(1).click();
+    await cell.click();
+    await p.keyboard.press("F2");
+    assert.equal(await inline.inputValue(), "Coffee\nHot");
+    await p.keyboard.press("Escape");
+    await top.fill("");
+    await top.press("Enter");
     await cell.click();
     await p.keyboard.press("Enter");
-    await p.getByLabel("Cell value").fill("My sheet");
+    await inline.fill("My sheet");
     await p.keyboard.press("Enter");
     await p.getByText("My sheet", { exact: true }).first().waitFor();
+    const item = (name: string) =>
+      p.getByRole("menuitem", { name, exact: true });
+    await cell.click();
+    await p.keyboard.press("F10");
+    await p.keyboard.press("ArrowDown");
+    await p.getByRole("menu").waitFor();
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Escape");
+    await p.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        value: undefined,
+        configurable: true,
+      }),
+    );
+    await cell.click({ button: "right" });
+    await item("Paste").click();
+    await p.getByText(/Clipboard unavailable/).waitFor();
+    await p.evaluate(() => {
+      let text = "";
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          async writeText(s: string) {
+            text = s;
+          },
+          async readText() {
+            return text;
+          },
+        },
+      });
+    });
+    const second = p.locator("tbody tr").nth(1).locator("td");
+    await second.first().click();
+    await p.keyboard.type("Second");
+    await p.keyboard.press("Enter");
+    await cell.click();
+    await p.keyboard.press("Shift+ArrowDown");
+    await cell.click({ button: "right" });
+    assert.equal(await p.locator('td[aria-selected="true"]').count(), 2);
+    await item("Copy").click();
+    const b1 = p.locator("tbody td").nth(1);
+    await b1.click({ button: "right" });
+    await item("Paste").click();
+    await p.getByRole("button", { name: "Confirm paste" }).click();
+    assert.equal(await b1.innerText(), "My sheet");
+    assert.equal(await second.nth(1).innerText(), "Second");
+    await item("Edit").click();
+    await item("Undo").click();
+    assert.equal(await b1.innerText(), "");
+    assert.equal(await second.nth(1).innerText(), "");
+    await p.keyboard.press("Shift+F10");
+    await item("Redo").click();
+    assert.equal(await b1.innerText(), "My sheet");
+    assert.equal(await second.nth(1).innerText(), "Second");
+    await item("Format").click();
+    await item("Bold").click();
+    assert.equal(
+      await b1.evaluate((el) => getComputedStyle(el).fontWeight),
+      "700",
+    );
+    await item("Edit").click();
+    await item("Undo").click();
+    await item("Edit").click();
+    await item("Undo").click();
+    await item("Edit").click();
+    await item("Undo").click();
+    await item("File").click();
+    await Promise.all([
+      p.waitForEvent("download"),
+      item("Download XLSX").click(),
+    ]);
     const contents = () =>
       p.getByRole("link", { name: "All playgrounds" }).click();
     await p.context().setOffline(true);

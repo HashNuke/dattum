@@ -288,3 +288,5 @@ export { handleLineBreak } from "./newline.js";
 export { bindGridResize, type ResizeTarget } from "./resize.js";
 
 export { bindGridCopy } from "./copy.js";
+export { bindWorksheetMenus } from "./menus.js";
+export { bindCellEditing } from "./cell-edit.js";
