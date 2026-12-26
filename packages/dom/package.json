@@ -4,7 +4,8 @@
   "type": "module",
   "files": [
     "dist",
-    "style.css"
+    "style.css",
+    "THIRD_PARTY_NOTICES"
   ],
   "exports": {
     ".": {
@@ -19,5 +20,8 @@
   },
   "dependencies": {
     "@dattam/core": "0.0.0"
+  },
+  "devDependencies": {
+    "lucide": "1.96.0"
   }
 }

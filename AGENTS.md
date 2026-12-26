@@ -63,6 +63,8 @@ consider what work belongs on the server.
 - Keep document behavior in `packages/core`, browser interactions in
   `packages/dom`, and React bindings in `packages/react`. Exercise public
   entry points in `apps/playground`. Preserve plain JavaScript embedding.
+- Prefer open-source Lucide icons for controls. Import only the icons used,
+  keep accessible labels and retain the license notices in shipped builds.
 - Keep presentation decisions and draft state in a browser-free presenter as
   the UI evolves. Views render snapshots and forward actions. Keep document
   rules in core so the same behavior is available headlessly.

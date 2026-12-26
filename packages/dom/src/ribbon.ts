@@ -1,23 +1,60 @@
 import type { createWorksheetMenus } from "@dattam/core";
-// Compact stroke icons inherit the active theme and keep host labels as text.
-const paths: Record<string, string> = {
-  paste: "M9 5H5v16h14V5h-4 M9 3h6v4H9z M8 12h8 M8 16h6",
-  copy: "M8 8h12v13H8z M15 5V3H4v13h1",
-  copyCsv: "M3 5h18v14H3z M3 10h18 M3 14h18 M9 5v14 M15 5v14",
-  bold: "M7 4h6a4 4 0 0 1 0 8H7zm0 8h7a4 4 0 0 1 0 8H7z",
-  italic: "M11 4h8M5 20h8M15 4 9 20",
-  underline: "M6 3v8a6 6 0 0 0 12 0V3 M5 21h14",
-  border: "M3 3h18v18H3z M3 12h18 M12 3v18",
-  fill: "M4 3l8 8 M10 4l9 9-9 8-8-8z M3 13h15 M20 16q-4 5 0 5t0-5",
-  fontColor: "M6 17 12 3l6 14 M8 13h8 M3 21h18",
-  left: "M3 5h18 M3 10h12 M3 15h18 M3 20h9",
-  center: "M3 5h18 M6 10h12 M3 15h18 M8 20h8",
-  right: "M3 5h18 M9 10h12 M3 15h18 M12 20h9",
-  wrap: "M3 5h18 M3 11h14a4 4 0 0 1 0 8h-4m3-3-3 3 3 3 M3 19h6",
-  undo: "M4 11h10a6 6 0 0 1 6 6v2 M10 5l-6 6 6 6",
-  redo: "M20 11H10a6 6 0 0 0-6 6v2 M14 5l6 6-6 6",
-  clearStyle: "M3 14 14 3l7 7-11 11H9z M7 10l7 7 M10 21h11",
+import {
+  Baseline,
+  Bold,
+  ClipboardPaste,
+  Copy,
+  Grid2x2,
+  Italic,
+  PaintBucket,
+  Redo2,
+  RemoveFormatting,
+  Table2,
+  TextAlignCenter,
+  TextAlignEnd,
+  TextAlignStart,
+  Underline,
+  Undo2,
+  WrapText,
+  type IconNode,
+} from "lucide";
+
+// Named data keeps the catalog out of the bundle. This is the only layer
+// that needs to know which artwork represents a spreadsheet command.
+const icons: Record<string, IconNode> = {
+  paste: ClipboardPaste,
+  copy: Copy,
+  copyCsv: Table2,
+  bold: Bold,
+  italic: Italic,
+  underline: Underline,
+  border: Grid2x2,
+  fill: PaintBucket,
+  fontColor: Baseline,
+  left: TextAlignStart,
+  center: TextAlignCenter,
+  right: TextAlignEnd,
+  wrap: WrapText,
+  undo: Undo2,
+  redo: Redo2,
+  clearStyle: RemoveFormatting,
 };
+// Create nodes in the embedding document, including iframe and popup hosts.
+function artwork(doc: Document, icon: IconNode) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = doc.createElementNS(ns, "svg");
+  svg.setAttribute("class", "lucide");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  for (const [tag, attributes] of icon) {
+    const el = doc.createElementNS(ns, tag);
+    for (const [name, value] of Object.entries(attributes))
+      el.setAttribute(name, String(value));
+    svg.append(el);
+  }
+  return svg;
+}
 const captions: Record<string, string> = {
   currency: "$",
   percent: "%",
@@ -75,15 +112,8 @@ export function mountRibbon(
           e.preventDefault();
           if (!signal.aborted) choose(i, b, e.key === "ArrowUp");
         };
-      } else if (Object.hasOwn(paths, id)) {
-        const ns = "http://www.w3.org/2000/svg",
-          svg = doc.createElementNS(ns, "svg"),
-          path = doc.createElementNS(ns, "path");
-        svg.setAttribute("viewBox", "0 0 24 24");
-        svg.setAttribute("aria-hidden", "true");
-        path.setAttribute("d", paths[id]);
-        svg.append(path);
-        b.append(svg);
+      } else if (Object.hasOwn(icons, id)) {
+        b.append(artwork(doc, icons[id]));
         if (Object.hasOwn(captions, id)) b.append(captions[id]);
       } else b.textContent = Object.hasOwn(captions, id) ? captions[id] : label;
       b.onmousedown = (e) => e.preventDefault();

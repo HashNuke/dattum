@@ -36,6 +36,10 @@ try {
     await b("Try duplicate headers").click();
     await see("Duplicate table header");
     await b("Sort units").click();
+    assert.equal(
+      await b("Filter Product").locator("svg.lucide[aria-hidden=true]").count(),
+      1,
+    );
     await b("Filter Product").click();
     await p.getByLabel("Filter value").fill("Tea");
     await b("Apply filter").click();

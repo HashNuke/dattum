@@ -27,6 +27,7 @@ it("keeps every direct URL and groups the six spreadsheet tasks independently of
     ].sort(),
   );
   const html = renderToStaticMarkup(<Contents />);
+  expect(html.match(/lucide-arrow-right/g)).toHaveLength(links.length);
   expect(html.indexOf('href="/spreadsheet/"')).toBeLessThan(
     html.indexOf('href="/demos/'),
   );

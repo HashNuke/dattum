@@ -273,3 +273,13 @@ type checks. The change feed labels these edits `entry`. Ordinary writes,
 version-one transaction proposals and presenters without the capability
 retain their original type checks. Imported workbooks and collaboration
 replicas keep their existing editing policies.
+
+## Ribbon icons
+
+The shared DOM and React ribbon renders built-in actions with selected
+[Lucide](https://lucide.dev/) icons. Buttons keep their accessible names
+and tooltips. Custom commands use their labels. The number shortcuts and
+drop-down values remain text. Import the standard Dattam stylesheet for
+theme colors and sizing. No icon service or additional runtime install is
+required. Include `@dattam/dom`'s `THIRD_PARTY_NOTICES` file with redistributed
+artwork. It contains the [Lucide and Feather notices](https://lucide.dev/license).

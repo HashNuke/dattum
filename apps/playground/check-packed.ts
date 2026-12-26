@@ -41,7 +41,7 @@ function pack() {
     for (const path of [
       "dist/index.mjs",
       "dist/index.d.mts",
-      ...(name === "dom" ? ["style.css"] : []),
+      ...(name === "dom" ? ["style.css", "THIRD_PARTY_NOTICES"] : []),
     ])
       assert(
         data.files.some((f: { path: string }) => f.path === path),
