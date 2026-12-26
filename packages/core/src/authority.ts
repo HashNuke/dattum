@@ -24,6 +24,8 @@ export type SharedEdit = Readonly<{
   cell: SharedCell;
   expected: SharedValue;
   value: SharedValue;
+  /** Session sequence of a prior edit to reverse, if this is an undo. */
+  undoOf?: number;
 }>;
 /** Only accepted receipts are broadcast. Rejections are private to the sender. */
 export type EditReceipt = Readonly<{
@@ -76,8 +78,13 @@ function normalize(scope: WorkbookRoom, op: SharedEdit) {
     cell: { row, column, sheetId },
     expected,
     value,
+    undoOf,
   } = op;
   match(scope, room);
+  check(
+    undoOf === undefined ||
+      (Number.isSafeInteger(undoOf) && undoOf > 0 && undoOf < sequence),
+  );
   check(
     Number.isSafeInteger(sequence) &&
       sequence > 0 &&
@@ -101,6 +108,7 @@ function normalize(scope: WorkbookRoom, op: SharedEdit) {
     cell: Object.freeze({ sheetId, row, column }),
     expected,
     value,
+    ...(undoOf === undefined ? {} : { undoOf }),
   });
 }
 function previous(book: Workbook, cell: SharedCell) {
@@ -133,6 +141,10 @@ export function createWorkbookAuthority(
   const dirty = createDirtyTracker(editor);
   const receipts = new Map<string, EditReceipt>(),
     high = new Map<string, number>();
+  // Keep the latest accepted edit for each session. Invalidate the owner
+  // on every write to that cell, even when a later value happens to match.
+  const undoable = new Map<string, SharedEdit>(),
+    owners = new Map<string, string>();
   let busy = false;
   return {
     /** Number of accepted cells changed from the initial workbook. */
@@ -163,16 +175,33 @@ export function createWorkbookAuthority(
             revision: editor.getChangeRevision(),
           });
         check(edit.sequence === last + 1);
+        const undo = undoable.get(session),
+          cellKey = JSON.stringify(edit.cell);
         let status: EditReceipt["status"] = "invalid";
         try {
           if (allow(edit.actor, edit) !== true) status = "denied";
           else if (
+            (edit.undoOf !== undefined &&
+              (!undo ||
+                edit.undoOf !== undo.sequence ||
+                cellKey !== JSON.stringify(undo.cell) ||
+                edit.expected !== undo.value ||
+                edit.value !== undo.expected)) ||
             editor.getChangeRevision() !== edit.revision ||
             previous(editor.getWorkbook(), edit.cell) !== edit.expected
           )
             status = "conflict";
           else {
             apply(editor, edit);
+            if (undo) owners.delete(JSON.stringify(undo.cell));
+            undoable.delete(session);
+            const displaced = owners.get(cellKey);
+            if (displaced) undoable.delete(displaced);
+            owners.delete(cellKey);
+            if (edit.undoOf === undefined) {
+              owners.set(cellKey, session);
+              undoable.set(session, edit);
+            }
             status = "accepted";
           }
         } catch {
@@ -194,6 +223,17 @@ export function createWorkbookAuthority(
   };
 }
 
+/** Persist before sending, scoped to one authenticated user and document.
+ * Use a trusted storage adapter. This contains literal cell contents.
+ */
+export type ReplicaState = Readonly<{
+  room: WorkbookRoom;
+  actor: Participant;
+  sequence: number;
+  revision: number;
+  pending?: SharedEdit;
+  last?: SharedEdit;
+}>;
 /** Receive trusted authority messages. A draft stays separate from the local
  * accepted workbook until acknowledged. Only one proposal can be in flight.
  */
@@ -201,6 +241,7 @@ export function createReplica(
   scope: WorkbookRoom,
   owner: Participant,
   initial: RoomSnapshot,
+  saved?: ReplicaState,
 ) {
   const room = channel(scope),
     actor = identity(owner);
@@ -209,6 +250,36 @@ export function createReplica(
     sequence = 0,
     pending: SharedEdit | undefined,
     rejected = false;
+  let last: SharedEdit | undefined;
+  if (saved) {
+    match(room, saved.room);
+    check(
+      same(actor, saved.actor) &&
+        Number.isSafeInteger(saved.sequence) &&
+        saved.sequence >= 0 &&
+        Number.isSafeInteger(saved.revision) &&
+        saved.revision >= 0 &&
+        saved.revision <= editor.getChangeRevision(),
+    );
+    sequence = saved.sequence;
+    if (saved.pending) {
+      pending = normalize(room, saved.pending);
+      check(
+        same(actor, pending.actor) &&
+          pending.sequence === sequence &&
+          pending.revision <= saved.revision,
+      );
+    }
+    if (saved.last) {
+      last = normalize(room, saved.last);
+      check(
+        same(actor, last.actor) &&
+          last.sequence <= sequence &&
+          last.revision < saved.revision &&
+          last.undoOf === undefined,
+      );
+    }
+  }
   let proposing = false;
   function propose(
     cell: SharedCell,
@@ -238,6 +309,34 @@ export function createReplica(
     }
   }
   return {
+    /** Persist the session counter and unsent or unacknowledged proposal. Retry pending after joining. */
+    save(): ReplicaState {
+      return Object.freeze({
+        room,
+        actor,
+        sequence,
+        revision: editor.getChangeRevision(),
+        pending,
+        last,
+      });
+    },
+    /** Propose a checked inverse of this session’s last accepted write. */
+    undo(): SharedEdit {
+      check(last && !pending && !proposing);
+      const revision = editor.getChangeRevision();
+      pending = normalize(room, {
+        room,
+        actor,
+        sequence: sequence + 1,
+        revision,
+        cell: last.cell,
+        expected: last.value,
+        value: last.expected,
+        undoOf: last.sequence,
+      });
+      sequence++;
+      return pending;
+    },
     /** Read accepted state. Local proposals are separate. */
     snapshot: () => editor.getWorkbook(),
     /** Read the unacknowledged or rejected intent. */
@@ -277,6 +376,7 @@ export function createReplica(
       if (revision > current + 1) return "gap";
       if (revision > current) apply(editor, edit);
       if (mine) {
+        last = edit.undoOf === undefined ? edit : undefined;
         pending = undefined;
         rejected = false;
       }
@@ -286,6 +386,8 @@ export function createReplica(
     resolve(choice: "mine" | "theirs") {
       check(rejected && pending && (choice === "mine" || choice === "theirs"));
       const old = pending;
+      if (old.undoOf !== undefined && choice === "mine")
+        throw Error("Discard the rejected undo before retrying");
       if (choice === "mine") previous(editor.getWorkbook(), old.cell);
       pending = undefined;
       rejected = false;
