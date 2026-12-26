@@ -1,3 +1,4 @@
+import { mergeAt, intersects } from "./layout.js";
 import { appearanceAt } from "./appearance.js";
 import { numericText } from "./styles.js";
 import { address, columnName, type Cell } from "./index.js";
@@ -79,8 +80,27 @@ export function projectWorksheet(
         row,
         cells: headers.map((_, j) => {
           const column = window.column + j;
-          const value = readStoredCell(sheet, { row, column });
-          const at = { sheetId, row, column };
+          const m = mergeAt(book, { sheetId, row, column });
+          const at = m
+            ? { sheetId, row: m.row, column: m.column }
+            : { sheetId, row, column };
+          const covered =
+            !!m &&
+            (row !== Math.max(window.row, m.row) ||
+              column !== Math.max(window.column, m.column));
+          const span =
+            m && !covered
+              ? {
+                  rows:
+                    Math.min(m.row + m.rows, window.row + window.rows) - row,
+                  columns:
+                    Math.min(
+                      m.column + m.columns,
+                      window.column + window.columns,
+                    ) - column,
+                }
+              : undefined;
+          const value = covered ? undefined : readStoredCell(sheet, at);
           const formula = typeof value === "object" && "formula" in value;
           const stale =
             book.revision > 0 && formula && typeof value.cached === "number";
@@ -91,11 +111,12 @@ export function projectWorksheet(
           return {
             row,
             column,
+            ...(m ? { covered, span } : {}),
             ...(book.formats?.length
               ? { appearance: appearanceAt(book, at) }
               : {}),
             selected: row === selection.row && column === selection.column,
-            text: format ? format(at, raw, fallback) : fallback,
+            text: covered ? "" : format ? format(at, raw, fallback) : fallback,
           };
         }),
       };
@@ -139,6 +160,16 @@ export function projectWorksheetOrder(
         typeof order.descending !== "boolean"))
   )
     throw RangeError("Invalid worksheet order");
+  if (
+    order &&
+    state.book.layout?.some(
+      (m) =>
+        m.kind === "merge" &&
+        m.sheetId === state.sheetId &&
+        intersects(m, area),
+    )
+  )
+    throw Error("Cannot order merged cells");
   const view = projectWorksheet(
     state.book,
     state.sheetId,

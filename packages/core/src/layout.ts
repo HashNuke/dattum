@@ -179,3 +179,30 @@ export function insertLayout(
     ? undefined
     : Object.freeze(next);
 }
+
+// Expanding to include one merge may intersect another. Every additional
+// pass includes at least one of the bounded set of merges in full.
+export function expandRange(
+  book: Workbook,
+  sheetId: string,
+  range: WorksheetWindow,
+) {
+  if (!book.layout?.length) return range;
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const m of book.layout) {
+      if (m.kind !== "merge" || m.sheetId !== sheetId || !intersects(range, m))
+        continue;
+      const row = Math.min(m.row, range.row),
+        column = Math.min(m.column, range.column);
+      const rows = Math.max(m.row + m.rows, range.row + range.rows) - row,
+        columns =
+          Math.max(m.column + m.columns, range.column + range.columns) - column;
+      if (rows === range.rows && columns === range.columns) continue;
+      range = Object.freeze({ row, column, rows, columns });
+      changed = true;
+    }
+  }
+  return range;
+}

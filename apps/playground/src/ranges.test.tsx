@@ -223,3 +223,25 @@ it("styles blank cells and clears reused DOM nodes after navigation", () => {
   stop();
   p.dispose();
 });
+it("renders one accessible merged cell and persistent width with reversible geometry", () => {
+  const host = document.createElement("div"),
+    e = createSpreadsheet({
+      workbook: createWorkbook([{ id: "s", name: "Sales" }]),
+    });
+  const p = createWorkbookPresenter(e),
+    stop = mountWorksheet(host, { presenter: p, rows: 3, columns: 3 });
+  e.applyLayout(0, [
+    { sheetId: "s", kind: "merge", row: 0, column: 0, columns: 2, rows: 2 },
+    { sheetId: "s", kind: "width", column: 0, pixels: 208 },
+  ]);
+  const table = host.querySelector("table")!;
+  expect(table.querySelectorAll("td:not([hidden])")).toHaveLength(6);
+  expect(table.querySelector("td")?.colSpan).toBe(2);
+  expect(table.querySelector("td")?.rowSpan).toBe(2);
+  expect(table.tHead?.rows[0].cells[1].style.width).toBe("208px");
+  e.undo();
+  expect(table.querySelectorAll("td:not([hidden])")).toHaveLength(9);
+  expect(table.querySelector("td")?.rowSpan).toBe(1);
+  stop();
+  p.dispose();
+});

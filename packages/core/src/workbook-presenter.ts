@@ -1,3 +1,4 @@
+import { expandRange, mergeAt, columnWidthAt } from "./layout.js";
 import { localFormats, writable } from "./formatters.js";
 import { selectionBand } from "./selection.js";
 import { address, type Cell } from "./index.js";
@@ -33,11 +34,21 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     proposal = undefined;
   }
   function snapshot() {
-    const extent = extents.get(sheetId);
     const book = editor.getWorkbook();
+    const anchor = (at: Cell) => {
+      const m = mergeAt(book, { ...at, sheetId });
+      return m ? Object.freeze({ row: m.row, column: m.column }) : at;
+    };
+    const last = extents.get(sheetId),
+      extent = last && anchor(last);
     const sheet = book.sheets.find((s) => s.id === sheetId)!;
-    const selection =
-      positions.get(sheetId) ?? Object.freeze({ row: 0, column: 0 });
+    const selection = anchor(
+      positions.get(sheetId) ?? Object.freeze({ row: 0, column: 0 }),
+    );
+    positions.set(sheetId, selection);
+    if (extent) extents.set(sheetId, extent);
+    const range = rectangle(selection, extent ?? selection);
+    const formatRange = expandRange(book, sheetId, range);
     const value = readStoredCell(sheet, selection);
     const cached =
       typeof value === "object" &&
@@ -50,7 +61,8 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
       selection,
       extent: extent ?? selection,
       band: selectionBand(selection, extent),
-      range: rectangle(selection, extent ?? selection),
+      range,
+      formatRange,
       paste: proposal?.changes,
       mode: proposal
         ? ("review" as const)
@@ -109,7 +121,7 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
       active();
       const {
         extent,
-        range,
+        formatRange: range,
         book,
         selection,
         mode,
@@ -138,6 +150,13 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
         window,
         state.format,
       );
+      const visualBand =
+        range === state.range
+          ? state.band
+          : selectionBand(range, {
+              row: range.row + range.rows - 1,
+              column: range.column + range.columns - 1,
+            });
       const single = range.rows === 1 && range.columns === 1;
       const label = single
         ? address(selection)
@@ -149,6 +168,9 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
           });
       return {
         ...sheet,
+        widths: sheet.headers.map((_, i) =>
+          columnWidthAt(book, sheetId, window.column + i),
+        ),
         origin: { row: window.row, column: window.column },
         label,
         actions: {
@@ -163,7 +185,18 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
           cells: r.cells.map((c) => ({
             ...c,
             active: c.row === extent.row && c.column === extent.column,
-            edges: state.band.edges(c),
+            edges:
+              c.span && visualBand.edges(c) !== undefined
+                ? [
+                    visualBand.edges(c)?.replace(/[br]/g, ""),
+                    visualBand
+                      .edges({
+                        row: c.row + c.span.rows - 1,
+                        column: c.column + c.span.columns - 1,
+                      })
+                      ?.replace(/[tl]/g, ""),
+                  ].join("")
+                : visualBand.edges(c),
             selected:
               c.row >= range.row &&
               c.row < range.row + range.rows &&
@@ -177,6 +210,9 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     move(rows: number, columns: number, extend: boolean) {
       active();
       if (state.mode !== "navigate") return;
+      const merged = mergeAt(state.book, { sheetId, ...state.extent });
+      if (merged && rows > 0) rows += merged.rows - 1;
+      if (merged && columns > 0) columns += merged.columns - 1;
       const target = {
         row: Math.min(1048575, Math.max(0, state.extent.row + rows)),
         column: Math.min(16383, Math.max(0, state.extent.column + columns)),

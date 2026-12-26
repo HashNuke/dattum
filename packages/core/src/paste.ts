@@ -1,3 +1,4 @@
+import { intersects } from "./layout.js";
 import type { Cell } from "./index.js";
 import type { TransactionPreview, TransactionRequest } from "./proposals.js";
 import { parseCellEdit, type WorkbookEditor } from "./transactions.js";
@@ -73,6 +74,15 @@ export function previewPaste(
     readStoredCell(sheet, extent);
     const area = rectangle(anchor, extent);
     const shape = measure(text);
+    if (
+      book.layout?.some(
+        (m) =>
+          m.kind === "merge" &&
+          m.sheetId === sheetId &&
+          intersects(m, { ...area, rows: shape.rows, columns: shape.columns }),
+      )
+    )
+      throw Error("Cannot paste across merged cells");
     if (
       (area.rows !== 1 || area.columns !== 1) &&
       (shape.rows !== area.rows || shape.columns !== area.columns)
