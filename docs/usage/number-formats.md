@@ -1,7 +1,7 @@
 # Display numeric cells
 
 Open **Spreadsheet** in the playground. On Sales, F2 and G2 contain a tax
-rate and an after-tax total. Choose **F** above the grid, then **Home → Number →
+rate and an after-tax total. Choose **F** above the grid, then **Number format (123) →
 General**. Every rate shows its raw number. The totals stay the same.
 Undo and type 10 in F11. The new entry shows 10.0%. The main spreadsheet
 uses [typed entry](worksheet-menus.md#enter-and-format-numbers).

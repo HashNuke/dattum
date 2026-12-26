@@ -288,7 +288,8 @@ export { handleLineBreak } from "./newline.js";
 export { bindGridResize, type ResizeTarget } from "./resize.js";
 
 export { bindGridCopy } from "./copy.js";
-export { bindWorksheetMenus } from "./menus.js";
+export { createWorksheetToolbar, type ToolbarLayout } from "./toolbar.js";
+export { bindWorksheetMenus, type WorksheetMenuOptions } from "./menus.js";
 export { bindCellEditing } from "./cell-edit.js";
 export { mountFilterGrid } from "./filter-grid.js";
 export { bindFormulaHighlights } from "./formula-highlights.js";

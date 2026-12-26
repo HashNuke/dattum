@@ -136,14 +136,14 @@ it("keeps the active grid and draft when React supplies a fresh layout", () => {
       workbook: createWorkbook([{ name: "Sheet", id: "s" }]),
     }),
   );
-  function render() {
+  function render(context = ["copy"]) {
     flushSync(() =>
       root.render(
         <WorksheetGrid
           presenter={presenter}
           rows={3}
           columns={3}
-          menus={{ context: ["copy"] }}
+          menus={{ context }}
         />,
       ),
     );
@@ -166,6 +166,28 @@ it("keeps the active grid and draft when React supplies a fresh layout", () => {
     render();
     expect(document.activeElement).toBe(field);
     expect(field.value).toBe("abc");
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    host
+      .querySelector('td[tabindex="0"]')!
+      .dispatchEvent(
+        new KeyboardEvent("keydown", { key: "F2", bubbles: true }),
+      );
+    expect(host.querySelector("td textarea")).toBeTruthy();
+    presenter.draft("abc");
+    field.focus();
+    field.setSelectionRange(1, 1);
+    render(["copy", "paste"]);
+    field.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "F10", bubbles: true }),
+    );
+    expect(document.activeElement?.textContent).toBe("Edit");
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    expect(document.activeElement).toBe(field);
+    expect(field.selectionStart).toBe(1);
   } finally {
     root.unmount();
     host.remove();

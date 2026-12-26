@@ -63,6 +63,7 @@ export function mountRibbon(
   status: HTMLElement,
   signal: AbortSignal,
   focus: () => void,
+  run: (id: string) => void,
   choose: (index: number, trigger: HTMLButtonElement, last: boolean) => void,
 ) {
   const doc = host.ownerDocument,
@@ -154,26 +155,7 @@ export function mountRibbon(
   function invoke(button: HTMLButtonElement) {
     if (button.getAttribute("aria-disabled") === "true" || signal.aborted)
       return;
-    status.textContent = "";
-    focus();
-    const previous = doc.activeElement;
-    void model
-      .run(button.dataset.command!, "ribbon")
-      .catch((error) => {
-        if (!signal.aborted)
-          status.textContent =
-            error instanceof Error ? error.message : "Command failed";
-      })
-      .finally(() => {
-        update();
-        if (
-          !signal.aborted &&
-          previous &&
-          grid.contains(previous) &&
-          doc.activeElement === previous
-        )
-          focus();
-      });
+    run(button.dataset.command!);
   }
   root.onkeydown = (e) => {
     if (e.key === "Escape") {

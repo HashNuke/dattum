@@ -23,7 +23,7 @@ export const examplesByRoute = {
     [
       "On the Sales sheet, click C2 once, type 4 and press Enter.",
       "Check the amount in E2 and the total in E10. Select E2 to see its formula.",
-      "Select F2. The sheet shows 12.5% and the value bar shows 0.125. Try General in Home’s Number group and undo.",
+      "Select F2. The sheet shows 12.5% and the value bar shows 0.125. Choose Number format (123) → General in the toolbar and undo.",
       "Choose Inventory below the sheet to try another example. Choose File → New blank workbook to start your own list.",
     ],
     "E2 changes to $18.00 and the sales total rises from $90.00 to $99.00.",
@@ -144,7 +144,7 @@ export const blankSteps = {
     "Click A1. Type Tea, press Enter, type Coffee and press Enter.",
     "Click A1 and press Shift+↓ to select A1 and A2. Copy with Ctrl+C or ⌘C.",
     "Click B1, paste with Ctrl+V or ⌘V and choose Confirm paste.",
-    "Choose Undo and then Redo on the Home ribbon.",
+    "Choose Undo and then Redo on the toolbar.",
   ],
   expected:
     "B1 contains Tea and B2 contains Coffee. Undo removes both copies together.",

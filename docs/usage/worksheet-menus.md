@@ -58,7 +58,7 @@ then choose **Confirm paste**. **Undo** reverses both cells together.
 Clipboard permissions depend on the browser. When menu access is denied,
 focus the grid and use Ctrl+C and Ctrl+V or their Command equivalents.
 Paste reads plain tab-separated rows. Quoted and multiline fields do not reliably round-trip.
-The spreadsheet also offers **File → Download XLSX** and **Home → Font → Bold**.
+The spreadsheet also offers **File → Download XLSX** and **Bold** on the toolbar.
 Reloading the playground resets the local document.
 
 ## Embed the defaults
@@ -127,10 +127,50 @@ and call its cleanup on unmount. For a custom renderer use
 `createWorksheetMenus(presenter, clipboard, menus)` to read `items` and
 invoke `run`. Dispose the menu model before its presenter.
 
+## Switch toolbar layouts
+
+The main spreadsheet starts with a single row of tools. Choose **View →
+Grouped ribbon** to see tools under group headings, or **View → Compact
+toolbar** to return. The check mark shows the active layout. Use the chevron
+at the right to hide or restore the tools. The layout follows you between
+workbooks during this visit. Your selection, draft and undo history stay with
+each workbook. On narrow screens, swipe along the toolbar to reach more tools.
+
+Press F10 in the worksheet to focus File. Use the arrow keys to reach View
+and choose a layout with Enter. On the toolbar, Left and Right move between
+controls, Home and End reach either edge, and Escape returns to the sheet.
+
+To enable both layouts in a DOM or React host, create the toolbar once and
+pass it with your menu configuration.
+
+```ts
+import { fontTools, worksheetMenus } from "@dattam/core";
+import { createWorksheetToolbar } from "@dattam/dom";
+import "@dattam/dom/style.css";
+import "@dattam/dom/toolbar.css";
+
+const toolbar = createWorksheetToolbar();
+const fonts = fontTools({ repeatColors: true });
+const menus = {
+  toolbar,
+  bar: [...worksheetMenus.bar, toolbar.group],
+  ribbon: fonts.ribbon,
+  commands: [...fonts.commands, ...toolbar.commands],
+};
+```
+
+Pass `menus` to `mountWorksheet`, `WorksheetGrid` or `WorkbookSheet`. In
+React, keep the controller stable across renders. Start with a grouped ribbon
+using `createWorksheetToolbar({ layout: "ribbon" })`. Read `toolbar.getLayout()`
+or call `toolbar.setLayout("compact")` to switch every surface using this
+controller. Omit the View group and its commands if your host handles switching.
+Both layouts render the configured items in the same keyboard order. Override
+`--dattam-tool-bg` on `.dattam-toolbar` to change the compact strip's tint.
+
 ## Home ribbon
 
-Choose **Home** to collapse or expand the ribbon. Select a range, then use
-**Bold** in the Font group. Ctrl+B or Command+B toggles the same command.
+The basic embedding preset keeps a **Home** button to collapse or expand the
+ribbon. Select a range, then use **Bold** in the Font group. Ctrl+B or Command+B toggles the same command.
 Italic and Underline use I and U with the same modifiers. An inactive button
 applies a style to all selected cells. A mixed button does the same. Press
 again to remove that property. Clear styles removes visual styling and
@@ -162,12 +202,20 @@ by a merge or when the selection requires more than 1,024 rectangles.
 
 ## Choose a font, size or color
 
-On the main spreadsheet at `/spreadsheet/`, select B2 on Sales. In **Home**
-choose **Georgia** under Font and **14** under Size. Open the arrow next to
-the bucket to choose **Mint**. The arrow next to the underlined A offers
-text colors. The bucket itself still toggles yellow and the A toggles red.
-Open a list with Enter or Down, use arrows to move, Enter to apply or Escape
-to return. Scroll the ribbon horizontally on a narrow screen.
+On the main spreadsheet at `/spreadsheet/`, select B2 on Sales. Choose
+**Georgia** under Font and **14** under Size. Open the arrow beside the bucket
+to choose **Mint**. Pick **Blue** beside the underlined A. Select B3 and click
+the bucket and the A themselves to reuse those colors. Each strip shows the
+color its button will apply. A second click keeps the color in place.
+
+The palette marks the current cell's color. Press Down on the paint button
+or its arrow to open the palette. Use arrows to move, Enter to apply or Escape
+to return. Each worksheet presenter remembers the last successful choice
+even through Undo or a reset. The starting colors are Yellow and Red. A custom
+renderer can call `paintColors(presenter).getSnapshot()` from `@dattam/core`
+to read the remembered fill and text colors. Its `subscribe(listener)` method
+returns a cleanup function. With `repeatColors` enabled, keep the built-in
+palette keys or supply your own command handlers for additional colors.
 
 Choose **Default size** to remove only the size. **Default font**, **No fill**
 and **Automatic** reset their own attributes. Mixed means the selection has
@@ -204,7 +252,7 @@ selection, an unknown option and choices placed in the bar or context menu.
 ## Enter and format numbers
 
 In the Sales workbook, select F2. It shows **12.5%**. The formula bar shows
-**0.125**. Switch to **General** under Home → Number and the cell shows
+**0.125**. Switch to **General** under **Number format (123)** and the cell shows
 **0.125**. G2 still uses that same number to calculate the amount with tax.
 You can also select a range and choose currency, comma grouping, a decimal
 format, percentage precision, a date or a time. Dates and times use numeric
@@ -265,7 +313,7 @@ logical `range`. The selection and extent retain the focus column.
 Click a letter above the sheet, or press Ctrl+Space in a cell. The address
 changes to a range like **F:F**. Shift+click a second heading to include
 adjacent columns. Drag the divider to resize as before. To set a default for
-present and future entries, choose a number format on Home. Try Percentage
+present and future entries, choose a number format under **Number format (123)**. Try Percentage
 (0.0%) in a blank column, then type 0.125 and 007 in different cells. The
 first shows 12.5% and the second stays text. Select just the first cell and
 choose General to see its raw value. A later format on the whole column

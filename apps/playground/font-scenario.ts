@@ -27,6 +27,47 @@ export async function checkFontEditor(cell: Locator, replace: boolean) {
   await inline.press("Escape");
 }
 
+/** Dropdown arrows remain visible after changing choices and selection. */
+export async function checkChevrons(p: Page) {
+  const toggles = p.locator('.dattam-tools button[aria-haspopup="menu"]');
+  await toggles.first().waitFor();
+  const states = await toggles.evaluateAll((nodes) =>
+    nodes.map((b) => {
+      const style = getComputedStyle(b, "::after");
+      return {
+        id: b.getAttribute("data-command"),
+        width: parseFloat(style.width),
+        height: parseFloat(style.height),
+        icon: style.backgroundImage + style.maskImage,
+      };
+    }),
+  );
+  assert(states.length >= 5);
+  for (const colorScheme of ["dark", "light"] as const) {
+    await p.emulateMedia({ forcedColors: "active", colorScheme });
+    assert(
+      await toggles
+        .first()
+        .evaluate(
+          (b) =>
+            getComputedStyle(b).color ===
+            getComputedStyle(b, "::after").backgroundColor,
+        ),
+      "Keep the chevron legible in " + colorScheme + " forced colors",
+    );
+  }
+  await p.emulateMedia({ forcedColors: "none", colorScheme: null });
+  for (const arrow of states) {
+    assert(arrow.width >= 20 && arrow.height >= 20, JSON.stringify(arrow));
+    assert.match(arrow.icon, /svg/);
+  }
+  assert.equal(
+    await p
+      .locator('[data-command="bold"]')
+      .evaluate((b) => getComputedStyle(b, "::after").content),
+    "none",
+  );
+}
 /** Change the sample in place and leave its chosen formats for the download check. */
 export async function exerciseFonts(p: Page) {
   const toolbar = p.getByRole("toolbar", { name: "Home" });
@@ -63,6 +104,7 @@ export async function exerciseFonts(p: Page) {
   );
   await option("Blue").click();
   await pick("Fill color", "Mint");
+  await checkChevrons(p);
   await checkFontEditor(product, false);
   await p.keyboard.press("Shift+ArrowDown");
   assert.equal(await tool("Font").getAttribute("aria-description"), "Mixed");
@@ -102,6 +144,7 @@ export async function exerciseFonts(p: Page) {
   await tool("Undo").click();
 }
 export async function phoneFonts(p: Page) {
+  await checkChevrons(p);
   const toolbar = p.getByRole("toolbar", { name: "Home" });
   await toolbar
     .getByRole("button", { name: "Fill color", exact: true })

@@ -6,6 +6,7 @@
     "dist",
     "style.css",
     "formula.css",
+    "toolbar.css",
     "THIRD_PARTY_NOTICES"
   ],
   "exports": {
@@ -14,7 +15,8 @@
       "import": "./dist/index.mjs"
     },
     "./style.css": "./style.css",
-    "./formula.css": "./formula.css"
+    "./formula.css": "./formula.css",
+    "./toolbar.css": "./toolbar.css"
   },
   "scripts": {
     "build": "tsdown src/index.ts --format esm --dts",
