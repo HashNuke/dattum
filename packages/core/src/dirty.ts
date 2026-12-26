@@ -35,6 +35,15 @@ function target(c: ValueChange): ChangeTarget {
 // Formula caches are derived data. Only the stored source participates in dirty comparison.
 function equal(a: ValueChange["value"], b: ValueChange["value"]) {
   if (a === b) return true;
+  if (
+    a &&
+    b &&
+    typeof a === "object" &&
+    typeof b === "object" &&
+    "error" in a &&
+    "error" in b
+  )
+    return a.error === b.error;
   return (
     !!a &&
     !!b &&

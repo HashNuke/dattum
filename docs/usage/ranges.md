@@ -97,7 +97,9 @@ typed text. A blank cell takes literal text, including leading equals signs.
 Formula and error destinations reject the entire batch. Input is limited
 to 1 MiB UTF-8 and 10,000 cells. General transaction limits also apply.
 
-The session keeps up to 100 undo and redo entries covering at most 100,000
+The session can retain one structural operation of up to 500,000 changes
+plus up to 500,000 permission coordinates. Both count toward history eviction.
+Otherwise it keeps up to 100 undo and redo entries covering at most 100,000
 changed cells in total. The oldest entries expire first. New edits discard
 redo. A no-op keeps the revision and history intact.
 

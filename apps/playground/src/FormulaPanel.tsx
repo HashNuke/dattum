@@ -1,3 +1,5 @@
+import { TransformPanel } from "./TransformPanel";
+import type { insertionWorkload } from "./transform-model";
 import { DependencyPanel } from "./DependencyPanel";
 import type { dependencyWorkload } from "./dependency-model";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -7,7 +9,7 @@ import { browserEnvironment, downloadJson } from "./bench/browser";
 type Model = ReturnType<typeof formulaModel>;
 export function FormulaPanel() {
   const [session, set] = useState<{ model: Model; generation: number }>();
-  const [trace, toggle] = useState(false);
+  const [mode, toggle] = useState("calculate");
   const [reset, restart] = useState(0);
   useLayoutEffect(() => {
     const instance = formulaModel();
@@ -21,18 +23,27 @@ export function FormulaPanel() {
         <button onClick={() => restart(reset + 1)}>Reset formulas</button>
       </div>
       <div className="agent-actions">
-        <button aria-pressed={!trace} onClick={() => toggle(false)}>
+        <button
+          aria-pressed={mode === "calculate"}
+          onClick={() => toggle("calculate")}
+        >
           Calculation
         </button>
-        <button aria-pressed={trace} onClick={() => toggle(true)}>
+        <button aria-pressed={mode === "trace"} onClick={() => toggle("trace")}>
           Dependencies
         </button>
+        <button aria-pressed={mode === "edit"} onClick={() => toggle("edit")}>
+          Reference edits
+        </button>
       </div>
-      <div hidden={trace}>
+      <div hidden={mode !== "calculate"}>
         {session && <Sales key={session.generation} model={session.model} />}
       </div>
-      <div hidden={!trace}>
+      <div hidden={mode !== "trace"}>
         <DependencyPanel key={reset} />
+      </div>
+      <div hidden={mode !== "edit"}>
+        <TransformPanel key={reset} />
       </div>
       <Bench />
     </div>
@@ -89,7 +100,9 @@ function Sales({ model }: { model: Model }) {
   );
 }
 type Report = ReturnType<
-  typeof calculateWorkload | typeof dependencyWorkload
+  | typeof calculateWorkload
+  | typeof dependencyWorkload
+  | typeof insertionWorkload
 > & {
   environment: ReturnType<typeof browserEnvironment>;
 };
@@ -139,9 +152,11 @@ function Bench() {
     <>
       <h2>Calculation benchmark</h2>
       <p>
-        {mode === "lookup"
-          ? "Index timing excludes the first calculation. Refresh includes the first lookup after the observed address changes."
-          : "Run a separate worksheet in a worker. Build includes the first calculation. Edit includes invalidation and recalculation."}
+        {mode === "insert"
+          ? "Insertion measures preview and commit separately on fresh sheets for three positions."
+          : mode === "lookup"
+            ? "Index timing excludes the first calculation. Refresh includes the first lookup after the observed address changes."
+            : "Run a separate worksheet in a worker. Build includes the first calculation. Edit includes invalidation and recalculation."}
       </p>
       <div className="agent-actions">
         <label>
@@ -166,6 +181,7 @@ function Bench() {
               choose(e.target.value);
             }}
           >
+            <option value="insert">Row insertion</option>
             <option value="lookup">Dependency lookup</option>
             <option value="chain">Chain</option>
             <option value="fanout">Fan-out</option>
@@ -186,6 +202,17 @@ function Bench() {
         )}
       </div>
       <div role="status">{status}</div>
+      {report && "measurements" in report && (
+        <div data-scenario={report.scenario} data-size={report.rows}>
+          {report.measurements.map((m) => (
+            <p key={m.before}>
+              Before row {m.before + 1} · {m.moved} moved ·{" "}
+              {m.previewMs.toFixed(1)} ms preview · {m.commitMs.toFixed(1)} ms
+              commit
+            </p>
+          ))}
+        </div>
+      )}
       {report && "whole" in report && (
         <p data-scenario={report.scenario} data-size={report.rows}>
           Index and first point {report.buildMs.toFixed(2)} ms · point{" "}

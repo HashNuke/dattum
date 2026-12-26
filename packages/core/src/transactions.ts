@@ -1,3 +1,4 @@
+import { referenceActions, type ReferenceActions } from "./structural.js";
 import { parseFormula } from "./expression.js";
 import { writable } from "./formatters.js";
 import { changeFeed, type ChangeSource } from "./changes.js";
@@ -43,12 +44,15 @@ export type WorkbookValidator = (
 export interface WorkbookEditor
   extends
     Transactions,
+    ReferenceActions,
     ChangeSource,
     Pick<Editor, "registerCommand" | "dispatchCommand"> {
   /** Register a local rule for all changes, including preview and history. Call the returned cleanup to remove it. */
   registerValidator(validate: WorkbookValidator): () => void;
   /** Return the current immutable revision. */
   getWorkbook(): Workbook;
+  /** Monotonic generation for invalidating coordinate-bound integrations after insertion, undo or redo. */
+  getStructureRevision(): number;
   /** Commit a batch atomically. Returns the resulting revision, unchanged for a no-op.
    * @throws Error on stale revision, duplicate targets, invalid coordinates or type errors.
    */
@@ -63,7 +67,7 @@ export interface WorkbookEditor
   redo(): boolean;
   /** Whether there is a batch available to redo. */
   canRedo(): boolean;
-  /** Retained batches and their combined cell count. Oldest entries expire beyond 100 batches or 100,000 cells. */
+  /** Retained batches and their combined cell count. Oldest entries expire beyond 100 batches or 100,000 cells. Count policy coordinates separately. One structural batch may retain 500,000 changes and as many policy coordinates. */
   history(): Readonly<{ undo: number; redo: number; cells: number }>;
   /** Listen for successful changes. Call the returned function to unsubscribe. */
   subscribe(listener: () => void): () => void;
@@ -155,11 +159,30 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
   let current = ownWorkbook(initial);
   const feed = changeFeed();
   type Batch = readonly CellChange[];
+  let structureRevision = 0;
+  const protections = new WeakMap<
+    Batch,
+    { insertion: boolean; coordinates: number; check: () => void }
+  >();
+  function recheck(batch: Batch) {
+    const hooks = protections.get(batch);
+    if (!hooks) return;
+    preparing = true;
+    try {
+      hooks.check();
+    } finally {
+      preparing = false;
+    }
+  }
   const past: Batch[] = [],
     future: Batch[] = [];
   const listeners = new Set<() => void>();
   function retained() {
-    return [...past, ...future].reduce((n, batch) => n + batch.length, 0);
+    return [...past, ...future].reduce(
+      (n, batch) =>
+        n + batch.length + (protections.get(batch)?.coordinates ?? 0),
+      0,
+    );
   }
   const rules = new Set<WorkbookValidator>();
   let preparing = false;
@@ -193,11 +216,14 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         field: "baseRevision",
         message: "Stale workbook revision",
       });
-    if (writes.length > 100000) throw RangeError("At most 100000 writes");
+    const maxWrites = mode === "history" ? 500000 : 100000;
+    if (writes.length > maxWrites)
+      throw RangeError("At most " + maxWrites + " writes");
     const changes: CellChange[] = [];
     const seen = new Set<string>();
     for (const write of writes) {
-      if (seen.size === 100000) throw RangeError("At most 100000 writes");
+      if (seen.size === maxWrites)
+        throw RangeError("At most " + maxWrites + " writes");
       const operationIndex = seen.size;
       function reject(code: string, field: string, message: string): never {
         throw new Rejection({ code, field, message, operationIndex });
@@ -306,10 +332,12 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       revision,
       sheets: Object.freeze(sheets),
     });
+    if (protections.get(changes)?.insertion) structureRevision++;
     if (kind === "apply") {
       future.length = 0;
       past.push(changes);
-      while (past.length > 100 || retained() > 100000) past.shift();
+      while (past.length > 100 || (past.length > 1 && retained() > 100000))
+        past.shift();
     } else if (kind === "undo") future.push(past.pop()!);
     else past.push(future.pop()!);
     accept?.(revision);
@@ -329,6 +357,24 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
   );
   return {
     ...commands(guard),
+    ...referenceActions(
+      () => current,
+      guard,
+      (fn) => {
+        guard();
+        preparing = true;
+        try {
+          return fn();
+        } finally {
+          preparing = false;
+        }
+      },
+      (revision, writes) => prepare(revision, writes, "history"),
+      (changes, insertion, coordinates, check) => {
+        protections.set(changes, { insertion, coordinates, check });
+        return publish(changes, "apply");
+      },
+    ),
     subscribeChanges(listener) {
       guard();
       const off = feed.subscribeChanges(listener);
@@ -361,6 +407,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       };
     },
     getWorkbook: () => current,
+    getStructureRevision: () => structureRevision,
     subscribe(listener) {
       guard();
       listeners.add(listener);
@@ -386,14 +433,26 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         ...change,
         value: change.previous,
       }));
-      publish(prepare(current.revision, inverse, "history"), "undo");
+      const changes = prepare(current.revision, inverse, "history");
+      const hooks = protections.get(last);
+      if (hooks) {
+        recheck(last);
+        protections.set(changes, hooks);
+      }
+      publish(changes, "undo");
       return true;
     },
     redo() {
       guard();
       const next = future.at(-1);
       if (!next) return false;
-      publish(prepare(current.revision, next, "history"), "redo");
+      const changes = prepare(current.revision, next, "history");
+      const hooks = protections.get(next);
+      if (hooks) {
+        recheck(next);
+        protections.set(changes, hooks);
+      }
+      publish(changes, "redo");
       return true;
     },
     applyFormulas(baseRevision, writes) {

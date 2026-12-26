@@ -492,3 +492,11 @@ export type {
   DependencyPage,
   DependencyUpdate,
 } from "./dependencies.js";
+export type {
+  Insertion,
+  Retarget,
+  ReferencePolicy,
+  FormulaDiff,
+  ReferencePreview,
+  ReferenceActions,
+} from "./structural.js";
