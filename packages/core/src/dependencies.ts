@@ -128,7 +128,7 @@ function unresolved(owner: Owner, count: number) {
 }
 function build(book: Workbook, owners: Map<string, Owner>) {
   const items: Entry[] = [];
-  let incomplete = false;
+  let incomplete = !!book.conditions?.length;
   for (const owner of owners.values()) {
     const list = entries(book, owner);
     items.push(...list);

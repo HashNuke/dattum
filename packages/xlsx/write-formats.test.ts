@@ -181,3 +181,18 @@ it("blocks malformed layout metadata in a structured clone", () => {
     ),
   ).toThrow(/discard/);
 });
+it("blocks saving unverified conditional rules", () => {
+  const e = createSpreadsheet({ workbook: sample(1900) });
+  e.setConditions(0, [
+    {
+      row: 0,
+      column: 0,
+      sheetId: "s",
+      rows: 1,
+      columns: 1,
+      expression: "A1>0",
+      appearance: { bold: true },
+    },
+  ]);
+  expect(() => encodeXlsx(e.getWorkbook(), "formatted")).toThrow(/conditional/);
+});

@@ -515,3 +515,4 @@ export {
   type Layout,
   type LayoutEdit,
 } from "./layout.js";
+export { conditionalStyle, type ConditionalRule } from "./conditions.js";
