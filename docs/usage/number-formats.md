@@ -216,6 +216,65 @@ the pinned Transitional and packaging schema checks.
 
 ## Conditional formatting
 
+### Highlight orders in Spreadsheet
+
+1. On Sales enter 3 in I2 and select C2 through C9.
+2. Choose **Format → Conditional formatting**. Enter `=C2>=$I$2`, choose
+   the green fill and select **Add rule**. The first matching cell is C4.
+   C6, C8 and C9 also turn green.
+3. Change I2 to 4. Only C6 stays green. Undo and redo the edit to check
+   the other matches. The rule leaves the unit counts unchanged.
+4. Choose the pencil for the rule. Set the comparison to `C2>=2` and
+   select **Update rule**. It still applies to C2:C9, even if the current
+   selection is elsewhere on Sales.
+5. Under **Workbook rules**, choose a range to go to its first cell.
+   Open the rule with the pencil and choose **Remove rule** to delete
+   just that entry. Undo restores it.
+
+The preview shows the top-left cell and its resolved fill. Each row moves
+the relative C2 reference down one row. The dollar signs keep I2 fixed.
+Rules compare stored values. For a blank operand, the other operand
+determines whether blank means zero, false or empty text. Formula and
+error operands skip the comparison. A rule can match while an earlier
+rule determines the visible fill.
+
+The pane lists up to 32 rules across the workbook, in priority order.
+New rules go last. **Stop after a match** skips lower-priority rules on
+that cell. Select a different range to start a new draft. A rule on a
+different worksheet must be opened on its own sheet for editing.
+**Edit → Review changes** reports rule edits as conditional formatting.
+
+### Add a rule from a host
+
+Use a trusted formula-enabled presenter for an authored workbook.
+`reviewConditionalFormatting` accepts an optional leading equals sign.
+A preview evaluates just the first cell, even for an entire column.
+
+```ts
+import { reviewConditionalFormatting } from "@dattam/core";
+
+const review = reviewConditionalFormatting(presenter);
+try {
+  const plan = review.preview({
+    expression: review.anchor + ">=$I$2",
+    fill: "#CDF1DC",
+    stop: true,
+  });
+  if (await approveRule(plan.range, plan.outcome)) plan.apply();
+} finally {
+  review.dispose();
+}
+```
+
+Pass a member of `review.rules` to `review.preview(draft, member)` for a
+specific update or to `review.remove(member)` for removal. Use
+`review.goTo(member)` to select its first cell. Rebuild the review after
+navigation, a draft or a committed edit. Stale applications throw. A
+preview never changes the workbook. Applying a change creates one undo
+step.
+
+### Replace a workbook's rules
+
 In **Format percentages**, select A2 and enable rules. Reverse priority, enable
 **Stop after first match**, then change B4 to 2000. The fill changes
 as conditions are evaluated against the current stored values. Undo the
@@ -245,5 +304,6 @@ stop rule suppresses all later rules. Error and formula operands skip the rule.
 matching and failed rule indexes. Stored appearance and values remain intact.
 
 Dependents report incomplete coverage with rules. Precedents remain formula-only.
-Insertions on affected sheets and both XLSX export modes are blocked while
-rules exist. Imported conditional formatting is omitted with a warning.
+Remove rules from a worksheet before inserting or deleting rows or columns
+on that sheet. Both XLSX export modes reject a workbook with any rules.
+Imported conditional formatting is omitted with a warning.
