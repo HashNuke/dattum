@@ -266,6 +266,8 @@ export function createFilterView(source: FilterSource) {
     dispose() {
       if (!disposed) {
         disposed = true;
+        draft = undefined;
+        state = snapshot();
         off();
         listeners.clear();
       }

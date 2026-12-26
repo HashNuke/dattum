@@ -493,3 +493,75 @@
 .dattam-tools [data-command="clearStyle"] {
   grid-column: span 2;
 }
+.dattam-filter {
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+  color: #232b35;
+}
+.dattam-filter > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-block: 12px;
+}
+.dattam-filter-area {
+  display: flex;
+  align-items: start;
+  gap: 16px;
+}
+.dattam-filter-area .dattam-viewport {
+  flex: 1;
+}
+.dattam-filter-area form {
+  width: min(230px, 100%);
+  box-sizing: border-box;
+  padding: 12px;
+  background: #f6f7fa;
+}
+.dattam-filter-area form :is(button, input, select) {
+  max-width: 100%;
+  margin-block: 4px;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.dattam-filter-area form :is(input, select) {
+  width: 100%;
+  min-height: 32px;
+}
+.dattam-filter-area form strong {
+  display: block;
+  font-size: 16px;
+}
+.dattam-filter [role="alert"] {
+  color: #a62339;
+}
+.dattam-filter thead button {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+.dattam-filter
+  thead
+  button:is(:hover, [aria-pressed="true"], [aria-expanded="true"]) {
+  color: #1543a2;
+  background: #dce9ff;
+}
+.dattam-filter th[aria-sort="ascending"] button:first-child::after {
+  content: " ↑";
+}
+.dattam-filter th[aria-sort="descending"] button:first-child::after {
+  content: " ↓";
+}
+@media (max-width: 680px) {
+  .dattam-filter-area {
+    flex-direction: column-reverse;
+  }
+  .dattam-filter-area .dattam-viewport {
+    flex: none;
+    width: 100%;
+  }
+}

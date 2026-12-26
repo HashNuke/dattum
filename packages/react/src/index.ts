@@ -180,3 +180,12 @@ function StrictPreset({ config }: { config: StrictConfig }) {
   }, [grid]);
   return createElement("div", { ref });
 }
+
+import { mountFilterGrid } from "@dattam/dom";
+import type { FilterView } from "@dattam/core";
+/** Render the same bounded header filters and sidebar as mountFilterGrid. */
+export function FilterGrid({ view }: { view: FilterView }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => mountFilterGrid(ref.current!, view), [view]);
+  return createElement("div", { ref });
+}
