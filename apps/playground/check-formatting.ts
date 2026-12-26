@@ -32,6 +32,21 @@ try {
     await p.context().setOffline(true);
     await roundtrip("1900");
     await see("12.5%");
+    const fill = () =>
+      p
+        .locator('td[data-row="1"][data-column="0"]:visible')
+        .evaluate((c) => getComputedStyle(c).backgroundColor);
+    await b("Enable rules").click();
+    assert.equal(await fill(), "rgb(198, 243, 226)");
+    await b("Reverse priority").click();
+    assert.equal(await fill(), "rgb(255, 225, 168)");
+    await b("Stop after first match").click();
+    await b("Set B4 to 2000").click();
+    assert.equal(await fill(), "rgb(198, 243, 226)");
+    await b("Download formatted XLSX").click();
+    await see("Cannot export conditional rules");
+    await b("Clear rules").click();
+    await b("Reset sample").click();
     const select = p.getByRole("combobox", { name: "Number format" });
     const a = p.locator('td[data-row="1"][data-column="0"]:visible'),
       b2 = p.locator('td[data-row="1"][data-column="1"]:visible');

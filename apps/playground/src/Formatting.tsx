@@ -210,6 +210,49 @@ function Example({ demo }: { demo: ReturnType<typeof formatDemo> }) {
         >
           Try unsupported code
         </button>
+        <fieldset
+          className="agent-actions"
+          disabled={state.mode !== "navigate"}
+        >
+          <legend>Conditional rules · A2:B4</legend>
+          {!state.book.conditions?.length ? (
+            <button onClick={() => attempt(() => demo.rules("enable"))}>
+              Enable rules
+            </button>
+          ) : (
+            <>
+              <ol>
+                {state.book.conditions.map((r, i) => (
+                  <li key={r.expression}>
+                    <code>{r.expression}</code>
+                    {info.condition.matches.includes(i)
+                      ? " · matched"
+                      : info.condition.errors.includes(i)
+                        ? " · unavailable"
+                        : ""}
+                    {r.stop ? " · stop" : ""}
+                  </li>
+                ))}
+              </ol>
+              <button onClick={() => attempt(() => demo.rules("reverse"))}>
+                Reverse priority
+              </button>
+              <button
+                aria-pressed={!!state.book.conditions[0].stop}
+                onClick={() => attempt(() => demo.rules("stop"))}
+              >
+                Stop after first match
+              </button>
+              <button onClick={() => attempt(() => demo.rules("threshold"))}>
+                Set B4 to 2000
+              </button>
+              <button onClick={() => attempt(() => demo.rules("clear"))}>
+                Clear rules
+              </button>
+              <p>Clear rules before exporting XLSX.</p>
+            </>
+          )}
+        </fieldset>
         <p role="status">{error}</p>
       </aside>
     </section>
