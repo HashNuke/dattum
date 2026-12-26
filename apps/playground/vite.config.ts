@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { examplesByRoute } from "./src/routes.ts";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
@@ -11,6 +12,13 @@ export default defineConfig(({ command }) => ({
       name: "static-playgrounds",
       enforce: "post",
       generateBundle(_, bundle) {
+        this.emitFile({
+          type: "asset",
+          fileName: "THIRD_PARTY_NOTICES.txt",
+          source: readFileSync(
+            new URL("../../packages/dom/THIRD_PARTY_NOTICES", import.meta.url),
+          ),
+        });
         const index = bundle["index.html"];
         if (index?.type !== "asset") throw Error("Missing playground index");
         for (const { path } of Object.values(examplesByRoute))
