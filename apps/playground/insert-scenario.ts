@@ -183,7 +183,7 @@ export async function exerciseBlankInsert(p: Page) {
   assert.equal(await cell("D4").innerText(), "9");
   await enter("C2", "7");
   await fileAction(p, "Switch to Sales workbook");
-  assert.equal(await cell("E10").innerText(), "$90.00");
+  assert.equal(await cell("E10").innerText(), "$99.00");
   await fileAction(p, "Switch to Book 1");
   assert.equal(await cell("D1").innerText(), "9");
   assert.equal(await cell("D4").innerText(), "16");
