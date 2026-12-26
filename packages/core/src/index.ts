@@ -659,3 +659,9 @@ export {
   type WorksheetChanges,
   type WorksheetChangeSource,
 } from "./worksheet-changes.js";
+export {
+  reviewConditionalFormatting,
+  type ConditionalReview,
+  type ConditionalDraft,
+  type ReviewedCondition,
+} from "./conditional-review.js";
