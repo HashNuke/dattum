@@ -1,3 +1,4 @@
+import type { Calculation } from "./calculation.js";
 import type { Formats } from "./styles.js";
 import { expandRange, mergeAt, columnWidthAt } from "./layout.js";
 import { localFormats, writable } from "./formatters.js";
@@ -11,12 +12,22 @@ import type { TransactionPreview } from "./proposals.js";
 
 import { projectWorksheet } from "./worksheet.js";
 let nextPaste = 0;
+/** Optional capabilities for one worksheet view. Ordinary presenters keep imported caches and literal entry. */
+export type WorkbookPresenterOptions = Readonly<{
+  /** For trusted workbooks only. Pass createCalculation to display live results and copy calculated scalars.
+   * The presenter creates and disposes its own calculation. Formula source remains protected on copy. */
+  calculate?: (editor: WorkbookEditor) => Calculation;
+}>;
 /**
  * Share worksheet selection, draft validation and undo controls across views.
  * Switching sheets or selecting another cell discards an uncommitted draft.
  * Dispose when the host releases the workbook.
  */
-export function createWorkbookPresenter(editor: WorkbookEditor) {
+export function createWorkbookPresenter(
+  editor: WorkbookEditor,
+  options: WorkbookPresenterOptions = {},
+) {
+  const calculation = options.calculate?.(editor);
   let disposed = false;
   const formats = localFormats(editor, refresh);
   function active() {
@@ -51,14 +62,26 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     const range = rectangle(selection, extent ?? selection);
     const formatRange = expandRange(book, sheetId, range);
     const value = readStoredCell(sheet, selection);
-    const cached =
-      typeof value === "object" &&
-      "formula" in value &&
-      value.cached !== undefined;
+    const formula = typeof value === "object" && "formula" in value;
+    const cached = !calculation && formula && value.cached !== undefined;
+    // A held projection must never pair an old formula with a new result.
+    const calculated: Calculation["read"] | undefined = calculation
+      ? ({ sheetId, row, column }) => {
+          function check() {
+            if (disposed) throw Error("Presenter disposed");
+            if (book !== editor.getWorkbook()) throw Error("Stale calculation");
+          }
+          check();
+          const result = calculation.read({ sheetId, row, column });
+          check();
+          return result;
+        }
+      : undefined;
     const readOnly = typeof value === "object";
     return Object.freeze({
       sheetId,
       format: formats.format,
+      calculated,
       selection,
       extent: extent ?? selection,
       band: selectionBand(selection, extent),
@@ -81,7 +104,13 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
           ? "stale"
           : "unverified"
         : undefined,
-      draft: draft?.text ?? (readOnly ? "" : String(value ?? "")),
+      draft:
+        draft?.text ??
+        (calculated && formula
+          ? "=" + value.formula
+          : readOnly
+            ? ""
+            : String(value ?? "")),
       dirty: !!draft,
       error,
     });
@@ -150,6 +179,7 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
         selection,
         window,
         state.format,
+        state.calculated,
       );
       const visualBand =
         range === state.range
@@ -388,6 +418,8 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     },
     /** Detach the editor subscription and clear listeners. */
     dispose() {
+      if (disposed) return;
+      calculation?.dispose();
       formats.dispose();
       discard();
       disposed = true;
