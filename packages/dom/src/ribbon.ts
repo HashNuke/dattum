@@ -1,3 +1,4 @@
+import { artwork } from "./artwork.js";
 import type { createWorksheetMenus } from "@dattam/core";
 import {
   Baseline,
@@ -43,22 +44,6 @@ const icons: Record<string, IconNode> = {
   redo: Redo2,
   clearStyle: RemoveFormatting,
 };
-// Create nodes in the embedding document, including iframe and popup hosts.
-function artwork(doc: Document, icon: IconNode) {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = doc.createElementNS(ns, "svg");
-  svg.setAttribute("class", "lucide");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("focusable", "false");
-  for (const [tag, attributes] of icon) {
-    const el = doc.createElementNS(ns, tag);
-    for (const [name, value] of Object.entries(attributes))
-      el.setAttribute(name, String(value));
-    svg.append(el);
-  }
-  return svg;
-}
 const captions: Record<string, string> = {
   autoSum: "AutoSum",
   showFormulas: "Show Formulas",

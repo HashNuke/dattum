@@ -1,0 +1,163 @@
+.list-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.workspace-body:has(.worksheet-list) {
+  position: relative;
+}
+.workspace-body .workspace-sheet[inert] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+.worksheet-list,
+.worksheet-list > div:has(.dattam-filter),
+.worksheet-list .dattam-filter {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  background: white;
+}
+.list-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #f6f8fb;
+  border-bottom: 1px solid #d6deea;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.worksheet-list button {
+  border-radius: 4px;
+}
+.worksheet-list button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.list-heading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+}
+.list-heading strong {
+  margin-inline: 4px 8px;
+  overflow-wrap: anywhere;
+}
+.list-heading span {
+  font-size: 13px;
+  color: #48566f;
+  margin-left: auto;
+}
+.worksheet-list .dattam-filter > div:first-child {
+  margin: 0;
+  padding: 8px 12px;
+  gap: 8px;
+  font-size: 13px;
+}
+.worksheet-list .dattam-filter strong[aria-label] {
+  color: #1848ab;
+}
+.worksheet-list [role="alert"]:not(:empty),
+.worksheet-list [role="status"]:not(:empty) {
+  padding: 8px 12px;
+  border-top: 1px solid #d6deea;
+  background: #f6f8fb;
+}
+.worksheet-list {
+  border: 0;
+  border-radius: 0;
+}
+.worksheet-list .dattam-filter .dattam-viewport {
+  height: auto;
+}
+.worksheet-list .dattam-filter [hidden] {
+  display: none;
+}
+.worksheet-list .dattam-filter-area {
+  align-items: stretch;
+  gap: 0;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid #d6deea;
+}
+.worksheet-list .dattam-filter-area form {
+  width: 272px;
+  border-left: 1px solid #d6deea;
+  background: #f6f8fb;
+  overflow: auto;
+}
+.worksheet-list form > button:first-child {
+  float: right;
+}
+.worksheet-list form strong {
+  padding: 8px 0 12px;
+}
+.worksheet-list form button[type="submit"] {
+  background: #2358c5;
+  color: white;
+  border: 1px solid #2358c5;
+}
+.worksheet-list form div button {
+  color: #1848ab;
+  background: #e9f1ff;
+  border-color: #bed2f8;
+  margin-right: 4px;
+}
+.worksheet-list :is(input, select) {
+  border: 1px solid #b5c3d9;
+  border-radius: 4px;
+  padding: 6px 8px;
+  background: white;
+}
+.worksheet-list .dattam thead th {
+  padding: 0 6px;
+}
+.worksheet-list thead button {
+  vertical-align: middle;
+}
+.worksheet-list thead button:first-child {
+  font-weight: 600;
+  max-width: calc(100% - 26px);
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.worksheet-list thead button svg {
+  display: block;
+}
+.worksheet-list td {
+  scroll-margin: 36px 0 0 48px;
+}
+.worksheet-list td[data-type="number"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.worksheet-list .dattam td[aria-readonly="true"]:not([aria-selected="true"]) {
+  background: #f8fafd;
+  color: #435573;
+}
+@media (max-width: 680px) {
+  .list-heading {
+    padding: 6px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .list-heading span {
+    display: none;
+  }
+  .worksheet-list .dattam-filter-area form {
+    width: 100%;
+    border: 0;
+    border-bottom: 1px solid #d6deea;
+    max-height: 52%;
+    padding: 6px 12px;
+  }
+  .worksheet-list .dattam-filter-area .dattam-viewport {
+    flex: 1;
+  }
+}

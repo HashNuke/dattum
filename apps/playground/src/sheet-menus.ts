@@ -10,6 +10,8 @@ import {
 } from "@dattam/core";
 import { save } from "./save";
 
+export type WorksheetTool = TraceDirection | "list";
+
 /** The example host adds a download and formatting to the built-in Edit and Go to menus. */
 export function sheetMenus(
   signal: AbortSignal,
@@ -17,7 +19,7 @@ export function sheetMenus(
   doc: WorkspaceDocument,
   documents: readonly WorkspaceDocument[],
   showSteps: () => void,
-  trace: (direction: TraceDirection) => void,
+  tool: (kind: WorksheetTool) => void,
 ): WorksheetMenuConfig {
   const fonts = fontTools(),
     numbers = numberTools(),
@@ -59,6 +61,7 @@ export function sheetMenus(
           "trace:dependents",
         ],
       },
+      { label: "Data", items: ["data:list"] },
       {
         ...worksheetMenus.bar[1],
         items: [...worksheetMenus.bar[1].items, null, "app:steps"],
@@ -67,15 +70,16 @@ export function sheetMenus(
     context: worksheetMenus.context,
     commands: [
       ...books,
+      { id: "data:list", label: "Sort and filter", run: () => tool("list") },
       {
         id: "trace:precedents",
         label: "Trace Precedents",
-        run: () => trace("precedents"),
+        run: () => tool("precedents"),
       },
       {
         id: "trace:dependents",
         label: "Trace Dependents",
-        run: () => trace("dependents"),
+        run: () => tool("dependents"),
       },
       {
         id: "app:home",

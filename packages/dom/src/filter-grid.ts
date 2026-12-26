@@ -1,3 +1,5 @@
+import { Funnel } from "lucide";
+import { artwork } from "./artwork.js";
 import {
   filterOperand,
   type FilterView,
@@ -21,6 +23,8 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
   const root = el("div"),
     bar = el("div"),
     count = el("span"),
+    notice = el("span"),
+    source = el("strong"),
     area = el("div"),
     viewport = el("div"),
     grid = el("table"),
@@ -33,17 +37,21 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
   grid.setAttribute("role", "grid");
   grid.setAttribute("aria-label", "Filtered records");
   alert.setAttribute("role", "alert");
+  notice.setAttribute("role", "status");
+  source.setAttribute("aria-label", "Source cell");
   side.hidden = true;
   side.setAttribute("aria-label", "Filters");
-  root.append(bar, alert, area);
+  root.append(bar, area, notice, alert);
   area.append(viewport, side);
   viewport.append(grid);
   host.append(root);
   function attempt(fn: () => void) {
     alert.textContent = "";
+    notice.hidden = false;
     try {
       fn();
     } catch (e) {
+      notice.hidden = true;
       alert.textContent = e instanceof Error ? e.message : "Update failed";
     }
   }
@@ -75,8 +83,9 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
   op.setAttribute("aria-label", "Condition");
   value.setAttribute("aria-label", "Filter value");
   value.placeholder = "Value";
-  for (const { field: name } of fields) {
+  for (const { field: name, blocked } of fields) {
     const option = el("option", name);
+    option.disabled = !!blocked;
     option.value = name;
     field.append(option);
   }
@@ -145,10 +154,20 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
     load();
     field.focus();
   }
-  const headers = fields.map(({ field: name }, i) => {
+  const headers = fields.map(({ field: name, blocked }, i) => {
     const th = el("th"),
       sort = button(name, () => p.sort(name)),
-      filter = button("▽", () => open(i));
+      filter = button("", () => open(i));
+    const icon = artwork(doc, Funnel);
+    icon.setAttribute("width", "14");
+    icon.setAttribute("height", "14");
+    icon.setAttribute("fill", "none");
+    icon.setAttribute("stroke", "currentColor");
+    icon.setAttribute("stroke-width", "2");
+    filter.append(icon);
+    sort.disabled = filter.disabled = !!blocked;
+    th.title = blocked ?? name;
+    if (blocked) th.setAttribute("aria-description", blocked);
     filter.setAttribute("aria-label", "Filter " + name);
     filter.setAttribute("aria-expanded", "false");
     sort.setAttribute("aria-label", "Sort " + name);
@@ -159,10 +178,29 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
   const clear = button("Clear filters", () => {
     p.clear();
     load();
+    focus();
   });
-  const toggle: HTMLButtonElement = button("Filters", () => open(0, toggle));
+  const first = fields.findIndex((f) => !f.blocked);
+  const toggle: HTMLButtonElement = button("Filters", () =>
+    open(first, toggle),
+  );
+  toggle.disabled = first < 0;
   toggle.setAttribute("aria-expanded", "false");
-  bar.append(toggle, clear, count);
+  const previous = button("Previous rows", () => movePage(-1));
+  const next = button("Next rows", () => movePage(1));
+  const save = button("Save edit", () => finish(false));
+  const cancel = button("Cancel edit", () => finish(true));
+  bar.append(toggle, clear, count, previous, next, save, cancel, source);
+  function finish(discard: boolean) {
+    const input = body.querySelector("textarea");
+    if (!input) return;
+    if (discard) p.cancel();
+    else {
+      input.focus();
+      p.commit(input.value);
+    }
+    focus();
+  }
   const focus = () =>
     (body.querySelector<HTMLElement>('td[tabindex="0"]') ?? toggle).focus();
   const locate = (td: HTMLTableCellElement) => ({
@@ -171,9 +209,48 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
   });
   let offset = 0;
   const page = 32;
+  function movePage(direction: number) {
+    const { band, rows } = p.getSnapshot();
+    if (!band) return;
+    const { column, row } = band.extent;
+    select(
+      {
+        row: Math.min(rows.length - 1, Math.max(0, row + direction * page)),
+        column,
+      },
+      false,
+    );
+  }
   function render() {
-    const { rows, total, filters, band, editing, sort } = p.getSnapshot();
-    if (editing) return;
+    const {
+      rows,
+      total,
+      filters,
+      band,
+      editing,
+      sort,
+      status,
+      reason,
+      notice: message,
+    } = p.getSnapshot();
+    if (status !== "live") {
+      body.replaceChildren();
+      area.hidden =
+        side.hidden =
+        bar.hidden =
+        viewport.hidden =
+        notice.hidden =
+          true;
+      alert.textContent = reason;
+      return;
+    }
+    save.hidden = cancel.hidden = !editing;
+    toggle.hidden = clear.hidden = count.hidden = editing;
+    if (editing) {
+      previous.hidden = next.hidden = true;
+      return;
+    }
+    notice.hidden = false;
     count.textContent =
       rows.length +
       " of " +
@@ -213,6 +290,14 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
       ),
     );
     const active = band?.extent;
+    const label = active && fields[active.column].column;
+    source.textContent = active && label ? label + rows[active.row].id : "";
+    source.hidden = !label;
+    notice.textContent =
+      message || (active && fields[active.column].blocked) || "";
+    previous.hidden = next.hidden = rows.length <= page;
+    previous.disabled = !active || active.row === 0;
+    next.disabled = !active || active.row === rows.length - 1;
     if (!active) offset = 0;
     else
       offset = Math.max(
@@ -231,11 +316,15 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
       if (!tr.cells.length) tr.append(el("th"));
       tr.cells[0].textContent = r.id;
       fields.forEach((_, column) => {
-        const v = r.values[column];
         const td = tr.cells[column + 1] ?? tr.insertCell();
         const row = j + offset;
         td.dataset.row = String(row);
-        td.textContent = String(v ?? "");
+        td.textContent = p.display(row, column);
+        td.setAttribute(
+          "aria-readonly",
+          String(!!fields[column].blocked || !p.getSnapshot().editable),
+        );
+        td.dataset.type = typeof r.values[column];
         const edges = band?.edges({ row, column });
         if (edges !== undefined) td.dataset.edges = edges;
         else delete td.dataset.edges;
@@ -252,6 +341,7 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
   }
   function select(cell: Cell, extend: boolean) {
     if (p.getSnapshot().editing) return;
+    alert.textContent = "";
     p.select(cell, extend);
     focus();
   }
@@ -265,8 +355,10 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
     input.className = "dattam-editor";
     input.setAttribute("aria-label", "Edit cell");
     input.rows = 1;
-    input.value = initial ?? td.textContent ?? "";
+    const value = p.getSnapshot().rows[cell.row].values[cell.column];
+    input.value = initial ?? String(value ?? "");
     p.begin();
+    if (!p.getSnapshot().editing) return;
     td.replaceChildren(input);
     input.focus();
     input.onkeydown = (e) => {
@@ -278,11 +370,7 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
         return;
       if (e.key === "Enter" || e.key === "Escape" || e.key === "Tab") {
         e.preventDefault();
-        attempt(() => {
-          if (e.key === "Escape") p.cancel();
-          else p.commit(input.value);
-          focus();
-        });
+        attempt(() => finish(e.key === "Escape"));
       }
     };
   }
@@ -304,7 +392,7 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
   };
   grid.ondblclick = (e) => {
     const td = (e.target as HTMLElement).closest("td");
-    if (td) edit(td);
+    if (td) attempt(() => edit(td));
   };
   grid.onkeydown = (e) => {
     const td = e.target as HTMLTableCellElement;
@@ -339,7 +427,7 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
       (e.key === "F2" || e.key === "Enter" || e.key.length === 1)
     ) {
       e.preventDefault();
-      edit(td, e.key.length === 1 ? e.key : undefined);
+      attempt(() => edit(td, e.key.length === 1 ? e.key : undefined));
     }
   };
   grid.oncopy = (e) => {
@@ -350,6 +438,7 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
   grid.onpaste = (e) => {
     if ((e.target as HTMLElement).matches("td")) {
       e.preventDefault();
+      notice.hidden = true;
       alert.textContent = "Open one cell to paste into a filtered view.";
     }
   };
