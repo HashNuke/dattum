@@ -1,3 +1,5 @@
+import type { ImportedPivot } from "./pivot-read.js";
+export type { ImportedPivot } from "./pivot-read.js";
 export type { PivotExport } from "./pivot-parts.js";
 import type { PivotExport } from "./pivot-parts.js";
 import {
@@ -26,6 +28,8 @@ export type XlsxOptions = { signal?: AbortSignal; timeoutMs?: number };
 /** Import result. Retain the loss report with the document for subsequent downloads. */
 export type XlsxImport = Readonly<{
   workbook: Workbook;
+  /** Verified local sum report, if available. */
+  pivot?: ImportedPivot;
   warnings: readonly string[];
   blocked: readonly string[];
   decodeMs: number;
@@ -67,6 +71,12 @@ export async function importXlsx(
   const { workbook } = result;
   return Object.freeze({
     ...result,
+    pivot:
+      result.pivot &&
+      Object.freeze({
+        ...result.pivot,
+        definition: Object.freeze(result.pivot.definition),
+      }),
     warnings: Object.freeze(result.warnings),
     blocked: Object.freeze(result.blocked),
     workbook: workbook.tables?.length

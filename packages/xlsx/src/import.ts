@@ -1,3 +1,4 @@
+import { readPivot, type ImportedPivot } from "./pivot-read.js";
 import { readTables, tableTargets, tableMime } from "./table-parts.js";
 import { numericStyles } from "./numeric-styles.js";
 import {
@@ -190,8 +191,7 @@ function worksheet(
       else if (path === cellPath + "/f") {
         if (!text.trim() || text.length > 8192) throw Error("Invalid formula");
         formula = text;
-        if (!safeFormula(text))
-          budget.blocked.add("Formula beyond the supported arithmetic subset.");
+        if (!safeFormula(text)) budget.blocked.add(unsupportedFormula);
       } else if (path === cellPath) {
         if (type === "inlineStr") raw ??= "";
         const scalar =
@@ -219,7 +219,9 @@ function worksheet(
   return cells;
 }
 
-/** Decode the supported OOXML subset without evaluating expressions or resolving external resources. */
+const unsupportedFormula = "Formula beyond the supported arithmetic subset.";
+const preservePivot = "Pivot data cannot be saved safely.";
+/** Never resolve external resources. Pivot verification recalculates local arithmetic in a temporary workbook. */
 export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
   const parts = await unpack(bytes);
   const warnings = new Set<string>();
@@ -232,15 +234,16 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       /vbaProject|externalLinks|connections|embeddings|macrosheets/i.test(file)
     )
       throw Error("Active or linked workbook content is unsupported");
-    if (/pivot|slicer/i.test(file))
-      blocked.add("Pivot data cannot be saved safely.");
+    if (/pivot|slicer/i.test(file)) blocked.add(preservePivot);
     if (
       file.endsWith(".rels") &&
       file !== "_rels/.rels" &&
       file !== "xl/_rels/workbook.xml.rels"
     ) {
-      for (const link of relationships(parts, file).values())
+      for (const link of relationships(parts, file).values()) {
+        if (link.type.includes("/pivot")) blocked.add(preservePivot);
         if (link.type === relNS + "/table") blocked.add(preserveTable);
+      }
       warnings.add("Sheet attachments, comments and drawings are omitted.");
     }
   }
@@ -248,6 +251,8 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
     targets = new Map<string, string[]>();
   let valid = false;
   scan(parts, "[Content_Types].xml", typesNS, "Types", (path, tag) => {
+    if (tag.attributes.ContentType?.value.includes(".pivot"))
+      blocked.add(preservePivot);
     if (tag.attributes.ContentType?.value === tableMime)
       blocked.add(preserveTable);
     if (
@@ -273,6 +278,8 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
   )
     throw Error("Expected an XLSX workbook");
   const links = relationships(parts, "xl/_rels/workbook.xml.rels");
+  for (const link of links.values())
+    if (link.type.includes("/pivot")) blocked.add(preservePivot);
   const stringLinks = [...links.values()].filter(
     (link) => link.type === relNS + "/sharedStrings",
   );
@@ -296,6 +303,7 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       ["1", "true"].includes(tag.attributes.date1904?.value)
     )
       dateSystem = 1904;
+    if (path === "workbook/pivotCaches") blocked.add(preservePivot);
     if (path === "workbook/definedNames/definedName")
       blocked.add("Defined names cannot be saved safely.");
     if (path !== "workbook/sheets/sheet") return;
@@ -333,11 +341,19 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       targets.set(attribute(tag, "sheetId"), tableTargets(parts, file, refs));
   });
   const book = createWorkbook(sources, dateSystem, styles.ranges);
-  return {
-    workbook: targets.size
-      ? readTables(book, parts, targets, blocked, content)
-      : book,
-    warnings: [...warnings],
-    blocked: [...blocked],
-  };
+  const workbook = targets.size
+    ? readTables(book, parts, targets, blocked, content)
+    : book;
+  let pivot: ImportedPivot | undefined;
+  if (blocked.has(preservePivot)) {
+    try {
+      if (blocked.has(unsupportedFormula)) throw Error(unsupportedFormula);
+      pivot = readPivot(parts, workbook, [...used]);
+    } catch {
+      warnings.add(
+        "Pivot layout or cache unsupported. Only worksheet values are shown.",
+      );
+    }
+  }
+  return { workbook, pivot, warnings: [...warnings], blocked: [...blocked] };
 }

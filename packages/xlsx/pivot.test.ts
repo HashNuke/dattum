@@ -23,6 +23,12 @@ it("writes a separate editable report with fresh formula results and leaves the 
     'ref="A1:D5"',
   );
   const imported = await decodeXlsx(bytes);
+  expect(imported.pivot?.definition).toMatchObject({
+    row: "Region",
+    column: "Product",
+    value: "Amount",
+    aggregate: "sum",
+  });
   expect(
     readStoredCell(imported.workbook.sheets[1], { row: 4, column: 3 }),
   ).toBe(40.5);
