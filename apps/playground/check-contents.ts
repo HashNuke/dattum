@@ -89,6 +89,27 @@ try {
     const top = p.getByLabel("Cell value");
     await cell.dblclick();
     await inline.fill("Tea");
+    const geometry = await cell.evaluate((td) => {
+      const editor = td.querySelector("textarea")!;
+      const box = td.getBoundingClientRect(),
+        inside = editor.getBoundingClientRect(),
+        style = getComputedStyle(editor);
+      return {
+        delta: [
+          inside.left - box.left,
+          inside.top - box.top,
+          box.right - inside.right,
+          box.bottom - inside.bottom,
+        ],
+        start: style.paddingInlineStart,
+        expected: getComputedStyle(td).paddingInlineStart,
+        offset: parseFloat(style.paddingTop),
+        center: (box.height - parseFloat(style.lineHeight)) / 2,
+      };
+    });
+    assert.deepEqual(geometry.delta, [0, 0, 0, 0]);
+    assert.equal(geometry.start, geometry.expected);
+    assert(Math.abs(geometry.offset - geometry.center) < 1);
     assert.equal(await top.inputValue(), "Tea");
     await p.keyboard.press("Enter");
     assert.equal(await cell.innerText(), "Tea");
