@@ -6,6 +6,10 @@ the value bar. On **Inventory**, changing the stock or reserved quantity
 updates the available count. Finish or cancel edits and paste previews
 before changing sheets. Undo applies across sheets within a workbook.
 
+Choose [**Data → Sort and filter**](filters.md#sort-and-filter-in-the-spreadsheet)
+to work with a selected list. The original worksheet row numbers stay visible
+after sorting, and each edit updates its source cell.
+
 Choose **File → New blank workbook** to practice on an empty sheet.
 Choose **File → Switch to Sales workbook** to return to the sample.
 The File menu lists the other open workbooks and **All playgrounds**.

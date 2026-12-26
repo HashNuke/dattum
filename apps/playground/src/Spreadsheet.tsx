@@ -1,11 +1,11 @@
 import { bindFormulaHighlights } from "@dattam/dom";
 import { TracePane } from "./TracePane";
-import type { TraceDirection } from "@dattam/core";
+import { ListPane, WorksheetList, type ListSession } from "./WorksheetList";
 import { StepList } from "./Contents";
 import { blankSteps, examplesByRoute } from "./routes";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { WorksheetGrid } from "@dattam/react";
-import { sheetMenus } from "./sheet-menus";
+import { sheetMenus, type WorksheetTool } from "./sheet-menus";
 import {
   createWorkspace,
   type Workspace,
@@ -44,8 +44,9 @@ export function Spreadsheet({
   const guide = useRef<HTMLDialogElement>(null);
   const [menus, setMenus] = useState<ReturnType<typeof sheetMenus>>();
   const { presenter } = doc;
-  const [trace, setTrace] = useState<{
-    direction: TraceDirection;
+  const [list, setList] = useState<ListSession>();
+  const [tool, setTool] = useState<{
+    kind: WorksheetTool;
     visit: number;
   }>();
   useLayoutEffect(() => {
@@ -57,9 +58,9 @@ export function Spreadsheet({
         doc,
         documents,
         () => guide.current?.showModal(),
-        (direction) =>
-          setTrace((current) => ({
-            direction,
+        (kind) =>
+          setTool((current) => ({
+            kind,
             visit: (current?.visit ?? 0) + 1,
           })),
       ),
@@ -90,15 +91,28 @@ export function Spreadsheet({
   }
   useLayoutEffect(() => {
     // Narrowing the viewport to make room for a tool can hide the selection.
-    if (trace)
+    if (tool)
       host.current
         ?.querySelector('td[tabindex="0"]')
         ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [trace]);
+  }, [tool]);
+  const returning = useRef(false);
+  useLayoutEffect(() => {
+    if (list) return () => list.view.dispose();
+    if (returning.current) {
+      returning.current = false;
+      focusSelection();
+    }
+  }, [list]);
+  function closeTool() {
+    setTool(undefined);
+    focusSelection();
+  }
   return (
     <div className="workspace-body">
       <div
         className="workspace-sheet"
+        inert={!!list}
         ref={host}
         onFocusCapture={(event) => {
           if (event.target instanceof HTMLTextAreaElement)
@@ -128,18 +142,37 @@ export function Spreadsheet({
           </form>
         </dialog>
       </div>
-      {trace && (
-        <TracePane
+      {list && (
+        <WorksheetList
+          session={list}
           presenter={presenter}
-          key={trace.visit}
-          initial={trace.direction}
-          reveal={focusSelection}
           close={() => {
-            setTrace(undefined);
-            focusSelection();
+            returning.current = true;
+            setList(undefined);
           }}
         />
       )}
+      {tool &&
+        (tool.kind === "list" ? (
+          <ListPane
+            key={tool.visit}
+            presenter={presenter}
+            sample={doc.id === 0}
+            close={closeTool}
+            open={(session) => {
+              setTool(undefined);
+              setList(session);
+            }}
+          />
+        ) : (
+          <TracePane
+            presenter={presenter}
+            key={tool.visit}
+            initial={tool.kind}
+            reveal={focusSelection}
+            close={closeTool}
+          />
+        ))}
     </div>
   );
 }

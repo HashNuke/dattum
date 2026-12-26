@@ -1,3 +1,4 @@
+import { exerciseSalesList, exerciseBlankList } from "./list-scenario.js";
 import { exerciseSalesTrace, exerciseBlankTrace } from "./trace-scenario.js";
 import { exerciseHighlights } from "./highlight-scenario.js";
 import { exerciseSalesSum } from "./sum-scenario.js";
@@ -102,6 +103,7 @@ export async function exerciseStarter(p: Page) {
   await exerciseSalesSum(p);
   await exerciseHighlights(p);
   await exerciseSalesTrace(p);
+  await exerciseSalesList(p);
   await exerciseFonts(p);
   await exerciseNumbers(p);
   await cell("E2").click();
@@ -167,6 +169,7 @@ export async function exerciseStarter(p: Page) {
   assert.equal(await cell("A1").innerText(), "");
   await exerciseFormulaEntry(p);
   await exerciseBlankTrace(p);
+  await exerciseBlankList(p);
   await cell("A1").click();
   await p.keyboard.type("List");
   await p.keyboard.press("Enter");

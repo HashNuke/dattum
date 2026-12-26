@@ -47,7 +47,25 @@ try {
     for (const size of [50000, 100000]) {
       await click("Measure " + size + " rows");
       await p.getByText(size / 4 + " matches", { exact: false }).waitFor();
-      console.log(await p.locator("output").innerText());
+      console.log(await p.locator("output").first().innerText());
+      await click("Measure list with " + size + " rows");
+      const summary = p.getByLabel("Worksheet list measurements");
+      await summary
+        .getByText(size / 4 + " matching rows", { exact: false })
+        .waitFor({ timeout: 30000 });
+      const download = p.waitForEvent("download");
+      await click("Download list report");
+      const file = await download;
+      const fs = await import("node:fs/promises");
+      const report = JSON.parse(await fs.readFile(await file.path(), "utf8"));
+      assert.equal(report.rows, size);
+      assert.equal(report.firstId, String(size));
+      assert.equal(report.copiedCells, 75);
+      assert.equal(report.afterEdit, size / 4 - 1);
+      assert.equal(report.restored, size / 4);
+      assert.equal(report.closed, true);
+      assert.equal(report.environment.target, "browser");
+      console.log(JSON.stringify(report));
     }
     assert.deepEqual(errors, []);
   } finally {
