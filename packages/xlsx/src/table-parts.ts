@@ -260,12 +260,10 @@ export function readTables(
     }
   // Validation used temporary commands. Reopen the original cells at revision zero
   // so imported caches retain their initial status until the first local edit.
-  const tables = editor
-    .getWorkbook()
-    .tables?.map((t) => ({
-      ...t,
-      ids: t.ids.map((_, i) => t.name + ":0:" + (t.row + 1 + i)),
-    }));
+  const tables = editor.getWorkbook().tables?.map((t) => ({
+    ...t,
+    ids: t.ids.map((_, i) => t.name + ":0:" + (t.row + 1 + i)),
+  }));
   return tables?.length
     ? createSpreadsheet({ workbook: { ...book, tables } }).getWorkbook()
     : book;
