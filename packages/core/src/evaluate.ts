@@ -53,6 +53,41 @@ function finite(n: number) {
 function string(v: Value) {
   return typeof v === "boolean" ? String(v).toUpperCase() : String(v ?? "");
 }
+export function isComparison(op: string) {
+  return ["=", "<>", "<", ">", "<=", ">="].includes(op);
+}
+// Conditional formatting needs comparison semantics without the arithmetic
+// evaluator. Call only with an operator accepted by isComparison().
+export function compare(op: string, a: Value, b: Value) {
+  if (typeof a === "object") return a;
+  if (typeof b === "object") return b;
+  const normalize = (v: Value, other: Value) =>
+    typeof v === "string"
+      ? v.toUpperCase()
+      : (v ??
+        (typeof other === "string"
+          ? ""
+          : typeof other === "boolean"
+            ? false
+            : 0));
+  const x = normalize(a, b),
+    y = normalize(b, a);
+  const rank = (v: unknown) =>
+    typeof v === "number" ? 0 : typeof v === "string" ? 1 : 2;
+  const cmp =
+    typeof x !== typeof y ? rank(x) - rank(y) : x === y ? 0 : x < y ? -1 : 1;
+  return op === "="
+    ? cmp === 0
+    : op === "<>"
+      ? cmp !== 0
+      : op === "<"
+        ? cmp < 0
+        : op === ">"
+          ? cmp > 0
+          : op === ">="
+            ? cmp >= 0
+            : cmp <= 0;
+}
 export function binary(op: string, a: Value, b: Value): Scalar {
   if (typeof a === "object") return a;
   if (typeof b === "object") return b;
@@ -60,34 +95,7 @@ export function binary(op: string, a: Value, b: Value): Scalar {
     const result = string(a) + string(b);
     return result.length > 32767 ? error("#VALUE!") : result;
   }
-  if (["=", "<>", "<", ">", "<=", ">="].includes(op)) {
-    const normalize = (v: Value, other: Value) =>
-      typeof v === "string"
-        ? v.toUpperCase()
-        : (v ??
-          (typeof other === "string"
-            ? ""
-            : typeof other === "boolean"
-              ? false
-              : 0));
-    const x = normalize(a, b),
-      y = normalize(b, a);
-    const rank = (v: unknown) =>
-      typeof v === "number" ? 0 : typeof v === "string" ? 1 : 2;
-    const cmp =
-      typeof x !== typeof y ? rank(x) - rank(y) : x === y ? 0 : x < y ? -1 : 1;
-    return op === "="
-      ? cmp === 0
-      : op === "<>"
-        ? cmp !== 0
-        : op === "<"
-          ? cmp < 0
-          : op === ">"
-            ? cmp > 0
-            : op === ">="
-              ? cmp >= 0
-              : cmp <= 0;
-  }
+  if (isComparison(op)) return compare(op, a, b);
   const x = numeric(a),
     y = numeric(b);
   if (typeof x !== "number") return x;

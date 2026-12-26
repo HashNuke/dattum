@@ -110,3 +110,51 @@ it("blocks unsafe structures and refuses unsupported expressions, ranges or stal
   });
   expect(clone.getWorkbook().conditions).toEqual([first]);
 });
+it("checks both conditional endpoints at the last relative coordinate and respects fixed axes", () => {
+  const e = setup();
+  for (const expression of ["A1>XFD1", "$A1>B1048576", "A1048576>B1"]) {
+    expect(() => e.setConditions(0, [{ ...first, expression }])).toThrow();
+  }
+  e.setConditions(0, [{ ...first, expression: "$A1>$XFD$1048576" }]);
+  expect(conditionalStyle(e.getWorkbook(), b).matches).toEqual([0]);
+  expect(conditionalStyle(e.getWorkbook(), { ...b, row: 1 }).matches).toEqual(
+    [],
+  );
+});
+it("compares typed literal and cell inputs consistently with the formula evaluator", () => {
+  const e = setup();
+  const rules = [
+    "A1=2",
+    "A1<>2",
+    "A1<=2",
+    "A1<2",
+    "A1>=2",
+    "A1>2",
+    'D1="tea"',
+    'E1=""',
+    "E1=0",
+    "A1<D1",
+    "A1>F1",
+  ];
+  const compare = createCalculation(e);
+  e.apply(0, [
+    { ...a, column: 3, value: "TEA" },
+    { ...a, column: 5, value: true },
+  ]);
+  e.setConditions(
+    1,
+    rules.map((expression) => ({ ...first, expression })),
+  );
+  e.applyFormulas(
+    2,
+    rules.map((formula, i) => ({ ...a, row: 10 + i, formula })),
+  );
+  const actual = conditionalStyle(e.getWorkbook(), a);
+  expect(actual.matches).toEqual([0, 2, 4, 6, 7, 8, 9]);
+  expect(actual.matches).toEqual(
+    rules.flatMap((_, i) =>
+      compare.read({ ...a, row: 10 + i }) === true ? [i] : [],
+    ),
+  );
+  compare.dispose();
+});
