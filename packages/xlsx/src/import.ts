@@ -153,6 +153,8 @@ function worksheet(
       } else if (path === cellPath + "/f") {
         if (
           formula !== undefined ||
+          tag.attributes.si ||
+          tag.attributes.ref ||
           (tag.attributes.t && tag.attributes.t.value !== "normal")
         )
           throw Error("Shared, array or duplicate formulas are unsupported");
