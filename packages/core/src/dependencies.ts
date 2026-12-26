@@ -1,4 +1,8 @@
-import { parseFormula, type ParsedFormula } from "./expression.js";
+import {
+  dynamicCalls,
+  parseFormula,
+  type ParsedFormula,
+} from "./expression.js";
 import { resolve, type Area, type FormulaCell } from "./references.js";
 import { spatial } from "./spatial.js";
 import type { Workbook } from "./workbook.js";
@@ -113,18 +117,7 @@ function unresolved(owner: Owner, count: number) {
   const { parsed, runtime } = owner;
   if (parsed.problem || count < parsed.references.length + runtime.length)
     return true;
-  const stack = parsed.tree ? [parsed.tree] : [];
-  let dynamic = 0;
-  while (stack.length) {
-    const node = stack.pop()!;
-    if (node.kind === "binary") stack.push(node.left, node.right);
-    if (node.kind === "unary") stack.push(node.operand);
-    if (node.kind === "call") {
-      if (node.name === "INDIRECT") dynamic++;
-      stack.push(...node.args);
-    }
-  }
-  return dynamic > runtime.length;
+  return dynamicCalls(parsed) > runtime.length;
 }
 function build(book: Workbook, owners: Map<string, Owner>) {
   const items: Entry[] = [];

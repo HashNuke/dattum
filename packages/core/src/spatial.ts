@@ -45,14 +45,18 @@ export function spatial<T extends { area: Area }>(items: Iterable<T>) {
       level = pack<Node<T>, T>(level, (children) => ({ children }));
     trees.set(id, level[0]);
   }
-  return function* search(area: Area) {
+  return function* search(area: Area, inspect?: (count: number) => void) {
     const root = trees.get(area.sheetId);
     if (!root) return;
     const stack = [root];
     while (stack.length) {
       const node = stack.pop()!;
+      inspect?.(1);
       if (!intersects(node.area, area)) continue;
       if (node.items) {
+        // A sparse gap can overlap every bounding box with no matches.
+        // Charge the candidate group even if nothing is yielded.
+        inspect?.(node.items.length);
         for (const item of node.items)
           if (intersects(item.area, area)) yield item;
       } else if (node.children)

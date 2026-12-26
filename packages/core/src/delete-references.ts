@@ -1,4 +1,4 @@
-import { parseFormula } from "./expression.js";
+import { dynamicCalls, parseFormula } from "./expression.js";
 import { resolve, transformReference } from "./references.js";
 import type { Workbook } from "./workbook.js";
 
@@ -65,5 +65,5 @@ export function deleteReferences(
   }
   if (source !== parsed.source && parseFormula(source).problem)
     throw Error("Unsupported transformed formula");
-  return { source, affected, broken };
+  return { source, affected, broken, dynamic: dynamicCalls(parsed) > 0 };
 }
