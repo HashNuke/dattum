@@ -19,6 +19,7 @@ import { readStoredCell, type StoredValue, type Workbook } from "./workbook.js";
 // over another document. Only this module creates and binds entry handles.
 type Permission = {
   editor: WorkbookEditor;
+  references: EntryActions["references"];
   bind: typeof bindEntrySession;
   writeLiteral: EntryActions["apply"];
   formulas?: {
@@ -180,6 +181,7 @@ export function createAuthoredWorkbook({
     });
     owners.set(authorized, {
       editor,
+      references: access.references,
       bind: bindEntrySession,
       writeLiteral: access.apply,
       formulas: {
@@ -193,6 +195,7 @@ export function createAuthoredWorkbook({
   }
   owners.set(entry, {
     editor,
+    references: access.references,
     bind: bindEntrySession,
     writeLiteral: access.apply,
   });
