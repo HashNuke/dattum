@@ -1,4 +1,11 @@
-import { Baseline, ChevronUp, PaintBucket } from "lucide";
+import {
+  Baseline,
+  ChevronUp,
+  Eraser,
+  PaintBucket,
+  TableCellsMerge,
+  TableCellsSplit,
+} from "lucide";
 import {
   paintColors,
   type MenuCommand,
@@ -59,6 +66,55 @@ function bindPaints(root: HTMLElement, p: WorkbookPresenter) {
   return paints.subscribe(render);
 }
 
+// Keep the cell commands opt-in. The active button dispatches through the
+// same menu guards and status region as pointer interaction, even if collapsed.
+function bindCellCommands(
+  root: HTMLElement,
+  grid: HTMLTableElement,
+  p: WorkbookPresenter,
+) {
+  const icons = {
+    clearContents: Eraser,
+    mergeCells: TableCellsMerge,
+    unmergeCells: TableCellsSplit,
+  };
+  for (const [id, icon] of Object.entries(icons)) {
+    for (const button of root.querySelectorAll(
+      'button[data-command="' + id + '"]',
+    ))
+      button.replaceChildren(artwork(root.ownerDocument, icon));
+  }
+  const clear = root.querySelector<HTMLButtonElement>(
+    'button[data-command="clearContents"]',
+  );
+  if (!clear) return;
+  clear.setAttribute("aria-keyshortcuts", "Delete");
+  function remove(e: KeyboardEvent) {
+    const target = e.target as HTMLElement;
+    if (
+      e.key !== "Delete" ||
+      e.defaultPrevented ||
+      e.isComposing ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.shiftKey ||
+      !target.matches('td[tabindex="0"]:focus') ||
+      target.closest("table") !== grid ||
+      target.isContentEditable ||
+      target.closest('[contenteditable]:not([contenteditable="false"])') ||
+      grid.ownerDocument.getSelection()?.isCollapsed === false ||
+      p.getSnapshot().mode !== "navigate" ||
+      clear!.ariaDisabled === "true"
+    )
+      return;
+    e.preventDefault();
+    clear!.click();
+  }
+  grid.addEventListener("keydown", remove);
+  return () => grid.removeEventListener("keydown", remove);
+}
+
 /**
  * Add a switchable presentation to an existing worksheet menu configuration.
  * Supply the result as `menus.toolbar` and import `@dattam/dom/toolbar.css`
@@ -66,6 +122,8 @@ function bindPaints(root: HTMLElement, p: WorkbookPresenter) {
  * commands, shortcuts and selection are shared by both layouts.
  * Include the optional View group and commands to let users switch layouts.
  * Reuse the controller across mounts to retain the chosen layout.
+ * Including the clearContents command from cellTools() in the ribbon enables
+ * Delete on the focused worksheet cell. Native input editing stays unchanged.
  * @example
  * ```ts
  * const toolbar = createWorksheetToolbar();
@@ -129,10 +187,12 @@ export function createWorksheetToolbar({
       tabs.before(container);
       container.append(tabs, root, toggle);
       hosts.set(container, close);
+      const detachCells = bindCellCommands(root, grid, p);
       const stop = bindPaints(root, p);
       const release = keepSelectionVisible(grid);
       return () => {
         release?.disconnect();
+        detachCells?.();
         stop();
         hosts.delete(container);
         container.remove();
