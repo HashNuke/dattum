@@ -51,5 +51,5 @@ it("gives each everyday example a short walkthrough with a concrete result", () 
       example.expected,
     );
   }
-  expect(examplesByRoute.blank.expected).toContain("B2");
+  expect(examplesByRoute.workspace.expected).toContain("$99.00");
 });

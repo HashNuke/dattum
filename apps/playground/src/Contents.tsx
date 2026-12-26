@@ -1,11 +1,4 @@
-import { sheetMenus } from "./sheet-menus";
 import { useLayoutEffect, useState, type MouseEvent } from "react";
-import {
-  createWorkbookPresenter,
-  type WorkbookPresenter,
-  type WorkbookEditor,
-} from "@dattam/core";
-import { WorksheetGrid } from "@dattam/react";
 import {
   currentExample,
   examplesByRoute,
@@ -72,7 +65,7 @@ export function Contents() {
   return (
     <div className="contents">
       <h1>Playgrounds</h1>
-      {entry("blank")}
+      {entry("workspace")}
       <div className="catalog">
         {(["task", "developer"] as const).map((audience) => (
           <div key={audience}>
@@ -82,7 +75,8 @@ export function Contents() {
             {routes
               .filter(
                 (key) =>
-                  key !== "blank" && examplesByRoute[key].audience === audience,
+                  key !== "workspace" &&
+                  examplesByRoute[key].audience === audience,
               )
               .map(entry)}
           </div>
@@ -91,33 +85,12 @@ export function Contents() {
     </div>
   );
 }
-export function Blank({ editor }: { editor: WorkbookEditor }) {
-  const [view, set] = useState<{
-    presenter: WorkbookPresenter;
-    menus: ReturnType<typeof sheetMenus>;
-  }>();
-  useLayoutEffect(() => {
-    const presenter = createWorkbookPresenter(editor);
-    const task = new AbortController();
-    set({ presenter, menus: sheetMenus(task.signal) });
-    return () => {
-      task.abort();
-      presenter.dispose();
-    };
-  }, [editor]);
-  return (
-    <div className="blank-sheet">
-      {view && <WorksheetGrid {...view} rows={80} columns={26} />}
-      <footer>
-        <span>Type to replace · Double-click or F2 to edit</span>
-        <span>Changes stay in this tab until reload</span>
-      </footer>
-    </div>
-  );
-}
-
 /** Keep instructions in document flow so they never cover the selection. */
-export function TaskSteps({ example }: { example: Task }) {
+export function TaskSteps({
+  example,
+}: {
+  example: Pick<Task, "steps" | "expected">;
+}) {
   const [open, toggle] = useState(false);
   return (
     <>

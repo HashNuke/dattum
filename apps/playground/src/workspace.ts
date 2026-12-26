@@ -93,8 +93,21 @@ function starter() {
         row: 9,
         column: 0,
         rows: 1,
-        columns: 5,
+        columns: 4,
         appearance: { bold: true, fill: "#E4EEFF", color: "#143975" },
+      },
+      {
+        sheetId: "sales",
+        row: 9,
+        column: 4,
+        rows: 1,
+        columns: 1,
+        appearance: {
+          bold: true,
+          fill: "#E4EEFF",
+          color: "#143975",
+          align: "right",
+        },
       },
       {
         sheetId: "sales",

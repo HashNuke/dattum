@@ -16,17 +16,16 @@ function task(
  * Keep paths stable when changing the task a link describes.
  */
 export const examplesByRoute = {
-  blank: task(
+  workspace: task(
     "/spreadsheet/",
-    "Blank spreadsheet",
-    "Start with an empty sheet or follow the steps to copy a list.",
+    "Spreadsheet",
+    "Edit a sales workbook, explore inventory or start a new blank workbook.",
     [
-      "Click A1. Type Tea, press Enter, type Coffee and press Enter.",
-      "Click A1 and press Shift+↓ to select A1 and A2. Copy with Ctrl+C or ⌘C.",
-      "Click B1, paste with Ctrl+V or ⌘V and choose Confirm paste.",
-      "Choose Undo and then Redo on the Home ribbon.",
+      "On the Sales sheet, click C2 once, type 4 and press Enter.",
+      "Check the amount in E2 and the total in E10. Select E2 to see its formula.",
+      "Choose Inventory below the sheet to try another example. Choose File → New blank workbook to start your own list.",
     ],
-    "B1 contains Tea and B2 contains Coffee. Undo removes both copies together.",
+    "E2 changes to $18.00 and the sales total rises from $90.00 to $99.00.",
   ),
   spreadsheet: task(
     "/demos/workbooks/",
@@ -138,3 +137,14 @@ export function currentExample() {
   const path = location.pathname.replace(/\/?$/, "/");
   return routes.find((key) => examplesByRoute[key].path === path);
 }
+
+export const blankSteps = {
+  steps: [
+    "Click A1. Type Tea, press Enter, type Coffee and press Enter.",
+    "Click A1 and press Shift+↓ to select A1 and A2. Copy with Ctrl+C or ⌘C.",
+    "Click B1, paste with Ctrl+V or ⌘V and choose Confirm paste.",
+    "Choose Undo and then Redo on the Home ribbon.",
+  ],
+  expected:
+    "B1 contains Tea and B2 contains Coffee. Undo removes both copies together.",
+};

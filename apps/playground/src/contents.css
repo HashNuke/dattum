@@ -80,25 +80,93 @@ main:focus {
   padding-bottom: 10px;
   border-color: #abb9cf;
 }
-main.blank-main {
+main.workspace-main {
   width: 100%;
   margin: 0;
   max-width: none;
   background: white;
 }
-.blank-sheet .dattam-viewport {
-  height: calc(100dvh - 204px);
-  min-height: 270px;
-}
-.blank-sheet .dattam-value-bar textarea {
+.workspace-sheet .dattam-value-bar textarea {
   border: 1px solid #cad4e5;
   border-radius: 4px;
   color: inherit;
 }
-.blank-sheet footer {
-  padding: 10px 16px;
+#root:has(> .workspace-main) {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+main.workspace-main,
+.workspace-sheet,
+.workspace-sheet > div:has(> div > .dattam-sheet),
+.workspace-sheet > div > div:has(> .dattam-sheet),
+.workspace-sheet .dattam-sheet {
+  flex: 1;
+  min-height: 215px;
+  display: flex;
+  flex-direction: column;
+}
+.workspace-sheet .dattam-viewport {
+  flex: 1;
+  height: auto;
+  min-height: 215px;
+}
+.workspace-sheet footer {
+  margin: 0;
+  padding: 0 16px;
+  border-top: 1px solid #d6deea;
+  background: #f6f8fb;
   justify-content: space-between;
   flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.workspace-sheet footer nav {
+  gap: 0;
+}
+.workspace-sheet nav button {
+  padding: 9px 16px;
+  font-weight: 600;
+  color: #48566f;
+  border-bottom: 3px solid transparent;
+}
+.workspace-sheet nav button[aria-pressed="true"] {
+  background: white;
+  color: #1848ab;
+  border-color: #285ed5;
+}
+.workbook-picker {
+  font:
+    500 14px system-ui,
+    sans-serif;
+  color: #31415a;
+  max-width: min(40vw, 260px);
+  background-color: #fff;
+  border: 1px solid #c9d2df;
+  border-radius: 5px;
+}
+@media (max-width: 540px) {
+  .workspace-sheet .dattam-sheet .dattam th:first-child {
+    width: 48px;
+  }
+  .workspace-sheet .dattam thead th:not(:first-child) {
+    width: clamp(88px, 26vw, 124px);
+  }
+  .workspace-sheet .dattam {
+    font-size: 13px;
+  }
+}
+@media (max-width: 700px) {
+  .workspace-sheet footer {
+    padding: 0 10px 4px;
+  }
+  .workspace-sheet footer span:first-of-type {
+    display: none;
+  }
+  header:has(.workbook-picker) .workbook-picker {
+    order: 1;
+    flex-basis: 100%;
+    max-width: 100%;
+  }
 }
 @media (max-width: 700px) {
   .catalog {
@@ -117,9 +185,6 @@ main.blank-main {
     padding-left: 8px;
     margin-left: 0;
   }
-  .blank-sheet .dattam-viewport {
-    height: calc(100dvh - 273px);
-  }
 }
 @media (max-width: 480px) {
   header:has(.home-link) {
@@ -135,7 +200,7 @@ main.blank-main {
     font-size: 12px;
   }
 }
-.blank-sheet .dattam-value-bar > strong {
+.workspace-sheet .dattam-value-bar > strong {
   display: block;
   text-align: center;
   min-width: 62px;
@@ -144,28 +209,17 @@ main.blank-main {
   border-radius: 4px;
   font-weight: 500;
 }
-.blank-sheet .dattam-value-bar {
+.workspace-sheet .dattam-value-bar {
   background: #f6f8fb;
   padding: 6px 12px;
 }
-.blank-sheet .dattam-value-bar textarea {
+.workspace-sheet .dattam-value-bar textarea {
   min-height: 32px;
   box-sizing: border-box;
 }
-.blank-sheet .dattam-value-bar .dattam-history-action,
-.blank-sheet .dattam-value-bar button:disabled {
+.workspace-sheet .dattam-value-bar .dattam-history-action,
+.workspace-sheet .dattam-value-bar button:disabled {
   display: none;
-}
-.blank-sheet .dattam-viewport {
-  height: calc(100dvh - 284px);
-}
-.blank-sheet:has(.dattam-ribbon[hidden]) .dattam-viewport {
-  height: calc(100dvh - 187px);
-}
-@media (max-width: 600px) {
-  .blank-sheet .dattam-viewport {
-    height: calc(100dvh - 324px);
-  }
 }
 
 header:has(.steps-toggle) {
