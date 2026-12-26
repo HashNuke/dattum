@@ -1,3 +1,4 @@
+import { DataMeasurements } from "./DataMeasurements";
 import { ListFilter } from "lucide-react";
 import { DeveloperDetails } from "./DeveloperDetails";
 import example from "../../../packages/xlsx/fixtures/calc-pivot.xlsx?url&inline";
@@ -253,6 +254,7 @@ function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
             Try duplicate headers
           </button>
         </div>
+        <DataMeasurements kind="table" />
         <PivotBenchmark />
       </DeveloperDetails>
     </div>

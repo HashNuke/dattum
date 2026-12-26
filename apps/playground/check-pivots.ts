@@ -179,6 +179,27 @@ try {
         ).saveAs(process.env.DATTAM_OUTPUT + "/pivot-" + rows + ".json");
       else await dl;
     }
+    for (const rows of [50000, 100000]) {
+      await b("Measure table with " + rows + " rows").click();
+      const workload = p.getByRole("region", {
+        name: "Worksheet table measurements",
+      });
+      await workload
+        .getByText(rows + " formulas", { exact: false })
+        .waitFor({ timeout: 60000 });
+      const dl = p.waitForEvent("download");
+      await b("Download table report").click();
+      const report = JSON.parse(
+        await readFile(await (await dl).path(), "utf8"),
+      );
+      assert.equal(report.rows, rows);
+      assert.equal(report.total, rows * 6);
+      assert.equal(report.createdSteps, 1);
+      assert.equal(report.historyCells, rows);
+      assert.equal(report.restored, true);
+      assert.equal(report.appended, rows === 100000 ? "limit" : 10);
+      console.log(JSON.stringify(report));
+    }
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
