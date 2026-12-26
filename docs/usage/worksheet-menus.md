@@ -29,7 +29,7 @@ then choose **Confirm paste**. **Undo** reverses both cells together.
 Clipboard permissions depend on the browser. When menu access is denied,
 focus the grid and use Ctrl+C and Ctrl+V or their Command equivalents.
 Paste reads plain tab-separated rows. Quoted and multiline fields do not reliably round-trip.
-The blank sheet also adds **File → Download XLSX** and **Format → Bold**.
+The blank sheet also adds **File → Download XLSX** and **Home → Font → Bold**.
 Reloading the playground resets the local document.
 
 ## Embed the defaults
@@ -94,3 +94,36 @@ For a separate menu host use `bindWorksheetMenus(host, table, presenter, menus)`
 and call its cleanup on unmount. For a custom renderer use
 `createWorksheetMenus(presenter, clipboard, menus)` to read `items` and
 invoke `run`. Dispose the menu model before its presenter.
+
+## Home ribbon
+
+Choose **Home** to collapse or expand the ribbon. Select a range, then use
+**Bold** in the Font group. Ctrl+B or Command+B toggles the same command.
+Italic and Underline use I and U with the same modifiers. An inactive button
+applies a style to all selected cells. A mixed button does the same. Press
+again to remove that property. Clear styles removes visual styling and
+leaves number codes intact.
+
+Use `menus={{ ribbon: true }}` in React or `menus: { ribbon: true }` in
+a DOM mount. A custom ribbon can use the same commands as the menus.
+
+```ts
+import { homeRibbon, type WorksheetMenuConfig } from "@dattam/core";
+
+const compact: WorksheetMenuConfig = {
+  ribbon: [
+    homeRibbon[0],
+    { label: "Font", items: ["bold", "italic", "underline"] },
+    { label: "Alignment", items: ["left", "center", "right", "wrap"] },
+  ],
+  context: ["copy", "paste"],
+};
+```
+
+The example keeps formatting out of the right-click menu. The built-in
+color controls toggle a yellow fill and red text. Borders apply to every
+cell. Use arrow keys to navigate the toolbar and Escape to return to the
+grid. Finish editing or paste review before formatting. Paste transfers
+plain values. The format controls preserve unrelated properties by working
+on rectangles of equal style. They disable on heterogeneous styles hidden
+by a merge or when the selection requires more than 1,024 rectangles.
