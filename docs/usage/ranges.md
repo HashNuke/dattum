@@ -193,11 +193,18 @@ const { text } = copySelection(presenter, {
 remove();
 ```
 
+For workbook shortcuts, `copyWorksheetText(presenter)` returns displayed
+TSV. Pass `"csv"` as its second argument for CSV. Both omit headers and
+formula source. They share the limits and policies of `copySelection`.
+Use `copySelection` for JSON, HTML, headers, raw data or source formulas.
+
 All policies must approve every selected cell. Gate hidden fields by field
 key or source position. Keep sensitive data out of untrusted clients. This
 hook only controls Dattam's selection copy. Formula source requires an
-explicit request and a policy that grants it. Otherwise formulas yield
-unverified caches or an empty display when no cache exists.
+explicit request and a policy that grants it. By default a calculating presenter
+copies the live result. Other views use the unverified cache if available.
+Numeric caches show `Stale` in display copy after edits. Missing caches
+produce empty text.
 
 The default text formats prefix formula-like strings with an apostrophe.
 Only set `safe: false` for trusted destinations. CSV and TSV quote fields
