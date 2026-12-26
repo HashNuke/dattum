@@ -66,8 +66,9 @@ it.each([1900, 1904] as const)(
 it("blocks large expansions, unsupported codes and imported sources", async () => {
   const b = sample(1900),
     r = b.formats![0];
+  // A near-full rectangle still needs explicit cells. Full columns use a sparse default.
   expect(() =>
-    encodeXlsx({ ...b, formats: [{ ...r, rows: 1048576 }] }, "formatted"),
+    encodeXlsx({ ...b, formats: [{ ...r, rows: 1048575 }] }, "formatted"),
   ).toThrow(/limit/);
   expect(() =>
     encodeXlsx(

@@ -10,24 +10,21 @@ import {
 } from "@dattam/core";
 import { sheetNS } from "./xml.js";
 
-export function layoutXml(id: string, layout: Layout = []) {
+function layoutXml(
+  id: string,
+  numeric: Set<number>,
+  layout: Layout = [],
+  columnStyles?: Map<number, number>,
+) {
+  let runs = 0;
+  const widths = new Map<number, number>();
   const cols: string[] = [],
     merges: string[] = [];
   for (const entry of layout) {
     if (entry.sheetId !== id) continue;
     if (entry.kind === "width") {
       // Approximate the default font's maximum digit width by seven CSS pixels.
-      const width = Math.floor((entry.pixels * 256) / 7) / 256,
-        n = entry.column + 1;
-      cols.push(
-        '<col min="' +
-          n +
-          '" max="' +
-          n +
-          '" width="' +
-          width +
-          '" customWidth="1"/>',
-      );
+      widths.set(entry.column, Math.floor((entry.pixels * 256) / 7) / 256);
     } else {
       const end = address({
         row: entry.row + entry.rows - 1,
@@ -36,7 +33,35 @@ export function layoutXml(id: string, layout: Layout = []) {
       merges.push('<mergeCell ref="' + address(entry) + ":" + end + '"/>');
     }
   }
+  // OOXML represents both width and default style in the same column spans.
+  // Emit each column at most once and coalesce equal neighboring settings.
+  const sorted = [
+    ...new Set([...widths.keys(), ...(columnStyles?.keys() ?? [])]),
+  ].sort((a, b) => a - b);
+  for (let i = 0; i < sorted.length; i++) {
+    const start = sorted[i],
+      width = widths.get(start),
+      style = columnStyles?.get(start);
+    while (
+      sorted[i + 1] === sorted[i] + 1 &&
+      widths.get(sorted[i + 1]) === width &&
+      columnStyles?.get(sorted[i + 1]) === style
+    )
+      i++;
+    if (style !== undefined && numeric.has(style)) runs++;
+    cols.push(
+      '<col min="' +
+        (start + 1) +
+        '" max="' +
+        (sorted[i] + 1) +
+        '"' +
+        (width === undefined ? "" : ' width="' + width + '" customWidth="1"') +
+        (style === undefined ? "" : ' style="' + style + '"') +
+        "/>",
+    );
+  }
   return {
+    runs,
     cols: cols.length ? "<cols>" + cols.join("") + "</cols>" : "",
     merges: merges.length
       ? '<mergeCells count="' +
@@ -169,13 +194,20 @@ export function styleTable(book: Workbook) {
   const codes = new Map<NumberFormatCode, number>(),
     appearances = new Map<CellAppearance, number>();
   const sheets = new Map<string, Map<number, number>>();
+  // Whole columns are defaults. Remember the order independently for each
+  // layer so a later column format can mask part of an older finite rectangle.
+  type Column = { code: number; appearance: number; packed: number };
+  const defaults = new Map<string, Map<number, Column>>();
+  const ranges = checked.formats ?? [];
+  const finite: { order: number; id: number }[] = [];
+  const combine = (old: number, id: number, numberLayer: boolean) =>
+    numberLayer ? (old & ~15) | id : (old & 15) | (id << 4);
   let expanded = 0;
-  for (const r of checked.formats ?? []) {
-    expanded += r.rows * r.columns;
+  for (const [order, r] of ranges.entries()) {
+    const full = r.row === 0 && r.rows === 1048576;
+    expanded += (full ? 1 : r.rows) * r.columns;
     if (expanded > 500000)
       throw Error("Formatted cell expansion limit exceeded");
-    const cells = sheets.get(r.sheetId) ?? new Map<number, number>();
-    sheets.set(r.sheetId, cells);
     if (r.code && r.code !== "General" && !codes.has(r.code))
       codes.set(r.code, codes.size + 1);
     if (r.appearance && !appearances.has(r.appearance))
@@ -185,12 +217,33 @@ export function styleTable(book: Workbook) {
       : r.appearance
         ? appearances.get(r.appearance)!
         : 0;
+    if (!full) {
+      finite.push({ order, id });
+      continue;
+    }
+    const columns = defaults.get(r.sheetId) ?? new Map<number, Column>();
+    defaults.set(r.sheetId, columns);
+    for (let i = r.column; i < r.column + r.columns; i++) {
+      const column = columns.get(i) ?? { code: -1, appearance: -1, packed: 0 };
+      column[r.code ? "code" : "appearance"] = order;
+      column.packed = combine(column.packed, id, !!r.code);
+      columns.set(i, column);
+    }
+  }
+  for (const { order, id } of finite) {
+    const r = ranges[order],
+      columns = defaults.get(r.sheetId);
+    const cells = sheets.get(r.sheetId) ?? new Map<number, number>();
+    sheets.set(r.sheetId, cells);
     for (let row = r.row; row < r.row + r.rows; row++)
       for (let col = r.column; col < r.column + r.columns; col++) {
-        const key = row * 16384 + col,
-          old = cells.get(key) ?? 0;
-        const packed = r.code ? (old & ~15) | id : (old & 15) | (id << 4);
-        if (packed) cells.set(key, packed);
+        const base = columns?.get(col);
+        if (base && base[r.code ? "code" : "appearance"] > order) continue;
+        const key = row * 16384 + col;
+        const inherited = base?.packed ?? 0;
+        const packed = combine(cells.get(key) ?? inherited, id, !!r.code);
+        // Keep zero for a deliberate General or visual reset inside a column.
+        if (packed !== inherited) cells.set(key, packed);
         else cells.delete(key);
       }
   }
@@ -205,21 +258,45 @@ export function styleTable(book: Workbook) {
     );
   const styles = components(),
     visual = [...appearances.keys()],
-    ids = new Map<number, number>(),
+    ids = new Map<number, number>([[0, 0]]),
     xfs = [styles.xf(0)];
+  const numeric = new Set<number>();
+  function styleId(packed: number) {
+    if (!ids.has(packed)) {
+      const code = packed & 15;
+      ids.set(packed, xfs.length);
+      if (code) numeric.add(xfs.length);
+      xfs.push(styles.xf(code ? code + 163 : 0, visual[(packed >> 4) - 1]));
+    }
+    return ids.get(packed)!;
+  }
+  const columns = new Map<string, Map<number, number>>();
+  for (const [sheetId, entries] of defaults) {
+    const list = new Map<number, number>();
+    for (const [index, entry] of entries)
+      if (entry.packed) list.set(index, styleId(entry.packed));
+    columns.set(sheetId, list);
+  }
+  // The reader spends one run per emitted numeric column span (widths
+  // can split it), in addition to finite exceptions. Bound the total here.
+  const layouts = new Map<string, ReturnType<typeof layoutXml>>();
   let count = 0;
+  for (const sheet of checked.sheets) {
+    const layout = layoutXml(
+      sheet.id,
+      numeric,
+      checked.layout,
+      columns.get(sheet.id),
+    );
+    count += layout.runs;
+    if (count > 1024) throw Error("Formatted column run limit exceeded");
+    layouts.set(sheet.id, layout);
+  }
   for (const cells of sheets.values()) {
     for (const [key, packed] of cells)
       if (cells.get(key - 16384) !== packed && ++count > 1024)
         throw Error("Formatted column run limit exceeded");
-    for (const [key, packed] of cells) {
-      if (!ids.has(packed)) {
-        const code = packed & 15;
-        ids.set(packed, xfs.length);
-        xfs.push(styles.xf(code ? code + 163 : 0, visual[(packed >> 4) - 1]));
-      }
-      cells.set(key, ids.get(packed)!);
-    }
+    for (const [key, packed] of cells) cells.set(key, styleId(packed));
   }
   const xml =
     '<styleSheet xmlns="' +
@@ -230,7 +307,13 @@ export function styleTable(book: Workbook) {
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
     styles.block("cellXfs", xfs) +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
-  return { xml, sheets, layout: checked.layout, tables: checked.tables };
+  return {
+    xml,
+    sheets,
+    columns,
+    layouts,
+    tables: checked.tables,
+  };
 }
 export function* outputCells(sheet: Worksheet, styles?: Map<number, number>) {
   if (!styles?.size) {
