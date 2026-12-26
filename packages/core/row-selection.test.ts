@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  appearanceAt,
   createAuthoredWorkbook,
   createWorkbook,
   createWorkbookPresenter,
@@ -202,10 +203,11 @@ it("keeps the AutoSum and appearance limits but traces references at both ends o
     },
   );
   editor.applyFormats(0, [
-    { ...at, rows: 1, columns: 1, appearance: { italic: true } },
+    { ...at, rows: 2, columns: 8192, appearance: { italic: true } },
   ]);
   p.select({ ...at, column: 1 });
   p.selectRow(4);
+  p.selectRow(5, true);
   expect(p.getSnapshot().formulaDraft).toBe(false);
   const items = menu.items("ribbon");
   expect(items.find((c) => c.id === "autoSum")?.disabled).toBe(true);
@@ -265,3 +267,169 @@ it.each(["select", "extend"] as const)(
     expect(p.getSnapshot().extent).toEqual({ row: 4, column: 3 });
   },
 );
+
+it.each(["row", "column"])(
+  "preserves small existing exceptions on a full %s as a single undoable style",
+  async (axis) => {
+    const { editor, p } = setup();
+    const row = axis === "row";
+    const menu = createWorksheetMenus(
+      p,
+      {},
+      { ribbon: [{ label: "Font", items: ["bold", "italic"] }] },
+    );
+    editor.applyFormats(0, [
+      {
+        ...at,
+        rows: 1,
+        columns: 1,
+        appearance: { italic: true, align: "right" },
+      },
+      { ...at, rows: 1, columns: 1, code: "0.0%" },
+    ]);
+    const stored = editor.getWorkbook().formats;
+    if (row) p.selectRow(at.row);
+    else p.selectColumn(at.column);
+    expect(menu.items("ribbon")[1].pressed).toBe("mixed");
+    await menu.run("bold", "ribbon");
+    const book = editor.getWorkbook();
+    expect(appearanceAt(book, at)).toEqual({
+      bold: true,
+      italic: true,
+      align: "right",
+    });
+    expect(numberFormatAt(book, at)).toBe("0.0%");
+    const last = row ? { ...at, column: 16383 } : { ...at, row: 1048575 };
+    expect(appearanceAt(book, last)).toEqual({ bold: true });
+    expect(book.formats).toHaveLength(3);
+    expect(menu.items("ribbon")[0].pressed).toBe(true);
+    p.undo();
+    expect(editor.getWorkbook().formats).toEqual(stored);
+    p.redo();
+    expect(editor.getWorkbook().formats).toEqual(book.formats);
+    await menu.run("italic", "ribbon");
+    expect(appearanceAt(editor.getWorkbook(), last)).toEqual({
+      bold: true,
+      italic: true,
+    });
+    await menu.run("italic", "ribbon");
+    expect(appearanceAt(editor.getWorkbook(), at)).toEqual({
+      bold: true,
+      align: "right",
+    });
+    p.dispose();
+  },
+);
+it("keeps the original band defaults through finite exceptions and a column insertion", async () => {
+  const { editor, p } = setup("X5");
+  const menu = createWorksheetMenus(
+    p,
+    {},
+    { ribbon: [{ label: "Font", items: ["bold"] }] },
+  );
+  editor.applyFormats(0, [
+    {
+      ...at,
+      column: 0,
+      rows: 1,
+      columns: 16384,
+      appearance: { color: "#143975" },
+    },
+    {
+      ...at,
+      column: 5000,
+      rows: 1,
+      columns: 7000,
+      appearance: { italic: true },
+    },
+    {
+      ...at,
+      row: 5,
+      column: 2,
+      rows: 1,
+      columns: 3,
+      appearance: { align: "right" },
+    },
+  ]);
+  p.selectRow(4);
+  p.selectRow(5, true);
+  expect(menu.items("ribbon")[0].disabled).toBe(false);
+  await menu.run("bold", "ribbon");
+  expect(editor.getWorkbook().formats).toHaveLength(4);
+  const plan = editor.previewReferences({
+    kind: "insert",
+    axis: "column",
+    sheetId: "s",
+    before: 0,
+    revision: 2,
+  });
+  editor.commitReferences(plan.token);
+  const book = editor.getWorkbook();
+  expect(appearanceAt(book, { ...at, column: 0 })).toEqual({
+    color: "#143975",
+    bold: true,
+  });
+  expect(appearanceAt(book, { ...at, column: 5000 })).toEqual({
+    color: "#143975",
+    bold: true,
+  });
+  expect(appearanceAt(book, { ...at, column: 5001 })).toEqual({
+    italic: true,
+    bold: true,
+  });
+  expect(appearanceAt(book, { ...at, row: 5, column: 16383 })).toEqual({
+    bold: true,
+  });
+  expect(appearanceAt(book, { ...at, row: 5, column: 3 })).toEqual({
+    bold: true,
+    align: "right",
+  });
+  p.dispose();
+});
+it("never inverts a finite style into a huge row default to meet an exception limit", () => {
+  const { editor, p } = setup();
+  editor.applyFormats(0, [
+    { ...at, column: 0, rows: 1, columns: 10001, appearance: { italic: true } },
+  ]);
+  p.selectRow(at.row);
+  const menu = createWorksheetMenus(
+    p,
+    {},
+    { ribbon: [{ label: "Font", items: ["bold"] }] },
+  );
+  expect(menu.items("ribbon")[0].disabled).toBe(true);
+  p.dispose();
+});
+it("disables whole-row styling if reapplying defaults would split a vertical merge", () => {
+  const { editor, p } = setup();
+  editor.applyFormats(0, [
+    {
+      ...at,
+      column: 0,
+      row: 6,
+      rows: 1,
+      columns: 16384,
+      appearance: { italic: true },
+    },
+    {
+      ...at,
+      column: 0,
+      row: 7,
+      rows: 1,
+      columns: 1,
+      appearance: { italic: true },
+    },
+  ]);
+  editor.applyLayout(1, [
+    { sheetId: "s", column: 0, row: 6, rows: 2, columns: 1, kind: "merge" },
+  ]);
+  p.selectRow(5);
+  p.selectRow(7, true);
+  const menu = createWorksheetMenus(
+    p,
+    {},
+    { ribbon: [{ label: "Font", items: ["bold"] }] },
+  );
+  expect(menu.items("ribbon")[0].disabled).toBe(true);
+  p.dispose();
+});

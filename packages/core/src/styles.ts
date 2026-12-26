@@ -17,13 +17,23 @@ export type FormatRange = WorksheetWindow &
   >;
 export type Formats = readonly FormatRange[];
 export const emptyFormats: Formats = Object.freeze([]);
-function contains(a: FormatRange, b: WorksheetWindow & { sheetId: string }) {
+type Region = WorksheetWindow & { sheetId: string };
+function contains(a: Region, b: Region) {
   return (
     a.sheetId === b.sheetId &&
     a.row <= b.row &&
     a.column <= b.column &&
     a.row + a.rows >= b.row + b.rows &&
     a.column + a.columns >= b.column + b.columns
+  );
+}
+export function splitsMerge(book: Workbook, range: Region) {
+  return book.layout?.some(
+    (m) =>
+      m.kind === "merge" &&
+      m.sheetId === range.sheetId &&
+      intersects(m, range) &&
+      !contains(range, m),
   );
 }
 /** Resolve the last stored format for this worksheet position. Unstyled cells use General. */
@@ -73,16 +83,7 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
         ? { ...base, code }
         : { ...base, appearance: internAppearance(appearance, pool) },
     );
-    if (
-      book.layout?.some(
-        (m) =>
-          m.kind === "merge" &&
-          m.sheetId === sheetId &&
-          intersects(m, range) &&
-          !contains(range, m),
-      )
-    )
-      throw Error("Cannot split a merged cell");
+    if (splitsMerge(book, range)) throw Error("Cannot split a merged cell");
     const layer = (r: FormatRange) =>
       (r.code === undefined) === (code === undefined);
     const overlaps = (r: FormatRange) =>

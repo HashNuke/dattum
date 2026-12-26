@@ -1,3 +1,4 @@
+import { splitsMerge } from "./styles.js";
 import { appearanceAt, type CellAppearance } from "./appearance.js";
 import type { MenuContext, MenuCommand, MenuGroup } from "./menus.js";
 import type { WorkbookPresenter } from "./workbook-presenter.js";
@@ -77,18 +78,30 @@ const cache = new WeakMap<
 >();
 export function areas(s: Snapshot) {
   if (!cache.has(s)) {
-    const blocks = styleBlocks(s, "appearance", appearanceAt);
-    // Avoid turning an axis default into a large finite rectangle at export.
-    cache.set(
-      s,
-      blocks?.some(
-        (b) =>
-          (s.wholeColumns && b.rows !== s.range.rows) ||
-          (s.wholeRows && b.columns !== s.range.columns),
-      )
-        ? undefined
-        : blocks,
-    );
+    let blocks = styleBlocks(s, "appearance", appearanceAt);
+    const axis = s.wholeRows ? "columns" : s.wholeColumns ? "rows" : undefined;
+    if (axis && blocks?.some((b) => b[axis] !== s.range[axis])) {
+      // Preserve actual defaults, even when a finite override is wider than
+      // the uncovered region. Otherwise an insertion can push a made-up
+      // exception off the end of the sheet or inherit the wrong appearance.
+      const book = {
+        ...s.book,
+        layout: undefined,
+        formats: s.book.formats?.filter((f) => f[axis] === s.range[axis]),
+      };
+      const defaults = styleBlocks({ ...s, book }, "appearance", appearanceAt);
+      const exceptions = blocks.filter(
+        (b) => b.value !== appearanceAt(book, b),
+      );
+      blocks =
+        defaults &&
+        !defaults.some((b) => splitsMerge(s.book, b)) &&
+        defaults.length + exceptions.length <= 1024 &&
+        exceptions.reduce((n, b) => n + b.rows * b.columns, 0) <= 10000
+          ? [...defaults, ...exceptions]
+          : undefined;
+    }
+    cache.set(s, blocks);
   }
   return cache.get(s);
 }
