@@ -46,7 +46,11 @@ export interface GridSnapshot {
   readonly selectionLabel: string;
   readonly draft: GridDraft | null;
   readonly sort: EditorState["sort"];
-  readonly focus: Readonly<{ kind: "cell" | "input"; id: number }> | null;
+  readonly focus: Readonly<{
+    kind: "cell" | "input";
+    selectAll: boolean;
+    id: number;
+  }> | null;
   readonly actions: readonly GridAction["type"][];
 }
 
@@ -157,8 +161,8 @@ export function createGridPresenter(editor: Editor): GridPresenter {
   const stop = editor.subscribe(() => {
     if (!sending) refresh();
   });
-  function request(kind: "cell" | "input") {
-    focus = Object.freeze({ kind, id: (focus?.id ?? 0) + 1 });
+  function request(kind: "cell" | "input", selectAll = false) {
+    focus = Object.freeze({ kind, selectAll, id: (focus?.id ?? 0) + 1 });
   }
   function select(position: Cell) {
     if (!editor.dispatchCommand(SELECT_CELL_COMMAND, position)) return false;
@@ -214,7 +218,7 @@ export function createGridPresenter(editor: Editor): GridPresenter {
           label:
             "id" in target ? target.id + " " + target.field : address(position),
         });
-        request("input");
+        request("input", action.text === undefined);
         return true;
       }
       case "changeDraft":

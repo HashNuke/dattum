@@ -12,6 +12,7 @@ import {
   createDataGrid,
   createSpreadsheet,
   type Editor,
+  type GridPresenter,
   type SpreadsheetConfig,
   type DataGridConfig,
 } from "@dattam/core";
@@ -47,10 +48,13 @@ export function useEditorState() {
   );
 }
 /** Mount the shared DOM view inside a DattamProvider. React releases the view on unmount. */
-export function Grid() {
+export function Grid({ presenter }: { presenter?: GridPresenter } = {}) {
   const editor = useEditor();
   const host = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => mountGrid(host.current!, editor), [editor]);
+  useLayoutEffect(
+    () => mountGrid(host.current!, editor, presenter),
+    [editor, presenter],
+  );
   return createElement("div", { ref: host, className: "dattam-viewport" });
 }
 /** Ready-to-use sheet. The initial configuration is read on mount. Import `@dattam/dom/style.css` once. */
