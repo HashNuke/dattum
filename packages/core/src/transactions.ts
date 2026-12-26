@@ -20,7 +20,11 @@ import {
   type LayoutEdit,
 } from "./layout.js";
 import { emptyFormats, patchFormats, type Formats } from "./styles.js";
-import { referenceActions, type ReferenceActions } from "./structural.js";
+import {
+  structuralWriteLimit,
+  referenceActions,
+  type ReferenceActions,
+} from "./structural.js";
 import { parseFormula } from "./expression.js";
 import { writable } from "./formatters.js";
 import { changeFeed, type ChangeSet, type ChangeSource } from "./changes.js";
@@ -271,7 +275,7 @@ export function workbookEditor(
         field: "baseRevision",
         message: "Stale workbook revision",
       });
-    const maxWrites = mode === "history" ? 500000 : 100000;
+    const maxWrites = mode === "history" ? structuralWriteLimit : 100000;
     if (writes.length > maxWrites)
       throw RangeError("At most " + maxWrites + " writes");
     const changes: CellChange[] = [];

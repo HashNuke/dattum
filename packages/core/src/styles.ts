@@ -106,7 +106,7 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
 }
 export function insertFormats(
   book: Workbook,
-  request: Insertion,
+  request: Required<Insertion>,
   restricted: boolean,
 ) {
   const { axis, before, sheetId } = request,
@@ -119,7 +119,7 @@ export function insertFormats(
     // Cell policies cannot authorize a whole unpopulated rectangle.
     if (restricted) throw Error("Protected format range");
     const key = before <= r[axis] ? axis : size;
-    return { ...r, [key]: r[key] + 1 };
+    return { ...r, [key]: r[key] + request.count };
   });
   if (result.every((r, i) => book.formats?.[i] === r)) return;
   return patchFormats(

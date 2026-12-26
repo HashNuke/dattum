@@ -147,11 +147,11 @@ export function patchLayout(
 }
 export function insertLayout(
   book: Workbook,
-  request: Insertion,
+  request: Required<Insertion>,
   restricted: boolean,
 ) {
   if (!book.layout?.length) return;
-  const { sheetId, axis, before } = request;
+  const { sheetId, axis, before, count } = request;
   const next = book.layout.map((r) => {
     if (r.sheetId !== sheetId || (r.kind === "width" && axis === "row"))
       return r;
@@ -167,9 +167,9 @@ export function insertLayout(
     if (restricted) throw Error("Protected layout");
     const length =
       r.kind === "width" ? 1 : axis === "column" ? r.columns : r.rows;
-    if (start + length >= (axis === "column" ? 16384 : 1048576))
+    if (start + length + count > (axis === "column" ? 16384 : 1048576))
       throw Error("Layout overflow");
-    return Object.freeze({ ...r, [axis]: start + 1 });
+    return Object.freeze({ ...r, [axis]: start + count });
   });
   return next.every((r, i) => book.layout![i] === r)
     ? undefined
