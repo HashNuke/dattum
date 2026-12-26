@@ -653,3 +653,9 @@ export type {
   WorksheetPivotSource,
   WorksheetPivotField,
 } from "./pivot-source.js";
+export {
+  createWorksheetChanges,
+  type ChangedCell,
+  type WorksheetChanges,
+  type WorksheetChangeSource,
+} from "./worksheet-changes.js";

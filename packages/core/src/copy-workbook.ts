@@ -75,7 +75,7 @@ type RecordKeys = {
 };
 // Authorize the complete rectangle before any formatter or value reader runs.
 // Keep target shapes and ordering identical for native and custom copy.
-function authorize(
+export function authorize(
   view: CopyView,
   settings: Required<CopyOptions>,
   { snapshot, sheet, rows, columns }: Area,
