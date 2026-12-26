@@ -86,6 +86,52 @@ try {
       "auto",
     );
     await p.emulateMedia({ forcedColors: "none" });
+    await td(2, 2).click();
+    await td(1, 1).click({ modifiers: ["Shift"] });
+    await p.getByText("Copy options", { exact: true }).click();
+    await p.getByLabel("Copy format").selectOption("csv");
+    await b("Preview copy").click();
+    const preview = p.getByLabel("Copy preview");
+    assert.equal(await preview.inputValue(), "24,4\n16,1");
+    await p.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        value: undefined,
+        configurable: true,
+      }),
+    );
+    await b("Copy selection").click();
+    await p.getByText(/manual copy/i).waitFor();
+    await p.getByLabel("Copy format").selectOption("json");
+    await p.getByLabel("Copy values").selectOption("raw");
+    await b("Preview copy").click();
+    await b("Read preview").click();
+    await p.getByText(/2 rows read/).waitFor();
+    await b("Clear preview").click();
+    await p.evaluate(() =>
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText() {
+            return new Promise<void>((resolve) =>
+              window.addEventListener("finish-copy", () => resolve(), {
+                once: true,
+              }),
+            );
+          },
+        },
+      }),
+    );
+    await b("Copy selection").click();
+    await td(1, 2).click();
+    assert(await b("Copy selection").isDisabled());
+    await p.evaluate(() => window.dispatchEvent(new Event("finish-copy")));
+    await p.waitForFunction(() =>
+      Array.from(document.querySelectorAll("button")).some(
+        (b) => b.textContent === "Copy selection" && !b.disabled,
+      ),
+    );
+    assert.equal(await preview.count(), 0);
+    await p.getByText("Copy options", { exact: true }).click();
     const draft = p.getByLabel("Cell value");
     for (const key of ["Shift+Enter", "Control+Enter", "Meta+Enter"]) {
       await td(1, 0).dblclick();

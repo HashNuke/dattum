@@ -9,6 +9,8 @@ export type SelectionBand = Readonly<{
   disjoint: boolean;
   /** Whether a view row belongs to the selected set. */
   hasRow: (row: number) => boolean;
+  /** Iterate selected row indices in visible order, skipping gaps. */
+  rows: () => Iterable<number>;
   /** Selected exterior edges t, b, l, r. Interior cells return an empty string. Outside returns undefined. */
   edges: (position: Cell) => string | undefined;
 }>;
@@ -26,6 +28,10 @@ function make(first: Cell, last: Cell, indices?: number[]): SelectionBand {
     anchor,
     extent,
     hasRow,
+    *rows() {
+      if (indices) yield* indices;
+      else for (let i = top; i <= bottom; i++) yield i;
+    },
     top: indices?.[0] ?? top,
     count: (selected?.size ?? bottom - top + 1) * (right - left + 1),
     disjoint: indices?.length

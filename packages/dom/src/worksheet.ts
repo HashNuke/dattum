@@ -1,3 +1,4 @@
+import { bindGridCopy } from "./copy.js";
 import { sizeTable } from "./resize.js";
 import { handleLineBreak } from "./newline.js";
 import { bindRangeDrag } from "./drag.js";
@@ -190,6 +191,7 @@ export function mountWorksheet(
   host.append(root);
   render();
   const stop = p.subscribe(render);
+  const releaseCopy = bindGridCopy(grid, p);
   const releaseDrag = bindRangeDrag(
     grid,
     (td) => ({
@@ -213,6 +215,7 @@ export function mountWorksheet(
   );
   return () => {
     sizing.dispose();
+    releaseCopy();
     releaseDrag();
     stop();
     field.oninput = null;

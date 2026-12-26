@@ -385,3 +385,29 @@ aside p {
   color: #163d93;
   border-color: #285ed5;
 }
+.copy-options {
+  padding: 12px 20px;
+  overflow: auto;
+}
+.copy-options summary {
+  color: #204fb5;
+  cursor: pointer;
+}
+.copy-options > div:not(.typed-records) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-block: 12px;
+}
+.copy-options textarea {
+  width: 100%;
+  box-sizing: border-box;
+  white-space: pre;
+  padding: 8px;
+  tab-size: 5;
+}
+.copy-options p {
+  font-size: 13px;
+  color: #495569;
+}

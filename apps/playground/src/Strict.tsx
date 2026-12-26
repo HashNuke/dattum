@@ -1,3 +1,4 @@
+import { CopyPanel } from "./CopyPanel";
 import { Conversion, Rename } from "./Conversion";
 import { useRef, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import {
@@ -135,6 +136,7 @@ function Editors({ grid }: { grid: RecordSession }) {
       ) : (
         <PlainRecords p={presenter} />
       )}
+      <CopyPanel view={presenter} />
     </>
   );
 }

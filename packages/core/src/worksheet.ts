@@ -16,7 +16,7 @@ function display(value?: Scalar) {
   if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
   return String(value);
 }
-function describe(value?: StoredValue) {
+export function describe(value?: StoredValue) {
   const base = { source: "", cached: false };
   if (value === undefined) return { ...base, kind: "blank", text: "" };
   if (typeof value === "object" && "formula" in value)

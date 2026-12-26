@@ -1,7 +1,9 @@
+import { CopyPanel } from "./CopyPanel";
 import { OrderedRange } from "./OrderedRange";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   address,
+  registerCopyPolicy,
   readStoredCell,
   createWorkbookPresenter,
   type WorkbookPresenter,
@@ -42,6 +44,10 @@ function Example({
   const state = useSyncExternalStore(
     presenter.subscribe,
     presenter.getSnapshot,
+  );
+  useLayoutEffect(
+    () => registerCopyPolicy(presenter, (t) => t.sheetId === "inventory"),
+    [presenter],
   );
   const host = useRef<HTMLElement>(null);
   const [text, setText] = useState("31\t12\n18\t14");
@@ -138,6 +144,7 @@ function Example({
           ) : (
             <Plain presenter={presenter} />
           )}
+          <CopyPanel view={presenter} source />
           <OrderedRange
             presenter={presenter}
             focus={() =>

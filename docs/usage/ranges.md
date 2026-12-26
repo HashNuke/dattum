@@ -164,3 +164,44 @@ Omit it to restore source order. Pass the returned cell to `presenter.select`
 to edit its original address. The projection covers at most 10,000 cells.
 Blanks stay last. Mixed types, errors, empty columns and formulas disable
 the affected sort key. Worksheet coordinates and formula references stay fixed.
+
+## Copy a selection
+
+Select C3 and Shift-click B2. Copy with Ctrl+C or Command+C to get displayed
+TSV. Text editors keep native copy. Open **Copy options** and choose CSV,
+HTML, TSV or JSON. **Preview copy** leaves the clipboard unchanged.
+**Copy selection** requests a write. If the browser denies access, select
+the preview and copy it manually. Clearing the preview cannot cancel an
+already submitted browser write. Choose raw JSON and **Read preview** to
+inspect a second table of parsed values.
+
+```ts
+import { copySelection, registerCopyPolicy } from "@dattam/core";
+
+const remove = registerCopyPolicy(
+  presenter,
+  (cell) => cell.sheetId === "inventory" && !cell.formulas && cell.column < 3,
+);
+const { text } = copySelection(presenter, {
+  format: "csv",
+  representation: "display",
+  headers: true,
+});
+// Remove the restriction when disposing the view.
+remove();
+```
+
+All policies must approve every selected cell. Gate hidden fields by field
+key or source position. Keep sensitive data out of untrusted clients. This
+hook only controls Dattam's selection copy. Formula source requires an
+explicit request and a policy that grants it. Otherwise formulas yield
+unverified caches or an empty display when no cache exists.
+
+The default text formats prefix formula-like strings with an apostrophe.
+Only set `safe: false` for trusted destinations. CSV and TSV quote fields
+containing delimiters, line breaks or quotes and double embedded quotes.
+The plain paste parser does not decode quoted multiline fields. HTML escapes
+cell text. Raw JSON version 1 distinguishes blank, null, empty string, zero,
+false, dates, option IDs, errors and unverified caches. Display JSON stores
+strings. Each copy is limited to 10,000 selected cells and 1 MiB of UTF-8.
+The DOM grid emits a bubbling `dattam-copy-error` event on failure.
