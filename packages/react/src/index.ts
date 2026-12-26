@@ -93,17 +93,40 @@ import {
   type WorksheetOptions,
 } from "@dattam/dom";
 /** Render the shared worksheet controls. The host owns the supplied presenter. */
-export function WorksheetGrid({
+export function WorksheetGrid(options: WorksheetOptions) {
+  return createElement(WorksheetSurface, options);
+}
+// Create the presenter and bind its DOM in the same component. Suspense can
+// disconnect and reconnect layout effects without discarding component state.
+function WorksheetSurface({
   presenter,
+  editor,
   rows,
   columns,
   menus,
-}: WorksheetOptions) {
+}: Omit<WorksheetOptions, "presenter"> & {
+  presenter?: WorkbookPresenter;
+  editor?: WorkbookEditor;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
+  const active = useRef<WorkbookPresenter | null>(null);
+  useLayoutEffect(() => {
+    const view = presenter ?? createWorkbookPresenter(editor!);
+    active.current = view;
+    return () => {
+      active.current = null;
+      if (!presenter) view.dispose();
+    };
+  }, [presenter, editor]);
   useLayoutEffect(
-    () => mountWorksheet(ref.current!, { presenter, rows, columns }),
-    [presenter, rows, columns],
+    () =>
+      mountWorksheet(ref.current!, {
+        presenter: active.current!,
+        rows,
+        columns,
+      }),
+    [presenter, editor, rows, columns],
   );
   const layout = typeof menus === "object" ? menus : undefined;
   const latest = useRef(layout?.commands);
@@ -126,7 +149,7 @@ export function WorksheetGrid({
   useLayoutEffect(() => {
     if (!menus) return;
     const table = ref.current!.querySelector("table")!;
-    binding.current = bindWorksheetMenus(bar.current!, table, presenter, {
+    binding.current = bindWorksheetMenus(bar.current!, table, active.current!, {
       bar: layout?.bar,
       ribbon: layout?.ribbon,
       context: layout?.context,
@@ -146,7 +169,7 @@ export function WorksheetGrid({
       binding.current?.();
       binding.current = null;
     };
-  }, [presenter, rows, columns, signature]);
+  }, [presenter, editor, rows, columns, signature]);
   return createElement(
     "div",
     null,
@@ -188,4 +211,27 @@ export function FilterGrid({ view }: { view: FilterView }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => mountFilterGrid(ref.current!, view), [view]);
   return createElement("div", { ref });
+}
+
+import {
+  createWorkbookPresenter,
+  type WorkbookEditor,
+  type WorkbookPresenter,
+} from "@dattam/core";
+/** Ready-to-use worksheet with a Home ribbon and in-cell editing.
+ * The caller owns the editor. Replacing it resets selection and any draft.
+ * Import @dattam/dom/style.css once. Override menus to customize the ribbon.
+ */
+export function WorkbookSheet({
+  editor,
+  rows = 12,
+  columns = 8,
+  menus = { ribbon: true },
+}: {
+  editor: WorkbookEditor;
+  rows?: number;
+  columns?: number;
+  menus?: WorksheetOptions["menus"];
+}) {
+  return createElement(WorksheetSurface, { editor, rows, columns, menus });
 }
