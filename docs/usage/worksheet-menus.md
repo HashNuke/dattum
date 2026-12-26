@@ -167,6 +167,42 @@ controller. Omit the View group and its commands if your host handles switching.
 Both layouts render the configured items in the same keyboard order. Override
 `--dattam-tool-bg` on `.dattam-toolbar` to change the compact strip's tint.
 
+## Insert rows and columns
+
+Open the starter spreadsheet, choose C3 and select **Insert → Insert rows
+above**. The total moves to E11. Its formula becomes `=SUM(E2:E10)`.
+Enter 7 in E3 and the total changes from $90 to $97. Undo twice to restore
+the original sheet.
+
+For two new rows, select rows 2 and 3 together and right-click either number.
+Choose **Insert rows above**. For columns, right-click a letter and use
+**Insert columns left** or **Insert columns right**. You can also use
+Shift+F10 from a selected cell. A rectangular selection supplies its height
+for row commands and its width for column commands. Select the corresponding
+headings or a rectangle for each axis.
+
+To add these commands to a worksheet with an authored entry capability,
+include the group and commands in the menu configuration.
+
+```ts
+import { insertionTools } from "@dattam/core";
+
+const insert = insertionTools();
+const menus = {
+  bar: [insert.group],
+  context: insert.group.items,
+  commands: insert.commands,
+};
+```
+
+Pass `insertionTools({ policy })` for a host reference policy. Moving or
+rewriting formulas also requires formula entry. A stored column width follows
+the data, while dragging a separator changes the size at that screen
+coordinate. Inserting inside a formatted range extends it. Inserting into
+completely unused space changes only the selection and preserves redo.
+See the [structural edit limits](formulas.md#insert-rows-or-columns-and-retarget-references)
+for cache, history and metadata restrictions.
+
 ## Clear and merge cells
 
 In a fresh **Sales** workbook, select C2 through E2 and press Delete. The total in E10

@@ -3,6 +3,7 @@ import { navigate } from "./Contents";
 import type { Workspace, WorkspaceDocument } from "./workspace";
 import {
   cellTools,
+  insertionTools,
   fontTools,
   formulaTools,
   numberTools,
@@ -25,6 +26,7 @@ export function sheetMenus(
   tool: (kind: WorksheetTool) => void,
 ): WorksheetMenuOptions {
   const cells = cellTools(),
+    inserts = insertionTools(),
     fonts = fontTools({ repeatColors: true }),
     numbers = numberTools(),
     formulas = formulaTools();
@@ -67,6 +69,7 @@ export function sheetMenus(
         items: [...worksheetMenus.bar[0].items, null, ...cells.group.items],
       },
       toolbar.group,
+      inserts.group,
       {
         ...formulas.group,
         items: [
@@ -91,10 +94,17 @@ export function sheetMenus(
         items: [...worksheetMenus.bar[1].items, null, "app:steps"],
       },
     ],
-    context: [...worksheetMenus.context, null, "clearContents"],
+    context: [
+      ...worksheetMenus.context,
+      null,
+      "clearContents",
+      null,
+      ...inserts.group.items,
+    ],
     commands: [
       ...books,
       ...cells.commands,
+      ...inserts.commands,
       ...toolbar.commands,
       {
         id: "data:createTable",
