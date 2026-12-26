@@ -1,3 +1,4 @@
+import { exerciseStarter, fileAction } from "./starter-scenario.js";
 import { exerciseTasks } from "./task-scenario.js";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -28,6 +29,7 @@ try {
     await p.keyboard.press("Enter");
     const cell = p.locator("tbody td").first();
     await cell.waitFor();
+    await exerciseStarter(p);
     assert.equal(await cell.innerText(), "");
     assert.equal(await p.getByText("State inspector").count(), 0);
     const steps = p.getByRole("button", { name: "Show steps", exact: true });
@@ -83,6 +85,7 @@ try {
     assert.equal(await last.innerText(), "Coffee");
     // Start the independent sizing and menu checks with a fresh document.
     await p.reload();
+    await fileAction(p, "New blank workbook");
     await cell.waitFor();
     // The tooltip alone cannot prove that the rendered grid follows the pointer.
     for (const axis of ["column", "row"] as const) {
@@ -287,7 +290,7 @@ try {
       "Data grid",
       "Paste a range",
       "Benchmarks",
-      "Blank spreadsheet",
+      "Spreadsheet",
     ]) {
       await contents();
       await p.getByRole("link", { name, exact: true }).click();
@@ -316,6 +319,15 @@ try {
         )
       ) {
         assert.equal(await steps.getAttribute("aria-expanded"), "false");
+        if (path === "/spreadsheet/") {
+          const selected = p.locator('td[tabindex="0"]');
+          assert(
+            await selected.evaluate(
+              (e) => e.getBoundingClientRect().right <= innerWidth,
+            ),
+            "Initial quantity must be visible on a phone",
+          );
+        }
         const editableRow = p.locator("tbody tr:visible").nth(1);
         await editableRow.waitFor();
         assert(

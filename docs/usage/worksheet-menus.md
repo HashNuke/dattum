@@ -1,6 +1,19 @@
 # Worksheet menus and in-cell editing
 
-Open **Blank spreadsheet**. Type Tea in A1, press Tab, type 12 in B1,
+Open **Spreadsheet**. On **Sales**, click C2 once, type 4 and press Enter.
+E2 changes to $18.00 and E10 to $99.00. Select E2 to see its source in
+the value bar. On **Inventory**, changing the stock or reserved quantity
+updates the available count. Finish or cancel edits and paste previews
+before changing sheets. Undo applies across sheets within a workbook.
+
+Choose **File → New blank workbook** to practice on an empty sheet.
+The workbook picker beside Dattam switches between open documents,
+including your edited sales workbook. Working copies live in memory in
+this tab. Use **File → Download XLSX** before a reload or closing a copy.
+**File → Close workbook** asks before discarding a new workbook. The
+starter stays available throughout the session.
+
+Type Tea in A1, press Tab, type 12 in B1,
 then press Enter. Double-click A1 or press F2 to change the existing text.
 Press Escape to discard the draft. The value bar above the sheet edits
 the same draft. Selecting another cell commits a valid change.
@@ -29,7 +42,7 @@ then choose **Confirm paste**. **Undo** reverses both cells together.
 Clipboard permissions depend on the browser. When menu access is denied,
 focus the grid and use Ctrl+C and Ctrl+V or their Command equivalents.
 Paste reads plain tab-separated rows. Quoted and multiline fields do not reliably round-trip.
-The blank sheet also adds **File → Download XLSX** and **Home → Font → Bold**.
+The spreadsheet also offers **File → Download XLSX** and **Home → Font → Bold**.
 Reloading the playground resets the local document.
 
 ## Embed the defaults
