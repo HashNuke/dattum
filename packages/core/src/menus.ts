@@ -15,8 +15,10 @@ export type MenuCommand = Readonly<{
   enabled?: (context: MenuContext) => boolean;
   /** Reflect the selection state of a toggle. */
   pressed?: (context: MenuContext) => boolean | "mixed";
-  /** Execute the command with the current selection and originating surface. */
-  run: (context: MenuContext) => void | Promise<void>;
+  /** Execute against the owning presenter with the current selection and originating surface. */
+  run: (
+    context: MenuContext & Readonly<{ presenter: WorkbookPresenter }>,
+  ) => void | Promise<void>;
 }>;
 /** An ordered ribbon option. Keys must be unique and cannot equal "mixed" or "custom". */
 export type MenuChoice = Readonly<{
@@ -352,7 +354,7 @@ export function createWorksheetMenus(
           await command.choose(
             Object.freeze({ ...ctx, choice: key!, presenter: p }),
           );
-        else await command.run(ctx);
+        else await command.run(Object.freeze({ ...ctx, presenter: p }));
       } finally {
         busy = false;
       }

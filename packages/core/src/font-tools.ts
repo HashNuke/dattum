@@ -24,8 +24,8 @@ function attribute<K extends "fontSize" | "fontFamily" | "color" | "fill">(
           ? String(value).toUpperCase()
           : String(value);
       };
-      const value = read(blocks[0]?.appearance);
-      if (blocks.some((b) => read(b.appearance) !== value)) return "mixed";
+      const value = read(blocks[0]?.value);
+      if (blocks.some((b) => read(b.value) !== value)) return "mixed";
       return value === undefined || entries.some((entry) => entry.key === value)
         ? value
         : "custom";
