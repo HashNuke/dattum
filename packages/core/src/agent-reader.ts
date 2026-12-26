@@ -13,8 +13,11 @@ export type AgentTable = Readonly<{
 /** Trusted synchronous host policy. Increase version on every access change. */
 export type AgentAccess = Readonly<{
   actor: string;
+  /** Return a monotonic integer that changes whenever permissions change. */
   version: () => number;
+  /** Permit reads from the named field. */
   field: (name: string) => boolean;
+  /** Permit access to the source row or record identity. */
   row: (sourceRow: number) => boolean;
 }>;
 /** Resource limits for one scan. Timing and scheduling hooks support deterministic tests. */
@@ -24,7 +27,9 @@ export type ScanLimits = Readonly<{
   bytes?: number;
   milliseconds?: number;
   yieldEvery?: number;
+  /** Supply a monotonic clock in milliseconds. */
   now?: () => number;
+  /** Yield to the host before resuming the next chunk. */
   yieldTask?: () => Promise<void>;
 }>;
 /** A raw literal. Null represents an absent cell. */

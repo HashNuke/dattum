@@ -9,7 +9,7 @@ const access = {
   actor: "analyst",
   version: () => 1,
   field: (name: string) => name !== "Price",
-  row: (_row: number) => true,
+  row: () => true,
 };
 const table = {
   id: "orders",

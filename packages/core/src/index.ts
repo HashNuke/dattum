@@ -479,3 +479,4 @@ export {
   type ReadFailure,
   type AgentPage,
 } from "./agent-reader.js";
+export * from "./agent-writes.js";
