@@ -374,3 +374,7 @@ export {
   type ColumnValue,
   type StrictRecord,
 } from "./schema.js";
+export {
+  createRecordPresenter,
+  type RecordPresenter,
+} from "./strict-presenter.js";

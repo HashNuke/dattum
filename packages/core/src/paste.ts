@@ -22,7 +22,7 @@ export function rectangle(a: Cell, b: Cell) {
   });
 }
 const limit = 1024 * 1024;
-function measure(source: string) {
+export function measure(source: string) {
   if (typeof source !== "string" || source.length > limit)
     throw Error("Paste up to 1 MiB of text");
   let bytes = 0;
