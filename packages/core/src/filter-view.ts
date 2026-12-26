@@ -12,6 +12,10 @@ export interface FilterSource {
   readonly fields: readonly Readonly<{
     field: string;
     type: "number" | "text" | "boolean";
+    /** A display-only column. Explain why sort, filter and edits are unavailable. */
+    blocked?: string;
+    /** Optional worksheet column label for physical source addresses. */
+    column?: string;
   }>[];
   /** Return authorized records or calculated cells in physical order. */
   read(): readonly FilterRow[];
@@ -19,6 +23,17 @@ export interface FilterSource {
   subscribe(listener: () => void): () => void;
   /** Commit one literal or throw. Omit for read-only access. */
   write?(id: string, field: string, value: string | number | boolean): void;
+  /** Render one visible cell. Comparisons and edits always use raw row values. */
+  display?(row: FilterRow, column: number): string;
+  /** Replace the default raw TSV writer with the host's authorized serializer.
+   * Quote delimiters and protect formula-like text. Output is limited to 1 MiB.
+   * Inputs are visible IDs in copy order and inclusive zero-based field indexes. */
+  copy?(ids: readonly string[], left: number, right: number): string;
+  /** On refresh failure discard rows and drafts permanently, preserving the reason.
+   * By default the error propagates and a later successful refresh can recover. */
+  readonly retireOnError?: boolean;
+  /** Return true if the owning document was closed without notifying listeners. */
+  closed?(): boolean;
 }
 type Sort = Readonly<{ field: string; descending: boolean }>;
 /** Parse explicit typed input for a filter or single field. */
@@ -56,14 +71,27 @@ export function createFilterView(source: FilterSource) {
     filters: readonly ColumnFilter[] = Object.freeze([]),
     sort: Sort | undefined,
     band: SelectionBand | undefined;
-  let available = false;
+  let available = false,
+    writing = false,
+    reason = "",
+    notice = "";
   let version = 0,
     draft: { id: string; column: number; version: number } | undefined,
     disposed = false;
   const listeners = new Set<() => void>();
   function ensure(idle = true) {
     if (disposed) throw Error("Disposed view");
+    checkClosed();
+    if (reason) throw Error(reason);
+    if (writing) throw Error("Edit in progress");
+    if (!available) throw Error("Source unavailable");
     if (idle && draft) throw Error("Finish the edit first");
+  }
+  function checkField(field: string) {
+    const current = fields[keys.indexOf(field)];
+    if (!current) throw Error("Unknown field");
+    if (current.blocked) throw Error(current.blocked);
+    return current;
   }
   function project(next: readonly ColumnFilter[], order?: Sort) {
     const prior = rows;
@@ -75,12 +103,14 @@ export function createFilterView(source: FilterSource) {
         [...visible].sort((a, b) => {
           const x = a.values[i],
             y = b.values[i];
-          if (x == null || y == null)
-            return Number(x == null) - Number(y == null);
+          const aBlank = x == null || x === "";
+          const bBlank = y == null || y === "";
+          if (aBlank || bBlank) return Number(aBlank) - Number(bBlank);
           return (x === y ? 0 : x < y ? -1 : 1) * (order.descending ? -1 : 1);
         }),
       );
     }
+    notice = "";
     filters = next;
     sort = order;
     rows = visible;
@@ -99,9 +129,11 @@ export function createFilterView(source: FilterSource) {
     }
   }
   function read() {
-    version++;
+    const reading = ++version;
     available = false;
     const input = source.read();
+    // A synchronous host callback may refresh again or close the view.
+    if (disposed || reason || reading !== version) return;
     if (
       new Set(input.map((r) => r.id)).size !== input.length ||
       input.some((r) => !r.id || r.values.length !== keys.length)
@@ -120,24 +152,75 @@ export function createFilterView(source: FilterSource) {
       band,
       total: all.length,
       editing: !!draft,
-      editable: !!source.write,
+      editable: !!source.write && !disposed && !reason,
+      status: disposed
+        ? ("disposed" as const)
+        : reason
+          ? ("retired" as const)
+          : ("live" as const),
+      reason,
+      notice,
     });
   }
   read();
   let state = snapshot();
   function publish() {
     state = snapshot();
-    for (const f of [...listeners]) f();
+    for (const f of [...listeners]) {
+      if (!listeners.has(f)) continue;
+      try {
+        f();
+      } catch (error) {
+        // A renderer cannot roll back a write that the host already accepted.
+        console.error("Filter subscription failed", error);
+      }
+    }
+  }
+  function retire(message: string) {
+    reason = message || "Source unavailable";
+    draft = band = sort = undefined;
+    all = rows = filters = Object.freeze([]);
+    notice = "";
+  }
+  function checkClosed() {
+    if (!disposed && !reason && source.closed?.()) {
+      retire("Source closed");
+      state = snapshot();
+    }
   }
   const off = source.subscribe(() => {
-    if (!disposed) {
-      read();
-      publish();
+    if (!disposed && !reason) {
+      const reading = version + 1;
+      try {
+        read();
+      } catch (error) {
+        if (reading !== version || disposed || reason) return;
+        if (!source.retireOnError) throw error;
+        retire(error instanceof Error ? error.message : "Source unavailable");
+      }
+      if (!writing && reading === version && !disposed) publish();
     }
   });
   return {
     /** Read visible rows and the current selection. */
-    getSnapshot: () => state,
+    getSnapshot() {
+      checkClosed();
+      return state;
+    },
+    /** Read presentation text for one visible position. */
+    display(row: number, column: number) {
+      ensure(false);
+      const current = rows[row];
+      if (!current || !fields[column] || !Number.isInteger(column))
+        throw RangeError("Invalid visible cell");
+      const before = state;
+      const text =
+        source.display?.(current, column) ??
+        String(current.values[column] ?? "");
+      ensure(false);
+      if (before !== state) throw Error("Source changed");
+      return text;
+    },
     /** Observe projection changes. */
     subscribe(f: () => void) {
       ensure(false);
@@ -147,9 +230,10 @@ export function createFilterView(source: FilterSource) {
       };
     },
     /** Replace a single field predicate after validating its operand. */
-    filter(test: ColumnFilter) {
+    filter(input: ColumnFilter) {
+      const test = Object.freeze({ ...input });
       ensure();
-      const type = fields[keys.indexOf(test.field)]?.type;
+      const { type } = checkField(test.field);
       if (
         !type ||
         !(
@@ -162,10 +246,7 @@ export function createFilterView(source: FilterSource) {
       )
         throw Error("Invalid operator for field");
       project(
-        Object.freeze([
-          ...filters.filter((f) => f.field !== test.field),
-          Object.freeze({ ...test }),
-        ]),
+        Object.freeze([...filters.filter((f) => f.field !== test.field), test]),
         sort,
       );
       publish();
@@ -184,6 +265,7 @@ export function createFilterView(source: FilterSource) {
     /** Cycle ascending, descending and source order. */
     sort(field: string) {
       ensure();
+      checkField(field);
       project(
         filters,
         sort?.field === field && sort.descending
@@ -208,9 +290,10 @@ export function createFilterView(source: FilterSource) {
     /** Capture the selected identity until commit or cancel. */
     begin() {
       ensure();
-      if (!available) throw Error("Source unavailable");
       if (!band || !source.write) throw Error("Cannot edit");
       const { row, column } = band.extent;
+      checkField(keys[column]);
+      notice = "";
       band = selectionBand({ row, column });
       draft = { id: rows[row].id, column, version };
       publish();
@@ -220,14 +303,28 @@ export function createFilterView(source: FilterSource) {
       ensure(false);
       if (!draft || draft.version !== version)
         throw Error("Source changed. Cancel and try again.");
-      const { id, column } = draft;
-      source.write!(id, keys[column], filterOperand(fields[column].type, text));
-      draft = undefined;
-      publish();
+      const { id, column, version: base } = draft;
+      writing = true;
+      try {
+        source.write!(
+          id,
+          keys[column],
+          filterOperand(fields[column].type, text),
+        );
+        draft = undefined;
+        if (!disposed && !reason && !rows.some((row) => row.id === id))
+          notice = "Edited row " + id + " is hidden by the filters.";
+      } finally {
+        writing = false;
+        // A write can synchronously refresh the source. Announce the final
+        // projection and editor together, even if a refresh retired the view.
+        if (!disposed && (!draft || version !== base)) publish();
+      }
     },
     /** Discard a pending edit. */
     cancel() {
-      ensure(false);
+      if (disposed || reason || !draft) return;
+      if (writing) throw Error("Edit in progress");
       draft = undefined;
       publish();
     },
@@ -238,6 +335,22 @@ export function createFilterView(source: FilterSource) {
       if (band.count > 50000) throw RangeError("Copy up to 50000 cells");
       const left = Math.min(band.anchor.column, band.extent.column),
         right = Math.max(band.anchor.column, band.extent.column);
+      if (source.copy) {
+        const before = state;
+        const text = source.copy(
+          Array.from(band.rows(), (i) => rows[i].id),
+          left,
+          right,
+        );
+        ensure();
+        if (state !== before) throw Error("Selection changed");
+        if (
+          text.length > 1048576 ||
+          new TextEncoder().encode(text).length > 1048576
+        )
+          throw RangeError("Copy up to 1 MiB");
+        return text;
+      }
       const lines: string[] = [];
       const encoder = new TextEncoder();
       let length = 0;
@@ -266,7 +379,7 @@ export function createFilterView(source: FilterSource) {
     dispose() {
       if (!disposed) {
         disposed = true;
-        draft = undefined;
+        retire("Disposed view");
         state = snapshot();
         off();
         listeners.clear();
