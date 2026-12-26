@@ -10,6 +10,20 @@ Support both ways of using Dattam:
 - Provide prebuilt configurations or packages so developers can embed a
   spreadsheet with ready-to-use editing tools.
 
+## Project notes
+
+Use `~/notes/dattam/` for shared project notes, regardless of the checkout
+directory name. Follow `~/notes/AGENTS.md` for labnotes. For example, run
+`~/notes/bin/create-labnotes dattam "benchmark editor baseline"` and record
+checkpoints and verification in the generated file.
+
+Reserve `docs/usage/` and `docs/development/` for future usage and contributor
+guides. Keep the current API reference, designs, proposals and research in
+`~/notes/dattam/docs/`. Keep implementation briefs and progress checklists
+in `~/notes/dattam/milestones/`. Its `index.md` owns implementation order.
+Use unnumbered milestone filenames and titles. Follow `~/notes/AGENTS.md`
+when maintaining those records.
+
 ## Development
 
 Implement editor behavior in TypeScript first, including formula dependencies,
