@@ -531,3 +531,29 @@ nav {
 .dependency-grid button:hover {
   background: #e9f0ff;
 }
+.shared-sales .dattam td :is(input, button) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  text-align: right;
+  padding: 0 12px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.shared-sales .dattam td input {
+  background: white;
+  outline: 2px solid #285ed5;
+  outline-offset: -2px;
+}
+.shared-sales .dattam td button:focus-visible {
+  outline: 2px solid #285ed5;
+  outline-offset: -2px;
+}
+.shared-sales .agent-actions {
+  padding: 10px 14px;
+}
