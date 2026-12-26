@@ -9,24 +9,47 @@ import {
 } from "./routes";
 import "./contents.css";
 
+function currentPage() {
+  return { mode: currentExample(), hash: location.hash };
+}
+
 export function useExample() {
-  const [mode, set] = useState(currentExample);
+  const [{ mode, hash }, set] = useState(currentPage);
   useLayoutEffect(() => {
     function sync() {
-      set(currentExample());
+      set(currentPage());
     }
     window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+    };
   }, []);
   useLayoutEffect(() => {
     document.title =
       (mode ? examplesByRoute[mode].title : "Playgrounds") + " · Dattam";
     const main = document.querySelector<HTMLElement>("main");
+    const target =
+      !mode && hash === "#developer-demos"
+        ? document.getElementById("developer-demos")
+        : null;
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start" });
+      // Back and Forward can restore the old scroll after this effect.
+      // Keep focus visible without following a user who has moved on.
+      const next = requestAnimationFrame(() => {
+        if (document.activeElement === target)
+          target.scrollIntoView({ block: "start" });
+      });
+      return () => cancelAnimationFrame(next);
+    }
     // A resumed in-place session may already have restored a live draft.
     if (mode !== "workspace" || !main?.contains(document.activeElement))
       main?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }, [mode]);
+  }, [mode, hash]);
   return mode;
 }
 export function visit(e: MouseEvent<HTMLAnchorElement>) {
@@ -64,12 +87,20 @@ export function Contents() {
     <div className="contents">
       <h1>Playgrounds</h1>
       {entry("workspace")}
+      <p className="catalog-note">
+        These examples use separate sample data. Return to Spreadsheet in this
+        tab to resume your work.
+      </p>
       <div className="catalog">
         {(["task", "developer"] as const).map((audience) => (
           <div key={audience}>
-            <h2>
-              {audience === "task" ? "Spreadsheet tasks" : "Developer demos"}
-            </h2>
+            {audience === "task" ? (
+              <h2>Spreadsheet tasks</h2>
+            ) : (
+              <h2 id="developer-demos" tabIndex={-1}>
+                Developer demos
+              </h2>
+            )}
             {routes
               .filter(
                 (key) =>

@@ -29,6 +29,7 @@ export function fileMenu(
         ...(doc.id === 0 ? [] : ["sheet:close"]),
         null,
         ...books.map((book) => book.id),
+        "app:demos",
         "app:home",
       ],
     },
@@ -48,6 +49,12 @@ export function fileMenu(
           )
             store.close(doc.id, snapshot);
         },
+      },
+      {
+        id: "app:demos",
+        label: "Developer demos",
+        whileEditing: true,
+        run: () => navigate("/#developer-demos"),
       },
       {
         id: "app:home",

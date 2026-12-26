@@ -25,7 +25,8 @@ Choose [**File → Open XLSX**](workbooks.md#open-a-file-in-spreadsheet)
 to open a local workbook in its own view. **Review import** shows warnings
 and offers the original file and, where possible, a data-only copy.
 Choose **File → Switch to Sales workbook** to return to the sample.
-The File menu lists the other open workbooks and **All playgrounds**.
+The File menu lists the other open workbooks, **All playgrounds** and
+[**Developer demos**](spreadsheet.md#examples-with-separate-data).
 Choose **Go to → Show steps** to open instructions for this workbook.
 Press Escape to dismiss them. Working copies live in memory in
 this tab. Use **File → Download XLSX** on Sales or a new workbook before

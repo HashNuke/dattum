@@ -1,3 +1,4 @@
+import { exerciseDeveloperRoutes } from "./developer-scenario.js";
 import { exerciseConditionalFormatting } from "./conditional-scenario.js";
 import { exerciseChanges } from "./change-scenario.js";
 import { exerciseClipboardAndJump } from "./clipboard-jump-scenario.js";
@@ -30,6 +31,7 @@ try {
     await exerciseClipboardAndJump(browser, base);
     await exerciseChanges(browser, base);
     await exerciseConditionalFormatting(browser, base);
+    await exerciseDeveloperRoutes(browser, base);
     await exerciseTouchRows(browser, base);
     await exerciseToolbar(browser, base);
     await exerciseViews(browser, base);
