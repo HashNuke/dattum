@@ -334,3 +334,15 @@ export type {
   Transactions,
 } from "./proposals.js";
 export { previewPaste, rectangle, type PasteRequest } from "./paste.js";
+export {
+  validateRecords,
+  parseField,
+  formatField,
+  type FieldValue,
+  type FieldIssue,
+  type FieldFailure,
+  type StrictColumn,
+  type SelectOption,
+  type ColumnValue,
+  type StrictRecord,
+} from "./schema.js";
