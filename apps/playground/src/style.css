@@ -282,3 +282,18 @@ aside p {
   opacity: 0.55;
   cursor: default;
 }
+.sheet-window {
+  overflow-anchor: none;
+}
+.jump {
+  display: flex;
+  gap: 4px;
+  margin: 0 6px 0 auto;
+}
+.jump input {
+  width: 7em;
+  min-width: 0;
+  border: 1px solid #bdc9dc;
+  border-radius: 4px;
+  padding-inline: 6px;
+}

@@ -138,9 +138,12 @@ it("edits typed values across tabs, rejects invalid input, and undoes one revisi
     edit("18");
     button("Orders");
     edit("=hello\nthere");
-    expect(host.querySelector("td")?.textContent).toBe("=hello\nthere");
+    expect(host.querySelector("td")?.textContent).toBe("=hello ↵ there");
     button("Stock");
     expect(host.querySelector("td")?.textContent).toBe("18");
+    button("Orders");
+    expect(host.querySelector("textarea")?.value).toBe("=hello\nthere");
+    button("Stock");
     button("Undo");
     button("Orders");
     expect(host.querySelector("td")?.textContent).toBe("");

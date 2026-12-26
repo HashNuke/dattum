@@ -101,6 +101,61 @@ try {
     await inspect("24", "D2", "formula");
     await button("Spare").click();
     assert.equal(await page.locator("td[aria-selected]").innerText(), "");
+    const jump = async (address: string) => {
+      const input = page.getByLabel("Go to cell", { exact: true });
+      await input.fill(address);
+      await input.press("Enter");
+    };
+    await jump("XFD1048576");
+    const selected = page.locator("td[aria-selected]");
+    await selected.waitFor();
+    assert.equal(
+      await selected.evaluate((n) => document.activeElement === n),
+      true,
+    );
+    assert.ok((await page.locator("tbody td").count()) < 500);
+    await edit("  Far   away  ");
+    await jump("Z50000");
+    await page
+      .locator(".sheet-window")
+      .evaluate((node) => (node.scrollTop += 3000));
+    await selected.waitFor({ state: "detached" });
+    await page.keyboard.press("ArrowDown");
+    assert.equal(
+      await page.locator(".formula-bar strong").innerText(),
+      "Z50001",
+    );
+    await jump("XFD1048576");
+    assert.ok(
+      await page
+        .getByRole("rowheader", { name: "1048576", exact: true })
+        .evaluate((el) => el.clientWidth >= el.scrollWidth),
+    );
+    await jump("A1");
+    await jump("XFD1048576");
+    assert.equal(await selected.innerText(), "  Far   away  ");
+    await page.keyboard.press("ArrowLeft");
+    await button("Items").click();
+    await button("Spare").click();
+    await selected.waitFor();
+    assert.equal(
+      await page.locator(".formula-bar strong").innerText(),
+      "XFC1048576",
+    );
+    await page.locator(".dattam-viewport").evaluate((n) => {
+      n.scrollTop = 0;
+      n.scrollLeft = 0;
+    });
+    await page.getByRole("rowheader", { name: "1", exact: true }).waitFor();
+    await jump("XFE1");
+    await page.getByRole("alert").waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await jump("Z2000");
+    await selected.waitFor();
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      390,
+    );
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     console.log(

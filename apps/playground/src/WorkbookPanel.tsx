@@ -8,10 +8,14 @@ import {
 } from "react";
 import {
   projectWorksheet,
+  parseAddress,
+  address,
+  type Cell,
   createSpreadsheet,
   createWorkbookPresenter,
   type WorkbookPresenter,
 } from "@dattam/core";
+import { windowAt, jumpTo, gutter } from "./window";
 import type { XlsxImport } from "@dattam/xlsx";
 
 type Codec = Pick<
@@ -25,7 +29,6 @@ type Session = XlsxImport & {
   presenter: WorkbookPresenter;
   scroll: Map<string, [number, number]>;
 };
-const origin = { row: 0, column: 0 };
 
 function useFile(codec?: Codec) {
   const [ready, setReady] = useState(codec);
@@ -163,31 +166,134 @@ function WorkbookView({ session }: { session: Session }) {
     presenter.getSnapshot,
   );
   const { book, sheetId, selection } = state;
-  const view = projectWorksheet(book, sheetId, selection, {
-    ...origin,
-    rows: 24,
-    columns: 12,
-  });
+  const sheet = book.sheets.find((sheet) => sheet.id === sheetId)!;
   const viewport = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  const [jumpError, setJumpError] = useState("");
+  const [frame, setFrame] = useState({
+    width: 960,
+    height: 540,
+    left: 0,
+    top: 0,
+  });
+  const size = {
+    rows: Math.max(sheet.rows, selection.row + 1, 100),
+    columns: Math.max(sheet.columns, selection.column + 1, 26),
+    width: frame.width,
+    height: frame.height,
+  };
+  const layout = windowAt(size, frame.left, frame.top);
+  const view = projectWorksheet(book, sheetId, selection, layout.window);
+  const selectedMounted = view.rows.some((r) =>
+    r.cells.some((c) => c.selected),
+  );
+  const gridFocused = useRef(false);
+  useLayoutEffect(() => {
+    // A recycled cell can disappear without a blur target. Keep the viewport
+    // reachable so arrow keys still act on the presenter's selection.
+    const node = viewport.current!;
+    if (gridFocused.current && document.activeElement === document.body)
+      node.focus({ preventScroll: true });
+    if (document.activeElement === node && selectedMounted)
+      node
+        .querySelector<HTMLElement>("td[aria-selected]")
+        ?.focus({ preventScroll: true });
+  });
+  const requested = useRef<"jump" | "move" | null>(null);
   useLayoutEffect(() => {
     const node = viewport.current!;
     const [left, top] = session.scroll.get(sheetId) ?? [0, 0];
     node.scrollTop = top;
     node.scrollLeft = left;
+    const measure = () =>
+      setFrame({
+        width: node.clientWidth || 960,
+        height: node.clientHeight || 540,
+        left: node.scrollLeft,
+        top: node.scrollTop,
+      });
+    measure();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(measure);
+    observer?.observe(node);
+    setJumpError("");
     return () => {
-      session.scroll.set(sheetId, [node.scrollLeft, node.scrollTop]);
+      observer?.disconnect();
     };
   }, [session, sheetId]);
+  useLayoutEffect(() => {
+    if (!requested.current) return;
+    const node = viewport.current!;
+    const target = node.querySelector<HTMLElement>("td[aria-selected]");
+    if (requested.current === "jump" || !target) {
+      const { left, top } = jumpTo(size, selection);
+      requested.current = "move";
+      node.scrollLeft = left;
+      node.scrollTop = top;
+      if (node.scrollLeft !== frame.left || node.scrollTop !== frame.top) {
+        session.scroll.set(sheetId, [node.scrollLeft, node.scrollTop]);
+        setFrame({ ...frame, left: node.scrollLeft, top: node.scrollTop });
+        return;
+      }
+    }
+    requested.current = null;
+    if (target) {
+      target.focus({ preventScroll: true });
+      const r = target.getBoundingClientRect(),
+        box = node.getBoundingClientRect();
+      const x = r.left - box.left,
+        y = r.top - box.top;
+      if (x < gutter) node.scrollLeft += x - gutter;
+      else if (x + r.width > node.clientWidth)
+        node.scrollLeft += x + r.width - node.clientWidth;
+      if (y < 36) node.scrollTop += y - 36;
+      else if (y + r.height > node.clientHeight)
+        node.scrollTop += y + r.height - node.clientHeight;
+    }
+  });
+  function moveTo(position: Cell, jump = false) {
+    if (
+      position.row < 0 ||
+      position.column < 0 ||
+      position.row >= 1048576 ||
+      position.column >= 16384
+    )
+      return;
+    requested.current = jump ? "jump" : "move";
+    presenter.select(position);
+    setFrame((current) => ({ ...current }));
+  }
   return (
     <section>
       <div className="work">
         <div className="bar">
           <h1>{session.name}</h1>
+          <form
+            className="jump"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const input = event.currentTarget.elements.namedItem(
+                "address",
+              ) as HTMLInputElement;
+              try {
+                const dest = parseAddress(input.value.trim().toUpperCase());
+                setJumpError("");
+                moveTo(dest, true);
+              } catch {
+                setJumpError("Use an address from A1 through XFD1048576.");
+              }
+            }}
+          >
+            <input aria-label="Go to cell" name="address" placeholder="A1" />
+            <button>Go</button>
+          </form>
           <button disabled={!state.canUndo} onClick={presenter.undo}>
             Undo
           </button>
         </div>
+        {jumpError && <p role="alert">{jumpError}</p>}
         <div className="sheet-tabs">
           {book.sheets.map((sheet) => (
             <button
@@ -230,65 +336,101 @@ function WorkbookView({ session }: { session: Session }) {
           <button disabled={state.readOnly || !state.dirty}>Apply</button>
         </form>
         {state.error && <p role="alert">{state.error}</p>}
-        <div className="dattam-viewport" ref={viewport}>
-          <table
-            role="grid"
-            aria-readonly="true"
-            className="dattam"
-            aria-label={view.name}
+        <div
+          className="dattam-viewport sheet-window"
+          ref={viewport}
+          tabIndex={selectedMounted ? -1 : 0}
+          onFocus={() => {
+            gridFocused.current = true;
+          }}
+          onBlur={(event) => {
+            if (
+              event.relatedTarget &&
+              !event.currentTarget.contains(event.relatedTarget as Node)
+            )
+              gridFocused.current = false;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              field.current?.select();
+              return;
+            }
+            const delta: Record<string, number[]> = {
+              ArrowLeft: [0, -1],
+              ArrowRight: [0, 1],
+              ArrowUp: [-1, 0],
+              ArrowDown: [1, 0],
+            };
+            const move = delta[e.key];
+            if (!move) return;
+            e.preventDefault();
+            moveTo({
+              row: selection.row + move[0],
+              column: selection.column + move[1],
+            });
+          }}
+
+          onScroll={(event) => {
+            const { scrollLeft: left, scrollTop: top } = event.currentTarget;
+            session.scroll.set(sheetId, [left, top]);
+            setFrame((current) => ({ ...current, left, top }));
+          }}
+        >
+          <div
+            style={{
+              position: "relative",
+              width: layout.width,
+              height: layout.height,
+            }}
           >
-            <thead>
-              <tr>
-                <th />
-                {view.headers.map((h) => (
-                  <th key={h}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {view.rows.map(({ row, cells }) => (
-                <tr key={row}>
-                  <th>{row + 1}</th>
-                  {cells.map(({ column, selected, text }) => (
-                    <td
-                      role="gridcell"
-                      key={column}
-                      aria-selected={selected || undefined}
-                      tabIndex={selected ? 0 : -1}
-                      onClick={(e) => {
-                        presenter.select({ row, column });
-                        e.currentTarget.focus();
-                      }}
-                      onDoubleClick={() => field.current?.select()}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          field.current?.select();
-                          return;
-                        }
-                        const delta: Record<string, number[]> = {
-                          ArrowLeft: [0, -1],
-                          ArrowRight: [0, 1],
-                          ArrowUp: [-1, 0],
-                          ArrowDown: [1, 0],
-                        };
-                        const move = delta[e.key];
-                        if (!move) return;
-                        e.preventDefault();
-                        e.currentTarget
-                          .closest("tbody")
-                          ?.rows[row + move[0]]?.cells[
-                            column + move[1] + 1
-                          ]?.click();
-                      }}
-                    >
-                      {text}
-                    </td>
+            <table
+              role="grid"
+              style={{
+                position: "absolute",
+                left: layout.left,
+                top: layout.top,
+                width: layout.tableWidth,
+              }}
+              aria-rowcount={size.rows + 1}
+              aria-colcount={size.columns + 1}
+              aria-readonly="true"
+              className="dattam"
+              aria-label={view.name}
+            >
+              <thead>
+                <tr>
+                  <th style={{ width: gutter }} />
+                  {view.headers.map((h) => (
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {view.rows.map(({ row, cells }) => (
+                  <tr aria-rowindex={row + 2} key={row}>
+                    <th scope="row">{row + 1}</th>
+                    {cells.map(({ column, selected, text }) => (
+                      <td
+                        role="gridcell"
+                        aria-colindex={column + 2}
+                        key={column}
+                        aria-selected={selected || undefined}
+                        tabIndex={selected ? 0 : -1}
+                        onClick={(e) => {
+                          presenter.select({ row, column });
+                          e.currentTarget.focus();
+                        }}
+                        onDoubleClick={() => field.current?.select()}
+                      >
+                        {text.replace(/\r\n?|\n/g, " ↵ ")}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
       <aside>
@@ -305,7 +447,15 @@ function WorkbookView({ session }: { session: Session }) {
         </dl>
         <h3>Workbook</h3>
         <Downloads key={session.name} session={session} />
-        <p>Showing A1:L24 only. Shift+Enter inserts a line break.</p>
+        <p>
+          Mounted {address(layout.window)}:
+          {address({
+            row: layout.window.row + layout.window.rows - 1,
+            column: layout.window.column + layout.window.columns - 1,
+          })}{" "}
+          · {layout.window.rows * layout.window.columns} cells. Shift+Enter
+          inserts a line break.
+        </p>
         <p>
           {session.workbook.sheets.length} sheets ·{" "}
           {session.decodeMs.toFixed(1)} ms to decode
