@@ -22,6 +22,9 @@ it("writes typed edited sheets, sparse positions and safe formula sources withou
   ]);
   const bytes = encodeXlsx(editor.getWorkbook());
   const files = unzipSync(bytes);
+  expect(strFromU8(files["xl/worksheets/sheet1.xml"])).toContain(
+    "<is><t>  Tea &amp;",
+  );
   expect(strFromU8(files["xl/worksheets/sheet2.xml"])).toContain(
     "<f>B2*2</f></c>",
   );

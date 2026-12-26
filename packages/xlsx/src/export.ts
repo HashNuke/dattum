@@ -32,12 +32,7 @@ function string(text: string) {
 function record(ref: string, value: StoredValue) {
   const start = '<c r="' + ref + '"';
   if (typeof value === "string")
-    return (
-      start +
-      ' t="inlineStr"><is><t xml:space="preserve">' +
-      string(value) +
-      "</t></is></c>"
-    );
+    return start + ' t="inlineStr"><is><t>' + string(value) + "</t></is></c>";
   if (typeof value === "boolean")
     return start + ' t="b"><v>' + Number(value) + "</v></c>";
   if (typeof value === "number" && Number.isFinite(value))
