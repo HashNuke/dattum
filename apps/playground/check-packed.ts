@@ -180,14 +180,31 @@ async function browserFixture(
   major: number,
 ) {
   const full = kind === "full";
+  const compatibility = kind === "plain-overload";
+  const plain = kind === "plain" || compatibility;
+  if (compatibility) {
+    // Change only the constructor in a temporary copy. Keep the same grid,
+    // validation, command configuration and offline interaction script.
+    const setup = readFileSync(join(dir, "hosts/setup.js"), "utf8");
+    const overload = setup.replace(
+      /(import\s*\{[^}]*?)\bcreateWorkbookEditor\b/,
+      "$1createSpreadsheet",
+    );
+    assert.notEqual(setup, overload);
+    writeFileSync(
+      join(dir, "hosts/overload.js"),
+      overload +
+        "\nfunction createWorkbookEditor(workbook) { return createSpreadsheet({workbook}); }",
+    );
+  }
   const source = `
- import {mount} from "./hosts/${full ? "prebuilt" : kind}.js"
- import {sample,configuration} from "./hosts/setup.js"
+ import {mount} from "./hosts/${plain ? "plain" : full ? "prebuilt" : kind}.js"
+ import {sample,configuration} from "./hosts/${compatibility ? "overload" : "setup"}.js"
  const root=document.querySelector("[data-embed]")
  let active=0,cleanup;
  function start(e){
  const editor={...e,subscribe(fn){const off=e.subscribe(fn);active++;return ()=>{active--;off()}}};
- cleanup=mount(root,editor,configuration(editor,${kind !== "plain"}))
+ cleanup=mount(root,editor,configuration(editor,${!plain}))
  }
  function stop(){cleanup();if(active||root.childElementCount)throw Error("Leaked host")}
  let editor=sample()
@@ -223,7 +240,7 @@ async function browserFixture(
     inputs.some((f) => /@dattam\/xlsx|fflate|saxes/.test(f)),
     full,
   );
-  if (kind === "plain") assert(!inputs.some((f) => f.includes("/react")));
+  if (plain) assert(!inputs.some((f) => f.includes("/react")));
   const outputs: Record<string, string> = {};
   const sizes: Record<string, number> = {};
   for (const file of result.outputFiles) {
@@ -233,10 +250,9 @@ async function browserFixture(
     sizes[ext + "Gzip"] = gzipSync(file.contents).length;
   }
   // Initial compressed limits allow about 10% above the reference on each runtime.
-  const ceiling =
-    kind === "plain"
-      ? 32000
-      : (major === 18 ? 83000 : 109000) + (full ? 52000 : 0);
+  const ceiling = plain
+    ? 32000
+    : (major === 18 ? 83000 : 109000) + (full ? 52000 : 0);
   assert(
     sizes.jsGzip <= ceiling && sizes.cssGzip <= 3200,
     JSON.stringify({ kind, sizes, ceiling }),
@@ -307,7 +323,13 @@ try {
       const dir = join(root, "consumer-" + major);
       install(dir, major, tarballs);
       instance(dir);
-      for (const kind of ["plain", "composed", "prebuilt", "full"])
+      for (const kind of [
+        "plain",
+        "plain-overload",
+        "composed",
+        "prebuilt",
+        "full",
+      ])
         await browserFixture(browser, dir, kind, major);
     }
   } finally {

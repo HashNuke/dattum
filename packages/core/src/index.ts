@@ -135,6 +135,22 @@ export interface Editor extends ChangeSource {
   dispatchCommand<T>(command: Command<T>, payload: NoInfer<T>): boolean;
 }
 
+/**
+ * Open a workbook for revisioned editing, with the same validation, commands
+ * and history as `createSpreadsheet({ workbook })`. A workbook-only host can
+ * use this entry point to omit the standalone string grid from its bundle.
+ * @example
+ * ```ts
+ * const book = createWorkbook([{ id: "s", name: "Sales" }]);
+ * const editor = createWorkbookEditor(book);
+ * editor.apply(0, [{ sheetId: "s", row: 0, column: 0, value: 42 }]);
+ * ```
+ */
+export function createWorkbookEditor(workbook: Workbook): WorkbookEditor {
+  // Do not forward extra JS arguments to the internal capability installer.
+  return workbookEditor(workbook);
+}
+
 /** Open an immutable document from createWorkbook or importXlsx for revisioned editing. */
 export function createSpreadsheet(config: {
   workbook: Workbook;
@@ -152,7 +168,7 @@ export function createSpreadsheet(config?: SpreadsheetConfig): Editor;
 export function createSpreadsheet(
   config: SpreadsheetConfig | { workbook: Workbook } = {},
 ): Editor | WorkbookEditor {
-  if ("workbook" in config) return workbookEditor(config.workbook);
+  if ("workbook" in config) return createWorkbookEditor(config.workbook);
   const {
     initialData = [],
     rows = Math.max(20, initialData.length),

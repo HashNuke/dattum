@@ -30,22 +30,28 @@ Set `menus={false}` to hide the menu surfaces or pass a [menu configuration](wor
 
 To control the view lifetime, use `createWorkbookPresenter(editor)` and pass the result to `WorksheetGrid`. Dispose the presenter after its last view unmounts. Create subscriptions during an effect or in host code outside React rendering.
 
+The dedicated `createWorkbookEditor(workbook)` entry point opens the same
+revisioned document as `createSpreadsheet({ workbook })`. It lets bundlers
+omit the standalone text-grid constructor from workbook-only applications.
+Use either name in JavaScript and React. Validation, sparse editing, table
+operations, formula APIs and history work identically.
+
 ## Start with plain JavaScript
 
 Provide a container such as `<div id="sheet"></div>`.
 
 ```js
 import {
-  createSpreadsheet,
+  createWorkbookEditor,
   createWorkbook,
   createWorkbookPresenter,
 } from "@dattam/core";
 import { mountWorksheet } from "@dattam/dom";
 import "@dattam/dom/style.css";
 
-const editor = createSpreadsheet({
-  workbook: createWorkbook([{ id: "items", name: "Inventory" }]),
-});
+const editor = createWorkbookEditor(
+  createWorkbook([{ id: "items", name: "Inventory" }]),
+);
 const presenter = createWorkbookPresenter(editor);
 const unmount = mountWorksheet(document.getElementById("sheet"), {
   presenter,

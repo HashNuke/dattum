@@ -1,17 +1,17 @@
-import { createSpreadsheet, createWorkbook, homeRibbon } from "@dattam/core";
+import { createWorkbookEditor, createWorkbook, homeRibbon } from "@dattam/core";
 import "@dattam/dom/style.css";
 
 /** @param {string} name */
 export function sample(name = "Tea") {
-  const editor = createSpreadsheet({
-    workbook: createWorkbook([
+  const editor = createWorkbookEditor(
+    createWorkbook([
       {
         id: "s",
         name: "Inventory",
         cells: [{ row: 0, column: 0, value: name }],
       },
     ]),
-  });
+  );
   editor.registerValidator((changes) => {
     const operationIndex = changes.findIndex((c) => c.value === "!");
     return operationIndex < 0
