@@ -1,3 +1,4 @@
+import { FormatPanel } from "./FormatPanel";
 import { DirtyPanel } from "./DirtyPanel";
 import { CopyPanel } from "./CopyPanel";
 import { Conversion, Rename } from "./Conversion";
@@ -137,6 +138,7 @@ function Editors({ grid }: { grid: RecordSession }) {
       ) : (
         <PlainRecords p={presenter} />
       )}
+      <FormatPanel view={presenter} />
       <CopyPanel view={presenter} />
     </>
   );
