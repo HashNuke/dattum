@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { useLayoutEffect, useState, type MouseEvent } from "react";
 import {
   currentExample,
@@ -47,17 +48,7 @@ function entry(key: Example) {
         <strong>{name}</strong>
         <p>{description}</p>
       </div>
-      <svg
-        aria-hidden="true"
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-      >
-        <path d="M4 12h16m-7-7 7 7-7 7" />
-      </svg>
+      <ArrowRight aria-hidden="true" size={22} strokeWidth={1.7} />
     </a>
   );
 }

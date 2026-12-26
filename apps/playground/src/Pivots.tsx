@@ -1,3 +1,4 @@
+import { ListFilter } from "lucide-react";
 import { DeveloperDetails } from "./DeveloperDetails";
 import example from "../../../packages/xlsx/fixtures/calc-pivot.xlsx?url&inline";
 import { readStoredCell } from "@dattam/core";
@@ -161,18 +162,11 @@ function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
                         choose(name);
                       }}
                     >
-                      <svg
-                        width="15"
-                        height="15"
-                        viewBox="0 0 16 16"
+                      <ListFilter
                         aria-hidden="true"
-                      >
-                        <path
-                          d="M1 3h14M4 8h8M6 13h4"
-                          stroke="currentColor"
-                          strokeWidth="1.7"
-                        />
-                      </svg>
+                        size={15}
+                        strokeWidth={1.7}
+                      />
                     </button>
                   </th>
                 ))}
