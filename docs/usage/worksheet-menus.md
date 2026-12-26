@@ -12,6 +12,9 @@ after sorting, and each edit updates its source cell.
 Use [**Data → Create table**](tables.md#create-a-table-on-your-worksheet)
 to name a header range and optionally calculate the last column.
 **Data → Tables** selects the range or adds a record when space is available.
+Use [**Data → Pivot table**](tables.md#summarize-a-range-or-table) to
+group the full range or a named table. Choose a result to inspect its
+source records. Refresh the report after editing the sheet.
 
 Choose **File → New blank workbook** to practice on an empty sheet.
 Choose **File → Switch to Sales workbook** to return to the sample.
