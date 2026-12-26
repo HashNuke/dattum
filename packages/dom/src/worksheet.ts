@@ -80,16 +80,17 @@ export function mountWorksheet(
   const body = grid.createTBody();
   // Keep the moving edge visible without pulling a scrolled header back to
   // the row that happened to have keyboard focus.
-  function reveal(target: Element, horizontalOnly = false) {
+  function reveal(target: Element, axis?: "row" | "column") {
     if (!viewport.clientWidth) return;
     const cell = target.getBoundingClientRect();
     const bounds = viewport.getBoundingClientRect();
     const corner = head.cells[0].getBoundingClientRect();
-    viewport.scrollLeft += Math.min(
-      cell.left - corner.right,
-      Math.max(0, Math.ceil(cell.right - bounds.left - viewport.clientWidth)),
-    );
-    if (!horizontalOnly)
+    if (axis !== "row")
+      viewport.scrollLeft += Math.min(
+        cell.left - corner.right,
+        Math.max(0, Math.ceil(cell.right - bounds.left - viewport.clientWidth)),
+      );
+    if (axis !== "column")
       viewport.scrollTop += Math.min(
         cell.top - corner.bottom,
         Math.max(
@@ -98,16 +99,16 @@ export function mountWorksheet(
         ),
       );
   }
-  function focusCell(fromColumn = false) {
-    const { wholeColumns, band } = p.getSnapshot();
+  function focusCell(fromHeading = false) {
+    const { wholeColumns, wholeRows, band } = p.getSnapshot();
     const active = body.querySelector<HTMLElement>('td[tabindex="0"]');
-    active?.focus({ preventScroll: wholeColumns });
-    // The browser can leave an already focused cell offscreen on Escape.
-    if (fromColumn && !wholeColumns && active) reveal(active);
-    if (wholeColumns) {
-      const th = head.cells[1 + band.extent.column - origin.column];
-      if (th) reveal(th, true);
-    }
+    active?.focus({ preventScroll: wholeColumns || wholeRows });
+    if (wholeColumns || wholeRows) {
+      const header = wholeRows
+        ? body.rows[band.extent.row - origin.row]?.cells[0]
+        : head.cells[1 + band.extent.column - origin.column];
+      if (header) reveal(header, wholeRows ? "row" : "column");
+    } else if (fromHeading && active) reveal(active);
   }
   let origin = { row: 0, column: 0 };
   const sizing = sizeTable(grid, p);
@@ -142,35 +143,60 @@ export function mountWorksheet(
     grid.setAttribute("aria-label", view.name);
     const sheetChanged = grid.dataset.sheetId !== state.sheetId;
     grid.dataset.sheetId = state.sheetId;
+    function header(
+      th: HTMLTableCellElement,
+      text: string,
+      index: number,
+      row = false,
+    ) {
+      // A separate tap target stops touch browsers from snapping taps on
+      // the heading to its nearby, independently draggable separator.
+      const caption = doc.createElement("span");
+      caption.textContent = text;
+      th.replaceChildren(caption);
+      th.scope = row ? "row" : "col";
+      const { range } = state;
+      const selected = row
+        ? state.wholeRows && state.band.hasRow(index)
+        : state.wholeColumns &&
+          index >= range.column &&
+          index < range.column + range.columns;
+      th.setAttribute("aria-selected", String(selected));
+      th.title =
+        "Select " +
+        (row ? "row " : "column ") +
+        text +
+        (row ? " (Shift+Space)" : " (Ctrl+Space)");
+      th.onclick = caption.onclick = (e) => {
+        if (e.target !== e.currentTarget) return;
+        if (state.mode === "edit") {
+          const saved = p.commit();
+          // A synchronous commit observer may unmount or switch sheets.
+          if (
+            root.parentNode !== host ||
+            p.getSnapshot().sheetId !== state.sheetId
+          )
+            return;
+          if (!saved) {
+            (grid.querySelector("textarea") ?? field).focus();
+            return;
+          }
+        }
+        if (row) p.selectRow(index, e.shiftKey);
+        else p.selectColumn(index, e.shiftKey);
+        focusCell();
+      };
+    }
     while (head.cells.length > view.headers.length + 1) head.deleteCell(-1);
     view.headers.forEach((text, i) => {
       const th = head.cells[i + 1] ?? head.appendChild(doc.createElement("th"));
-      th.textContent = text;
-      const column = view.origin.column + i;
-      th.setAttribute(
-        "aria-selected",
-        String(
-          state.wholeColumns &&
-            column >= state.range.column &&
-            column < state.range.column + state.range.columns,
-        ),
-      );
-      th.title = "Select column " + text + " (Ctrl+Space)";
-      th.onclick = (e) => {
-        if (e.target !== th) return;
-        if (state.mode === "edit" && !p.commit()) {
-          (grid.querySelector("textarea") ?? field).focus();
-          return;
-        }
-        p.selectColumn(column, e.shiftKey);
-        focusCell();
-      };
+      header(th, text, view.origin.column + i);
     });
     while (body.rows.length > view.rows.length) body.deleteRow(-1);
     view.rows.forEach(({ row, cells }, i) => {
       const tr = body.rows[i] ?? body.insertRow();
       const th = tr.cells[0] ?? tr.appendChild(doc.createElement("th"));
-      th.textContent = String(row + 1);
+      header(th, String(row + 1), row, true);
       while (tr.cells.length > cells.length + 1) tr.deleteCell(-1);
       cells.forEach(
         (
@@ -285,18 +311,21 @@ export function mountWorksheet(
     else if (state.mode === "review" && key === "enter") p.confirmPaste();
     else if (state.mode !== "navigate") return;
     else if (
-      e.ctrlKey &&
       key === " " &&
+      !e.metaKey &&
+      !e.altKey &&
+      e.ctrlKey !== e.shiftKey &&
       e.target instanceof doc.defaultView!.HTMLTableCellElement
-    )
-      p.selectColumn(state.extent.column);
-    else if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
+    ) {
+      if (e.shiftKey) p.selectRow(state.extent.row);
+      else p.selectColumn(state.extent.column);
+    } else if ((e.ctrlKey || e.metaKey) && (key === "z" || key === "y")) {
       if (key === "y" || e.shiftKey) p.redo();
       else p.undo();
     } else if (Object.hasOwn(arrow, key)) p.move(...arrow[key], e.shiftKey);
     else return;
     e.preventDefault();
-    focusCell(state.wholeColumns);
+    focusCell(state.wholeColumns || state.wholeRows);
   };
   host.append(root);
   render();
@@ -337,10 +366,12 @@ export function mountWorksheet(
     field.onkeydown = null;
     grid.onkeydown = null;
     grid.onpaste = null;
-    root.querySelectorAll<HTMLElement>("button,td,th").forEach((node) => {
-      node.onclick = null;
-      node.ondblclick = null;
-    });
+    root
+      .querySelectorAll<HTMLElement>("button,td,th,th span")
+      .forEach((node) => {
+        node.onclick = null;
+        node.ondblclick = null;
+      });
     root.remove();
   };
 }

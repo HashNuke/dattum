@@ -31,6 +31,9 @@
   font-weight: 500;
   user-select: none;
 }
+.dattam th[aria-selected] {
+  cursor: pointer;
+}
 .dattam thead th {
   position: sticky;
   top: 0;
