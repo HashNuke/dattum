@@ -188,6 +188,7 @@ export function sizeTable(grid: HTMLTableElement, owner: object) {
     sheet: string,
     rowKey: (i: number) => string,
     columnKey: (i: number) => string,
+    stored: readonly (number | undefined)[] = [],
   ) {
     const prefs = sheets.get(sheet) ?? {
       rows: new Map<string, number>(),
@@ -200,7 +201,8 @@ export function sizeTable(grid: HTMLTableElement, owner: object) {
       lastSheet = sheet;
     }
     const columns = Array.from(head.cells).slice(1);
-    rerender = () => render(sheet, rowKey, columnKey);
+    rerender = () => render(sheet, rowKey, columnKey, stored);
+    const sized = prefs.columns.size || stored.some((x) => x !== undefined);
     function change(
       map: Map<string, number>,
       key: string,
@@ -210,7 +212,7 @@ export function sizeTable(grid: HTMLTableElement, owner: object) {
       else map.set(key, size);
       rerender();
     }
-    if (!prefs.columns.size || !defaults.length) {
+    if (!sized || !defaults.length) {
       grid.style.width = "";
       head.cells[0].style.width = "";
       for (const th of columns) th.style.width = "";
@@ -218,18 +220,20 @@ export function sizeTable(grid: HTMLTableElement, owner: object) {
     }
     const measure = () =>
       Array.from(head.cells, (th) => th.getBoundingClientRect().width || 150);
-    if (prefs.columns.size && !defaults.length) defaults = measure();
+    if (sized && !defaults.length)
+      defaults = measure().map((w, i) => w || (i ? 150 : 46));
     let width = defaults[0] ?? 0;
     if (width) head.cells[0].style.width = width + "px";
     columns.forEach((th, i) => {
       const key = columnKey(i);
-      const size = prefs.columns.get(key) ?? defaults[i + 1] ?? 150;
-      if (prefs.columns.size) {
+      const size =
+        prefs.columns.get(key) ?? stored[i] ?? defaults[i + 1] ?? 150;
+      if (sized) {
         th.style.width = size + "px";
         width += size;
       }
     });
-    if (prefs.columns.size) grid.style.width = width + "px";
+    if (sized) grid.style.width = width + "px";
     const measured = measure();
     columns.forEach((th, i) => {
       const key = columnKey(i);

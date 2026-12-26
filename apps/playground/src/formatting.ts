@@ -3,6 +3,8 @@ import {
   createSpreadsheet,
   createWorkbookPresenter,
   numberFormatAt,
+  mergeAt,
+  columnWidthAt,
   appearanceAt,
   type CellAppearance,
   projectWorksheet,
@@ -52,14 +54,33 @@ export function formatDemo(system: 1900 | 1904) {
   const live = createSpreadsheet({ workbook: initial });
   const view = createWorkbookPresenter(live);
   view.select({ row: 1, column: 0 });
+  function target() {
+    const { formatRange: range, revision } = view.getSnapshot();
+    return { range, revision };
+  }
   let copied:
     { appearance: CellAppearance | null; code: NumberFormatCode } | undefined;
   return {
     editor: live,
     presenter: view,
     dispose: () => view.dispose(),
+    layout(action: "merge" | "unmerge" | number | null) {
+      const { selection, range, revision } = view.getSnapshot();
+      live.applyLayout(revision, [
+        action === "merge"
+          ? { kind: "merge", sheetId, ...range }
+          : action === "unmerge"
+            ? { kind: "unmerge", sheetId, ...selection }
+            : {
+                kind: "width",
+                sheetId,
+                column: selection.column,
+                pixels: action,
+              },
+      ]);
+    },
     style(appearance: CellAppearance | null) {
-      const { revision, range } = view.getSnapshot();
+      const { revision, range } = target();
       const book = live.getWorkbook();
       const mixed =
         appearance &&
@@ -85,10 +106,21 @@ export function formatDemo(system: 1900 | 1904) {
           column++
         ) {
           const at = { sheetId, row, column };
+          const m = mergeAt(book, at);
+          if (m) {
+            if (
+              m.row < range.row ||
+              m.column < range.column ||
+              m.row + m.rows > range.row + range.rows ||
+              m.column + m.columns > range.column + range.columns
+            )
+              throw Error("Cannot split a merged cell");
+            if (m.row !== row || m.column !== column) continue;
+          }
           edits.push({
             ...at,
-            rows: 1,
-            columns: 1,
+            rows: m?.rows ?? 1,
+            columns: m?.columns ?? 1,
             appearance: { ...appearanceAt(book, at), ...appearance },
           });
         }
@@ -104,14 +136,14 @@ export function formatDemo(system: 1900 | 1904) {
     },
     pasteStyle() {
       if (!copied) throw Error("Copy a style first");
-      const { revision, range } = view.getSnapshot();
+      const { revision, range } = target();
       live.applyFormats(revision, [
         { sheetId, ...range, appearance: copied.appearance },
         { sheetId, ...range, code: copied.code },
       ]);
     },
     change(code: string) {
-      const { revision, range } = view.getSnapshot();
+      const { revision, range } = target();
       live.applyFormats(revision, [
         { sheetId, ...range, code: code as NumberFormatCode },
       ]);
@@ -119,6 +151,8 @@ export function formatDemo(system: 1900 | 1904) {
     inspect() {
       const { book, selection } = view.getSnapshot();
       return {
+        merged: !!mergeAt(book, { sheetId, ...selection }),
+        width: columnWidthAt(book, sheetId, selection.column),
         raw:
           JSON.stringify(readStoredCell(book.sheets[0], selection)) ?? "blank",
         display: projectWorksheet(

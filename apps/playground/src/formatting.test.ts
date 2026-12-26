@@ -73,3 +73,17 @@ it("preserves unrelated appearance attributes across a mixed selection", () => {
   expect(m.inspect().appearance).toEqual({ wrap: true, fill: "#FAFAFA" });
   m.dispose();
 });
+it("merges blank cells, adjusts column width and unmerges without losing data", () => {
+  const m = formatDemo(1900);
+  m.presenter.extend({ row: 1, column: 1 });
+  expect(() => m.layout("merge")).toThrow(/discard/);
+  m.presenter.select({ row: 5, column: 0 });
+  m.presenter.extend({ row: 6, column: 1 });
+  m.layout("merge");
+  expect(m.inspect().merged).toBe(true);
+  m.layout(220);
+  expect(m.inspect().width).toBe(220);
+  m.layout("unmerge");
+  expect(m.inspect().merged).toBe(false);
+  m.dispose();
+});

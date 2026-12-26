@@ -1,3 +1,4 @@
+import { insertLayout, type Layout } from "./layout.js";
 import { insertFormats, type Formats } from "./styles.js";
 import { parseFormula, type ReferencePoint } from "./expression.js";
 import { resolve, transformReference, type FormulaCell } from "./references.js";
@@ -278,6 +279,7 @@ export function referenceActions(
     revision: number,
     writes: Write[],
     formats?: Formats,
+    layout?: Layout,
   ) => readonly CellChange[],
   publish: (
     changes: readonly CellChange[],
@@ -305,7 +307,11 @@ export function referenceActions(
       request.kind === "insert"
         ? insertFormats(current(), request, !!policy)
         : undefined;
-    const changes = validate(request.revision, result.writes, formats);
+    const layout =
+      request.kind === "insert"
+        ? insertLayout(current(), request, !!policy)
+        : undefined;
+    const changes = validate(request.revision, result.writes, formats, layout);
     if (protect(() => scope(policy)) !== version) throw Error("Policy changed");
     return { ...result, changes };
   }

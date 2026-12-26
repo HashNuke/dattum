@@ -135,3 +135,28 @@ appearance only. The formatted XLSX writer currently refuses visual styles.
 The benchmark compares one shared style with 32 different fills across
 row bands. Metadata bytes count UTF-8 encoded JSON for stored ranges.
 The report excludes heap, DOM and undo history memory.
+
+## Merges and widths
+
+In **Formatting**, drag over A6:B7 and choose **Merge cells**. Choose a stored
+width, undo, redo and unmerge. A2:B2 cannot merge because B2 contains data.
+Only the upper-left cell may hold a value. Even an empty string in a covered
+cell prevents merging.
+
+```ts
+editor.applyLayout(editor.getChangeRevision(), [
+  { kind: "merge", sheetId: "s", row: 5, column: 0, rows: 2, columns: 2 },
+  { kind: "width", sheetId: "s", column: 0, pixels: 220 },
+]);
+```
+
+Use `mergeAt` and `columnWidthAt` to read stored geometry. To unmerge, pass
+`kind: "unmerge"` with any position inside the merge. To clear a stored width,
+pass `pixels: null`. Stored widths accept 48–640 integral CSS pixels. A
+view-local drag override takes precedence until reset. Each merge spans at most
+256 rows and 256 columns. A workbook allows 256 layout entries and 100,000
+merged positions. Inserts through merges and writes to covered cells fail.
+Clipboard transfer of merged selections is unsupported. Use the presenter's
+`formatRange` to style whole merges. Its selection points to the anchor.
+Validators receive proposed layout as their fourth argument. A separate
+`layout` flag tracks unsaved geometry changes.

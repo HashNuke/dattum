@@ -1,3 +1,4 @@
+import { intersects } from "./layout.js";
 import { numericText } from "./styles.js";
 import {
   address,
@@ -139,6 +140,16 @@ export function copySelection(view: CopyView, options: CopyOptions = {}) {
     throw Error("Invalid copy settings");
   const snapshot = view.getSnapshot();
   const { band } = snapshot;
+  if (
+    "book" in snapshot &&
+    snapshot.book.layout?.some(
+      (m) =>
+        m.kind === "merge" &&
+        m.sheetId === snapshot.sheetId &&
+        intersects(m, snapshot.range),
+    )
+  )
+    throw Error("Cannot copy merged cells");
   if (!band.count) throw Error("Empty selection");
   if (band.count > 10000) throw RangeError("Copy at most 10,000 cells");
   const legacy = "data" in snapshot ? snapshot.data : undefined;

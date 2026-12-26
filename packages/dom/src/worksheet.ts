@@ -106,8 +106,14 @@ export function mountWorksheet(
       th.textContent = String(row + 1);
       while (tr.cells.length > cells.length + 1) tr.deleteCell(-1);
       cells.forEach(
-        ({ column, text, selected, active, edges, appearance }, j) => {
+        (
+          { column, text, selected, active, edges, appearance, covered, span },
+          j,
+        ) => {
           const cell = tr.cells[j + 1] ?? tr.insertCell();
+          cell.hidden = !!covered;
+          cell.rowSpan = span?.rows ?? 1;
+          cell.colSpan = span?.columns ?? 1;
           // Windowing reuses td elements. Remove prior appearance when the source changes.
           if (appearance || cell.dataset.styled) {
             const css = cell.style;
@@ -150,6 +156,7 @@ export function mountWorksheet(
       state.sheetId,
       (i) => String(view.rows[i].row),
       (i) => String(view.origin.column + i),
+      view.widths,
     );
   }
   field.oninput = () => p.draft(field.value);

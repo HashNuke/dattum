@@ -37,6 +37,8 @@ try {
       b2 = p.locator('td[data-row="1"][data-column="1"]:visible');
     await a.dragTo(b2);
     await see("Selected range · A2:B2");
+    await b("Merge cells").click();
+    await see("Merge would discard data");
     await select.selectOption("0.0%");
     await see("123450.0%");
     await b("Reset sample").click();
@@ -72,6 +74,17 @@ try {
       await blank.evaluate((c) => getComputedStyle(c).fontWeight),
       "700",
     );
+    const start = p.locator('td[data-row="5"][data-column="0"]:visible'),
+      end = p.locator('td[data-row="6"][data-column="1"]:visible');
+    await start.dragTo(end);
+    await b("Merge cells").click();
+    assert.equal(await start.getAttribute("colspan"), "2");
+    assert.equal(await end.count(), 0);
+    await p.getByLabel("Stored width").selectOption("220");
+    await b("Undo").click();
+    await b("Redo").click();
+    await b("Unmerge").click();
+    await end.waitFor();
     for (const unique of [1, 32])
       for (const rows of ["50000", "100000"]) {
         await p.getByLabel("Style count").selectOption(String(unique));

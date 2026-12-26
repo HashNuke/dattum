@@ -1,3 +1,4 @@
+import { patchLayout, type Layout } from "./layout.js";
 import { patchFormats, type Formats } from "./styles.js";
 import type { Cell } from "./index.js";
 
@@ -24,6 +25,7 @@ export type Workbook = Readonly<{
   sheets: readonly Worksheet[];
   dateSystem: 1900 | 1904;
   formats?: Formats;
+  layout?: Layout;
 }>;
 /** Input for one worksheet. Omit cells for an empty sheet. */
 export type SheetSource = Readonly<{
@@ -202,6 +204,9 @@ export function ownWorkbook(book: Workbook) {
   return sealWorkbook({
     ...copy,
     revision: book.revision,
+    ...(book.layout === undefined
+      ? {}
+      : { layout: patchLayout(copy, book.layout, true) }),
     ...(book.formats === undefined
       ? {}
       : { formats: patchFormats(copy, book.formats) }),
