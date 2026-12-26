@@ -29,6 +29,15 @@ a reload or closing a copy. **File → Close workbook** asks before discarding
 a new or imported workbook. The
 starter stays available throughout the session.
 
+Jump directly to an address from **Go to → Go to cell**. Try `$Z$50000`,
+`XFD1048576` or `a1`. Letter case and optional dollar signs are accepted.
+Choose a single cell on the current sheet. A malformed address keeps the
+dialog open for correction. Escape returns without changing the selection.
+Imported workbooks offer the same address entry above the grid.
+
+Use [**Edit → Copy options**](ranges.md#copy-a-selection) on either view
+to preview TSV, CSV, HTML or JSON from the current selection.
+
 Type Tea in A1, press Tab, type 12 in B1,
 then press Enter. Double-click A1 or press F2 to change the existing text.
 Press Escape to discard the draft. The value bar above the sheet edits
