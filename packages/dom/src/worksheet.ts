@@ -93,6 +93,7 @@ export function mountWorksheet(
         (state.paste.length > 8 ? " …" : "")
       : "";
     grid.setAttribute("aria-label", view.name);
+    grid.dataset.sheetId = state.sheetId;
     while (head.cells.length > view.headers.length + 1) head.deleteCell(-1);
     view.headers.forEach((text, i) => {
       const th = head.cells[i + 1] ?? head.appendChild(doc.createElement("th"));

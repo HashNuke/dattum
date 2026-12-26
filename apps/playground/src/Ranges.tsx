@@ -1,3 +1,4 @@
+import { DirtyPanel } from "./DirtyPanel";
 import { CopyPanel } from "./CopyPanel";
 import { OrderedRange } from "./OrderedRange";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -144,6 +145,7 @@ function Example({
           ) : (
             <Plain presenter={presenter} />
           )}
+          <DirtyPanel editor={editor} host={host} />
           <CopyPanel view={presenter} source />
           <OrderedRange
             presenter={presenter}
