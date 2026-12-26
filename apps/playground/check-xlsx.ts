@@ -95,6 +95,12 @@ try {
     });
     await page.getByText(/Expected an unencrypted/).waitFor();
     await page.getByRole("gridcell", { name: "17", exact: true }).waitFor();
+    await open("packages/xlsx/fixtures/typed-calc.xlsx");
+    await inspect("Café", "A1", "text");
+    await inspect("12", "C2", "number");
+    await inspect("24", "D2", "formula");
+    await button("Spare").click();
+    assert.equal(await page.locator("td[aria-selected]").innerText(), "");
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     console.log(

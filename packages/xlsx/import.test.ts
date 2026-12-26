@@ -71,3 +71,13 @@ it("preserves empty inline strings written by openpyxl", async () => {
     value: "",
   });
 });
+it("reads the independent Calc typed workbook at the expected coordinates", async () => {
+  const { workbook } = await decodeXlsx(fixture("typed-calc"));
+  expect(workbook.sheets.map((s) => s.name)).toEqual(["Items", "Spare"]);
+  expect([...storedCells(workbook.sheets[0])]).toEqual([
+    { row: 0, column: 0, value: "Café" },
+    { row: 1, column: 2, value: 12 },
+    { row: 1, column: 3, value: { formula: "C2*2", cached: 24 } },
+  ]);
+  expect([...storedCells(workbook.sheets[1])]).toEqual([]);
+});

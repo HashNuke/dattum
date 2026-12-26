@@ -21,3 +21,5 @@ These observations are limited to the named fixtures and operations. No claim of
 The importer enforces limits including 32 MiB compressed, 128 MiB expanded total, 96 MiB per part, 128 sheets and one million cell records. Other limits apply to XML, strings and compression ratios. Hidden sheets and hidden rows or columns, linked content and encrypted files can prevent import.
 
 Run `npm test -- packages/xlsx` for fixture tests. For the offline browser walkthrough, install Chromium with `npx playwright install chromium` or point `DATTAM_CHROMIUM` at its executable, then run `npm run test:xlsx`. Set `DATTAM_COPY` to an output path to retain the edited file for independent verification.
+
+The browser check also opens `typed-calc.xlsx`, authored in Calc 26.2.7.3, and inspects text, a number, a formula and its cached result by address. When Calc re-saved the separate Dattam export, it converted false and the error to formulas and dropped the empty text cell. The re-saved file is a different artifact from the Dattam download.
