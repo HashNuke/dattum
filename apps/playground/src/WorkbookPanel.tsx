@@ -1,15 +1,32 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { projectWorksheet, type Cell } from "@dattam/core";
+import {
+  useEffect,
+  useLayoutEffect,
+  useSyncExternalStore,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  projectWorksheet,
+  createSpreadsheet,
+  createWorkbookPresenter,
+  type WorkbookPresenter,
+} from "@dattam/core";
 import type { XlsxImport } from "@dattam/xlsx";
 
 type Codec = Pick<typeof import("@dattam/xlsx"), "inputLimit" | "importXlsx">;
-type Session = XlsxImport & { name: string; original: ArrayBuffer };
+type Session = XlsxImport & {
+  name: string;
+  original: ArrayBuffer;
+  presenter: WorkbookPresenter;
+  scroll: Map<string, [number, number]>;
+};
 const origin = { row: 0, column: 0 };
 
 function useFile(codec?: Codec) {
   const [ready, setReady] = useState(codec);
   const [session, setSession] = useState<Session>();
-  const [selection, select] = useState<Cell>(origin);
+  useEffect(() => () => session?.presenter.dispose(), [session]);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
@@ -52,8 +69,15 @@ function useFile(codec?: Codec) {
       const result = await ready.importXlsx(original, { signal: job.signal });
       // A newer selection or cancellation always owns the visible session.
       if (pending.current !== job) return;
-      setSession({ ...result, original, name: file.name });
-      select(origin);
+      setSession({
+        ...result,
+        original,
+        name: file.name,
+        presenter: createWorkbookPresenter(
+          createSpreadsheet({ workbook: result.workbook }),
+        ),
+        scroll: new Map(),
+      });
       setStatus("Opened locally");
     } catch (error) {
       if (pending.current === job)
@@ -70,8 +94,7 @@ function useFile(codec?: Codec) {
   return {
     ready,
     session,
-    selection,
-    select,
+
     status,
     busy,
     cancel,
@@ -96,15 +119,7 @@ export function WorkbookPanel({
   const model = useFile(codec);
   const picker = useRef<HTMLInputElement>(null);
   if (!active) return children;
-  const { session, selection, select } = model;
-  const view =
-    session &&
-    projectWorksheet(
-      session.workbook,
-      session.workbook.sheets[0].id,
-      selection,
-      { ...origin, rows: 24, columns: 12 },
-    );
+  const { session } = model;
   return (
     <>
       <div className="file-bar">
@@ -132,94 +147,175 @@ export function WorkbookPanel({
             (model.ready ? "Ready for offline use" : "Loading XLSX…")}
         </span>
       </div>
-      {view && session ? (
-        <section>
-          <div className="work">
-            <div className="bar">
-              <h1>{session.name}</h1>
-              <strong>{view.name}</strong>
-            </div>
-            <div className="dattam-viewport">
-              <table
-                role="grid"
-                aria-readonly="true"
-                className="dattam"
-                aria-label={view.name}
-              >
-                <thead>
-                  <tr>
-                    <th />
-                    {view.headers.map((h) => (
-                      <th key={h}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {view.rows.map(({ row, cells }) => (
-                    <tr key={row}>
-                      <th>{row + 1}</th>
-                      {cells.map(({ column, selected, text }) => (
-                        <td
-                          role="gridcell"
-                          key={column}
-                          aria-selected={selected || undefined}
-                          tabIndex={selected ? 0 : -1}
-                          onClick={(e) => {
-                            select({ row, column });
-                            e.currentTarget.focus();
-                          }}
-                          onKeyDown={(e) => {
-                            const delta: Record<string, number[]> = {
-                              ArrowLeft: [0, -1],
-                              ArrowRight: [0, 1],
-                              ArrowUp: [-1, 0],
-                              ArrowDown: [1, 0],
-                            };
-                            const move = delta[e.key];
-                            if (!move) return;
-                            e.preventDefault();
-                            e.currentTarget
-                              .closest("tbody")
-                              ?.rows[row + move[0]]?.cells[
-                                column + move[1] + 1
-                              ]?.click();
-                          }}
-                        >
-                          {text}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <aside>
-            <h2>Cell inspector</h2>
-            <dl>
-              {Object.entries(view.inspector)
-                .filter(([, v]) => v !== false && v !== "")
-                .map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd>{String(v)}</dd>
-                  </div>
-                ))}
-            </dl>
-            <h3>Workbook</h3>
-            <p>
-              {session.workbook.sheets.length} sheets ·{" "}
-              {session.decodeMs.toFixed(1)} ms to decode
-            </p>
-            <p>Read-only preview of A1:L24 on the first sheet.</p>
-            {[...session.blocked, ...session.warnings].map((w) => (
-              <p key={w}>{w}</p>
-            ))}
-          </aside>
-        </section>
-      ) : (
-        children
-      )}
+      {session ? <WorkbookView session={session} /> : children}
     </>
+  );
+}
+function WorkbookView({ session }: { session: Session }) {
+  const { presenter } = session;
+  const state = useSyncExternalStore(
+    presenter.subscribe,
+    presenter.getSnapshot,
+  );
+  const { book, sheetId, selection } = state;
+  const view = projectWorksheet(book, sheetId, selection, {
+    ...origin,
+    rows: 24,
+    columns: 12,
+  });
+  const viewport = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const node = viewport.current!;
+    const [left, top] = session.scroll.get(sheetId) ?? [0, 0];
+    node.scrollTop = top;
+    node.scrollLeft = left;
+    return () => {
+      session.scroll.set(sheetId, [node.scrollLeft, node.scrollTop]);
+    };
+  }, [session, sheetId]);
+  return (
+    <section>
+      <div className="work">
+        <div className="bar">
+          <h1>{session.name}</h1>
+          <button disabled={!state.canUndo} onClick={presenter.undo}>
+            Undo
+          </button>
+        </div>
+        <div className="sheet-tabs">
+          {book.sheets.map((sheet) => (
+            <button
+              key={sheet.id}
+              aria-pressed={sheetId === sheet.id}
+              onClick={() => presenter.activate(sheet.id)}
+            >
+              {sheet.name}
+            </button>
+          ))}
+        </div>
+        <form
+          className="formula-bar"
+          onSubmit={(event) => {
+            event.preventDefault();
+            presenter.commit();
+          }}
+        >
+          <strong>{view.inspector.address}</strong>
+          <textarea
+            rows={1}
+            aria-label="Cell value"
+            ref={field}
+            readOnly={state.readOnly}
+            value={
+              state.readOnly
+                ? view.inspector.source || view.inspector.text
+                : state.draft
+            }
+            onChange={(event) => presenter.draft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                presenter.commit();
+              }
+              if (event.key === "Escape") presenter.cancel();
+            }}
+          />
+          <button disabled={state.readOnly || !state.dirty}>Apply</button>
+        </form>
+        {state.error && <p role="alert">{state.error}</p>}
+        <div className="dattam-viewport" ref={viewport}>
+          <table
+            role="grid"
+            aria-readonly="true"
+            className="dattam"
+            aria-label={view.name}
+          >
+            <thead>
+              <tr>
+                <th />
+                {view.headers.map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {view.rows.map(({ row, cells }) => (
+                <tr key={row}>
+                  <th>{row + 1}</th>
+                  {cells.map(({ column, selected, text }) => (
+                    <td
+                      role="gridcell"
+                      key={column}
+                      aria-selected={selected || undefined}
+                      tabIndex={selected ? 0 : -1}
+                      onClick={(e) => {
+                        presenter.select({ row, column });
+                        e.currentTarget.focus();
+                      }}
+                      onDoubleClick={() => field.current?.select()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          field.current?.select();
+                          return;
+                        }
+                        const delta: Record<string, number[]> = {
+                          ArrowLeft: [0, -1],
+                          ArrowRight: [0, 1],
+                          ArrowUp: [-1, 0],
+                          ArrowDown: [1, 0],
+                        };
+                        const move = delta[e.key];
+                        if (!move) return;
+                        e.preventDefault();
+                        e.currentTarget
+                          .closest("tbody")
+                          ?.rows[row + move[0]]?.cells[
+                            column + move[1] + 1
+                          ]?.click();
+                      }}
+                    >
+                      {text}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <aside>
+        <h2>Cell inspector</h2>
+        <dl>
+          {Object.entries(view.inspector)
+            .filter(([, v]) => v !== false && v !== "")
+            .map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{String(v)}</dd>
+              </div>
+            ))}
+        </dl>
+        <h3>Workbook</h3>
+        <p>Showing A1:L24 only. Shift+Enter inserts a line break.</p>
+        <p>
+          {session.workbook.sheets.length} sheets ·{" "}
+          {session.decodeMs.toFixed(1)} ms to decode
+        </p>
+        <p>
+          Revision {state.revision} · {view.name}
+        </p>
+        {state.cacheStatus && <p>Formula cache is {state.cacheStatus}.</p>}
+        <p>
+          Select a cell and press Enter to edit in the value bar. Apply with
+          Enter or discard with Escape. Formulas and errors are read-only.
+        </p>
+        {[...session.blocked, ...session.warnings].map((w) => (
+          <p key={w}>{w}</p>
+        ))}
+      </aside>
+    </section>
   );
 }

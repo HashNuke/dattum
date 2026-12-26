@@ -241,3 +241,35 @@ aside p {
   margin: 10px 20px;
   overflow-wrap: anywhere;
 }
+.sheet-tabs,
+.formula-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  overflow: auto;
+  border-bottom: 1px solid #e2e6eb;
+}
+.sheet-tabs button {
+  white-space: nowrap;
+}
+.formula-bar textarea {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid #bdc9dc;
+  border-radius: 4px;
+  font: inherit;
+}
+.formula-bar strong {
+  min-width: 46px;
+  color: #234991;
+}
+.work button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.work [role="alert"] {
+  color: #932f25;
+  margin: 6px 16px;
+}

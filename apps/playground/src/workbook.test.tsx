@@ -78,3 +78,73 @@ it("opens and inspects a typed sheet, preserving the previous session on failure
     host.remove();
   }
 });
+it("edits typed values across tabs, rejects invalid input, and undoes one revision", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const workbook = createWorkbook([
+    { id: "a", name: "Stock", cells: [{ row: 0, column: 0, value: 1 }] },
+    { id: "b", name: "Orders" },
+  ]);
+  const codec = {
+    importXlsx: vi.fn(async () => ({
+      workbook,
+      decodeMs: 1,
+      warnings: [],
+      blocked: [],
+    })),
+    inputLimit: 500,
+  };
+  try {
+    flushSync(() =>
+      root.render(<WorkbookPanel codec={codec}>sample</WorkbookPanel>),
+    );
+    const file = host.querySelector("input[type=file]")!;
+    Object.defineProperty(file, "files", {
+      value: [
+        {
+          name: "sample.xlsx",
+          size: 5,
+          arrayBuffer: async () => new ArrayBuffer(5),
+        },
+      ],
+    });
+    flushSync(() => file.dispatchEvent(new Event("change", { bubbles: true })));
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Opened locally"),
+    );
+    const button = (name: string) =>
+      flushSync(() =>
+        Array.from(host.querySelectorAll("button"))
+          .find((b) => b.textContent === name)!
+          .click(),
+      );
+    const edit = (text: string) => {
+      const field = host.querySelector<HTMLTextAreaElement>(
+        '[aria-label="Cell value"]',
+      )!;
+      flushSync(() => {
+        Object.getOwnPropertyDescriptor(
+          HTMLTextAreaElement.prototype,
+          "value",
+        )!.set!.call(field, text);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      button("Apply");
+    };
+    edit("invalid");
+    expect(host.textContent).toContain("decimal");
+    edit("18");
+    button("Orders");
+    edit("=hello\nthere");
+    expect(host.querySelector("td")?.textContent).toBe("=hello\nthere");
+    button("Stock");
+    expect(host.querySelector("td")?.textContent).toBe("18");
+    button("Undo");
+    button("Orders");
+    expect(host.querySelector("td")?.textContent).toBe("");
+  } finally {
+    root.unmount();
+    host.remove();
+  }
+});
