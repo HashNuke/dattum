@@ -1,3 +1,4 @@
+import { checkWorkbookHosts } from "./packed-workbook.js";
 import { checkView } from "./packed-view.js";
 import { checkDensity } from "./packed-density.js";
 import { checkToolbar } from "./packed-toolbar.js";
@@ -441,6 +442,7 @@ try {
       await checkToolbar(browser, dir);
       await checkDensity(browser, dir);
       await checkView(browser, dir);
+      await checkWorkbookHosts(browser, dir, major);
       for (const kind of [
         "plain",
         "plain-overload",
