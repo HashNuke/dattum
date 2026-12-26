@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { preview } from "vite";
+const server = await preview({
+  root: "apps/playground",
+  preview: { host: "127.0.0.1", port: 43129 },
+});
+try {
+  const browser = await chromium.launch({
+    executablePath: process.env.DATTAM_CHROMIUM,
+  });
+  try {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(5000);
+    const errors: Error[] = [];
+    p.on("pageerror", (error) => errors.push(error));
+    await p.goto(server.resolvedUrls!.local[0]);
+    const b = (name: string) => p.getByRole("button", { name, exact: true });
+    const see = (text: string) =>
+      p.getByText(text, { exact: true }).first().waitFor();
+    await b("Formulas").click();
+    await see("E2 · 9");
+    await b("Set C2 to 4").click();
+    await see("E2 · 18");
+    await b("Introduce cycle").click();
+    await see("E2 · #CYCLE!");
+    await b("Undo").click();
+    await see("E2 · 18");
+    await b("Copy F2 down").click();
+    await see("F3 · 4.5");
+    const source = p.getByLabel("Formula source");
+    assert.equal(await source.inputValue(), "=$C3*D$2");
+    await source.fill("=1+");
+    await b("Save formula").click();
+    await p
+      .getByRole("alert")
+      .filter({ hasText: "supported formula" })
+      .waitFor();
+    await source.fill("=SUM(E2:E5)");
+    await b("Save formula").click();
+    await see("F3 · 49.5");
+    await b("Reset formulas").click();
+    await see("E2 · 9");
+    await source.fill("=1+");
+    await b("Reset formulas").click();
+    assert.equal(await source.inputValue(), "=C2*D2");
+    await p.locator("table.dattam td").nth(8).click();
+    const field = p.getByLabel("Cell value");
+    await field.fill("12");
+    assert(await b("Save formula").isDisabled());
+    assert(await b("Set C2 to 4").isDisabled());
+    await field.press("Escape");
+    await p.setViewportSize({ width: 390, height: 844 });
+    await source.fill('="' + "x".repeat(800) + '"');
+    await b("Save formula").click();
+    assert.equal(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+      390,
+    );
+    await b("Reset formulas").click();
+    await p.setViewportSize({ width: 1280, height: 800 });
+    await b("Run calculation").click();
+    await b("Cancel calculation").click();
+    await see("Cancelled");
+    for (const rows of ["50000", "100000"])
+      for (const mode of ["chain", "fanout", "independent"]) {
+        await p.getByLabel("Formula rows").selectOption(rows);
+        await p.getByLabel("Formula workload").selectOption(mode);
+        await b("Run calculation").click();
+        const report = p.locator(
+          '[data-scenario="formula.' + mode + '"][data-size="' + rows + '"]',
+        );
+        await report.waitFor({ timeout: 30000 });
+        console.log(await report.innerText());
+      }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+} finally {
+  await server.close();
+}

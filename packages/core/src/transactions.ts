@@ -1,3 +1,4 @@
+import { parseFormula } from "./expression.js";
 import { writable } from "./formatters.js";
 import { changeFeed, type ChangeSource } from "./changes.js";
 import { commands } from "./commands.js";
@@ -23,8 +24,14 @@ import type { Cell } from "./index.js";
 export type CellWrite = Cell &
   Readonly<{ sheetId: string; value: string | boolean | number | undefined }>;
 
-/** A validated scalar replacement and the previous value used for undo. */
-export type CellChange = CellWrite & Readonly<{ previous: CellWrite["value"] }>;
+/** Explicit formula intent. Omit the equals sign. Pass undefined to clear a formula. */
+export type FormulaWrite = Cell &
+  Readonly<{ sheetId: string; formula: string | undefined }>;
+type Replacement = Cell &
+  Readonly<{ sheetId: string; value: StoredValue | undefined }>;
+/** A validated replacement and the previous value used for undo. */
+export type CellChange = Replacement &
+  Readonly<{ previous: StoredValue | undefined }>;
 
 /** A synchronous rule on actual changes. Return an empty array to accept, or diagnostics indexed by change. */
 export type WorkbookValidator = (
@@ -46,6 +53,8 @@ export interface WorkbookEditor
    * @throws Error on stale revision, duplicate targets, invalid coordinates or type errors.
    */
   apply(baseRevision: number, writes: readonly CellWrite[]): number;
+  /** Commit supported formula sources atomically with the same validators and history as scalar edits. */
+  applyFormulas(baseRevision: number, writes: readonly FormulaWrite[]): number;
   /** Restore the previous document as a new revision. False when history is empty. */
   undo(): boolean;
   /** Whether an undo is available. */
@@ -88,7 +97,7 @@ export function parseCellEdit(
 
 type Line = Record<number, StoredValue>;
 type Group = Record<number, Line>;
-function replace(sheet: Worksheet, writes: CellWrite[]): Worksheet {
+function replace(sheet: Worksheet, writes: Replacement[]): Worksheet {
   const blocks: Record<number, Group> = { ...sheet.blocks };
   let { rows, columns } = sheet;
   let shrink = false;
@@ -159,16 +168,24 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
     writable({ getChangeRevision, subscribeChanges: feed.subscribeChanges });
     if (preparing) throw Error("Cannot change the editor during validation");
   }
-  function prepare(baseRevision: number, writes: readonly CellWrite[]): Batch {
+  function prepare(
+    baseRevision: number,
+    writes: readonly Replacement[],
+    mode: "scalar" | "formula" | "history" = "scalar",
+  ): Batch {
     guard();
     preparing = true;
     try {
-      return validate(baseRevision, writes);
+      return validate(baseRevision, writes, mode);
     } finally {
       preparing = false;
     }
   }
-  function validate(baseRevision: number, writes: readonly CellWrite[]): Batch {
+  function validate(
+    baseRevision: number,
+    writes: readonly Replacement[],
+    mode: "scalar" | "formula" | "history" = "scalar",
+  ): Batch {
     const indices: number[] = [];
     if (baseRevision !== current.revision)
       throw new Rejection({
@@ -198,18 +215,38 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       if (seen.has(id))
         return reject("duplicate", "position", "Duplicate write");
       seen.add(id);
-      if (typeof previous === "object")
-        return reject("readOnly", "value", "Read-only cell");
-      if ("expected" in write && write.expected !== previous)
-        return reject("expected", "expected", "Unexpected existing value");
-      if (
-        !Object.hasOwn(write, "value") ||
-        (value !== undefined &&
-          (!["string", "number", "boolean"].includes(typeof value) ||
-            (typeof value === "number" && !Number.isFinite(value)) ||
-            (previous !== undefined && typeof previous !== typeof value)))
-      )
-        return reject("type", "value", "Invalid cell type");
+      if (mode === "formula") {
+        if (typeof previous === "object" && !("formula" in previous))
+          return reject("readOnly", "value", "Read-only cell");
+        if (
+          value === undefined &&
+          previous !== undefined &&
+          typeof previous !== "object"
+        )
+          return reject("type", "value", "Expected a formula");
+        if (
+          typeof previous === "object" &&
+          "formula" in previous &&
+          typeof value === "object" &&
+          "formula" in value &&
+          value.formula === previous.formula
+        )
+          continue;
+      }
+      if (mode === "scalar") {
+        if (typeof previous === "object")
+          return reject("readOnly", "value", "Read-only cell");
+        if ("expected" in write && write.expected !== previous)
+          return reject("expected", "expected", "Unexpected existing value");
+        if (
+          !Object.hasOwn(write, "value") ||
+          (value !== undefined &&
+            (!["string", "number", "boolean"].includes(typeof value) ||
+              (typeof value === "number" && !Number.isFinite(value)) ||
+              (previous !== undefined && typeof previous !== typeof value)))
+        )
+          return reject("type", "value", "Invalid cell type");
+      }
       if (value === previous) continue;
 
       indices.push(operationIndex);
@@ -254,7 +291,7 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
       accept?.(current.revision);
       return current.revision;
     }
-    const grouped = new Map<string, CellWrite[]>();
+    const grouped = new Map<string, Replacement[]>();
     for (const change of changes) {
       if (!grouped.has(change.sheetId)) grouped.set(change.sheetId, []);
       grouped.get(change.sheetId)!.push(change);
@@ -349,15 +386,50 @@ export function workbookEditor(initial: Workbook): WorkbookEditor {
         ...change,
         value: change.previous,
       }));
-      publish(prepare(current.revision, inverse), "undo");
+      publish(prepare(current.revision, inverse, "history"), "undo");
       return true;
     },
     redo() {
       guard();
       const next = future.at(-1);
       if (!next) return false;
-      publish(prepare(current.revision, next), "redo");
+      publish(prepare(current.revision, next, "history"), "redo");
       return true;
+    },
+    applyFormulas(baseRevision, writes) {
+      guard();
+      preparing = true;
+      const replacements: Replacement[] = [];
+      try {
+        const size = writes.length;
+        if (
+          !Array.isArray(writes) ||
+          !Number.isSafeInteger(size) ||
+          size < 0 ||
+          size > 100000
+        )
+          throw RangeError("Invalid formula batch");
+        for (let i = 0; i < size; i++) {
+          const w = writes[i];
+          const { row, column, sheetId, formula } = w;
+          if (
+            !Object.hasOwn(w, "formula") ||
+            (formula !== undefined &&
+              (typeof formula !== "string" || parseFormula(formula).problem))
+          )
+            throw TypeError("Expected supported formula source");
+          replacements.push({
+            row,
+            column,
+            sheetId,
+            value:
+              formula === undefined ? undefined : Object.freeze({ formula }),
+          });
+        }
+      } finally {
+        preparing = false;
+      }
+      return publish(prepare(baseRevision, replacements, "formula"), "apply");
     },
     apply(baseRevision, writes) {
       return publish(prepare(baseRevision, writes), "apply");

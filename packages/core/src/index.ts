@@ -25,6 +25,7 @@ export {
   parseCellEdit,
   type WorkbookEditor,
   type CellWrite,
+  type FormulaWrite,
   type CellChange,
   type WorkbookValidator,
 } from "./transactions.js";
@@ -481,3 +482,5 @@ export {
 } from "./agent-reader.js";
 export * from "./agent-writes.js";
 export * from "./expression.js";
+export { copyFormula, type FormulaCell } from "./references.js";
+export { createCalculation, type Calculation } from "./calculation.js";

@@ -23,6 +23,7 @@
     "check-xlsx.ts",
     "check-grid.ts",
     "check-agents.ts",
+    "check-formulas.ts",
     "bench-xlsx.ts",
     "revision.ts"
   ]

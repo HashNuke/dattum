@@ -1,11 +1,15 @@
+import type { StoredValue } from "./workbook.js";
 import type { Cell, Field } from "./index.js";
-import type { FieldValue, StrictColumn } from "./schema.js";
+import type { StrictColumn } from "./schema.js";
 
 /** Worksheet coordinates (sheetId absent on a standalone sheet) or stable field identity. */
 export type ChangeTarget = (Cell & Readonly<{ sheetId?: string }>) | Field;
 /** A canonical stored value transition. Undefined is an absent cell. */
 export type ValueChange = ChangeTarget &
-  Readonly<{ previous: FieldValue | undefined; value: FieldValue | undefined }>;
+  Readonly<{
+    previous: StoredValue | null | undefined;
+    value: StoredValue | null | undefined;
+  }>;
 /** A committed local change. Sort, focus, previews and drafts never create events. */
 export type ChangeSet = Readonly<{
   revision: number;
