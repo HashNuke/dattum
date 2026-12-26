@@ -198,3 +198,66 @@ it("keeps literal clipboard contents and typed values safe through stale paste, 
   expect(read()).toBe(7);
   p.dispose();
 });
+it("uses the effective percentage code only on direct entry and keeps General raw", () => {
+  const { editor, entry, read } = fixture();
+  const input = (column: number, text: string) =>
+    entry.apply(editor.getChangeRevision(), { ...a, column }, text);
+  const code = "0.0%" as const;
+  input(0, "0.125");
+  input(1, "10");
+  editor.applyFormats(2, [{ ...a, column: 1, columns: 11, rows: 1, code }]);
+  [
+    "0.125",
+    "10",
+    "0.1",
+    "-10",
+    "1",
+    "12.5%",
+    "007",
+    "'10",
+    "0.1%",
+    "1e-307%",
+  ].forEach((text, i) => input(i + 2, text));
+  expect(Array.from({ length: 12 }, (_, i) => read(i))).toEqual([
+    0.125,
+    10,
+    0.125,
+    0.1,
+    0.1,
+    -0.1,
+    0.01,
+    0.125,
+    "007",
+    "10",
+    0.001,
+    "1e-307%",
+  ]);
+  const p = createWorkbookPresenter(editor, { entry });
+  const cells = p.project(1, 12).rows[0].cells;
+  expect(cells.slice(0, 5).map((c) => c.text)).toEqual([
+    "0.125",
+    "1000.0%",
+    "12.5%",
+    "10.0%",
+    "10.0%",
+  ]);
+  p.select({ ...a, column: 1 });
+  expect(p.getSnapshot().draft).toBe("10");
+  input(1, "1.5");
+  input(1, "1.6");
+  expect(read(1)).toBe(1.6);
+  input(1, "1.6");
+  expect(read(1)).toBe(1.6);
+  input(1, "");
+  expect(p.previewPaste("10\t12.5%")).toBe(true);
+  expect(p.confirmPaste()).toBe(true);
+  expect(read(1)).toBe(10);
+  expect(read(2)).toBe("12.5%");
+  p.select({ ...a, column: 2 });
+  p.draft(p.getSnapshot().draft);
+  expect(p.commit()).toBe(true);
+  expect(read(2)).toBe("12.5%");
+  input(0, "12.5%");
+  expect(read()).toBe("12.5%");
+  p.dispose();
+});

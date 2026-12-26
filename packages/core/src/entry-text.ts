@@ -33,7 +33,10 @@ export function parseEntryText(text: string, previous?: Value): Value {
 export function entryText(value: Value): string {
   if (value === undefined) return "";
   if (typeof value === "string")
-    return value.startsWith("=") || parseEntryText(value) !== value
+    return value.startsWith("=") ||
+      (value.endsWith("%") &&
+        typeof parseEntryText(value.slice(0, -1)) === "number") ||
+      parseEntryText(value) !== value
       ? "'" + value
       : value;
   return typeof value === "boolean"

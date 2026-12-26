@@ -1,3 +1,4 @@
+import { numberFormatAt } from "./styles.js";
 import { entryText, parseEntryText } from "./entry-text.js";
 import type { Cell } from "./index.js";
 import { previewFields, type PasteRequest } from "./paste.js";
@@ -73,7 +74,14 @@ export function createAuthoredWorkbook({
       if (!sheet) throw Error("Unknown sheet");
       const previous = readStoredCell(sheet, { row, column });
       if (typeof previous === "object") throw Error("Read-only cell");
-      const value = parseEntryText(text, previous);
+      const percent = numberFormatAt(editor.getWorkbook(), {
+        sheetId,
+        row,
+        column,
+      }).endsWith("%");
+      const value = percent
+        ? percentageInput(text, previous)
+        : parseEntryText(text, previous);
       return access.apply(base, [{ sheetId, row, column, value }]);
     },
     previewPaste(request) {
@@ -89,4 +97,24 @@ export function createAuthoredWorkbook({
   };
   owners.set(entry, editor);
   return Object.freeze({ editor, entry: Object.freeze(entry) });
+}
+
+// Formatting an existing value changes only its display. The convenience
+// conversion applies to direct entry into an empty percent cell. Editing a
+// populated cell starts from the raw number. An explicit % always scales.
+function percentageInput(text: string, previous: CellWrite["value"]) {
+  const value = parseEntryText(text, previous);
+  if (text.startsWith("'")) return value;
+  const explicit = text.endsWith("%");
+  const input = explicit ? parseEntryText(text.slice(0, -1)) : value;
+  if (
+    typeof input !== "number" ||
+    (!explicit && (previous !== undefined || Math.abs(input) < 1))
+  )
+    return value;
+  const fraction = input / 100;
+  if (input !== 0 && Math.abs(fraction) < 2 ** -1022) return value;
+  // Direct input is limited to 15 significant digits. Avoid introducing a
+  // sixteenth digit when dividing a decimal like 12.3 by a hundred.
+  return Number(fraction.toPrecision(15));
 }
