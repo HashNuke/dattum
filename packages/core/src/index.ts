@@ -25,6 +25,7 @@ export {
   parseCellEdit,
   type WorkbookEditor,
   type CellWrite,
+  type FormulaWrite,
   type CellChange,
   type WorkbookValidator,
 } from "./transactions.js";

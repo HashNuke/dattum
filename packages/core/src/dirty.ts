@@ -32,6 +32,19 @@ function target(c: ValueChange): ChangeTarget {
     sheetId === undefined ? { row, column } : { row, column, sheetId },
   );
 }
+// Formula caches are derived data. Only the stored source participates in dirty comparison.
+function equal(a: ValueChange["value"], b: ValueChange["value"]) {
+  if (a === b) return true;
+  return (
+    !!a &&
+    !!b &&
+    typeof a === "object" &&
+    typeof b === "object" &&
+    "formula" in a &&
+    "formula" in b &&
+    a.formula === b.formula
+  );
+}
 function index() {
   const cells = new Map<
     string,
@@ -45,10 +58,10 @@ function index() {
       const key = cellKey(change);
       const entry = cells.get(key);
       if (entry) {
-        if (entry.original !== change.value) continue;
+        if (!equal(entry.original, change.value)) continue;
         cells.delete(key);
       } else {
-        if (change.previous === change.value) continue;
+        if (equal(change.previous, change.value)) continue;
         cells.set(key, { target: target(change), original: change.previous });
       }
       const delta = entry ? -1 : 1;
