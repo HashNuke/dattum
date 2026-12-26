@@ -1,3 +1,4 @@
+import { handleLineBreak } from "./newline.js";
 import { bindRangeDrag } from "./drag.js";
 import type { RecordPresenter } from "@dattam/core";
 
@@ -187,7 +188,14 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
           column.type === "text" ||
           column.type === "date")
       ) {
-        if (column.type === "text" && e.shiftKey) return;
+        if (
+          column.type === "text" &&
+          control &&
+          handleLineBreak(control as HTMLTextAreaElement, e, () =>
+            p.input(control!.value),
+          )
+        )
+          return;
         e.preventDefault();
         if (draft === undefined || p.commit()) focus();
       }

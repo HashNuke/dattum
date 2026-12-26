@@ -5,6 +5,8 @@ import { revision } from "./revision.ts";
 export default defineConfig(({ command }) => ({
   define: { __BUILD__: JSON.stringify(revision()) },
   plugins: [react()],
+  // Preserve :dir() so nested direction changes follow HTML rather than language.
+  build: { cssTarget: ["chrome120", "safari17.2", "firefox121"] },
   // Resolve the same command objects from the app and every linked workspace.
   resolve: {
     alias:

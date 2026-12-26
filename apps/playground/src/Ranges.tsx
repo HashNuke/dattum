@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   address,
+  readStoredCell,
   createWorkbookPresenter,
   type WorkbookPresenter,
   type WorkbookEditor,
@@ -138,6 +139,18 @@ function Example({
           )}
         </div>
         <aside className="ranges">
+          <p>
+            Double-click A2. Use Ctrl+Enter or ⌘+Enter for a line break. Enter
+            saves and Escape cancels.
+          </p>
+          <p>
+            Stored value{" "}
+            <code>
+              {JSON.stringify(
+                readStoredCell(state.book.sheets[0], state.selection),
+              ) ?? "blank"}
+            </code>
+          </p>
           <h2>Range inspector</h2>
           <p>
             Shift-click C3 from B2 or use Shift and the arrow keys. Paste from

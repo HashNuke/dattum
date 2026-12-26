@@ -1,4 +1,4 @@
-import { bindRangeDrag } from "@dattam/dom";
+import { bindRangeDrag, handleLineBreak } from "@dattam/dom";
 import { matchesEvidence, xmlCheck } from "./compatibility";
 import {
   useEffect,
@@ -374,6 +374,15 @@ export function WorkbookView({
             onChange={(event) => presenter.draft(event.target.value)}
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing) return;
+              if (
+                handleLineBreak(
+                  event.currentTarget,
+                  event.nativeEvent,
+                  () => presenter.draft(event.currentTarget.value),
+                  state.multiline,
+                )
+              )
+                return;
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
                 presenter.commit();
@@ -502,8 +511,8 @@ export function WorkbookView({
               row: layout.window.row + layout.window.rows - 1,
               column: layout.window.column + layout.window.columns - 1,
             })}{" "}
-            · {layout.window.rows * layout.window.columns} cells. Shift+Enter
-            inserts a line break.
+            · {layout.window.rows * layout.window.columns} cells. Ctrl, ⌘ or
+            Shift with Enter inserts a line break.
           </p>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { handleLineBreak } from "./newline.js";
 import { bindRangeDrag } from "./drag.js";
 import {
   createGridPresenter,
@@ -97,7 +98,8 @@ export function mountGrid(
     e.preventDefault();
   };
 
-  const input = doc.createElement("input");
+  const input = doc.createElement("textarea");
+  input.rows = 1;
   function update() {
     view.send({ type: "changeDraft", text: input.value });
   }
@@ -109,6 +111,7 @@ export function mountGrid(
   input.onkeydown = (e) => {
     e.stopPropagation();
     if (e.isComposing) return;
+    if (handleLineBreak(input, e, update)) return;
     if (e.key === "Enter" || e.key === "Escape") {
       e.preventDefault();
       if (e.key === "Enter") commit(false);
@@ -218,3 +221,5 @@ export { mountRecords } from "./records.js";
 export { createAxis, type Axis } from "./axis.js";
 
 export { bindRangeDrag } from "./drag.js";
+
+export { handleLineBreak } from "./newline.js";

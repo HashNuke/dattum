@@ -1,3 +1,4 @@
+import { handleLineBreak } from "./newline.js";
 import { bindRangeDrag } from "./drag.js";
 import { address, type WorkbookPresenter } from "@dattam/core";
 
@@ -133,6 +134,15 @@ export function mountWorksheet(
       p.cancel();
       focusCell();
     }
+    if (
+      handleLineBreak(
+        field,
+        e,
+        () => p.draft(field.value),
+        p.getSnapshot().multiline,
+      )
+    )
+      return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       if (p.commit()) focusCell();
