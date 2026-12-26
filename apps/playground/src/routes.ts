@@ -47,6 +47,11 @@ export const examplesByRoute = {
     "Presence",
     "Share selections between two views.",
   ],
+  embedding: [
+    "/demos/embedding/",
+    "Embedding",
+    "Compare plain JavaScript, composed React and prebuilt React hosts.",
+  ],
   presenter: [
     "/demos/presenter/",
     "Presenter",
