@@ -54,12 +54,19 @@ function equal(a: ValueChange["value"], b: ValueChange["value"]) {
     a.formula === b.formula
   );
 }
+type WorksheetTarget = Extract<ChangeTarget, { row: number }>;
+function checkLimit(limit: number) {
+  if (!Number.isInteger(limit) || limit < 0 || limit > 10000)
+    throw RangeError("Invalid change limit");
+}
 function index() {
   const cells = new Map<
     string,
     { target: ChangeTarget; original: ValueChange["previous"] }
   >();
-  const sheets = new Map<string | undefined, number>();
+  // Share each identity with the global map. Per-sheet reads stop at
+  // the requested limit even if an earlier sheet contains 100,000 edits.
+  const sheets = new Map<string | undefined, Set<WorksheetTarget>>();
   const rows = new Map<string, number>();
   let tables: string | undefined;
   let conditions: string | undefined;
@@ -70,16 +77,29 @@ function index() {
     for (const change of batch.changes) {
       const key = cellKey(change);
       const entry = cells.get(key);
+      let identity: ChangeTarget;
       if (entry) {
         if (!equal(entry.original, change.value)) continue;
+        identity = entry.target;
         cells.delete(key);
       } else {
         if (equal(change.previous, change.value)) continue;
-        cells.set(key, { target: target(change), original: change.previous });
+        identity = target(change);
+        cells.set(key, { target: identity, original: change.previous });
       }
       const delta = entry ? -1 : 1;
       count(rows, rowKey(change), delta);
-      if (!("id" in change)) count(sheets, change.sheetId, delta);
+      if (!("id" in identity)) {
+        const { sheetId } = identity;
+        let targets = sheets.get(sheetId);
+        if (entry) {
+          targets!.delete(identity);
+          if (!targets!.size) sheets.delete(sheetId);
+        } else {
+          if (!targets) sheets.set(sheetId, (targets = new Set()));
+          targets.add(identity);
+        }
+      }
     }
     if (batch.tables) {
       tables ??= JSON.stringify(batch.tables.previous);
@@ -151,7 +171,7 @@ export function createDirtyTracker(editor: ChangeSource) {
   let current = index();
   let pending:
     { token: SaveCheckpoint; changes: ReturnType<typeof index> } | undefined;
-  let disposed = false;
+  let source: ChangeSource | undefined = editor;
   const listeners = new Set<() => void>();
   function snapshot() {
     const count = current.cells.size,
@@ -178,6 +198,7 @@ export function createDirtyTracker(editor: ChangeSource) {
   function refresh() {
     state = snapshot();
     for (const listener of [...listeners]) {
+      if (!listeners.has(listener)) continue;
       try {
         listener();
       } catch {
@@ -185,14 +206,16 @@ export function createDirtyTracker(editor: ChangeSource) {
       }
     }
   }
-  const stop = editor.subscribeChanges((batch) => {
+  let stop: (() => void) | undefined = editor.subscribeChanges((batch) => {
+    if (!source) return;
     revision = batch.revision;
     current.apply(batch);
     pending?.changes.apply(batch);
     refresh();
   });
   function active() {
-    if (disposed) throw Error("Tracker disposed");
+    if (!source) throw Error("Tracker disposed");
+    return source;
   }
   return {
     /** Stable snapshot for external-store subscriptions, including data revision and saving state. */
@@ -208,14 +231,30 @@ export function createDirtyTracker(editor: ChangeSource) {
     },
     /** Whether a worksheet has dirty cells. Omit the ID for a standalone sheet. */
     hasSheet: (sheetId?: string) => current.sheets.has(sheetId),
+    /** Count net changed cells on just one worksheet in constant time.
+     * Omit the ID for a standalone sheet. Record fields are excluded. */
+    sheetCount: (sheetId?: string) => current.sheets.get(sheetId)?.size ?? 0,
+    /** List changed coordinates for a single worksheet in first-change order.
+     * Omit the ID for a standalone sheet. Defaults to 100 results.
+     * @throws RangeError for a non-integer limit or a limit outside 0 to 10,000.
+     * @example const changes = tracker.listSheet("sales", 25);
+     */
+    listSheet(sheetId?: string, limit = 100) {
+      checkLimit(limit);
+      const result: WorksheetTarget[] = [];
+      for (const identity of current.sheets.get(sheetId) ?? []) {
+        if (result.length === limit) break;
+        result.push(identity);
+      }
+      return Object.freeze(result);
+    },
     /** Test a stable record or source row without scanning changed cells. */
     hasRow: (row: DirtyRow) => current.rows.has(rowKey(row)),
     /** Test a cell or field without exposing its contents. */
     hasCell: (cell: ChangeTarget) => current.cells.has(cellKey(cell)),
     /** List up to 100 changed identities by default. The maximum is 10,000. */
     list(limit = 100) {
-      if (!Number.isInteger(limit) || limit < 0 || limit > 10000)
-        throw RangeError("Invalid change limit");
+      checkLimit(limit);
       const result: ChangeTarget[] = [];
       for (const entry of current.cells.values()) {
         if (result.length === limit) break;
@@ -225,8 +264,7 @@ export function createDirtyTracker(editor: ChangeSource) {
     },
     /** Capture the document first, then call this synchronously to start or supersede a save. */
     checkpoint() {
-      active();
-      if (revision !== editor.getChangeRevision())
+      if (revision !== active().getChangeRevision())
         throw Error("Wait for pending change notifications");
       const token = Object.freeze({ revision });
       pending = { token, changes: index() };
@@ -248,13 +286,16 @@ export function createDirtyTracker(editor: ChangeSource) {
       refresh();
       return true;
     },
-    /** Stop tracking and detach observers. Already delivered snapshots remain valid. */
+    /** Detach observers and release tracked values. Already delivered snapshots remain valid. */
     dispose() {
-      if (disposed) return;
+      // The editor may prohibit unsubscribing during a protected read.
+      // Keep the connection intact so the caller can retry afterward.
+      if (!stop) return;
       stop();
-      disposed = true;
+      stop = source = undefined;
       pending = undefined;
       listeners.clear();
+      current = index();
       state = snapshot();
     },
   };

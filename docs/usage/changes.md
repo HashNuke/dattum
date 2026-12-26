@@ -81,3 +81,22 @@ the maximum is 10,000. The tracker stores original values for changed cells
 and a second set of changes while saving. Dispose it before replacing the
 editor. This API covers local data and schema changes. Persistence and
 network delivery belong to the host.
+
+## Find changes on one sheet
+
+Use a worksheet ID to list addresses within a workbook. The tracker indexes
+net changes as they arrive. Edits on other sheets do not use up your limit.
+
+```ts
+const count = tracker.sheetCount("sales");
+const cells = tracker.listSheet("sales", 25);
+```
+
+The list returns the first 25 changed coordinates in first-change order.
+Reverting a value removes its address. Changing it again appends it to the
+end. The default limit is 100 and the maximum is 10,000. Omit the sheet ID
+for a standalone spreadsheet. For developer-defined record fields use
+`tracker.list()` and `hasCell({ id, field })`.
+
+Disposal releases the current comparison index. Previously returned
+snapshots stay unchanged.
