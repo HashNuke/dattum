@@ -470,6 +470,7 @@ export function WorkbookView({
                   {view.headers.map((h, i) => (
                     <th
                       key={h}
+                      aria-label={h}
                       style={{
                         width: axes.widths.size(layout.window.column + i),
                       }}
@@ -490,7 +491,9 @@ export function WorkbookView({
                       } as React.CSSProperties
                     }
                   >
-                    <th scope="row">{row + 1}</th>
+                    <th scope="row" aria-label={String(row + 1)}>
+                      {row + 1}
+                    </th>
                     {cells.map(({ column, text }) => (
                       <td
                         role="gridcell"

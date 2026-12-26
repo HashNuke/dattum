@@ -233,6 +233,7 @@ export function sizeTable(grid: HTMLTableElement, owner: object) {
     const measured = measure();
     columns.forEach((th, i) => {
       const key = columnKey(i);
+      th.setAttribute("aria-label", th.textContent ?? key);
       resize.handle(th, {
         axis: "column",
         label: th.textContent ?? key,
@@ -248,6 +249,7 @@ export function sizeTable(grid: HTMLTableElement, owner: object) {
         size = prefs.rows.get(key);
       tr.style.setProperty("--dattam-height", size ? size + "px" : "");
       const th = tr.cells[0];
+      th.setAttribute("aria-label", th.textContent ?? key);
       resize.handle(th, {
         axis: "row",
         label: th.textContent ?? key,
