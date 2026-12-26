@@ -1,3 +1,4 @@
+import { bindGridCopy } from "./copy.js";
 import { sortHeader } from "./sort.js";
 import { sizeTable } from "./resize.js";
 import { handleLineBreak } from "./newline.js";
@@ -253,11 +254,13 @@ export function mountGrid(
   host.append(grid);
   render();
   const off = view.subscribe(render);
+  const releaseCopy = bindGridCopy(grid, view);
   const releaseDrag = bindRangeDrag(grid, identify, (target, extend) =>
     view.send({ type: "select", position: locate(target), extend }),
   );
   return () => {
     sizing.dispose();
+    releaseCopy();
     releaseDrag();
     off();
     input.onblur = null;
@@ -283,3 +286,5 @@ export { bindRangeDrag } from "./drag.js";
 export { handleLineBreak } from "./newline.js";
 
 export { bindGridResize, type ResizeTarget } from "./resize.js";
+
+export { bindGridCopy } from "./copy.js";

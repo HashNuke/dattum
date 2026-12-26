@@ -1,3 +1,4 @@
+import { bindGridCopy } from "./copy.js";
 import { sortHeader } from "./sort.js";
 import { sizeTable } from "./resize.js";
 import { handleLineBreak } from "./newline.js";
@@ -264,6 +265,7 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
   host.append(root);
   render();
   const stop = p.subscribe(render);
+  const releaseCopy = bindGridCopy(grid, p);
   const releaseDrag = bindRangeDrag(
     grid,
     (td) => ({ id: td.dataset.id!, field: td.dataset.field! }),
@@ -284,6 +286,7 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
   );
   return () => {
     sizing.dispose();
+    releaseCopy();
     releaseDrag();
     events.abort();
     stop();

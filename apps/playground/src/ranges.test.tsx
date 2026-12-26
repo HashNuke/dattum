@@ -145,3 +145,46 @@ it.each([24, false])("keeps modified Enter out of %s", (value) => {
     presenter.dispose();
   }
 });
+it("copies the entire selection, leaves local text copy alone and fails closed on denial", async () => {
+  const { registerCopyPolicy } = await import("@dattam/core");
+  const p = createWorkbookPresenter(
+    createSpreadsheet({
+      workbook: createWorkbook([
+        {
+          id: "s",
+          name: "Inventory",
+          cells: [
+            { row: 0, column: 0, value: 0 },
+            { row: 1, column: 0, value: false },
+          ],
+        },
+      ]),
+    }),
+  );
+  const host = document.createElement("div");
+  const detach = mountWorksheet(host, { presenter: p, rows: 1, columns: 1 });
+  p.extend({ row: 1, column: 0 });
+  function copy(el: Element) {
+    const event = new Event("copy", { cancelable: true, bubbles: true });
+    const data: Record<string, string> = {};
+    Object.defineProperty(event, "clipboardData", {
+      value: { setData: (k: string, v: string) => (data[k] = v) },
+    });
+    el.dispatchEvent(event);
+    return { data, prevented: event.defaultPrevented };
+  }
+  const td = host.querySelector("td")!;
+  expect(copy(td)).toEqual({
+    data: { "text/plain": "0\r\nFALSE" },
+    prevented: true,
+  });
+  expect(copy(host.querySelector("textarea")!)).toEqual({
+    data: {},
+    prevented: false,
+  });
+  const off = registerCopyPolicy(p, () => false);
+  expect(copy(td)).toEqual({ data: {}, prevented: true });
+  off();
+  detach();
+  p.dispose();
+});
