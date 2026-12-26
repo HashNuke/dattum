@@ -1,3 +1,6 @@
+import { readFile } from "node:fs/promises";
+import { decodeXlsx } from "../../packages/xlsx/src/import.js";
+import { numberFormatAt, storedCells } from "@dattam/core";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 
@@ -105,9 +108,9 @@ export async function exerciseSalesRows(p: Page) {
   await cell(2, 2).click();
 }
 
-/** Exercise only keyboard commands on a new sheet. */
+/** Exercise keyboard selection, then style and download 50 whole rows. */
 export async function exerciseBlankRows(p: Page) {
-  const { cell, label } = controls(p);
+  const { cell, label, row, action } = controls(p);
   await cell(1, 0).click();
   await p.keyboard.press("ArrowRight");
   await p.keyboard.press("ArrowDown");
@@ -126,6 +129,48 @@ export async function exerciseBlankRows(p: Page) {
   assert.equal(await cell(2, 1).innerText(), "row example");
   await p.keyboard.press("Control+z");
   assert.equal(await cell(2, 1).innerText(), "");
+  await row(54).click();
+  await row(5).click({ modifiers: ["Shift"] });
+  assert.equal(await label.innerText(), "5:54");
+  await action("Percent style").click();
+  await action("Bold").click();
+  await cell(5, 1).click();
+  await p.keyboard.press("Control+Space");
+  await action("Currency").click();
+  await cell(5, 2).click();
+  await action("Number format").click();
+  await p.getByRole("menuitemradio", { name: "General", exact: true }).click();
+  await cell(5, 0).click();
+  await p.keyboard.type("10");
+  await p.keyboard.press("Enter");
+  assert.equal(await cell(5, 0).innerText(), "10.0%");
+  const download = p.waitForEvent("download");
+  for (const name of ["File", "Download XLSX"])
+    await p.getByRole("menuitem", { name, exact: true }).click();
+  const file = await download;
+  const bytes = await readFile(await file.path());
+  assert(bytes.length < 12000);
+  const { workbook: b } = await decodeXlsx(bytes);
+  const code = (row: number, column: number) =>
+    numberFormatAt(b, { sheetId: b.sheets[0].id, row, column });
+  assert.equal(code(4, 2), "General");
+  assert.equal(code(4, 1), '"$"#,##0.00');
+  assert.equal(code(53, 16383), "0.0%");
+  assert.equal(code(54, 0), "General");
+  assert.equal(
+    [...storedCells(b.sheets[0])].find((c) => c.row === 4 && c.column === 0)
+      ?.value,
+    0.1,
+  );
+  if (process.env.DATTAM_OUTPUT)
+    await file.saveAs(process.env.DATTAM_OUTPUT + "/rows.xlsx");
+  for (let i = 0; i < 5; i++) await action("Undo").click();
+  await cell(1, 0).click();
+  assert.equal(await cell(5, 0).innerText(), "");
+  assert.equal(
+    await cell(5, 0).evaluate((e) => getComputedStyle(e).fontWeight),
+    "400",
+  );
 }
 
 /** Chromium may adjust a finger tap to a nearby interactive separator. */

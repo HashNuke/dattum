@@ -240,6 +240,26 @@ the cell or bar. [See how to enable direct formula entry](./formulas.md#enable-d
 for a trusted workbook. The scalar-only setup below keeps leading equals
 signs literal.
 
+### Select a row
+
+Click a row number or press Shift+Space while navigating the worksheet.
+Shift+click another number or use Shift+Up and Shift+Down to extend the
+selection. The address shows whole rows, for example **5:54**. Press
+Escape to return to the original cell. The shortcut leaves typing spaces
+inside the cell editor alone. Use the divider at the bottom of the row
+number to resize it.
+
+Try selecting row 6 on Sales, clicking Bold and then Undo. The numeric
+columns keep their alignment. In a new blank workbook, select rows 5
+through 54, choose Percent style and type 10 into A5. The cell displays
+10.0%. The same default extends to XFD54. Select B5, press Ctrl+Space and
+choose Currency to change column B, including its intersection with those
+rows. Use File → Download XLSX to save the formatted workbook.
+
+Call `presenter.selectRow(4)` for row 5 and `presenter.selectRow(53, true)`
+to extend through row 54. The snapshot reports `wholeRows` and the full
+logical `range`. The selection and extent retain the focus column.
+
 ### Format a column
 
 Click a letter above the sheet, or press Ctrl+Space in a cell. The address
@@ -252,9 +272,11 @@ choose General to see its raw value. A later format on the whole column
 replaces that exception.
 
 Press Escape or click a cell to resume editing. Choose a smaller range for
-copy or paste. Include every column of a merged cell. Some font and
-alignment controls are unavailable for a whole column with partial visual
-styles. Select a smaller range to keep those styles intact.
+copy or paste. Include the full height or width of a merged cell. Font
+and alignment commands preserve other attributes as exceptions to the
+row or column default. Choose a smaller range if those exceptions would
+cover more than 10,000 cells, the selection requires more than 1,024
+style regions or an edit would split a merge.
 
 In a custom host, call `presenter.selectColumn(5)` for F, then
 `presenter.selectColumn(7, true)` to extend to H. The snapshot reports
