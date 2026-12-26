@@ -32,6 +32,7 @@ export function sheetMenus(
   pick: () => void,
   confirm: DeletionOptions["confirm"],
   showSteps: () => void,
+  goTo: () => void,
   tool: (kind: WorksheetTool) => void,
 ): WorksheetMenuOptions {
   const cells = cellTools(),
@@ -107,7 +108,7 @@ export function sheetMenus(
       },
       {
         ...worksheetMenus.bar[1],
-        items: [...worksheetMenus.bar[1].items, null, "app:steps"],
+        items: [...worksheetMenus.bar[1].items, "app:goto", null, "app:steps"],
       },
     ],
     context: [
@@ -144,6 +145,7 @@ export function sheetMenus(
         label: "Trace Dependents",
         run: () => tool("dependents"),
       },
+      { id: "app:goto", label: "Go to cell", run: goTo },
       { id: "app:steps", label: "Show steps", run: showSteps },
       ...fonts.commands,
       ...numbers.commands,

@@ -1,3 +1,4 @@
+import { parseDestination } from "./go-to";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { save } from "./save";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
@@ -15,12 +16,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  projectWorksheet,
-  parseAddress,
-  address,
-  type Cell,
-} from "@dattam/core";
+import { projectWorksheet, address, type Cell } from "@dattam/core";
 import { windowAt, jumpTo } from "./window";
 import {
   readLocalXlsx,
@@ -388,9 +384,9 @@ export function WorkbookView({
               if (state.mode !== "navigate") return;
               let dest: Cell;
               try {
-                dest = parseAddress(input.value.trim().toUpperCase());
-              } catch {
-                setJumpError("Use an address from A1 through XFD1048576.");
+                dest = parseDestination(input.value);
+              } catch (error) {
+                setJumpError((error as Error).message);
                 return;
               }
               setJumpError("");

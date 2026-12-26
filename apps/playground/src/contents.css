@@ -301,3 +301,36 @@ header:has(.steps-toggle) {
     flex-wrap: wrap;
   }
 }
+
+.workspace-guide.go-to {
+  width: min(320px, calc(100vw - 32px));
+  box-sizing: border-box;
+}
+.go-to label {
+  text-align: left;
+  display: block;
+  color: #435570;
+  margin-bottom: 16px;
+}
+.go-to input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  color: #253449;
+  font: inherit;
+  border: 1px solid #bdc9dc;
+  border-radius: 4px;
+}
+.go-to [role="alert"] {
+  margin: 8px 0 16px;
+  color: #932f25;
+  text-align: left;
+}
+.workspace-guide.go-to form button[type="button"] {
+  background: white;
+  color: #344963;
+  border-color: #bdc9dc;
+  margin-right: 8px;
+}
