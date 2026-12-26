@@ -102,6 +102,7 @@ function worksheet(
   budget: { cells: number; text: number; blocked: Set<string> },
 ) {
   const cells: StoredCell[] = [];
+  const columns = new Set<number>();
   let tableCount: number | undefined;
   let previous = -1,
     row = -1,
@@ -136,6 +137,8 @@ function worksheet(
         if (!Number.isInteger(index) || index <= row || index >= 1048576)
           throw Error("Invalid row index");
         row = index;
+        if (["1", "true"].includes(tag.attributes.customFormat?.value))
+          warnings.add("Row style defaults are omitted.");
         if (
           tag.attributes.hidden?.value === "1" ||
           tag.attributes.hidden?.value === "true"
@@ -151,11 +154,30 @@ function worksheet(
         warnings.add(
           "Column widths, merges, validation and conditional formatting are omitted.",
         );
-      if (
-        path === "worksheet/cols/col" &&
-        ["1", "true"].includes(tag.attributes.hidden?.value)
-      )
-        throw Error("Hidden columns are unsupported");
+      if (path === "worksheet/cols/col") {
+        if (["1", "true"].includes(tag.attributes.hidden?.value))
+          throw Error("Hidden columns are unsupported");
+        const start = attribute(tag, "min"),
+          end = attribute(tag, "max");
+        const first = Number(start),
+          last = Number(end);
+        if (
+          hasData ||
+          !/^\d{1,5}$/.test(start) ||
+          !/^\d{1,5}$/.test(end) ||
+          first < 1 ||
+          last > 16384 ||
+          last < first
+        )
+          throw Error("Invalid column range");
+        for (let i = first; i <= last; i++) {
+          if (columns.has(i)) throw Error("Overlapping column ranges");
+          columns.add(i);
+        }
+        const style = tag.attributes.style?.value;
+        if (style !== undefined)
+          styles.column(sheetId, first - 1, last - first + 1, style);
+      }
       if (path === cellPath) {
         if (++budget.cells > limit) throw Error("Too many cells");
         position = parseAddress(attribute(tag, "r"));

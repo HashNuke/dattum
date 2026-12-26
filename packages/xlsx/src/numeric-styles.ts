@@ -65,18 +65,46 @@ export function numericStyles(
   // Consecutive rows with the same column format share one range.
   const ranges: FormatRange[] = [],
     last = new Map<string, number>();
-  let exceeded = false;
+  let exceeded = false,
+    currentSheet = "";
+  const defaults = new Map<number, NumberFormatCode>();
+  function room() {
+    if (ranges.length >= 1024) {
+      warnings.add(
+        "Number format range limit exceeded. All numeric styles omitted.",
+      );
+      exceeded = true;
+      ranges.length = 0;
+    }
+    return !exceeded;
+  }
+  function lookup(s?: string) {
+    const code = xfs[index(s ?? "0")];
+    if (!code)
+      warnings.add(
+        "Unsupported number format or cell style. Showing raw values.",
+      );
+    return code ?? "General";
+  }
   return {
-    add(sheetId: string, at: Cell, s?: string) {
-      if (s === undefined && !xfs.length) return;
-      const code = xfs[index(s ?? "0")];
-      if (!code) {
-        warnings.add(
-          "Unsupported number format or cell style. Showing raw values.",
-        );
-        return;
+    column(sheetId: string, column: number, columns: number, style: string) {
+      const code = lookup(style);
+      if (sheetId !== currentSheet) {
+        defaults.clear();
+        currentSheet = sheetId;
       }
-      if (code === "General" || exceeded) return;
+      for (let i = column; i < column + columns; i++) defaults.set(i, code);
+      if (code === "General" || !room()) return;
+      ranges.push({ sheetId, row: 0, column, columns, rows: 1048576, code });
+    },
+    add(sheetId: string, at: Cell, s?: string) {
+      const inherited =
+        sheetId === currentSheet ? defaults.get(at.column) : undefined;
+      // Calc distinguishes a missing XF (inherit) from an explicit zero
+      // (use the normal XF). A General exception must survive this read.
+      if (s === undefined && (inherited || !xfs.length)) return;
+      const code = lookup(s);
+      if (code === (inherited ?? "General") || exceeded) return;
       const key = sheetId + ":" + at.column;
       const previous = last.get(key);
       if (previous !== undefined) {
@@ -86,14 +114,7 @@ export function numericStyles(
           return;
         }
       }
-      if (ranges.length >= 1024) {
-        warnings.add(
-          "Number format range limit exceeded. All numeric styles omitted.",
-        );
-        exceeded = true;
-        ranges.length = 0;
-        return;
-      }
+      if (!room()) return;
       last.set(key, ranges.length);
       ranges.push({ sheetId, ...at, code, rows: 1, columns: 1 });
     },
