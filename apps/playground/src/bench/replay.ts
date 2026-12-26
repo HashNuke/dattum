@@ -151,7 +151,7 @@ export async function replay(path: Path, mount?: Mount) {
     if (active) active.presenterMs = performance.now() - start;
   });
   let driver: ReturnType<Mount> | undefined;
-  let disposeMs = 0;
+  let disposeMs: number;
   let result;
   try {
     if (path === "dom" || path === "react") {
