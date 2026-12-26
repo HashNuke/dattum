@@ -346,3 +346,4 @@ export type {
   Diagnostic,
   Transactions,
 } from "./proposals.js";
+export { previewPaste, rectangle, type PasteRequest } from "./paste.js";

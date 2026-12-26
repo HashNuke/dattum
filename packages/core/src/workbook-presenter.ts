@@ -2,6 +2,10 @@ import type { Cell } from "./index.js";
 import { readStoredCell } from "./workbook.js";
 import { parseCellEdit, type WorkbookEditor } from "./transactions.js";
 
+import { previewPaste, rectangle } from "./paste.js";
+import type { TransactionPreview } from "./proposals.js";
+
+let nextPaste = 0;
 /**
  * Share worksheet selection, draft validation and undo controls across views.
  * Switching sheets or selecting another cell discards an uncommitted draft.
@@ -17,7 +21,14 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
   const listeners = new Set<() => void>();
   let draft: { base: number; text: string } | undefined;
   let error = "";
+  const extents = new Map<string, Cell>();
+  let proposal: Extract<TransactionPreview, { ok: true }> | undefined;
+  function discard() {
+    if (proposal) editor.cancelPreview(proposal.previewId);
+    proposal = undefined;
+  }
   function snapshot() {
+    const extent = extents.get(sheetId);
     const book = editor.getWorkbook();
     const sheet = book.sheets.find((s) => s.id === sheetId)!;
     const selection =
@@ -31,6 +42,15 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     return Object.freeze({
       sheetId,
       selection,
+      extent: extent ?? selection,
+      range: rectangle(selection, extent ?? selection),
+      paste: proposal?.changes,
+      mode: proposal
+        ? ("review" as const)
+        : draft
+          ? ("edit" as const)
+          : ("navigate" as const),
+      canRedo: editor.canRedo(),
       book,
       revision: book.revision,
       canUndo: editor.canUndo(),
@@ -51,7 +71,20 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     for (const listener of listeners) listener();
   }
   const stop = editor.subscribe(refresh);
+  function history(direction: "undo" | "redo") {
+    active();
+    if (proposal) return;
+    draft = undefined;
+    error = "";
+    try {
+      if (!editor[direction]()) refresh();
+    } catch (e) {
+      error = e instanceof Error ? e.message : "History blocked";
+      refresh();
+    }
+  }
   function cancel() {
+    discard();
     active();
     draft = undefined;
     error = "";
@@ -85,20 +118,69 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
         position,
       );
       if (
+        !extents.has(sheetId) &&
         position.row === state.selection.row &&
         position.column === state.selection.column
       )
         return;
+      extents.delete(sheetId);
       positions.set(
         sheetId,
         Object.freeze({ row: position.row, column: position.column }),
       );
       cancel();
     },
+    /** Extend from the selection anchor, leaving a draft or review behind. */
+    extend(position: Cell) {
+      active();
+      readStoredCell(
+        state.book.sheets.find((s) => s.id === sheetId)!,
+        position,
+      );
+      extents.set(
+        sheetId,
+        Object.freeze({ row: position.row, column: position.column }),
+      );
+      cancel();
+    },
+    /** Preview a plain TSV paste. Resolve pending drafts before pasting. */
+    previewPaste(text: string) {
+      active();
+      if (draft || proposal) return false;
+      const result = previewPaste(editor, {
+        sheetId,
+        anchor: state.selection,
+        extent: state.extent,
+        text,
+        transactionId: "dattam:paste:" + ++nextPaste,
+      });
+      proposal = result.ok ? result : undefined;
+      error = result.ok ? "" : result.error.message;
+      refresh();
+      return result.ok;
+    },
+    /** Apply exactly the proposed edit, refusing stale previews. */
+    confirmPaste() {
+      active();
+      if (!proposal) return false;
+      const token = proposal.previewId;
+      proposal = undefined;
+      const revision = state.revision;
+      try {
+        const receipt = editor.commit(token);
+        if (revision === receipt.revision) refresh();
+        return true;
+      } catch (e) {
+        editor.cancelPreview(token);
+        error = e instanceof Error ? e.message : "Paste failed";
+        refresh();
+        return false;
+      }
+    },
     /** Replace the draft while retaining the original revision for conflict checks. */
     draft(text: string) {
       active();
-      if (state.readOnly) return;
+      if (state.readOnly || proposal) return;
       draft = { base: draft?.base ?? state.revision, text };
       error = "";
       refresh();
@@ -106,6 +188,7 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     /** Apply a pending edit. On rejection the draft and reason remain available. */
     commit() {
       active();
+      if (proposal) return false;
       if (!draft) return !state.readOnly;
       const pending = draft;
       try {
@@ -132,13 +215,15 @@ export function createWorkbookPresenter(editor: WorkbookEditor) {
     cancel,
     /** Undo the last committed edit and discard the current draft. */
     undo() {
-      active();
-      draft = undefined;
-      error = "";
-      if (!editor.undo()) refresh();
+      history("undo");
+    },
+    /** Restore the latest undone batch unless reviewing a paste. */
+    redo() {
+      history("redo");
     },
     /** Detach the editor subscription and clear listeners. */
     dispose() {
+      discard();
       disposed = true;
       stop();
       listeners.clear();
