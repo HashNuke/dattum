@@ -10,7 +10,8 @@ import {
 } from "@dattam/core";
 import { save } from "./save";
 
-export type WorksheetTool = TraceDirection | "list" | "createTable" | "tables";
+export type WorksheetTool =
+  TraceDirection | "list" | "createTable" | "tables" | "pivot";
 
 /** The example host adds a download and formatting to the built-in Edit and Go to menus. */
 export function sheetMenus(
@@ -63,7 +64,13 @@ export function sheetMenus(
       },
       {
         label: "Data",
-        items: ["data:list", null, "data:createTable", "data:tables"],
+        items: [
+          "data:list",
+          null,
+          "data:createTable",
+          "data:tables",
+          "data:pivot",
+        ],
       },
       {
         ...worksheetMenus.bar[1],
@@ -78,6 +85,7 @@ export function sheetMenus(
         label: "Create table",
         run: () => tool("createTable"),
       },
+      { id: "data:pivot", label: "Pivot table", run: () => tool("pivot") },
       { id: "data:tables", label: "Tables", run: () => tool("tables") },
       { id: "data:list", label: "Sort and filter", run: () => tool("list") },
       {

@@ -255,6 +255,7 @@ function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
           </button>
         </div>
         <DataMeasurements kind="table" />
+        <DataMeasurements kind="pivot" />
         <PivotBenchmark />
       </DeveloperDetails>
     </div>

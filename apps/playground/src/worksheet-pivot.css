@@ -1,0 +1,127 @@
+@media (min-width: 761px) {
+  .worksheet-pane:has(.pivot-source, .pivot-report) {
+    flex-basis: min(480px, 44vw);
+  }
+}
+.pivot-report h3 {
+  text-transform: none;
+  letter-spacing: normal;
+  margin: 0 auto 0 0;
+  font-size: 15px;
+  color: #162845;
+}
+.pivot-report h3:focus {
+  outline: none;
+}
+.pivot-actions,
+.pivot-pages {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  margin: 10px 0;
+}
+.pivot-actions button,
+.pivot-pages button {
+  flex: none;
+  padding: 5px 8px;
+}
+.pivot-pages {
+  justify-content: flex-end;
+}
+.pivot-pages button {
+  display: inline-flex;
+}
+.pivot-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+  padding: 0;
+  border: none;
+}
+.worksheet-data .pivot-fields label {
+  margin: 0;
+}
+.pivot-scroll {
+  overflow: auto;
+  max-height: 47vh;
+  margin: 12px 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pivot-scroll table {
+  border-spacing: 0;
+  width: 100%;
+  text-align: right;
+  color: #243750;
+}
+.pivot-scroll td,
+.pivot-scroll th {
+  border-bottom: 1px solid #dfe6f0;
+  padding: 6px;
+  max-width: 180px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 42px;
+}
+.pivot-scroll th {
+  background: white;
+  text-align: left;
+}
+.pivot-scroll tbody th,
+.pivot-scroll thead th:first-child,
+.pivot-scroll tfoot th {
+  position: sticky;
+  left: 0;
+}
+/* Column labels can wrap beyond the viewport height. Only the leading
+ * column stays pinned, so every value remains reachable by scrolling. */
+.pivot-scroll thead th {
+  background: #edf3fb;
+}
+.pivot-scroll thead th:not(:first-child) {
+  text-align: right;
+}
+.pivot-scroll tfoot :is(th, td) {
+  background: #edf3fb;
+  font-weight: 650;
+}
+.pivot-scroll button {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  white-space: nowrap;
+  color: #184da9;
+  padding: 5px 4px;
+  min-height: 28px;
+  width: 100%;
+  text-align: inherit;
+}
+.pivot-scroll button:hover {
+  background: #dce9ff;
+  color: #133d88;
+  text-decoration: underline;
+}
+.pivot-scroll :is(td, th):has(button) {
+  padding: 1px 2px;
+}
+.pivot-scroll button:focus-visible {
+  outline-offset: -2px;
+}
+.pivot-filter {
+  color: #28496f;
+}
+@media (max-width: 760px) {
+  .pivot-scroll button {
+    padding-inline: 1px;
+  }
+  .pivot-scroll td,
+  .pivot-scroll th {
+    padding-inline: 3px;
+  }
+  .pivot-scroll {
+    font-size: 12px;
+    max-height: 33dvh;
+  }
+}

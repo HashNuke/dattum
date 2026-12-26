@@ -8,6 +8,7 @@ type Session = {
   calculation: Calculation;
   current: () => MenuContext["snapshot"];
   closed: () => boolean;
+  visit: () => number;
   toggle: () => void;
   protect: <T>(fn: () => T) => T | undefined;
 };

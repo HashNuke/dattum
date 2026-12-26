@@ -200,6 +200,35 @@ try {
       assert.equal(report.appended, rows === 100000 ? "limit" : 10);
       console.log(JSON.stringify(report));
     }
+    const worksheet = p.getByRole("region", {
+      name: "Worksheet pivot measurements",
+    });
+    for (const rows of [50000, 100000]) {
+      await b("Measure pivot with " + rows + " rows").click();
+      await worksheet
+        .getByText(rows + " source records", { exact: false })
+        .waitFor({ timeout: 60000 });
+      const dl = p.waitForEvent("download");
+      await b("Download pivot report").click();
+      const file = await dl;
+      const report = JSON.parse(await readFile(await file.path(), "utf8"));
+      assert.equal(report.rows, rows);
+      assert.equal(report.total, rows * 6);
+      assert.equal(report.groups, 32);
+      assert.equal(report.filtered, rows * 3);
+      assert.equal(report.refreshed, rows * 3 + 6);
+      assert.equal(report.contributors, rows / 2);
+      assert.equal(report.references, rows * 4);
+      assert.equal(report.last, rows);
+      assert.equal(report.first, 1);
+      assert.equal(report.staleChecks, 10000);
+      assert(report.refused && report.retired);
+      if (process.env.DATTAM_OUTPUT)
+        await file.saveAs(
+          process.env.DATTAM_OUTPUT + "/worksheet-pivot-" + rows + ".json",
+        );
+      console.log(JSON.stringify(report));
+    }
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

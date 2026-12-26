@@ -2,13 +2,20 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { browserEnvironment, downloadJson } from "./bench/browser";
 import type { listWorkload } from "./bench/lists";
 
+import type { worksheetPivotWorkload } from "./bench/worksheet-pivots";
 import type { tableWorkload } from "./bench/named-tables";
-type Report = ReturnType<typeof listWorkload | typeof tableWorkload> & {
+type Report = ReturnType<
+  typeof listWorkload | typeof tableWorkload | typeof worksheetPivotWorkload
+> & {
   environment: ReturnType<typeof browserEnvironment>;
 };
 
 /** Run the authored-sheet path separately from the array-only filter demo. */
-export function DataMeasurements({ kind }: { kind: "list" | "table" }) {
+export function DataMeasurements({
+  kind,
+}: {
+  kind: "list" | "table" | "pivot";
+}) {
   const worker = useRef<Worker | null>(null);
   const [report, setReport] = useState<Report>();
   const [status, setStatus] = useState("");
@@ -47,7 +54,13 @@ export function DataMeasurements({ kind }: { kind: "list" | "table" }) {
   return (
     <div aria-label={"Worksheet " + kind + " measurements"} role="region">
       <h2>Measure a worksheet {kind}</h2>
-      {kind === "list" ? (
+      {kind === "pivot" ? (
+        <p>
+          Group every calculated amount in a five-column range. Filter to Tea,
+          edit its last order and refresh. Check the first and last pages of
+          records and reject stale links. Times exclude rendering.
+        </p>
+      ) : kind === "list" ? (
         <p>
           Run a three-column workbook in a worker. Sort by rank, combine two
           filters, copy 75 visible cells and edit one row. Each run checks the
@@ -56,7 +69,7 @@ export function DataMeasurements({ kind }: { kind: "list" | "table" }) {
         </p>
       ) : (
         <p>
-          Build a named table with a calculated Amount column. Verify every row,
+          Build a named table with a calculated Amount column. Check the total,
           undo and redo creation, edit a unit count and check append. At 100,000
           records the table must refuse another row. Times exclude rendering.
         </p>
@@ -78,58 +91,12 @@ export function DataMeasurements({ kind }: { kind: "list" | "table" }) {
           </button>
         )}
       </div>
-      <p role="status">
-        {status ||
-          (report &&
-            (report.scenario === "worksheet.table"
-              ? report.formulas +
-                " formulas · " +
-                report.createdSteps +
-                " undo step · " +
-                report.total +
-                " total · " +
-                (report.appended === "limit"
-                  ? "Append limit confirmed"
-                  : "Appended amount " + report.appended)
-              : report.matches +
-                " matching rows · " +
-                report.afterEdit +
-                " after editing · " +
-                report.restored +
-                " after undo"))}
-      </p>
+      <p role="status">{status || (report && summary(report))}</p>
       {report && (
         <>
           <p>
-            {(report.scenario === "worksheet.table"
-              ? [
-                  ["Setup", report.setupMs],
-                  ["Review", report.reviewMs],
-                  ["Create and calculate", report.createMs],
-                  ["Check", report.checkMs],
-                  ["Undo", report.undoMs],
-                  ["Redo", report.redoMs],
-                  ["Edit", report.editMs],
-                  ["Inspect", report.inspectMs],
-                  [
-                    report.appended === "limit" ? "Reject append" : "Append",
-                    report.appendMs,
-                  ],
-                  ["Dispose", report.disposeMs],
-                ]
-              : [
-                  ["Setup", report.setupMs],
-                  ["Open", report.openMs],
-                  ["Sort", report.sortMs],
-                  ["Two filters", report.filterMs],
-                  ["Copy", report.copyMs],
-                  ["Edit", report.editMs],
-                  ["Undo", report.undoMs],
-                  ["Unrelated edit", report.unrelatedMs],
-                  ["Dispose", report.disposeMs],
-                ]
-            )
-              .map(([label, ms]) => label + " " + Number(ms).toFixed(1) + " ms")
+            {timings(report)
+              .map(([label, ms]) => label + " " + ms.toFixed(1) + " ms")
               .join(" · ")}
           </p>
           <button onClick={() => downloadJson(report, report.scenario)}>
@@ -139,4 +106,89 @@ export function DataMeasurements({ kind }: { kind: "list" | "table" }) {
       )}
     </div>
   );
+}
+
+function summary(report: Report) {
+  switch (report.scenario) {
+    case "worksheet.table":
+      return (
+        report.formulas +
+        " formulas · " +
+        report.createdSteps +
+        " undo step · " +
+        report.total +
+        " total · " +
+        (report.appended === "limit"
+          ? "Append limit confirmed"
+          : "Appended amount " + report.appended)
+      );
+    case "worksheet.pivot":
+      return (
+        report.rows +
+        " source records · " +
+        report.total +
+        " total · " +
+        report.filtered +
+        " Tea · " +
+        report.refreshed +
+        " after refresh · " +
+        report.references +
+        " ID references · stale links refused"
+      );
+    default:
+      return (
+        report.matches +
+        " matching rows · " +
+        report.afterEdit +
+        " after editing · " +
+        report.restored +
+        " after undo"
+      );
+  }
+}
+function timings(report: Report): [string, number][] {
+  switch (report.scenario) {
+    case "worksheet.table":
+      return [
+        ["Setup", report.setupMs],
+        ["Review", report.reviewMs],
+        ["Create and calculate", report.createMs],
+        ["Check", report.checkMs],
+        ["Undo", report.undoMs],
+        ["Redo", report.redoMs],
+        ["Edit", report.editMs],
+        ["Inspect", report.inspectMs],
+        [
+          report.appended === "limit" ? "Reject append" : "Append",
+          report.appendMs,
+        ],
+        ["Dispose", report.disposeMs],
+      ];
+    case "worksheet.pivot":
+      return [
+        ["Setup", report.setupMs],
+        ["Bind", report.bindMs],
+        ["Group", report.aggregateMs],
+        ["First page", report.firstPageMs],
+        ["Filter", report.filterMs],
+        ["Edit", report.editMs],
+        ["10,000 freshness checks", report.staleMs],
+        ["Refresh", report.refreshMs],
+        ["Last page", report.lastPageMs],
+        ["Jump", report.jumpMs],
+        ["Dispose", report.disposeMs],
+      ];
+    default:
+      return [
+        ["Setup", report.setupMs],
+        ["Open", report.openMs],
+        ["Sort", report.sortMs],
+        ["Two filters", report.filterMs],
+        ["Copy", report.copyMs],
+        ["Edit", report.editMs],
+        ["Undo", report.undoMs],
+        ["Unrelated edit", report.unrelatedMs],
+        ["Dispose", report.disposeMs],
+      ];
+  }
 }

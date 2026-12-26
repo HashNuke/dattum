@@ -51,6 +51,50 @@ Supply literal text and raw decimals in source field order. The decimal parser a
 
 For the generated Products workbook, LibreOffice Calc 26.2.7.3 recognized B13:E16, recalculated 9, 6 and 17.5, and changed E16 to 35 after C16 became 10. openpyxl 3.1.5 confirmed the four labels, table and auto-filter ranges, calculated-column expression and A1 source. All eight package parts passed the corresponding OPC or Transitional XML schema checks. Dattam reopened the binding and warned that preserving imported tables requires retaining the original package. This example has no desktop Excel result.
 
+## Summarize a range or table
+
+1. Open **Spreadsheet → Sales**. Click C2, then **Data → Pivot table**. Keep A1:G9 and choose **Create pivot table**. The report shows a **$90.00** total for eight sales, grouped by Region and Product.
+2. Select **$9.00** at East and Tea. Choose row **2** to highlight the contributing cells on Sales. Change C2 to 4. The sheet recalculates and the report marks its previous results as stale. Choose **Refresh** to see **$99.00**.
+3. Choose **Fields**. Set **Filter field** to Product, **Filter value** to Tea and choose **Apply fields**. The total is now **$49.50**. Set **Summarize by** to Count for three orders. Use **All rows** to remove the filter.
+4. Choose **Change source** to select another range or a table on this sheet. Close the pane with Escape. Opening another tool or switching worksheets closes the current report.
+
+For your own data, select a rectangle with at least three columns and a row of unique text headers. Leave summary rows outside the selection. You can also enter the address or choose a named table under **Pivot source**. Every source record participates, regardless of earlier list sorting and filtering. Use the report's filter for an exact match on one populated field. You can page through long lists of choices.
+
+Use three different fields for rows, columns and values. Keep one data type per field. Sum requires numbers and Count includes any populated measure. Both ignore missing and empty measures. Empty text and absent cells form different groups on the axes. Grouping and filtering use original values and case-sensitive text. A group with no contributing records has a zero result.
+
+The report adds values in worksheet order before formatting. A single shared number, currency or percentage format carries through to sums. Mixed formats, dates and times use General for totals. Numeric group labels retain a shared date or time format. Counts are plain integers.
+
+### Use the worksheet controller
+
+```ts
+import { createWorksheetPivot } from "@dattam/core";
+
+// Use a presenter with formula entry enabled on a trusted, authored workbook.
+// To bind a named source instead, pass { table: "Orders" }.
+const pivot = createWorksheetPivot(presenter, { range: "A1:G9" });
+try {
+  const report = pivot.refresh({
+    row: "Region",
+    column: "Product",
+    value: "Amount",
+    aggregate: "sum",
+  });
+  const total = report.display(report.total);
+  if (!pivot.stale(report)) {
+    const page = pivot.details(report, report.total);
+    if (page.records.length) page.jump(page.records[0]);
+  }
+} finally {
+  pivot.dispose();
+}
+```
+
+A report belongs to one source, presenter and revision. Refresh after any workbook edit, undo, redo or locale change. Only the latest report can open records. Select an actual member of the returned page to jump. Rebind after switching sheets, changing field names or types, adding a table record or changing the workbook structure. Finish pending edits and paste reviews first.
+
+The source limit is 100,000 data rows, 256 columns and one million cells including headers. Avoid merged cells, formula errors and imported caches. The report allows 4,096 row groups, 256 column groups and 65,536 intersections. The pane shows up to ten rows and six columns per page, with totals over the entire filtered source. Contributor pages hold up to twenty records and filter pages hold up to one hundred choices. Source rows are identified by their worksheet row number or by their named table record ID.
+
+**File → Download XLSX** saves the supported worksheet data and named tables. The local report lasts only while it is open. For a file that contains a PivotTable, see the [separate export example](#export-an-editable-pivottable).
+
 ## Use a table as a data source
 
 Open **Summarize sales with a pivot table** in the playground. Sort by units and filter to Tea.

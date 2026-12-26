@@ -46,6 +46,8 @@ export function worksheetData(p: WorkbookPresenter) {
     current,
     bind,
     editor,
+    closed: () => closed || session.closed(),
+    visit: session.visit,
     commit(before: State, write: () => number) {
       current(before);
       const stop = editor.registerValidator((_, book) => {
@@ -68,10 +70,13 @@ export function worksheetData(p: WorkbookPresenter) {
     },
     select(before: State, area: WorksheetWindow) {
       current(before);
+      const visit = session.visit();
       p.select({ row: area.row, column: area.column });
       // Selection callbacks can switch documents or begin an unrelated edit.
       const state = current();
       if (
+        session.visit() !== visit ||
+        state.format.locale !== before.format.locale ||
         state.book !== before.book ||
         state.sheetId !== before.sheetId ||
         state.selection.row !== area.row ||
@@ -86,6 +91,8 @@ export function worksheetData(p: WorkbookPresenter) {
         });
       const selected = current();
       if (
+        session.visit() !== visit ||
+        selected.format.locale !== before.format.locale ||
         selected.book !== before.book ||
         selected.sheetId !== before.sheetId ||
         selected.selection.row !== area.row ||
