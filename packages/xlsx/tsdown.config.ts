@@ -1,11 +1,11 @@
 import { build } from "esbuild";
 import { defineConfig } from "tsdown";
 
-// Bundle the worker into the optional entry. Restarting after cancellation
-// must not require another request while the host is offline.
-export default defineConfig(async () => {
-  const worker = await build({
-    entryPoints: ["src/worker.ts"],
+// Bundle each worker into its own entry. Reopening or cancelling a job must
+// work offline, and a normal reader never needs the graph or hashing code.
+async function worker(entry: string) {
+  const result = await build({
+    entryPoints: [entry],
     bundle: true,
     format: "iife",
     platform: "browser",
@@ -13,10 +13,14 @@ export default defineConfig(async () => {
     minify: true,
     write: false,
   });
-  return {
-    entry: ["src/index.ts"],
-    format: "esm",
-    dts: true,
-    define: { __DATTAM_WORKER__: JSON.stringify(worker.outputFiles[0].text) },
-  };
-});
+  return JSON.stringify(result.outputFiles[0].text);
+}
+export default defineConfig(async () => ({
+  entry: ["src/index.ts", "src/inspect.ts"],
+  format: "esm",
+  dts: true,
+  define: {
+    __DATTAM_WORKER__: await worker("src/worker.ts"),
+    __DATTAM_INSPECT_WORKER__: await worker("src/inspect-worker.ts"),
+  },
+}));

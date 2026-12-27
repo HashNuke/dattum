@@ -53,7 +53,7 @@ export function sheetMenus(
     id: "sheet:download",
     label: "Download XLSX",
     async run({ snapshot }) {
-      const { exportXlsx } = await import("@dattam/xlsx");
+      const { exportXlsx } = await import("./workbook-codec.js");
       const bytes = await exportXlsx(snapshot.book, {
         mode: "formatted",
         source: "new",

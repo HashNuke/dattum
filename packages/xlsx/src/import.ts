@@ -122,6 +122,8 @@ function worksheet(
     sheetNS,
     "worksheet",
     (path, tag) => {
+      if (path === "worksheet/hyperlinks")
+        warnings.add("Worksheet hyperlinks are omitted.");
       if (path === "worksheet/tableParts") {
         if (tableCount !== undefined) throw Error("Duplicate table parts");
         tableCount = Number(tag.attributes.count?.value ?? -1);
@@ -272,6 +274,11 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
     "Imported tables require the original package for preservation.";
   const pkg = openPackage(parts);
   const { profile, workbook: main } = pkg;
+  if (pkg.signatureParts.size)
+    blocked.add(
+      "Package signature markers require the original file. Edited downloads are unavailable.",
+    );
+  if (pkg.external.length) warnings.add("Worksheet hyperlinks are omitted.");
   const { sheetNS, relNS, dialect } = profile;
   const content = new Set<string>(),
     targets = new Map<string, string[]>();
@@ -284,7 +291,7 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       blocked.add(preservePivot);
   }
   for (const [owner, outgoing] of pkg.links) {
-    if (owner && owner !== main.path)
+    if (owner && owner !== main.path && outgoing.size)
       warnings.add("Sheet attachments, comments and drawings are omitted.");
     for (const link of outgoing.values()) {
       if (link.type.includes("/pivot")) blocked.add(preservePivot);

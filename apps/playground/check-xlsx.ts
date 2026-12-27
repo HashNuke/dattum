@@ -1,3 +1,9 @@
+import {
+  inspectSource,
+  cancelInspection,
+  inspectCatalog,
+  inspectAtScale,
+} from "./inspect-scenario.js";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { join } from "node:path";
 import assert from "node:assert/strict";
@@ -294,6 +300,8 @@ try {
       assert.ok((await identity.innerText()).includes(name));
     await inspect("5", "B1", "number");
     await edit("14");
+    await cancelInspection(page);
+    await inspectSource(page);
     const broken = unzipSync(await readFile(strictSource));
     const key = "xl/workbook.xml";
     broken[key] = strToU8(
@@ -335,6 +343,8 @@ try {
       "A2",
       "text",
     );
+    await inspectCatalog(page);
+    await inspectAtScale(page);
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     console.log(

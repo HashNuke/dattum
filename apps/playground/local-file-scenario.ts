@@ -1,3 +1,4 @@
+import { inspectSource } from "./inspect-scenario.js";
 import { checkImportDensity } from "./import-density.js";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -168,6 +169,7 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
       const sourceInfo = dialog.getByRole("group", { name: "Source workbook" });
       await sourceInfo.getByText("XLSX Strict", { exact: true }).waitFor();
       await sourceInfo.getByText("4 source parts", { exact: true }).click();
+      await inspectSource(page);
       assert.match(await sourceInfo.innerText(), /xl\/worksheets\/sheet1.xml/);
       assert(
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),

@@ -1,9 +1,10 @@
-import type { XlsxImport } from "@dattam/xlsx";
+import { InspectFile } from "./FileContents";
+import type { ImportedSession } from "./local-xlsx";
 import "./workbook-source.css";
 
 /** Show observed source metadata beside the original download. A dialect is
  * visible in the XML. The edition and verification status are independent. */
-export function WorkbookSource({ session }: { session: XlsxImport }) {
+export function WorkbookSource({ session }: { session: ImportedSession }) {
   const { dialect, declaration, observedParts } = session;
   const count = observedParts.length;
   return (
@@ -35,6 +36,9 @@ export function WorkbookSource({ session }: { session: XlsxImport }) {
           ))}
         </ol>
       </details>
+      {session.inspect && (
+        <InspectFile session={session} inspect={session.inspect} />
+      )}
     </div>
   );
 }

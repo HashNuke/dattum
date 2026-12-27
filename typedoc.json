@@ -1,5 +1,5 @@
 {
-  "entryPoints": ["packages/*/src/index.ts"],
+  "entryPoints": ["packages/*/src/index.ts", "packages/xlsx/src/inspect.ts"],
   "tsconfig": "tsconfig.docs.json",
   "out": "dist/api",
   "packagesRequiringDocumentation": [
@@ -8,7 +8,9 @@
     "@dattam/react",
     "@dattam/xlsx"
   ],
-  "validation": { "notDocumented": true },
+  "validation": {
+    "notDocumented": true
+  },
   "requiredToBeDocumented": [
     "Function",
     "Interface",

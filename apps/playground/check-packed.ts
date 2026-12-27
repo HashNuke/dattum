@@ -1,3 +1,4 @@
+import { checkInspection } from "./packed-inspection.js";
 import { checkWorkbookHosts } from "./packed-workbook.js";
 import { checkView } from "./packed-view.js";
 import { checkDensity } from "./packed-density.js";
@@ -47,6 +48,9 @@ function pack() {
     for (const path of [
       "dist/index.mjs",
       "dist/index.d.mts",
+      ...(name === "xlsx"
+        ? ["dist/inspect.d.mts", "dist/inspect.mjs", "THIRD_PARTY_NOTICES"]
+        : []),
       ...(name === "dom"
         ? [
             "style.css",
@@ -145,8 +149,9 @@ function install(dir: string, major: number, tarballs: string[]) {
  import {createSpreadsheet,SET_CELL_COMMAND,readCell} from "@dattam/core";
  import {mountWorksheet} from "@dattam/dom";
  import {WorkbookSheet} from "@dattam/react";
- import {exportXlsx} from "@dattam/xlsx";
- assert(mountWorksheet && WorkbookSheet && exportXlsx);
+ import {exportXlsx,XlsxError} from "@dattam/xlsx";
+ import {inspectXlsx,XlsxError as InspectError} from "@dattam/xlsx/inspect";
+ assert(mountWorksheet && WorkbookSheet && exportXlsx && inspectXlsx && InspectError===XlsxError);
  const e=createSpreadsheet();const at={row:0,column:0};
  assert(e.dispatchCommand(SET_CELL_COMMAND,{...at,value:"Tea"}));
  assert.equal(readCell(e.getState(),at),"Tea");
@@ -161,6 +166,11 @@ function install(dir: string, major: number, tarballs: string[]) {
   writeFileSync(
     join(dir, "consumer.ts"),
     `import {importXlsx} from "@dattam/xlsx";
+    import {inspectXlsx,type XlsxConnection} from "@dattam/xlsx/inspect";
+    export async function root(bytes:ArrayBuffer):Promise<readonly XlsxConnection[]>{
+      const data=await inspectXlsx(bytes);
+      return data.connections("package","outgoing");
+    }
     import {fontTools} from "@dattam/core";
     export const read=importXlsx;
     const args:Parameters<typeof fontTools>=[];
@@ -437,6 +447,7 @@ try {
       const dir = join(root, "consumer-" + major);
       install(dir, major, tarballs);
       instance(dir);
+      if (major === 19) await checkInspection(browser, dir);
       await checkCommands(dir);
       await checkHighlights(browser, dir);
       await checkToolbar(browser, dir);

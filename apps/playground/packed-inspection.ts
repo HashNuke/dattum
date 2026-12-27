@@ -1,0 +1,123 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { gzipSync } from "node:zlib";
+import { build } from "esbuild";
+import assert from "node:assert/strict";
+import type { Browser } from "playwright";
+import { manyRelationships } from "../../packages/xlsx/inspection-sample.js";
+
+/** Build separate installed consumers. Include the maximum-size graph once
+ * and keep the timed part independent from fixture upload to the test page. */
+export async function checkInspection(browser: Browser, dir: string) {
+  const entry = async (source: string, external: string[] = []) =>
+    (
+      await build({
+        stdin: { contents: source, sourcefile: "consumer.js", resolveDir: dir },
+        external,
+        write: false,
+        bundle: true,
+        format: "esm",
+        minify: true,
+        target: "es2022",
+      })
+    ).outputFiles[0];
+  // Measure only the extra workbook cost above the core already in the host.
+  const normal = await entry('export {importXlsx} from "@dattam/xlsx";', [
+    "@dattam/core",
+  ]);
+  const both = await entry(
+    'export {importXlsx,exportXlsx} from "@dattam/xlsx";',
+    ["@dattam/core"],
+  );
+  const inspector =
+    await entry(`import {inspectXlsx} from "@dattam/xlsx/inspect";
+ document.querySelector("button").onclick=async()=>{
+  const data=await document.querySelector("input").files[0].arrayBuffer();
+  const start=performance.now();
+  const report=await inspectXlsx(data);
+  const end=performance.now();
+  document.querySelector("output").value=JSON.stringify({
+    durationMs:end-start,inspectMs:report.inspectMs,deliveryMs:report.deliveryMs,
+    reportBytes:report.reportBytes,status:report.status,parts:report.parts.length,
+    count:report.linkCount, last:report.connections("package","outgoing",65532)[0]?.id,
+    external:report.connections(report.parts.find(p=>p.role==="worksheet").index,"outgoing")[0]?.target
+  })
+ };`);
+  assert(!normal.text.includes("sourceSha256"));
+  assert(inspector.text.includes("sourceSha256"));
+  assert(!inspector.text.includes("observedParts"));
+  const importGzip = gzipSync(normal.contents).length,
+    inspectionGzip = gzipSync(inspector.contents).length;
+  const codecGzip = gzipSync(both.contents).length;
+  assert(
+    importGzip <= 52000 && codecGzip <= 52000,
+    JSON.stringify({ importGzip, codecGzip }),
+  );
+  // The reader and writer must share one worker program.
+  assert(both.contents.length - normal.contents.length < 2048);
+  const requests: string[] = [];
+  const page = await browser.newPage();
+  try {
+    page.setDefaultTimeout(15000);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("request", (r) => {
+      if (/^https?:/.test(r.url())) requests.push(r.url());
+    });
+    await page.route("https://local.test/**", (r) =>
+      r.request().url().endsWith("/host.js")
+        ? r.fulfill({ contentType: "text/javascript", body: inspector.text })
+        : r.fulfill({
+            contentType: "text/html",
+            headers: {
+              "Content-Security-Policy":
+                "default-src 'none'; script-src 'self'; worker-src blob:; connect-src 'none'",
+            },
+            body: '<input type="file"><button>Inspect</button><output></output><script type="module" src="/host.js"></script>',
+          }),
+    );
+    await page.goto("https://local.test/");
+    await page.context().setOffline(true);
+    async function inspect(buffer: Buffer) {
+      await page.locator("output").evaluate((el) => {
+        el.textContent = "";
+      });
+      await page.locator("input").setInputFiles({
+        buffer,
+        name: "sample.xlsx",
+        mimeType: "application/octet-stream",
+      });
+      await page.getByText("Inspect", { exact: true }).click();
+      await page.locator("output:not(:empty)").waitFor();
+      return JSON.parse(await page.locator("output").innerText());
+    }
+    const fixture = (name: string) =>
+      readFileSync(resolve("packages/xlsx/fixtures/" + name + ".xlsx"));
+    assert.equal((await inspect(fixture("calc-catalog"))).external, "external");
+    const report = await inspect(
+      Buffer.from(manyRelationships(fixture("dialect-strict"))),
+    );
+    assert.equal(report.status, "indexed");
+    assert.equal(report.count, 65536);
+    assert.equal(report.parts, 4096);
+    assert.equal(report.last, "extra65531");
+    assert(report.reportBytes < 8 * 1024 * 1024);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(requests, [
+      "https://local.test/",
+      "https://local.test/host.js",
+    ]);
+    console.log(
+      JSON.stringify({
+        scenario: "xlsx.inspection",
+        importGzip,
+        codecGzip,
+        inspectionGzip,
+        workerHeap: null,
+        ...report,
+      }),
+    );
+  } finally {
+    await page.close();
+  }
+}

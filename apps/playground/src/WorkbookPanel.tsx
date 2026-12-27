@@ -37,7 +37,7 @@ function useFile(codec?: Codec) {
   useEffect(() => {
     let alive = true;
     if (!codec)
-      void import("@dattam/xlsx").then(
+      void import("./workbook-codec.js").then(
         (m) => {
           if (alive) setReady(m);
         },

@@ -83,11 +83,41 @@ export function scan(
     stack.pop();
     text = "";
   });
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  for (let i = 0; i < bytes.length; i += 65536)
+  // ECMA-376 Part 2 §6 allows UTF-8 or UTF-16. The UTF-16 BOM fixes
+  // byte order. A declaration cannot silently change the decoder.
+  const encoding =
+    bytes[0] === 255 && bytes[1] === 254
+      ? "utf-16le"
+      : bytes[0] === 254 && bytes[1] === 255
+        ? "utf-16be"
+        : "utf-8";
+  const decoder = new TextDecoder(encoding, { fatal: true });
+  parser.on("xmldecl", (declaration) => {
+    if (!declaration.encoding) return;
+    const label = declaration.encoding.toLowerCase();
+    if (label !== "utf-8" && label !== "utf-16")
+      throw new InputIssue("unsupported", "Unsupported package XML encoding");
+    if ((label === "utf-8") !== (encoding === "utf-8"))
+      throw new InputIssue(
+        "corrupt",
+        "XML declaration does not match the byte encoding",
+      );
+  });
+  // Feed an ASCII-compatible declaration before decoding any body bytes.
+  // Otherwise the first non-UTF-8 character can mask an unsupported label.
+  const prologEnd = encoding === "utf-8" ? bytes.indexOf(62) + 1 : 0;
+  let offset = 0;
+  const feed = (until: number) => {
     parser.write(
-      decoder.decode(bytes.subarray(i, i + 65536), { stream: true }),
+      decoder.decode(bytes.subarray(offset, until), { stream: true }),
     );
+    offset = until;
+  };
+  for (let i = 0; i < bytes.length; i += 65536) {
+    const until = Math.min(i + 65536, bytes.length);
+    if (prologEnd > i && prologEnd < until) feed(prologEnd);
+    feed(until);
+  }
   parser.write(decoder.decode()).close();
 }
 
@@ -107,8 +137,17 @@ export function packageAttributes(tag: SaxesTagNS, ...allowed: string[]) {
   }
 }
 
-export function relationships(parts: Parts, file: string, remaining = 65536) {
-  const map = new Map<string, { type: string; target: string }>();
+export function relationships(
+  parts: Parts,
+  file: string,
+  remaining = 65536,
+  charge?: (length: number) => void,
+) {
+  const map = new Map<
+    string,
+    | { mode: "internal"; type: string; target: string }
+    | { mode: "external"; type: string }
+  >();
   scan(parts, file, pkgNS, "Relationships", (path, tag) => {
     if (path === "Relationships") return packageAttributes(tag);
     packageAttributes(tag, "Id", "Target", "TargetMode", "Type");
@@ -119,11 +158,19 @@ export function relationships(parts: Parts, file: string, remaining = 65536) {
     const id = attribute(tag, "Id"),
       type = attribute(tag, "Type"),
       target = attribute(tag, "Target");
-    if (!NC_NAME_RE.test(id) || map.has(id))
-      throw new InputIssue(
-        "corrupt",
-        "Invalid or duplicate relationship identifier",
-      );
+    if (id.length > 256 || type.length > 2048)
+      throw new InputIssue("limit", "Relationship metadata exceeds limit");
+    charge?.(id.length + type.length + target.length);
+    if (map.has(id))
+      throw new InputIssue("conflict", "Duplicate relationship identifier");
+    if (!NC_NAME_RE.test(id))
+      throw new InputIssue("corrupt", "Invalid relationship identifier");
+    // External targets never enter the graph. The owner and dialect are
+    // checked later since the package root may be the last ZIP entry.
+    if (tag.attributes.TargetMode?.value === "External") {
+      map.set(id, { mode: "external", type });
+      return;
+    }
     if (
       (tag.attributes.TargetMode &&
         tag.attributes.TargetMode.value !== "Internal") ||
@@ -134,7 +181,7 @@ export function relationships(parts: Parts, file: string, remaining = 65536) {
         "unsupported",
         "External or ambiguous relationships are unsupported",
       );
-    map.set(id, { type, target });
+    map.set(id, { mode: "internal", type, target });
   });
   return map;
 }
