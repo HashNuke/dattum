@@ -12,6 +12,7 @@ self.onmessage = async ({ data }: { data: WorkbookJob }) => {
         data.pivot,
         data.dialect,
         data.activeSheetId,
+        { manifest: data.manifest },
       );
       self.postMessage({ result: bytes.buffer }, { transfer: [bytes.buffer] });
     } else {

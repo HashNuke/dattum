@@ -1,6 +1,7 @@
+import { exportRoster } from "./export-roster.js";
 import { restorable } from "./restore.js";
 export { createRestorableXlsx } from "./restore.js";
-import { exportDialect, exportPivot, exportTab } from "./export-policy.js";
+import { exportDialect, exportPivot } from "./export-policy.js";
 import type { XlsxCompatibility, XlsxObservedPart } from "./part-types.js";
 export type {
   XlsxCompatibility,
@@ -197,10 +198,10 @@ export async function exportXlsx(
   );
   const dialect = exportDialect(options.dialect, workbook, mode);
   const activeSheetId = options.activeSheetId;
-  exportTab(workbook, activeSheetId);
+  const { manifest } = exportRoster(workbook, activeSheetId);
   return runJob<ArrayBuffer>(
     codecSource,
-    { workbook, mode, pivot, dialect, activeSheetId },
+    { workbook, mode, pivot, dialect, activeSheetId, manifest },
     options,
   );
 }

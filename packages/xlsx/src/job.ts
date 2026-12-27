@@ -44,6 +44,7 @@ export type WorkbookJob =
   | { bytes: ArrayBuffer; includeHiddenSheets?: boolean }
   | {
       workbook: Workbook;
+      manifest: string;
       mode: "data-only" | "formatted";
       dialect: XlsxDialect;
       activeSheetId?: string | undefined;

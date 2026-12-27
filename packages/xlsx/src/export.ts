@@ -1,3 +1,4 @@
+import { exportRoster, checkRoster } from "./export-roster.js";
 import { pivotParts } from "./pivot-parts.js";
 import type { PivotExport } from "./pivot-types.js";
 import { tableParts } from "./table-parts.js";
@@ -11,7 +12,7 @@ import {
 import { strToU8, zipSync } from "fflate";
 import { inputLimit } from "./archive.js";
 import { pkgNS, typesNS } from "./xml.js";
-import { exportDialect, exportPivot, exportTab } from "./export-policy.js";
+import { exportDialect, exportPivot } from "./export-policy.js";
 import { strict, transitional, type Vocabulary } from "./vocabulary.js";
 import { safeFormula } from "./formula.js";
 import { escapeXml, encodeText } from "./text.js";
@@ -136,10 +137,12 @@ export function encodeXlsx(
   requestedPivot?: PivotExport,
   dialect?: Vocabulary["dialect"],
   activeSheetId?: string,
+  request?: { manifest: string },
 ) {
   // Pivot generation may replace a sheet. Validate the incoming roster
   // as well as the final one used to write the window below.
-  let active = exportTab(book, activeSheetId);
+  const { active, manifest } = exportRoster(book, activeSheetId);
+  if (request) checkRoster(manifest, request.manifest);
   const pivot = exportPivot(book, mode, requestedPivot);
   const profile =
     exportDialect(dialect, book, mode) === "strict" ? strict : transitional;
@@ -147,8 +150,6 @@ export function encodeXlsx(
   if (book.tables?.length && mode !== "formatted")
     throw Error("Use formatted export for tables");
   if (book.conditions?.length) throw Error("Cannot export conditional rules");
-  if (!book.sheets.length || book.sheets.length > 128)
-    throw Error("Invalid worksheet count");
   const files: Record<string, Uint8Array> = {};
   const budget = { cells: 0, text: 0 };
   const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
@@ -193,7 +194,7 @@ export function encodeXlsx(
   }
   // Select exactly one sheet in a fresh file. The workbook position is
   // zero based even though worksheet part names and sheetIds start at one.
-  if (pivot) active = exportTab(book, activeSheetId);
+  if (pivot) checkRoster(exportRoster(book, activeSheetId).manifest, manifest);
   if (active !== undefined)
     workbook +=
       '<bookViews><workbookView activeTab="' + active + '"/></bookViews>';
