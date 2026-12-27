@@ -7,7 +7,9 @@ import {
   type Summary,
 } from "../../inventory/external/summary";
 import { browserEnvironment } from "./browser";
+import { FormulaResults } from "./FormulaResults";
 import "./formula-checks.css";
+declare const __RECORDED_GRID__: boolean;
 
 const labels = {
   "fast-formula-parser": "fast-formula-parser",
@@ -34,8 +36,11 @@ const number = (n: number) => n.toLocaleString("en-US");
  * on the machine that runs the CLI, even when the viewer is served elsewhere. */
 export function FormulaChecks() {
   const opener = useRef<HTMLButtonElement>(null);
+  const example = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [report, setReport] = useState<Summary>();
+  const [version, reset] = useState(0);
+  const [tag, pick] = useState("");
   const [filter, select] = useState("");
   const [error, setError] = useState("");
   const [busy, reading] = useState(false);
@@ -47,22 +52,60 @@ export function FormulaChecks() {
     for (const [reason, n] of Object.entries(suite.skips))
       skips.set(reason, (skips.get(reason) ?? 0) + n);
   const current = browserEnvironment();
-  async function load(file: File) {
+  async function load(file?: File) {
     reading(true);
     try {
-      if (file.size > 2 * 1024 * 1024) throw Error();
-      const parsed = parseSummary(await file.text());
+      // Only a deliberate request for the host's public example performs a
+      // fetch. Picking a report always stays local, including invalid input.
+      let input: Blob;
+      if (file) input = file;
+      else {
+        const response = await fetch("/demos/benchmarks/recorded.json", {
+          mode: "same-origin",
+          cache: "no-store",
+        });
+        if (!response.ok) throw Error();
+        input = await response.blob();
+      }
+      if (input.size > 2 * 1024 * 1024) throw Error();
+      const parsed = parseSummary(await input.text());
+      if (!file && example.current === document.activeElement)
+        opener.current?.focus({ preventScroll: true });
+      pick("");
+      reset((v) => v + 1);
       setReport(parsed);
       select("");
       setError("");
     } catch {
       setError(
-        "Choose a valid GRID v1 compatibility summary up to 2 MiB. The previous view is unchanged.",
+        !file
+          ? "Could not open the recorded run. Try Open summary with a local report."
+          : "Choose a valid GRID v1 compatibility summary up to 2 MiB. The previous view is unchanged.",
       );
     } finally {
       reading(false);
     }
   }
+  const suiteChoice = (
+    <div className="formula-suite">
+      <label htmlFor="suite-choice">Test suite</label>
+      <select
+        id="suite-choice"
+        value={filter}
+        onChange={(event) => {
+          select(event.currentTarget.value);
+          pick("");
+        }}
+      >
+        <option value="">All suites ({available.length})</option>
+        {available.map((s) => (
+          <option key={s.name} value={s.name}>
+            {labels[s.name]}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
   return (
     <section
       className="bench formula-checks"
@@ -84,6 +127,21 @@ export function FormulaChecks() {
               Show reference
             </button>
           )}
+          {typeof __RECORDED_GRID__ !== "undefined" &&
+            __RECORDED_GRID__ &&
+            !report && (
+              <button
+                type="button"
+                ref={example}
+                className="run"
+                aria-disabled={busy}
+                onClick={() => {
+                  if (!busy) void load();
+                }}
+              >
+                View recorded run
+              </button>
+            )}
           <input
             hidden
             ref={picker}
@@ -110,8 +168,9 @@ export function FormulaChecks() {
         </div>
       </div>
       <p>
-        Excel for Windows recalculated these files for the GRID benchmark. The
-        inventory counts test inputs. Dattam has no formula score in this view.
+        {report?.mode === "replay"
+          ? "Compare Dattam’s calculated values with Excel for Windows. Exact matches require the same value and type."
+          : "Excel for Windows recalculated these files for the GRID benchmark. This inventory counts test inputs. Open a run to see Dattam’s results."}
       </p>
       {error && <p role="alert">{error}</p>}
       {report && (
@@ -124,53 +183,59 @@ export function FormulaChecks() {
             ? "Current build"
             : "Historical build"}{" "}
           · {report.build.revision?.slice(0, 8) ?? "Unknown revision"}
-          {report.build.dirty && " · Local changes"} · Reference inventory
+          {report.build.dirty && " · Local changes"} ·{" "}
+          {report.mode === "inventory"
+            ? "Reference inventory"
+            : "Recorded replay"}
         </p>
       )}
-      <div className="formula-controls">
-        <label htmlFor="suite-choice">Test suite</label>
-        <select
-          id="suite-choice"
-          value={filter}
-          onChange={(event) => select(event.currentTarget.value)}
-        >
-          <option value="">All suites ({available.length})</option>
-          {available.map((s) => (
-            <option key={s.name} value={s.name}>
-              {labels[s.name]}
-            </option>
-          ))}
-        </select>
-      </div>
-      <p aria-live="polite" className="formula-total">
-        <strong>{number(totalsForView.eligible)}</strong> eligible cases across{" "}
-        <strong>{number(totalsForView.files)}</strong> workbooks
-      </p>
-      <div className="results">
-        <table aria-label="Excel reference cases">
-          <thead>
-            <tr>
-              <th>Suite</th>
-              <th>Files</th>
-              <th className="wide-count">Cases</th>
-              <th className="wide-count">Excluded</th>
-              <th>Eligible</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((s) => (
-              <tr key={s.name}>
-                <th scope="row">{labels[s.name]}</th>
-                <td>{number(s.files)}</td>
-                <td className="wide-count">{number(s.rows)}</td>
-                <td className="wide-count">{number(s.rows - s.eligible)}</td>
-                <td>{number(s.eligible)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {report?.mode === "replay" ? (
+        <FormulaResults
+          key={version}
+          labels={labels}
+          report={report}
+          filter={filter}
+          suiteChoice={suiteChoice}
+          tag={tag}
+          pick={pick}
+        />
+      ) : (
+        <>
+          <div className="formula-controls">{suiteChoice}</div>
+          <p aria-live="polite" className="formula-total">
+            <strong>{number(totalsForView.eligible)}</strong> eligible cases
+            across <strong>{number(totalsForView.files)}</strong> workbooks
+          </p>
+          <div className="results">
+            <table aria-label="Excel reference cases">
+              <thead>
+                <tr>
+                  <th>Suite</th>
+                  <th>Files</th>
+                  <th className="wide-count">Cases</th>
+                  <th className="wide-count">Excluded</th>
+                  <th>Eligible</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((s) => (
+                  <tr key={s.name}>
+                    <th scope="row">{labels[s.name]}</th>
+                    <td>{number(s.files)}</td>
+                    <td className="wide-count">{number(s.rows)}</td>
+                    <td className="wide-count">
+                      {number(s.rows - s.eligible)}
+                    </td>
+                    <td>{number(s.eligible)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       <p>
+        {tag && "Across the selected suites, "}
         {number(totalsForView.excluded)} of {number(totalsForView.rows)} cases
         are excluded. {number(totalsForView.spills)} eligible cases spill into
         multiple cells.
@@ -194,20 +259,25 @@ export function FormulaChecks() {
         </dl>
       </details>
       <details>
-        <summary>Run the inventory locally</summary>
+        <summary>
+          {report?.mode === "replay"
+            ? "Run this comparison locally"
+            : "Run the inventory locally"}
+        </summary>
         <p>
           Set DATTAM_GRID_DIR to the pinned checkout. Save the command output as
           a JSON file and select Open summary. Files stay on this device.
         </p>
         <code>
-          npm run --silent bench:compatibility -- inventory
+          npm run --silent bench:compatibility --{" "}
+          {report?.mode === "replay" ? "replay" : "inventory"}
           {rows.length === baseline.length
             ? ""
             : " " + rows.map((s) => s.name).join(" ")}
         </code>
       </details>
       <footer>
-        Reference counts adapted from the{" "}
+        Reference counts and comparisons adapted from the{" "}
         <a href="https://github.com/GRID-is/spreadsheet-benchmark/tree/7b6278e39e38453a0420d5c0b3786ca860f3064d">
           GRID Spreadsheet Benchmark v1
         </a>{" "}
