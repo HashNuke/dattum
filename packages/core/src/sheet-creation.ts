@@ -48,6 +48,7 @@ export type SheetCreation = Readonly<{
   ) => Readonly<{ sheetId: string; revision: number }>;
 }>;
 
+export const creationGrants = new WeakSet<SheetCreation>();
 export function sheetCreation(
   editor: WorkbookEditor,
   append: EntryActions["appendSheet"],
@@ -55,7 +56,7 @@ export function sheetCreation(
 ): SheetCreation {
   sheetViews.set(editor.getChangeRevision, views);
   sheetViews.set(editor.subscribeChanges, views);
-  return Object.freeze({
+  const grant = Object.freeze({
     editor,
     add(base: number) {
       const { revision, sheets } = editor.getWorkbook();
@@ -78,4 +79,6 @@ export function sheetCreation(
       return Object.freeze({ sheetId: id, revision: append(base, delta) });
     },
   });
+  creationGrants.add(grant);
+  return grant;
 }
