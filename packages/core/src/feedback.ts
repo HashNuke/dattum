@@ -5,6 +5,8 @@ export type FeedbackMessage = Readonly<{
   detail?: string;
   /** Offer Undo only at this exact revision of the originating document. */
   undoRevision?: number;
+  /** Accessible name for this edit’s Undo button. Use a neutral name when omitted. */
+  undoLabel?: string;
 }>;
 
 /** A host-rendered decision. Supply presentation data without write authority. */

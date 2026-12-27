@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { createWorkspace } from "./workspace";
 import { useSheetVisibility } from "./visibility-controls";
+import { WorksheetNotice } from "./WorksheetNotice";
 import type { MenuCommand } from "@dattum/core";
 
 afterEach(() => document.body.replaceChildren());
@@ -84,6 +85,7 @@ it("holds an open chooser across a host redraw and announces only successful edi
       expect.objectContaining({
         severity: "info",
         undoRevision: 1,
+        undoLabel: "Undo hide sheet",
         summary: expect.stringMatching(/hidden/),
       }),
     );
@@ -102,6 +104,7 @@ it("holds an open chooser across a host redraw and announces only successful edi
       expect.objectContaining({
         severity: "info",
         undoRevision: 2,
+        undoLabel: "Undo show sheet",
         summary: expect.stringMatching(/shown/),
       }),
     );
@@ -215,3 +218,38 @@ it("preserves acquisition and write errors even if release also throws", async (
     desk.dispose();
   }
 });
+
+it.each(["Undo hide sheet", "Undo show sheet", undefined])(
+  "announces %s for the correct revision, with a neutral fallback",
+  async (undoLabel) => {
+    const { desk, root, run, commands, p, host } = setup();
+    try {
+      await run(commands.hide!);
+      const { revision, sheetId } = p.getSnapshot();
+      const message = {
+        severity: "info" as const,
+        summary: "Updated",
+        undoRevision: revision,
+        ...(undoLabel && { undoLabel }),
+      };
+      flushSync(() =>
+        root.render(
+          <WorksheetNotice
+            notice={{ occurrence: 1, message, revision, sheetId }}
+            presenter={p}
+            dismiss={() => {}}
+          />,
+        ),
+      );
+      const control = host.querySelector("button")!;
+      expect(control.getAttribute("aria-label")).toBe(
+        undoLabel ?? "Undo last change",
+      );
+      flushSync(() => control.click());
+      expect(p.getSnapshot().revision).toBe(revision + 1);
+    } finally {
+      root.unmount();
+      desk.dispose();
+    }
+  },
+);

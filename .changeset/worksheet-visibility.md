@@ -18,3 +18,5 @@ Use `createRestorableXlsx` for one Show-only session per original opt-in XLSX im
 Use `sheetVisibilityCommands` with `chooseHiddenSheet` for an accessible, searchable list of ordinary hidden worksheets.
 
 Use the optional visibility commands inside All sheets with either the plain DOM binding or React SheetStrip.
+
+Give each feedback Undo action its own accessible label, including merge and worksheet visibility edits.

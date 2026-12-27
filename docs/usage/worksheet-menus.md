@@ -468,6 +468,9 @@ const cells = cellTools({ merge: reviewedMerge({ feedback, deadlines }) });
 - Report command failures through your host. For an Undo button, recheck
   the active document, sheet, `snapshot.revision === message.undoRevision`,
   `snapshot.canUndo` and `snapshot.mode === "navigate"` at click time.
+  Use `message.undoLabel ?? "Undo last change"` as its accessible name.
+  Reviewed merges supply “Undo merge”. Use a specific label for other edits
+  when several actions share the same feedback area.
 - Pass a `policy` to `reviewedMerge` to check read and write access across the
   full rectangle, including empty cells and the owner. The permission checks
   also run on undo and redo. Cached formulas and errors cannot be removed.

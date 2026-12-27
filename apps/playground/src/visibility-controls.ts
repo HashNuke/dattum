@@ -92,6 +92,7 @@ export function useSheetVisibility(
                 host?.notify?.({
                   severity: "info",
                   undoRevision: after.revision,
+                  undoLabel: hide ? "Undo hide sheet" : "Undo show sheet",
                   summary: hide
                     ? "Worksheet hidden. Use View → Hidden sheets to show it."
                     : "Worksheet shown. Select its tab to open it.",
