@@ -1,3 +1,4 @@
+import { flatSummary } from "./flat-summary.js";
 import { z } from "zod";
 import type { Suite } from "./grid.js";
 import { origins } from "./origins.js";
@@ -28,8 +29,10 @@ const suite = z
     noEligible: z.int().nonnegative(),
     pairs: z.array(group).min(1),
     assertions: assertions.optional(),
+    flat: flatSummary.optional(),
   })
-  .refine(({ name, upstream, noEligible, pairs, assertions }) => {
+  .refine(({ name, upstream, noEligible, pairs, assertions, flat }) => {
+    if (flat && (!assertions || name !== "libreoffice")) return false;
     if (assertions && !validateAssertions(name, assertions)) return false;
     const pin = reference.suites[name];
     if (upstream !== pin.upstream || noEligible !== pin.withoutEligible)
