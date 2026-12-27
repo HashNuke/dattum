@@ -8,6 +8,11 @@ import {
 import { createWorksheetToolbar } from "@dattum/dom";
 import { createWorkspace } from "./workspace";
 import { sheetMenus } from "./sheet-menus";
+import { save } from "./save";
+import { exportXlsx } from "./workbook-codec";
+
+vi.mock("./save", () => ({ save: vi.fn() }));
+vi.mock("./workbook-codec", () => ({ exportXlsx: vi.fn() }));
 
 function fixture() {
   const desk = createWorkspace();
@@ -16,10 +21,10 @@ function fixture() {
   const { presenter: p } = doc;
   const notify = vi.fn();
   const feedback = createFeedback({ notify });
-  const { signal } = new AbortController();
+  const controller = new AbortController();
   const noop = () => {};
   const options = sheetMenus(
-    signal,
+    controller.signal,
     createWorksheetToolbar(),
     desk,
     doc,
@@ -34,6 +39,7 @@ function fixture() {
   const menus = createWorksheetMenus(p, {}, options);
   return {
     p,
+    controller,
     editor: doc.editor,
     menus,
     notify,
@@ -44,6 +50,82 @@ function fixture() {
     },
   };
 }
+
+it.each(["transitional", "strict"])(
+  "opens a new %s file on the tab chosen at download",
+  async (dialect) => {
+    const { p, menus, dispose } = fixture();
+    vi.mocked(save).mockClear();
+    const bytes = new ArrayBuffer(16);
+    vi.mocked(exportXlsx).mockClear().mockResolvedValueOnce(bytes);
+    try {
+      p.activate("inventory");
+      const { book } = p.getSnapshot();
+      const strict = dialect === "strict";
+      const pending = menus.run(
+        strict ? "sheet:downloadStrict" : "sheet:download",
+        "bar",
+      );
+      p.activate("sales");
+      await pending;
+      expect(exportXlsx).toHaveBeenCalledExactlyOnceWith(
+        book,
+        expect.objectContaining({
+          mode: "formatted",
+          source: "new",
+          dialect,
+          activeSheetId: "inventory",
+        }),
+      );
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        bytes,
+        strict ? "Spreadsheet-strict.xlsx" : "Spreadsheet.xlsx",
+      );
+      expect(p.getSnapshot().sheetId).toBe("sales");
+    } finally {
+      dispose();
+    }
+  },
+);
+
+it.each(["remove", "remove and redo", "close", "abort"])(
+  "drops a pending workbook download after %s",
+  async (action) => {
+    const { p, menus, controller, notify, dispose } = fixture();
+    vi.mocked(save).mockClear();
+    let finish!: () => void;
+    vi.mocked(exportXlsx)
+      .mockClear()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = () => resolve(new ArrayBuffer(16));
+          }),
+      );
+    try {
+      await menus.run("addSheet", "bar");
+      const pending = menus.run("sheet:download", "bar");
+      await vi.waitFor(() => expect(exportXlsx).toHaveBeenCalledOnce());
+      if (action === "abort") controller.abort();
+      else if (action === "close") menus.dispose();
+      else {
+        p.undo();
+        if (action === "remove and redo") p.redo();
+      }
+      finish();
+      await pending;
+      expect(save).not.toHaveBeenCalled();
+      if (action.startsWith("remove"))
+        expect(notify).toHaveBeenCalledExactlyOnceWith({
+          severity: "warning",
+          summary: expect.stringMatching(/Workbook changed/),
+        });
+      else expect(notify).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  },
+);
 
 it.each(["bar", "ribbon"] as const)(
   "sends one AutoSum warning from the %s to the workbook notice",
