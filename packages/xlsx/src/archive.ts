@@ -1,3 +1,4 @@
+import { asciiLower } from "./part-name.js";
 const mib = 1024 * 1024;
 /** Maximum compressed input in bytes, available for file picker checks before allocation. */
 export const inputLimit = 32 * mib;
@@ -84,7 +85,7 @@ export async function unpack(bytes: Uint8Array<ArrayBuffer>) {
         .replace(/\/$/, "")
         .split("/")
         .some((part) => !part || part === "." || part === "..") ||
-      names.has(name.toLowerCase())
+      names.has(asciiLower(name))
     )
       throw Error("Unsafe or duplicate ZIP path");
     total += size;
@@ -127,7 +128,7 @@ export async function unpack(bytes: Uint8Array<ArrayBuffer>) {
     const result = method === 8 ? await inflate(data, size) : data;
     if (result.length !== size || crc32(result) !== crc)
       throw Error("Corrupt ZIP payload");
-    names.add(name.toLowerCase());
+    names.add(asciiLower(name));
     parts.set(name, result);
     p += 46 + nameLength + u16(p + 30) + u16(p + 32);
   }

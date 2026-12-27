@@ -57,3 +57,10 @@ it("rejects ambiguous package paths and truncated descriptors", async () => {
   view.setUint32(directory + 20, bytes.length, true);
   await expect(unpack(bytes)).rejects.toThrow(/ZIP bounds/);
 });
+
+it("keeps Unicode part names distinct when only their non-ASCII letters differ", async () => {
+  const parts = await unpack(
+    zipSync({ "É.xml": new Uint8Array(), "é.xml": new Uint8Array() }),
+  );
+  expect([...parts.keys()]).toEqual(["É.xml", "é.xml"]);
+});
