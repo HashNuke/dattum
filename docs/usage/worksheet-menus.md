@@ -6,6 +6,10 @@ the value bar. On **Inventory**, changing the stock or reserved quantity
 updates the available count. Finish or cancel edits and paste previews
 before changing sheets. Undo applies across sheets within a workbook.
 
+Choose [**Insert → Sheet**](spreadsheet.md#add-and-find-sheets) or use
+the plus beside **All sheets**. Both use the same
+[sheet command](embedding.md#add-sheet-controls).
+
 Use [**Format → Conditional formatting**](number-formats.md#conditional-formatting)
 to highlight orders that reach a threshold.
 Choose [**Edit → Review changes**](changes.md) to compare stored values.
@@ -184,6 +188,10 @@ or call `toolbar.setLayout("compact")` to switch every surface using this
 controller. Omit the View group and its commands if your host handles switching.
 Both layouts render the configured items in the same keyboard order. Override
 `--dattam-tool-bg` on `.dattam-toolbar` to change the compact strip's tint.
+
+The toolbar controller supplies icons for AutoSum and Show Formulas
+and short captions for currency, percent and digit grouping. A custom
+ribbon without the controller uses the command labels for those items.
 
 ## Change the worksheet view
 

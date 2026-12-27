@@ -1,3 +1,4 @@
+import { checkSheets } from "./packed-sheets.js";
 import { checkHomeIcons } from "./packed-icons.js";
 import { checkInspection } from "./packed-inspection.js";
 import { checkWorkbookHosts } from "./packed-workbook.js";
@@ -463,6 +464,7 @@ try {
       await checkCommands(dir);
       await checkHighlights(browser, dir);
       await checkToolbar(browser, dir);
+      await checkSheets(browser, dir);
       await checkDensity(browser, dir);
       await checkView(browser, dir);
       await checkWorkbookHosts(browser, dir, major);
