@@ -565,6 +565,7 @@ export {
 } from "./tables.js";
 export {
   createTableSource,
+  readTableSnapshot,
   type TableSnapshot,
   type SourceRecord,
   type TableView,

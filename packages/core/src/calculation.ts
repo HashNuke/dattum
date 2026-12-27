@@ -71,6 +71,16 @@ export function createCalculation(editor: WorkbookEditor): Calculation {
   return createFormulaEngine(calculationSource(editor));
 }
 
+// Keep sparse range reads and dependency policy identical for an editor
+// and a one-time calculation on a validated, immutable workbook.
+export function formulaSnapshot(workbook: Workbook): FormulaSnapshot {
+  return {
+    revision: workbook.revision,
+    sheets: workbook.sheets.map(adapt),
+    externalDependencies: !!workbook.conditions?.length,
+  };
+}
+
 /** Project the editor's sparse blocks and ordered notifications into a read-only formula source. */
 export function calculationSource(editor: WorkbookEditor): FormulaSource {
   let previous: Workbook | undefined;
@@ -81,11 +91,7 @@ export function calculationSource(editor: WorkbookEditor): FormulaSource {
       // Dependency cursors are bound to the exact snapshot identity. Avoid
       // allocating a fresh sheet roster for every grid read or subscription.
       if (workbook !== previous) {
-        snapshot = {
-          revision: workbook.revision,
-          sheets: workbook.sheets.map(adapt),
-          externalDependencies: !!workbook.conditions?.length,
-        };
+        snapshot = formulaSnapshot(workbook);
         previous = workbook;
       }
       return snapshot;

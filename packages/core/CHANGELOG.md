@@ -4,6 +4,7 @@
 
 ### Added
 
+- Calculate a named table once with `readTableSnapshot`. It returns immutable records in worksheet order without subscribing to an editor. Use it only with permission to evaluate the entire workbook, including hidden worksheets.
 - Bind an existing table during import with `withImportedTable`. It keeps revision zero, preserves saved results and rejects a missing or incorrect calculated column. Continue using `editor.defineTable` for live edits.
 - Use `restoreWorkbook` to validate and freeze a cloned workbook, including hidden worksheets, without starting an editor. Existing editors accept the restored snapshot directly.
 - Use `FeedbackMessage.undoLabel` as the accessible name of a revision-bound Undo action. A reviewed merge supplies “Undo merge”. Use a neutral name when a host omits the label.
