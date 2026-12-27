@@ -666,29 +666,22 @@ export function createWorkbookPresenter(
       if (!draft) return !state.readOnly;
       const pending = draft;
       try {
-        const at = {
-          sheetId,
-          row: state.selection.row,
-          column: state.selection.column,
-        };
+        const at = { sheetId, ...state.selection };
         draft = undefined;
         error = "";
         submitting = state.revision;
         let revision: number;
-        if (pending.formula)
-          revision = formulas!.entry.applyFormula(
-            pending.base,
-            at,
-            pending.text.slice(1),
-          );
-        else if (entry) revision = entry.apply(pending.base, at, pending.text);
+        const { base, text, formula } = pending;
+        if (formula)
+          revision = formulas!.entry.applyFormula(base, at, text.slice(1));
+        else if (entry) revision = entry.apply(base, at, text);
         else {
           const sheet = sheetById(state.book, sheetId)!;
-          const value = parseCellEdit(readStoredCell(sheet, at), pending.text);
-          revision = editor.apply(pending.base, [{ ...at, value }]);
+          const value = parseCellEdit(readStoredCell(sheet, at), text);
+          revision = editor.apply(base, [{ ...at, value }]);
         }
         submitting = undefined;
-        if (revision === pending.base) refresh();
+        if (revision === base) refresh();
         return true;
       } catch (reason) {
         submitting = undefined;
