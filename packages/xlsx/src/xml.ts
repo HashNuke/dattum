@@ -113,6 +113,7 @@ export function scan(
     )
       shape = officeShape(
         root,
+        namespace,
         tag,
         attrs,
         typeof action === "object",

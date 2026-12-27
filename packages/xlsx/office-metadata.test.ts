@@ -19,7 +19,7 @@ function declared(uri: string) {
   return 'xmlns:m="' + mc + '" xmlns:h="' + uri + '" m:Ignorable="h"';
 }
 
-for (const { dialect, sheetNS } of [strict, transitional]) {
+for (const { dialect, sheetNS, relNS } of [strict, transitional]) {
   const original = (name: string) =>
     new Uint8Array(
       readFileSync(
@@ -284,6 +284,268 @@ for (const { dialect, sheetNS } of [strict, transitional]) {
           ),
         );
       }
+    },
+  );
+
+  // Only the two default style names, with their own extension IDs.
+  // Local names alone cannot distinguish default styles from extra content.
+  const sid = "{EB79DEF2-80B8-43e5-95BD-54CBDDF9020C}",
+    tid = "{9260A510-F301-46a8-8635-F512D64BE5F5}";
+  const slicer =
+    '<ext uri="' +
+    sid +
+    '"><s:slicerStyles xmlns:s="' +
+    office +
+    '2009/9/main" defaultSlicerStyle="Example"/></ext>';
+  const timeline =
+    '<ext uri="' +
+    tid +
+    '"><t:timelineStyles xmlns:t="' +
+    x15 +
+    '" defaultTimelineStyle="Example"/></ext>';
+  const ext = (payload: string) => "<extLst>" + payload + "</extLst>";
+  const styleList = (payload: string) =>
+    alter(style, "</styleSheet>", ext(payload) + "</styleSheet>");
+
+  it.each([slicer, timeline, slicer + timeline, timeline + slicer])(
+    "allows " + dialect + " default style names without extra content (%#)",
+    async (payload) => {
+      const report = (await allowed(styleList(payload))).compatibility!;
+      expect(report.parts[0]).toMatchObject({
+        root: "styleSheet",
+        extensions: 1,
+      });
+    },
+  );
+  it.each([
+    "",
+    slicer + slicer,
+    timeline + timeline,
+    slicer.replace(sid, tid),
+    timeline.replace(tid, sid),
+    slicer.replace("2009/9/main", "2009/9/ac"),
+    timeline.replace("timelineStyles", "dxfs"),
+    timeline.replace("defaultTimelineStyle", "defaultSlicerStyle"),
+    '<ext uri="' + sid + '"/>',
+    slicer.replace("<ext ", '<ext xmlns="urn:other" '),
+    slicer.replace("defaultSlicerStyle", "s:defaultSlicerStyle"),
+    slicer.replace(' defaultSlicerStyle="Example"', ""),
+    slicer.replace("/>", "><s:slicerStyle/></s:slicerStyles>"),
+    slicer.replace(" uri=", ' extra="1" uri='),
+    slicer.replace("/>", ' foo="2"/>'),
+    slicer.replace("</ext>", "<more/></ext>"),
+    slicer.replace("/>", "><![CDATA[unknown]]></s:slicerStyles>"),
+    slicer + "text",
+    slicer + "<other/>",
+    "<other/>" + slicer,
+    '<ext uri="unknown"/>' + timeline,
+    timeline + '<ext uri="unknown"/>',
+    slicer + "</extLst>" + ext(timeline) + "<extLst>",
+  ])(
+    "withholds " +
+      dialect +
+      " stylesheet content outside the two defaults (%#)",
+    async (payload) => {
+      await withheld(styleList(payload));
+    },
+  );
+  it(
+    "limits the omitted " +
+      dialect +
+      " style list to a single direct root child",
+    async () => {
+      await withheld(
+        alter(
+          style,
+          "</styleSheet>",
+          ext(slicer) + ext(timeline) + "</styleSheet>",
+        ),
+      );
+      await withheld(
+        alter(
+          style,
+          "</styleSheet>",
+          '<extLst xmlns:m="' +
+            mc +
+            '" m:Ignorable="x">' +
+            slicer +
+            "</extLst></styleSheet>",
+        ),
+      );
+      await withheld(
+        alter(
+          style,
+          ' applyNumberFormat="1"/>',
+          ' applyNumberFormat="1">' + ext(slicer) + "</xf>",
+        ),
+      );
+      await withheld(
+        alter(sheet, "</worksheet>", ext(slicer) + "</worksheet>"),
+      );
+    },
+  );
+
+  it(
+    "allows all three parts of the " +
+      dialect +
+      " Office specimen only after accounting for every omission",
+    async () => {
+      const result = await allowed(original("metadata"));
+      expect(result.compatibility?.parts.map((p) => p.root)).toEqual([
+        "workbook",
+        "styleSheet",
+        "worksheet",
+      ]);
+      expect(result.warnings.join()).toMatch(/workbook extensions/i);
+      expect(
+        result.warnings.filter((w) => /Office metadata/.test(w)),
+      ).toHaveLength(1);
+      expect(JSON.stringify(result.compatibility)).not.toMatch(
+        /file:|orders|synthetic/i,
+      );
+      await withheld(
+        alter(sheet, '<c r="B1"', '<c ac:new="1" r="B1"', original("metadata")),
+      );
+      await withheld(
+        alter(
+          sheet,
+          "</worksheet>",
+          "<extLst/></worksheet>",
+          original("metadata"),
+        ),
+      );
+      await withheld(
+        alter(book, "<sheets>", "<xr:other/><sheets>", original("metadata")),
+      );
+      await withheld(
+        alter(
+          style,
+          "</extLst>",
+          '<ext uri="new"/></extLst>',
+          original("metadata"),
+        ),
+      );
+    },
+  );
+
+  it.each([
+    [sheet, '<c r="B1"', '<c r="B1" vm="0"', /cell metadata/i],
+    [sheet, '<c r="B1"', '<c r="B1" cm="1"', /cell metadata/i],
+    [sheet, "<f>B1*2</f>", "<f>B1^2</f>", /formula/i],
+    [
+      book,
+      "<extLst>",
+      '<calcPr iterate="1"/><extLst>',
+      /calculation settings/i,
+    ],
+    [
+      book,
+      "<extLst>",
+      '<calcPr fullPrecision="false"/><extLst>',
+      /calculation settings/i,
+    ],
+    [
+      book,
+      "<extLst>",
+      '<definedNames><definedName name="Amount">Orders!$B$1</definedName></definedNames><extLst>',
+      /defined names/i,
+    ],
+  ] as const)(
+    "keeps unrelated restrictions on " + dialect + " copies (%#)",
+    async (part, key, replacement, warning) => {
+      const result = await decodeXlsx(
+        alter(part, key, replacement, original("metadata")),
+      );
+      expect(result.compatibility?.parts.every((p) => !p.blocksCopy)).toBe(
+        true,
+      );
+      expect(result.blocked.join()).toMatch(warning);
+    },
+  );
+  it(
+    "never permits a signed " +
+      dialect +
+      " copy on the basis of omitted metadata",
+    async () => {
+      const files = unzipSync(original("metadata"));
+      const types = "[Content_Types].xml";
+      files[types] = strToU8(
+        strFromU8(files[types]).replace(
+          "</Types>",
+          '<Override PartName="/_xmlsignatures/sig1.xml" ContentType="application/vnd.openxmlformats-package.digital-signature-xmlsignature+xml"/></Types>',
+        ),
+      );
+      files["_xmlsignatures/sig1.xml"] = strToU8("<marker/>");
+      const result = await decodeXlsx(
+        zipSync(files, { mtime: new Date(2000, 0, 1) }),
+      );
+      expect(result.compatibility?.parts.every((p) => !p.blocksCopy)).toBe(
+        true,
+      );
+      expect(result.blocked.join()).toMatch(/signature/i);
+    },
+  );
+  it(
+    "preserves a " + dialect + " refusal beyond the 128 detailed parts",
+    async () => {
+      const files = unzipSync(original("metadata"));
+      let sheets = "",
+        links = "",
+        types = "";
+      for (let n = 2; n <= 128; n++) {
+        const target = "worksheets/sheet" + n + ".xml";
+        sheets +=
+          '<sheet name="Tab' +
+          n +
+          '" sheetId="' +
+          n +
+          '" xmlns:via="' +
+          relNS +
+          '" via:id="r' +
+          n +
+          '"/>';
+        links +=
+          '<Relationship Type="' +
+          relNS +
+          '/worksheet" Id="r' +
+          n +
+          '" Target="' +
+          target +
+          '"/>';
+        types +=
+          '<Override PartName="/xl/' +
+          target +
+          '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+        files["xl/" + target] = strToU8(
+          '<worksheet xmlns="' +
+            sheetNS +
+            '" ' +
+            declared(hint) +
+            '><sheetFormatPr defaultRowHeight="15" h:dyDescent="0.2"/><sheetData/>' +
+            (n === 128 ? "<extLst/>" : "") +
+            "</worksheet>",
+        );
+      }
+      function append(file: string, end: string, content: string) {
+        files[file] = strToU8(
+          strFromU8(files[file]).replace(end, content + end),
+        );
+      }
+      append(book, "</sheets>", sheets);
+      append("xl/_rels/workbook.xml.rels", "</Relationships>", links);
+      append("[Content_Types].xml", "</Types>", types);
+      const result = await decodeXlsx(
+        zipSync(files, { mtime: new Date(2000, 0, 1) }),
+      );
+      expect(result.compatibility).toMatchObject({
+        partCount: 130,
+        truncated: true,
+      });
+      expect(result.compatibility?.parts).toHaveLength(128);
+      expect(result.compatibility?.parts.every((p) => !p.blocksCopy)).toBe(
+        true,
+      );
+      expect(result.blocked.join()).toMatch(/compatibility markup/i);
     },
   );
 }

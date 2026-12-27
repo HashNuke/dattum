@@ -463,14 +463,19 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       const { alternatives, office, ...change } = item;
       if (file === main.path && change.extensions)
         warnings.add("Workbook extensions are omitted from data-only copies.");
-      if (office.attributes || office.paths || office.revisions)
+      if (
+        office.attributes ||
+        office.paths ||
+        office.revisions ||
+        office.styles
+      )
         warnings.add(
           "Data-only copies omit Office metadata such as layout, revision IDs and file locations.",
         );
       // Count all omissions, including mixed or undisclosed parts. Never
       // let one recognized property mask an unknown effect on the same part.
       const blocksCopy =
-        (file !== main.path && change.extensions > 0) ||
+        (file !== main.path && change.extensions !== office.styles) ||
         change.ignoredElements !== office.revisions ||
         change.ignoredAttributes !== office.attributes ||
         change.promoted > 0 ||
