@@ -105,7 +105,7 @@ export async function exerciseSalesDelete(p: Page) {
 }
 
 /** Remove two rows then two columns from the independent Calc example. */
-export async function exerciseBlankDelete(p: Page) {
+export async function exerciseBlankDelete(p: Page, blank: string) {
   const { cell, row, column, enter, formula, action, menu } = controls(p);
   // Moving an empty style or merge is a real layout edit.
   await cell("C2").click();
@@ -156,7 +156,7 @@ export async function exerciseBlankDelete(p: Page) {
   assert.equal(await cell("B2").innerText(), "9");
   await enter("A2", "5");
   await fileAction(p, "Switch to Sales workbook");
-  await fileAction(p, "Switch to Book 1");
+  await fileAction(p, "Switch to " + blank);
   assert.equal(await cell("B1").innerText(), "11");
   assert.equal(await cell("B2").innerText(), "11");
   const download = p.waitForEvent("download");
