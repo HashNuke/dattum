@@ -38,6 +38,7 @@ import { windowAt, jumpTo } from "./window";
 import {
   readLocalXlsx,
   fileProblem,
+  untilCancelled,
   type Codec,
   type ImportedSession as Session,
   type SheetSession,
@@ -868,7 +869,8 @@ export function Downloads({
   const [dialect, setDialect] = useState<XlsxDialect>();
   const radioGroup = useId();
   const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [writingTab, setWritingTab] = useState<string>();
+  const busy = writingTab !== undefined;
   const pending = useRef<AbortController | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const submit = useRef<HTMLButtonElement>(null);
@@ -886,11 +888,20 @@ export function Downloads({
       opener.current?.focus();
     }
   }, [dialect]);
-  const { book, dirty } = session.presenter.getSnapshot();
-  useEffect(() => {
+  const { presenter } = session;
+  const frame = useSyncExternalStore(
+    presenter.subscribe,
+    presenter.getSnapshot,
+    presenter.getSnapshot,
+  );
+  const { book, sheetId } = frame;
+  const dirty = frame.mode !== "navigate";
+  const tab = () =>
+    sheetLabels(book.sheets)(book.sheets.find((s) => s.id === sheetId)!);
+  useLayoutEffect(() => {
     setDialect(undefined);
     setExportMs(undefined);
-    setBusy(false);
+    setWritingTab(undefined);
     setStatus("");
     return () => {
       pending.current?.abort();
@@ -898,21 +909,44 @@ export function Downloads({
     };
   }, [session]);
   async function write() {
-    if (!dialect || pending.current || dirty || session.blocked.length) return;
+    if (
+      !dialect ||
+      pending.current ||
+      dirty ||
+      session.blocked.length ||
+      presenter.isDisposed() ||
+      presenter.getSnapshot() !== frame
+    )
+      return;
+    // Freeze the tab and the revision together. Navigation is harmless,
+    // but an edit followed by Undo or a dismissed draft needs fresh consent.
+    const drafts = session.getDraftRevision();
     const job = new AbortController();
     pending.current = job;
-    setBusy(true);
+    setWritingTab(tab());
     setExportMs(undefined);
     setStatus("Writing copy…");
     try {
       const start = performance.now();
-      const bytes = await session.write(book, {
-        mode: "data-only",
-        dialect,
-        blocked: session.blocked,
-        signal: job.signal,
-      });
-      if (job.signal.aborted) return;
+      const bytes = await untilCancelled(job.signal, () =>
+        session.write(book, {
+          mode: "data-only",
+          dialect,
+          activeSheetId: sheetId,
+          blocked: session.blocked,
+          signal: job.signal,
+        }),
+      );
+      if (pending.current !== job || presenter.isDisposed()) return;
+      job.signal.throwIfAborted();
+      if (
+        session.source.getWorkbook() !== book ||
+        session.source.getChangeRevision() !== frame.revision ||
+        session.getDraftRevision() !== drafts
+      ) {
+        setStatus("Workbook changed. Review the copy and confirm again.");
+        return;
+      }
       setExportMs(performance.now() - start);
       save(
         bytes,
@@ -934,7 +968,7 @@ export function Downloads({
     } finally {
       if (pending.current === job) {
         pending.current = null;
-        setBusy(false);
+        setWritingTab(undefined);
       }
     }
   }
@@ -983,6 +1017,9 @@ export function Downloads({
             ))}
           </fieldset>
           <div className="copy-loss">
+            <p>
+              The copy opens on <bdi>{writingTab ?? tab()}</bdi>.
+            </p>
             <strong aria-live="polite">
               {dialect === session.dialect
                 ? dialect === "strict"

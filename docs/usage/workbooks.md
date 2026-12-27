@@ -17,6 +17,10 @@ In **Open an XLSX file**, choose **Open saved tab sample**. In Spreadsheet choos
 
 In either synthetic example, select A3 on Catalog. In Spreadsheet you can type `Catalog!A3` in the name box. Switch to Orders and check that A1 shows Coffee. Open **Review import** in Spreadsheet or use the details beside the grid in the file demo. Choose **Go to Catalog**. The cursor returns to A3. This navigation leaves Undo disabled until you make an edit.
 
+Switch back to Orders. Change B1 from 5 to 8. In Spreadsheet reopen **Review import**. Choose **Download data-only copy** and check the sheet name before confirming. Reopen the copy. Orders is active and B1 reads 8. The original still opens on Catalog and its Orders B1 still reads 5.
+
+The new copy uses the tab selected when you confirm. In Spreadsheet, keep the review dialog open until the download starts. Closing it cancels preparation. In the file demo you can visit a different sheet while the copy is being prepared. If you start an edit, review and confirm the copy again.
+
 ### Use the saved opening tab in a host
 
 The [Catalog example](../../packages/xlsx/fixtures/opening-strict.xlsx) lists Orders first, but opens on Catalog. The optional `activeSheetId` belongs to the returned workbook. Resolve it before mounting your view. If your host assigns new worksheet IDs, map this one too.

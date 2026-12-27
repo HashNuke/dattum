@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { strToU8, strFromU8, zipSync, unzipSync } from "fflate";
 import type { Browser, Locator } from "playwright";
+import { checkWriterDialect } from "../../packages/xlsx/writer-contract.js";
 import { controls } from "./line-controls.js";
 import { fileAction } from "./starter-scenario.js";
 
@@ -113,6 +114,39 @@ export async function exerciseOpening(browser: Browser, base: string) {
       assert.equal(await cell("B1").innerText(), "5");
       await activate(button("Redo"));
       assert.equal(await cell("B1").innerText(), "8");
+      await review();
+      await activate(button("Download data-only copy"));
+      await page
+        .locator(".copy-loss")
+        .getByText(/The copy opens on Orders/)
+        .waitFor();
+      const dialect = main ? "strict" : "transitional";
+      if (main)
+        await page.getByRole("radio", { name: "Strict", exact: true }).check();
+      const [copy] = await Promise.all([
+        page.waitForEvent("download"),
+        activate(button("Confirm download")),
+      ]);
+      const data = await readFile(await copy.path());
+      checkWriterDialect(data, dialect);
+      const content = unzipSync(data);
+      assert.match(strFromU8(content["xl/workbook.xml"]), /activeTab="0"/);
+      assert.match(
+        strFromU8(content["xl/worksheets/sheet1.xml"]),
+        /tabSelected="1"/,
+      );
+      assert.doesNotMatch(
+        strFromU8(content["xl/worksheets/sheet2.xml"]),
+        /tabSelected/,
+      );
+      if (process.env.DATTUM_OUTPUT)
+        await copy.saveAs(
+          process.env.DATTUM_OUTPUT + "/opening-data-" + dialect + ".xlsx",
+        );
+      if (main) {
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "detached" });
+      }
       await open("opening-calc.xlsx");
       await selected("Catalog").waitFor();
       assert.equal(await cell("A1").innerText(), "Cocoa");

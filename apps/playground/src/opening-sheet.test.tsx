@@ -5,6 +5,9 @@ import { flushSync } from "react-dom";
 import { createWorkbook } from "@dattum/core";
 import { readLocalXlsx } from "./local-xlsx";
 import { Downloads } from "./WorkbookPanel";
+import { save } from "./save";
+
+vi.mock("./save", () => ({ save: vi.fn() }));
 
 function open(activeSheetId?: string) {
   const file = {
@@ -76,6 +79,101 @@ it("publishes the saved tab as the initial view without a write or undo step", a
 it("rejects a stale opening ID supplied by the file adapter", async () => {
   await expect(open("missing")).rejects.toMatchObject({ code: "open" });
 });
+
+async function download() {
+  const session = await open("19");
+  const { presenter } = session;
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const click = (label: string) =>
+    flushSync(() =>
+      [...host.querySelectorAll("button")]
+        .find((b) => b.textContent === label)!
+        .click(),
+    );
+  const bytes = new ArrayBuffer(12);
+  let finish!: () => void;
+  vi.mocked(save).mockClear();
+  vi.mocked(session.write)
+    .mockResolvedValue(bytes)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve(bytes);
+        }),
+    );
+  flushSync(() => root.render(<Downloads session={session} />));
+  click("Download data-only copy");
+  return {
+    host,
+    session,
+    presenter,
+    click,
+    bytes,
+    finish: () => finish(),
+    dispose() {
+      root.unmount();
+      host.remove();
+      presenter.dispose();
+    },
+  };
+}
+
+it("reports and captures the tab at confirmation even if the user navigates while writing", async () => {
+  const { host, session, presenter, click, finish, bytes, dispose } =
+    await download();
+  const preview = () => host.querySelector(".copy-loss")?.textContent;
+  try {
+    expect(preview()).toContain("The copy opens on Catalog");
+    flushSync(() => presenter.activate("74"));
+    expect(preview()).toContain("The copy opens on Orders");
+    click("Confirm download");
+    expect(session.write).toHaveBeenCalledExactlyOnceWith(
+      session.source.getWorkbook(),
+      expect.objectContaining({ mode: "data-only", activeSheetId: "74" }),
+    );
+    flushSync(() => presenter.activate("19"));
+    expect(preview()).toContain("The copy opens on Orders");
+    finish();
+    await vi.waitFor(() =>
+      expect(save).toHaveBeenCalledExactlyOnceWith(bytes, "workbook-data.xlsx"),
+    );
+    expect(presenter.getSnapshot().sheetId).toBe("19");
+    expect(session.source.getChangeRevision()).toBe(0);
+    click("Download original");
+    expect(save).toHaveBeenLastCalledWith(session.original, "original.xlsx");
+  } finally {
+    dispose();
+  }
+});
+
+it.each(["undo", "cancel"])(
+  "discards a stale copy after a subsequent draft and %s",
+  async (action) => {
+    const { host, presenter, click, finish, dispose } = await download();
+    try {
+      click("Confirm download");
+      flushSync(() => {
+        presenter.draft("Mocha");
+        if (action === "undo") {
+          expect(presenter.commit()).toBe(true);
+          presenter.undo();
+        } else presenter.cancel();
+      });
+      finish();
+      await vi.waitFor(() =>
+        expect(host.textContent).not.toContain("Writing copy"),
+      );
+      expect(save).not.toHaveBeenCalled();
+      expect(host.textContent).toContain("Workbook changed");
+      click("Confirm download");
+      await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+    } finally {
+      dispose();
+    }
+  },
+);
 
 it("returns to the original opening sheet and its cursor without discarding a draft", async () => {
   const session = await open("19");
