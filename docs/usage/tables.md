@@ -151,6 +151,49 @@ are blocked. Up to 32 non-overlapping tables, 100,000 data rows, 256 columns
 and one million cells per table are supported. Header names must be distinct
 ignoring case and cannot contain structured-reference delimiters.
 
+### Read a table once without an editor
+
+Use a checkout build or a release containing the three snapshot helpers below. They are unavailable in 0.0.1. In the **Summarize sales with a pivot table** demo, choose **Download Sales table**. The download checks every record against the source in worksheet order. Filtering to Tea still leaves four sales in the initial workbook.
+
+Use `readTableSnapshot` only when authorized to calculate the entire workbook. Formulas can read hidden sheets and other cells outside the table. The following example creates its own trusted input. An application receiving a workbook from a worker can apply the same restoration step to its structured clone.
+
+```js
+import {
+  createWorkbook,
+  restoreWorkbook,
+  withImportedTable,
+  readTableSnapshot,
+} from "@dattum/core";
+
+const original = createWorkbook([
+  {
+    id: "s",
+    name: "Sales",
+    cells: [
+      { row: 0, column: 0, value: "Units" },
+      { row: 0, column: 1, value: "Double" },
+      { row: 1, column: 0, value: 3 },
+      { row: 1, column: 1, value: { formula: "A2*2", cached: 42 } },
+    ],
+  },
+]);
+const copy = restoreWorkbook(structuredClone(original));
+const bound = withImportedTable(copy, {
+  name: "SalesData",
+  sheetId: "s",
+  row: 0,
+  column: 0,
+  rows: 2,
+  columns: 2,
+});
+const sales = readTableSnapshot(bound, "SalesData");
+console.log(sales.records[0].values); // [3, 6]
+```
+
+- `restoreWorkbook` validates the snapshot under the editor's restoration rules. It keeps both revisions and reconstructs dimensions from stored cells. It does not evaluate formulas or grant file permissions.
+- Use `withImportedTable` while importing a revision-zero document that lacks this binding. It validates existing cells, including any declared product formulas. If one definition fails, keep the previous snapshot. For a table already bound by `importXlsx`, skip this step. For a live edit use `editor.defineTable`.
+- `readTableSnapshot` returns the document revision, table and immutable records. It calculates from stored inputs, even when a formula has a different saved result. Unknown tables and errored cells throw. For repeated reads and edits use `createTableSource` and dispose it when finished.
+
 ## Workbook download
 
 Choose **Download Sales table** after the append. The playground writes
