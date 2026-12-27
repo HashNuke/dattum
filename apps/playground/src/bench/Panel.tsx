@@ -1,3 +1,4 @@
+import { FormulaChecks } from "./FormulaChecks";
 import { LargeSheets } from "./LargeSheets";
 import { useEffect, useRef, useState } from "react";
 import { run, reportsSchema, type Options, type Report } from "./runner";
@@ -13,9 +14,12 @@ export function BenchmarkPanel() {
     Core: CorePanel,
     Presentation: Comparison,
     "Large sheets": LargeSheets,
+    "Excel compatibility": FormulaChecks,
     "Compare reports": CompareReports,
   };
-  const [tab, setTab] = useState<keyof typeof panels>("Core");
+  const [tab, setTab] = useState<keyof typeof panels>(
+    location.hash === "#excel" ? "Excel compatibility" : "Core",
+  );
   const Active = panels[tab];
   return (
     <>

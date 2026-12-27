@@ -22,6 +22,7 @@
     "bench-compare.ts",
     "bench-browser.ts",
     "check-xlsx.ts",
+    "check-compatibility.ts",
     "check-grid.ts",
     "check-agents.ts",
     "check-formulas.ts",
