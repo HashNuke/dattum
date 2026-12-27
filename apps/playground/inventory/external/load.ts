@@ -20,18 +20,24 @@ export function input(file: Source) {
 
 /** Run the same decode function as the browser worker. Report only fixed
  * categories. Loaded workbooks can have warnings or editing restrictions. */
-export async function diagnose(file: Source) {
+export async function openFile(file: Source) {
   const bytes = input(file);
   try {
     const result = await decodeXlsx(bytes);
     return {
-      status: "loaded" as const,
-      warnings: !!result.warnings.length,
-      blocked: !!result.blocked.length,
+      book: result.workbook,
+      load: {
+        status: "loaded" as const,
+        warnings: !!result.warnings.length,
+        blocked: !!result.blocked.length,
+      },
     };
   } catch (error) {
-    return { status: inputFailure(error).code };
+    return { load: { status: inputFailure(error).code } };
   }
+}
+export async function diagnose(file: Source) {
+  return (await openFile(file)).load;
 }
 export async function replayLoads(suite: InputSuite) {
   // Freeze the file identity and scored denominator together before any IPC.

@@ -309,10 +309,10 @@ def prepare(request, folder, i):
     projection, control = project(data)
     projection["inputDigest"] = request["digest"]
     projection["controlDigest"] = hashlib.sha256(control).hexdigest()
-    (folder / f"{i}.json").write_text(
-        json.dumps(projection, allow_nan=False), encoding="utf-8"
-    )
+    payload = json.dumps(projection, allow_nan=False).encode("utf-8")
+    (folder / f"{i}.json").write_bytes(payload)
     (folder / f"{i}.xlsx").write_bytes(control)
+    return hashlib.sha256(payload).hexdigest()
 
 
 if __name__ == "__main__":
@@ -320,8 +320,7 @@ if __name__ == "__main__":
     directory = Path(sys.argv[1])
     for n, line in enumerate(sys.stdin):
         try:
-            prepare(json.loads(line), directory, n)
-            print("ok", flush=True)
+            print(prepare(json.loads(line), directory, n), flush=True)
         except Exception as error:  # noqa: BLE001 - prevent excerpts in diagnostics
             print(f"failed {n} ({type(error).__name__})", flush=True)
             sys.exit(1)

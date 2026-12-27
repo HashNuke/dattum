@@ -105,7 +105,10 @@ class ProjectionTests(unittest.TestCase):
                 prepare(request, root, 0)
             self.assertFalse((root / "0.json").exists())
             request["digest"] = hashlib.sha256(path.read_bytes()).hexdigest()
-            prepare(request, root, 0)
+            digest = prepare(request, root, 0)
+            self.assertEqual(
+                digest, hashlib.sha256((root / "0.json").read_bytes()).hexdigest()
+            )
             self.assertTrue((root / "0.json").is_file())
             self.assertTrue((root / "0.xlsx").is_file())
 
