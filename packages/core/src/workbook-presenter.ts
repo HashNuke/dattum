@@ -1,3 +1,4 @@
+import type { WorksheetDestination } from "./destination.js";
 import type { SheetDelta } from "./changes.js";
 import { sheetViews } from "./sheet-creation.js";
 import { coversArea } from "./geometry.js";
@@ -15,8 +16,41 @@ import { parseCellEdit, type WorkbookEditor } from "./transactions.js";
 import { previewPaste, rectangle } from "./paste.js";
 import type { TransactionPreview } from "./proposals.js";
 
-import { projectWorksheet } from "./worksheet.js";
+import { projectWorksheet, type WorksheetWindow } from "./worksheet.js";
 let nextPaste = 0;
+
+function same(a: Cell, b: Cell) {
+  return a.row === b.row && a.column === b.column;
+}
+function bottomRight(range: WorksheetWindow) {
+  return {
+    row: range.row + range.rows - 1,
+    column: range.column + range.columns - 1,
+  };
+}
+
+/** Format the visible selection including intersecting merges. Whole headers
+ * use column or row labels. A reversed selection keeps its direction even
+ * though the label always starts at the top left.
+ * @example const label = selectionAddress(presenter.getSnapshot());
+ */
+export function selectionAddress(
+  state: Readonly<{
+    formatRange: WorksheetWindow;
+    wholeRows: boolean;
+    wholeColumns: boolean;
+  }>,
+) {
+  const range = state.formatRange;
+  const end = bottomRight(range);
+  return state.wholeRows
+    ? range.row + 1 + ":" + (end.row + 1)
+    : state.wholeColumns
+      ? columnName(range.column) + ":" + columnName(end.column)
+      : same(range, end)
+        ? address(range)
+        : address(range) + ":" + address(end);
+}
 /** Optional capabilities for one worksheet view. Ordinary presenters keep imported caches and literal entry. */
 export type WorkbookPresenterOptions = Readonly<{
   /** Opt into the local typed entry capability belonging to this authored editor. */
@@ -56,18 +90,27 @@ export function createWorkbookPresenter(
   let visit = 0;
   let intent = 0;
   let sheetId = editor.getWorkbook().sheets[0].id;
-  const positions = new Map<string, Cell>();
   const listeners = new Set<() => void>();
   let draft: { base: number; text: string; formula: boolean } | undefined;
   let error = "";
-  const extents = new Map<string, Cell>();
   // Keep the logical band separate from the on-screen focus. Moving a row
   // selection must never jump to XFD or make the grid enumerate hidden cells.
   type Axis = "row" | "column";
-  const bands = new Map<
-    string,
-    { axis: Axis; band: ReturnType<typeof selectionBand>; focus: Cell }
-  >();
+  // Keep the entire cursor together when switching, jumping or forgetting
+  // a worksheet. A single cell has no extent, preserving edits on reselection.
+  type Cursor = {
+    anchor: Cell;
+    extent?: Cell;
+    header?: {
+      axis: Axis;
+      band: ReturnType<typeof selectionBand>;
+      focus: Cell;
+    };
+  };
+  const cursors = new Map<string, Cursor>();
+  function cursor() {
+    return cursors.get(sheetId);
+  }
   const split = (axis: Axis) =>
     "Select all " + axis + "s of the merged cell together";
   let proposal: Extract<TransactionPreview, { ok: true }> | undefined;
@@ -90,26 +133,28 @@ export function createWorkbookPresenter(
       const m = mergeAt(book, { ...at, sheetId });
       return m ? Object.freeze({ row: m.row, column: m.column }) : at;
     };
-    const last = extents.get(sheetId),
-      extent = last && anchor(last);
+    const previous = cursor();
     const selection = anchor(
-      positions.get(sheetId) ?? Object.freeze({ row: 0, column: 0 }),
+      previous?.anchor ?? Object.freeze({ row: 0, column: 0 }),
     );
-    positions.set(sheetId, selection);
-    if (extent) extents.set(sheetId, extent);
-    const header = bands.get(sheetId);
+    let extent = previous?.extent && anchor(previous.extent);
+    let header = previous?.header;
+    // A reference to either end of a merge can resolve to its one anchor.
+    // Header spans still need their logical extent even on one visible cell.
+    if (!header && extent && same(selection, extent)) extent = undefined;
     let band = header?.band ?? selectionBand(selection, extent);
     let range = rectangle(band.anchor, band.extent);
     let formatRange = expandRange(book, sheetId, range);
     if (header && formatRange !== range) {
       // An external layout edit or undo may have introduced a merge across the boundary.
-      bands.delete(sheetId);
       band = selectionBand(selection, extent);
       range = rectangle(band.anchor, band.extent);
       formatRange = expandRange(book, sheetId, range);
       error = split(header.axis);
+      header = undefined;
     }
-    const whole = bands.get(sheetId)?.axis;
+    const whole = header?.axis;
+    cursors.set(sheetId, { anchor: selection, extent, header });
 
     const value = readStoredCell(sheet, selection);
     const formula = typeof value === "object" && "formula" in value;
@@ -194,7 +239,7 @@ export function createWorkbookPresenter(
     // A passive publication changes snapshot identity too. Keep explicit
     // view requests distinct so later choices beat automatic navigation.
     if (interactive) intent++;
-    state = snapshot();
+    const published = (state = snapshot());
     // A view observer cannot undo publication or skip later observers.
     for (const listener of listeners) {
       try {
@@ -203,11 +248,10 @@ export function createWorkbookPresenter(
         console.error("Worksheet subscription failed", error);
       }
     }
+    return published;
   }
   function forget(id: string, index: number) {
-    positions.delete(id);
-    extents.delete(id);
-    bands.delete(id);
+    cursors.delete(id);
     if (sheetId === id) {
       visit++;
       const siblings = editor.getWorkbook().sheets;
@@ -261,15 +305,19 @@ export function createWorkbookPresenter(
       refresh();
     }
   }
-  function activate(id: string) {
+  function switchTo(id: string) {
     active();
     // Change-feed callbacks can run before the normal view subscription.
     if (!sheetById(editor.getWorkbook(), id)) throw Error("Unknown sheet");
     intent++;
-    if (id === sheetId) return;
-    visit++;
-    sheetId = id;
-    cancel();
+    if (id !== sheetId) {
+      visit++;
+      sheetId = id;
+      return true;
+    }
+  }
+  function activate(id: string) {
+    if (switchTo(id)) cancel();
   }
   function cancel() {
     discard();
@@ -292,7 +340,7 @@ export function createWorkbookPresenter(
     active();
     if (state.mode !== "navigate") return false;
     const row = axis === "row";
-    const prior = bands.get(sheetId);
+    const prior = cursor()?.header;
     // A merge may temporarily anchor the visible cell at its top left.
     // Keep moving along the original line once we pass that merge.
     const focus = prior?.axis === axis ? prior.focus : state.extent;
@@ -315,11 +363,22 @@ export function createWorkbookPresenter(
       refresh();
       return false;
     }
-    bands.set(sheetId, { axis, band, focus });
-    positions.set(sheetId, Object.freeze({ ...end, [axis]: first }));
-    extents.set(sheetId, Object.freeze(end));
+    cursors.set(sheetId, {
+      anchor: Object.freeze({ ...end, [axis]: first }),
+      extent: Object.freeze(end),
+      header: { axis, band, focus },
+    });
     cancel();
     return true;
+  }
+  function guardSelection(expected: typeof state) {
+    active();
+    if (
+      expected !== state ||
+      state.mode !== "navigate" ||
+      editor.getWorkbook() !== state.book
+    )
+      throw Error("Selection changed");
   }
   function point(position: Cell) {
     const before = state;
@@ -354,16 +413,10 @@ export function createWorkbookPresenter(
       origin: Cell = { row: 0, column: 0 },
     ) {
       active();
-      const {
-        extent,
-        formatRange: range,
-        book,
-        selection,
-        mode,
-        canUndo,
-        canRedo,
-        readOnly,
-      } = state;
+      // Project from a single snapshot. A host formatter or calculation
+      // may synchronously move the presenter while we read the cells.
+      const frame = state;
+      const { sheetId, extent, formatRange: range, book, mode } = frame;
       const window = {
         row: Math.max(
           0,
@@ -381,37 +434,27 @@ export function createWorkbookPresenter(
       const sheet = projectWorksheet(
         book,
         sheetId,
-        selection,
+        frame.selection,
         window,
-        state.format,
-        state.calculated,
-        showFormulas,
+        frame.format,
+        frame.calculated,
+        frame.showFormulas,
       );
-      const end = {
-        row: range.row + range.rows - 1,
-        column: range.column + range.columns - 1,
-      };
       const visualBand =
-        range === state.range ? state.band : selectionBand(range, end);
-      const single = range.rows === 1 && range.columns === 1;
-      const label = state.wholeRows
-        ? range.row + 1 + ":" + (end.row + 1)
-        : state.wholeColumns
-          ? columnName(range.column) + ":" + columnName(end.column)
-          : single
-            ? address(selection)
-            : address(range) + ":" + address(end);
+        range === frame.range
+          ? frame.band
+          : selectionBand(range, bottomRight(range));
       return {
         ...sheet,
         widths: sheet.headers.map((_, i) =>
           columnWidthAt(book, sheetId, window.column + i),
         ),
         origin: { row: window.row, column: window.column },
-        label,
+        label: selectionAddress(frame),
         actions: {
-          undo: canUndo && mode === "navigate",
-          redo: canRedo && mode === "navigate",
-          edit: !readOnly && mode !== "review",
+          undo: frame.canUndo && mode === "navigate",
+          redo: frame.canRedo && mode === "navigate",
+          edit: !frame.readOnly && mode !== "review",
           apply: mode === "edit",
           confirm: mode === "review",
         },
@@ -424,7 +467,7 @@ export function createWorkbookPresenter(
             const selected = edges !== undefined;
             return {
               ...c,
-              active: c.row === extent.row && c.column === extent.column,
+              active: same(c, extent),
               selected,
               edges:
                 c.span && selected
@@ -445,7 +488,7 @@ export function createWorkbookPresenter(
     move(rows: number, columns: number, extend: boolean) {
       active();
       if (state.mode !== "navigate") return;
-      const selected = bands.get(sheetId);
+      const selected = cursor()?.header;
       if (selected && extend) {
         const { axis, band } = selected;
         const row = axis === "row",
@@ -473,9 +516,7 @@ export function createWorkbookPresenter(
     },
     /** Apply one batch of style changes against the exact selection snapshot. */
     formatSelection(expected: ReturnType<typeof snapshot>, ranges: Formats) {
-      active();
-      if (expected !== state || state.mode !== "navigate")
-        throw Error("Selection changed");
+      guardSelection(expected);
       if (!Array.isArray(ranges) || ranges.length > 1024)
         throw Error("Invalid format batch");
       const area = state.formatRange;
@@ -491,8 +532,7 @@ export function createWorkbookPresenter(
           appearance: appearance ? { ...appearance } : appearance,
         };
       });
-      active();
-      if (expected !== state) throw Error("Selection changed");
+      guardSelection(expected);
       if (
         owned.some((r) => r.sheetId !== state.sheetId || !coversArea(area, r))
       )
@@ -527,35 +567,57 @@ export function createWorkbookPresenter(
     selectRow(row: number, extend = false) {
       return selectAxis("row", row, extend);
     },
+    /** Atomically jump to a resolved cell or range. The moving endpoint
+     * receives the focus. A synchronous subscriber can supersede the
+     * result, in which case this returns undefined and the host should
+     * leave focus and scrolling alone.
+     * @throws Error on an invalid target, stale snapshot, draft, pending
+     * paste or disposal. No intermediate sheet selection is published.
+     * @example
+     * const before = presenter.getSnapshot();
+     * const target = resolveDestination(before, "Sales!B1:D4");
+     * if (target.kind === "range") presenter.navigate(before, target);
+     */
+    navigate(
+      expected: ReturnType<typeof snapshot>,
+      {
+        sheetId: id,
+        anchor,
+        extent,
+      }: Extract<WorksheetDestination, { kind: "range" }>,
+    ) {
+      const first = point(anchor),
+        last = point(extent);
+      // The editor can already hold a newer revision during change delivery.
+      // Check after reading both host-owned endpoints, before touching any map.
+      guardSelection(expected);
+      switchTo(id);
+      cursors.set(id, { anchor: first, extent: last });
+      error = "";
+      const landed = refresh();
+      if (!disposed && landed === state) return landed;
+    },
     /** Select a valid position on the active worksheet. */
     select(position: Cell) {
       active();
       const at = point(position);
       intent++;
-      if (
-        !extents.has(sheetId) &&
-        at.row === state.selection.row &&
-        at.column === state.selection.column
-      )
-        return;
-      bands.delete(sheetId);
-      extents.delete(sheetId);
-      positions.set(sheetId, at);
+      if (state.selection === state.extent && same(at, state.selection)) return;
+      cursors.set(sheetId, { anchor: at });
       cancel();
     },
     /** Extend from the selection anchor, leaving a draft or review behind. */
     extend(position: Cell) {
       active();
       const at = point(position);
-      extents.set(sheetId, at);
-      bands.delete(sheetId);
+      cursors.set(sheetId, { anchor: state.selection, extent: at });
       cancel();
     },
     /** Preview a plain TSV paste. Resolve pending drafts before pasting. */
     previewPaste(text: string) {
       active();
       if (draft || proposal) return false;
-      if (bands.has(sheetId)) {
+      if (cursor()?.header) {
         error = "Select a cell or a smaller range to paste";
         refresh();
         return false;
@@ -639,7 +701,7 @@ export function createWorkbookPresenter(
     /** Revert to the stored value or leave a whole-row or whole-column selection. */
     cancel() {
       active();
-      if (bands.delete(sheetId)) extents.delete(sheetId);
+      if (cursor()?.header) cursors.set(sheetId, { anchor: state.selection });
       cancel();
     },
     /** Undo the last committed edit and discard the current draft. */

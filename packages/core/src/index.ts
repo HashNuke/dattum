@@ -455,6 +455,7 @@ export {
 } from "./worksheet.js";
 export {
   createWorkbookPresenter,
+  selectionAddress,
   type WorkbookPresenter,
   type WorkbookPresenterOptions,
 } from "./workbook-presenter.js";
