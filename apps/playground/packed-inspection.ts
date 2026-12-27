@@ -49,9 +49,25 @@ export async function checkInspection(browser: Browser, dir: string) {
     external:report.connections(report.parts.find(p=>p.role==="worksheet").index,"outgoing")[0]?.target
   })
  };`);
+  // Confirm the diagnostic still exists in the installed editor before
+  // using it to detect a live editor bundled inside any worker string.
+  const guard = "Cannot change the editor during validation";
+  const editor = await entry(
+    'export {createWorkbookEditor} from "@dattum/core";',
+  );
+  assert(
+    editor.text.includes(guard),
+    "Update the transaction diagnostic check",
+  );
   // Named parser wrappers identify the slower build without
   // minifyIdentifiers in our paired cold-worker benchmark.
   for (const entry of [normal, both, inspector, preservation]) {
+    // Core runs separately in the host. A workbook worker must never
+    // bundle the live transaction engine just to validate a snapshot.
+    assert(
+      !entry.text.includes(guard),
+      "Editor transaction code reached an offline worker",
+    );
     assert(
       !entry.text.includes("node_modules/saxes/"),
       "Use compact CommonJS wrappers in offline workers",

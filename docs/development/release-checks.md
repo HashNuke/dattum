@@ -113,6 +113,8 @@ Compare like-for-like builds. The harness enforces gzip ceilings of 32,000 bytes
 
 ### Check optional XLSX worker sizes
 
+Run `npm test -- packages/xlsx/worker-boundary.test.ts` when changing the workbook or a codec dependency. It resolves core to source and checks how many bytes from the editor transactions module reach each worker. An input may appear in the build graph even when the bundler removes its entire body. Only emitted bytes count. The installed package check also looks for an editor-only diagnostic in each worker bundle and verifies its presence in a separate editor build.
+
 Run `npm run test:packed` with Chromium available. In `xlsx.inspection`, check the gzip sizes for the import-only and combined import/export consumers (each up to 52,000 bytes above the existing core) and for the separate inspector (up to 23,000 bytes). In `xlsx.preservation`, check the optional preservation entry on its own (up to 54,000 bytes). The inspector measurement includes its small test harness. The preservation measurement excludes the browser exercise and the surrounding editor.
 
 The offline exercise uses the installed packages to open the [Strict metadata fixture](../../packages/xlsx/fixtures/metadata-strict.xlsx) from the repository. It handles an oversized buffer before worker startup and cancels a dispatched job. It checks that an edited copy reopens with B1 at 8 and the original stays at 5. All six workers must terminate. An unchanged request and a mixed text and number edit must both return without file bytes.
