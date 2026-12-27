@@ -31,5 +31,6 @@ export function manyRelationships(source: Uint8Array, extra = 0) {
       edges.join("") + "</Relationships>",
     ),
   );
-  return zipSync(parts, { level: 0 });
+  // Write the same local time to every header, including the directory.
+  return zipSync(parts, { level: 0, mtime: new Date(2000, 0, 1) });
 }
