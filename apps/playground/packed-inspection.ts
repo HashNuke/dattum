@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 import assert from "node:assert/strict";
+import { checkPreservation } from "./packed-preservation.js";
 import type { Browser } from "playwright";
 import { manyRelationships } from "../../packages/xlsx/inspection-sample.js";
 
@@ -29,6 +30,10 @@ export async function checkInspection(browser: Browser, dir: string) {
     'export {importXlsx,exportXlsx} from "@dattum/xlsx";',
     ["@dattum/core"],
   );
+  const preservation = await entry(
+    'export {preparePreservedXlsx} from "@dattum/xlsx/preserve";',
+    ["@dattum/core"],
+  );
   const inspector =
     await entry(`import {inspectXlsx} from "@dattum/xlsx/inspect";
  document.querySelector("button").onclick=async()=>{
@@ -45,18 +50,30 @@ export async function checkInspection(browser: Browser, dir: string) {
  };`);
   // Named parser wrappers identify the slower build without
   // minifyIdentifiers in our paired cold-worker benchmark.
-  for (const entry of [normal, both, inspector]) {
+  for (const entry of [normal, both, inspector, preservation]) {
     assert(
       !entry.text.includes("node_modules/saxes/"),
       "Use compact CommonJS wrappers in offline workers",
     );
   }
+  // These public result fields occur in the corresponding worker strings.
+  // Importing the standard codec or the inspector must never bring along
+  // the opt-in rewrite program, or vice versa.
+  assert(preservation.text.includes("removedCaches"));
+  for (const code of [normal, both, inspector])
+    assert(!code.text.includes("removedCaches"));
+  assert(!preservation.text.includes("sourceSha256"));
   assert(!normal.text.includes("sourceSha256"));
   assert(inspector.text.includes("sourceSha256"));
   assert(!inspector.text.includes("observedParts"));
   const importGzip = gzipSync(normal.contents).length,
     inspectionGzip = gzipSync(inspector.contents).length;
   const codecGzip = gzipSync(both.contents).length;
+  const preservationGzip = gzipSync(preservation.contents).length;
+  assert(
+    inspectionGzip <= 23000 && preservationGzip <= 54000,
+    JSON.stringify({ inspectionGzip, preservationGzip }),
+  );
   assert(
     importGzip <= 52000 && codecGzip <= 52000,
     JSON.stringify({ importGzip, codecGzip }),
@@ -144,4 +161,5 @@ export async function checkInspection(browser: Browser, dir: string) {
   } finally {
     await page.close();
   }
+  await checkPreservation(browser, dir, preservationGzip);
 }
