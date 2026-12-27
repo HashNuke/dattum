@@ -1,3 +1,4 @@
+import { InputIssue } from "./input-issue.js";
 import { asciiLower } from "./part-name.js";
 const mib = 1024 * 1024;
 /** Maximum compressed input in bytes, available for file picker checks before allocation. */
@@ -40,7 +41,8 @@ async function inflate(bytes: Uint8Array<ArrayBuffer>, size: number) {
 
 /** Read the single-disk ZIP32 subset used by small and medium XLSX files. */
 export async function unpack(bytes: Uint8Array<ArrayBuffer>) {
-  if (bytes.length > inputLimit) throw Error("Workbook exceeds 32 MiB");
+  if (bytes.length > inputLimit)
+    throw new InputIssue("limit", "Workbook exceeds 32 MiB");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = (at: number) => view.getUint16(at, true);
   const u32 = (at: number) => view.getUint32(at, true);
@@ -74,7 +76,7 @@ export async function unpack(bytes: Uint8Array<ArrayBuffer>) {
       nameLength = u16(p + 28),
       local = u32(p + 42);
     if (flags & ~0x80e || !(method === 0 || method === 8))
-      throw Error("Encrypted or unsupported ZIP entry");
+      throw new InputIssue("unsupported", "Encrypted or unsupported ZIP entry");
     const name = text(p + 46, nameLength);
     if (
       !name ||
@@ -94,7 +96,7 @@ export async function unpack(bytes: Uint8Array<ArrayBuffer>) {
       total > 128 * mib ||
       size > Math.max(1024, length * 500)
     )
-      throw Error("Workbook exceeds expansion limits");
+      throw new InputIssue("limit", "Workbook exceeds expansion limits");
     if (
       local + 30 > directory ||
       u32(local) !== 0x04034b50 ||

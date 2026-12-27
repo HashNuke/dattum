@@ -1,3 +1,4 @@
+import type { XlsxObservedPart as PartLink } from "./part-types.js";
 import { readPivot } from "./pivot-read.js";
 import type { ImportedPivot } from "./pivot-types.js";
 import { readTables, tableMime } from "./table-parts.js";
@@ -12,7 +13,7 @@ import {
 import { safeFormula } from "./formula.js";
 import { unpack } from "./archive.js";
 import { scan, attribute, type Parts } from "./xml.js";
-import { openPackage, type PartLink } from "./opc.js";
+import { openPackage } from "./opc.js";
 import { strict, type Vocabulary } from "./vocabulary.js";
 import { InputIssue } from "./input-issue.js";
 
@@ -28,11 +29,13 @@ function decodeText(text: string) {
   );
 }
 function encoded(text: string) {
-  if (text.length > 32767 * 7) throw Error("Encoded text exceeds limit");
+  if (text.length > 32767 * 7)
+    throw new InputIssue("limit", "Encoded text exceeds limit");
   return text;
 }
 function checked(text: string) {
-  if (text.length > 32767) throw Error("Cell text exceeds 32767 characters");
+  if (text.length > 32767)
+    throw new InputIssue("limit", "Cell text exceeds 32767 characters");
   return text;
 }
 function strings(
@@ -57,7 +60,8 @@ function strings(
         if (path === "sst/si/t" || path === "sst/si/r/t")
           current = encoded(current + text);
         if (path === "sst/si") {
-          if (values.length >= limit) throw Error("Too many shared strings");
+          if (values.length >= limit)
+            throw new InputIssue("limit", "Too many shared strings");
           values.push(checked(decodeText(current)));
         }
       },
@@ -148,7 +152,7 @@ function worksheet(
           tag.attributes.hidden?.value === "1" ||
           tag.attributes.hidden?.value === "true"
         )
-          throw Error("Hidden rows are unsupported");
+          throw new InputIssue("unsupported", "Hidden rows are unsupported");
       }
       if (
         path === "worksheet/cols" ||
@@ -161,7 +165,7 @@ function worksheet(
         );
       if (path === "worksheet/cols/col") {
         if (["1", "true"].includes(tag.attributes.hidden?.value))
-          throw Error("Hidden columns are unsupported");
+          throw new InputIssue("unsupported", "Hidden columns are unsupported");
         const start = attribute(tag, "min"),
           end = attribute(tag, "max");
         const first = Number(start),
@@ -184,7 +188,8 @@ function worksheet(
           styles.column(sheetId, first - 1, last - first + 1, style);
       }
       if (path === cellPath) {
-        if (++budget.cells > limit) throw Error("Too many cells");
+        if (++budget.cells > limit)
+          throw new InputIssue("limit", "Too many cells");
         position = parseAddress(attribute(tag, "r"));
         const key = position.row * 16384 + position.column;
         if (position.row !== row || key <= previous)
@@ -197,13 +202,16 @@ function worksheet(
         formula = undefined;
         styles.add(sheetId, position, tag.attributes.s?.value);
       } else if (path === cellPath + "/f") {
+        if (formula !== undefined) throw Error("Duplicate cell formula");
         if (
-          formula !== undefined ||
           tag.attributes.si ||
           tag.attributes.ref ||
           (tag.attributes.t && tag.attributes.t.value !== "normal")
         )
-          throw Error("Shared, array or duplicate formulas are unsupported");
+          throw new InputIssue(
+            "unsupported",
+            "Shared and array formulas are unsupported",
+          );
         warnings.add(formulaWarning);
       } else if (path === cellPath + "/is") {
         if (type !== "inlineStr" || raw !== undefined)
@@ -231,7 +239,10 @@ function worksheet(
             : literal(type, raw, shared);
         if (typeof scalar === "string") budget.text += scalar.length;
         if (budget.text > 32 * 1024 * 1024)
-          throw Error("Expanded cell text exceeds workbook limit");
+          throw new InputIssue(
+            "limit",
+            "Expanded cell text exceeds workbook limit",
+          );
         if (formula !== undefined)
           cells.push({ ...position, value: { formula, cached: scalar } });
         else if (scalar !== undefined)
@@ -333,9 +344,10 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
     if (path === "workbook/definedNames/definedName")
       blocked.add("Defined names cannot be saved safely.");
     if (path !== "workbook/sheets/sheet") return;
-    if (sources.length >= 128) throw Error("Too many worksheets");
+    if (sources.length >= 128)
+      throw new InputIssue("limit", "Too many worksheets");
     if (tag.attributes.state && tag.attributes.state.value !== "visible")
-      throw Error("Hidden worksheets are unsupported");
+      throw new InputIssue("unsupported", "Hidden worksheets are unsupported");
     const ref = Object.values(tag.attributes).find(
       (a) => a.uri === relNS && a.local === "id",
     );

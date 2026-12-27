@@ -1,3 +1,5 @@
+import type { XlsxObservedPart } from "./part-types.js";
+export type { XlsxObservedPart } from "./part-types.js";
 import type { ImportedPivot, PivotExport } from "./pivot-types.js";
 export type { ImportedPivot, PivotExport } from "./pivot-types.js";
 import {
@@ -13,7 +15,15 @@ declare const __DATTAM_WORKER__: string;
 /** A local workbook job failure. Cancellation and timeout always terminate the worker. */
 export class XlsxError extends Error {
   constructor(
-    readonly code: "cancelled" | "timeout" | "limit" | "invalid" | "worker",
+    readonly code:
+      | "cancelled"
+      | "timeout"
+      | "limit"
+      | "invalid"
+      | "worker"
+      | "conflict"
+      | "unsupported"
+      | "corrupt",
     message: string,
   ) {
     super(message);
@@ -23,8 +33,20 @@ export class XlsxError extends Error {
 
 /** Per-job cancellation and wall-clock deadline. Timeout defaults to 60 seconds. */
 export type XlsxOptions = { signal?: AbortSignal; timeoutMs?: number };
+/** A vocabulary observed in the package or chosen explicitly for a new file.
+ * Matching a vocabulary establishes neither an edition nor conformance. */
+export type XlsxDialect = "strict" | "transitional";
+
 /** Import result. Retain the loss report with the document for subsequent downloads. */
 export type XlsxImport = Readonly<{
+  /** Observed from the officeDocument relationship and consumed markup. */
+  dialect: XlsxDialect;
+  /** Explicit workbook conformance or undeclared when the attribute was omitted. */
+  declaration: XlsxDialect | "undeclared";
+  /** A markup namespace alone cannot identify the standards edition. */
+  edition: "unknown";
+  /** Workbook, worksheets, styles and strings reached through package relationships. */
+  observedParts: readonly XlsxObservedPart[];
   workbook: Workbook;
   /** Verified local sum report, if available. */
   pivot?: ImportedPivot;
@@ -49,12 +71,13 @@ function spawn() {
 /**
  * Open local XLSX bytes in a dedicated browser worker. The caller retains the original buffer.
  * Requires permission to run blob workers. No files are fetched or uploaded.
- * @throws XlsxError on invalid input, cancellation, timeout or worker failure.
+ * @throws XlsxError for conflicting profile metadata, unsupported constructs,
+ * corrupt input, resource limits, cancellation, timeout or a worker failure.
  * @throws RangeError for a timeout outside 1 through 2147483647 milliseconds.
  * @example
  * ```ts
  * const result = await importXlsx(await file.arrayBuffer(), { signal });
- * console.log(result.workbook.sheets.map(sheet => sheet.name));
+ * console.log(result.dialect, result.workbook.sheets.map(sheet => sheet.name));
  * ```
  */
 export async function importXlsx(
@@ -69,6 +92,9 @@ export async function importXlsx(
   const { workbook } = result;
   return Object.freeze({
     ...result,
+    observedParts: Object.freeze(
+      result.observedParts.map((part) => Object.freeze(part)),
+    ),
     pivot:
       result.pivot &&
       Object.freeze({
@@ -166,7 +192,8 @@ async function runJob<T>(
       worker.onerror = worker.onmessageerror = () =>
         reject(new XlsxError("worker", "XLSX worker failed"));
       worker.onmessage = ({ data }) => {
-        if (data.error) reject(new XlsxError("invalid", data.error));
+        if (data.error)
+          reject(new XlsxError(data.code ?? "invalid", data.error));
         else if ("bytes" in job) {
           const deliveryMs = Math.max(
             0,

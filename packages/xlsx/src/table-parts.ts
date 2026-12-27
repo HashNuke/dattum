@@ -1,3 +1,4 @@
+import { InputIssue } from "./input-issue.js";
 import {
   address,
   createSpreadsheet,
@@ -170,7 +171,8 @@ export function readTables(
           } else if (node === "table/tableColumns")
             count = Number(attribute(tag, "count"));
           else if (node === "table/tableColumns/tableColumn") {
-            if (fields.length >= 256) throw Error("Too many table columns");
+            if (fields.length >= 256)
+              throw new InputIssue("limit", "Too many table columns");
             if (formula !== undefined) unsupported = true;
             const id = attribute(tag, "id");
             if (

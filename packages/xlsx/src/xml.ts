@@ -39,7 +39,7 @@ export function scan(
   const stack: string[] = [];
   let text = "";
   parser.on("doctype", () => {
-    throw Error("DOCTYPE is unsupported");
+    throw new InputIssue("unsupported", "DOCTYPE is unsupported");
   });
   parser.on("opentag", (tag) => {
     if (["v", "f", "t"].includes(stack.at(-1) ?? ""))
@@ -60,7 +60,8 @@ export function scan(
   });
   const append = (value: string) => {
     text += value;
-    if (text.length > 32767 * 7) throw Error("XML text limit exceeded");
+    if (text.length > 32767 * 7)
+      throw new InputIssue("limit", "XML text limit exceeded");
   };
   parser.on("text", append);
   parser.on("cdata", append);
@@ -99,7 +100,7 @@ export function relationships(parts: Parts, file: string, remaining = 65536) {
     if (path === "Relationships") return packageAttributes(tag);
     packageAttributes(tag, "Id", "Target", "TargetMode", "Type");
     if (path !== "Relationships/Relationship")
-      throw Error("Unsupported relationship");
+      throw new InputIssue("unsupported", "Unsupported relationship");
     if (map.size >= remaining)
       throw new InputIssue("limit", "Too many package relationships");
     const id = attribute(tag, "Id"),

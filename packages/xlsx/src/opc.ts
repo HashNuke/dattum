@@ -1,3 +1,4 @@
+import type { XlsxObservedPart as PartLink } from "./part-types.js";
 import { asciiLower, indexNames } from "./part-name.js";
 import { InputIssue } from "./input-issue.js";
 import {
@@ -25,16 +26,6 @@ const known = new Set([
 ]);
 const active =
   /vbaProject|externalLink|connections|embeddings|macrosheet|oleObject|activeX|macroEnabled/i;
-
-/** An internal relationship carries the actual ZIP name and its declared MIME.
- * Owner and relationship identifier form a pair, since IDs are file-local. */
-export type PartLink = Readonly<{
-  owner: string;
-  id: string;
-  path: string;
-  type: string;
-  contentType: string;
-}>;
 
 // Part 2 §6.2.3 permits parameters on non-OPC types. Validate defaults
 // even when unused, then classify content only after override selection.

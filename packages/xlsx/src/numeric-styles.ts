@@ -1,3 +1,4 @@
+import { InputIssue } from "./input-issue.js";
 import type { Vocabulary } from "./vocabulary.js";
 import {
   numberFormats,
@@ -46,7 +47,8 @@ export function numericStyles(
           throw Error("Invalid custom number format index");
         codes.set(id, recognize(attribute(tag, "formatCode")));
       } else if (node === "styleSheet/cellXfs/xf") {
-        if (xfs.length >= 65536) throw Error("Too many cell styles");
+        if (xfs.length >= 65536)
+          throw new InputIssue("limit", "Too many cell styles");
         xfs.push(
           ["0", "false"].includes(tag.attributes.applyNumberFormat?.value)
             ? undefined

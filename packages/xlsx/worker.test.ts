@@ -97,7 +97,16 @@ it("separates decode time from cross-thread delivery", async () => {
         this.onmessage({
           data: {
             sentAt: performance.timeOrigin + performance.now() - 10,
-            result: { workbook, decodeMs: 5, warnings: [], blocked: [] },
+            result: {
+              workbook,
+              dialect: "transitional",
+              declaration: "undeclared",
+              edition: "unknown",
+              observedParts: [],
+              decodeMs: 5,
+              warnings: [],
+              blocked: [],
+            },
           },
         });
       }
