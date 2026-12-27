@@ -235,7 +235,18 @@ function RuleEditor({
         )}
       </form>
       <div className="condition-list">
-        <strong>Workbook rules · {review.rules.length} of 32</strong>
+        <strong>
+          Workbook rules · {review.rules.length + review.hiddenRules} of 32
+        </strong>
+        {review.hiddenRules > 0 && (
+          <p>
+            {review.hiddenRules}{" "}
+            {review.hiddenRules === 1
+              ? "rule on a hidden worksheet"
+              : "rules on hidden worksheets"}{" "}
+            included in this total.
+          </p>
+        )}
         {review.rules.map((item) => (
           <div key={item.index} className="condition-item">
             <button

@@ -8,6 +8,7 @@ import {
 import { address, type WorkbookPresenter } from "./index.js";
 import { intersects, mergeAt } from "./layout.js";
 import { regionAddress, worksheetData } from "./worksheet-data.js";
+import { visibleSheets } from "./workbook.js";
 import type { WorksheetWindow } from "./worksheet.js";
 
 /** Comparison text can include a leading equals sign. New rules need a fill.
@@ -75,13 +76,19 @@ export function reviewConditionalFormatting(p: WorkbookPresenter) {
     issue = (error as Error).message;
   }
   const range = label(formatRange);
-  const names = new Map(book.sheets.map((sheet) => [sheet.id, sheet.name]));
+  const names = new Map(
+    visibleSheets(book).map((sheet) => [sheet.id, sheet.name]),
+  );
   const rules: readonly ReviewedCondition[] = Object.freeze(
-    existing.map((rule, index) => {
+    // Keep the original indices for priority and exact removal. Hidden
+    // rules still participate in the workbook limit and every commit.
+    existing.flatMap((rule, index) => {
+      const sheetName = names.get(rule.sheetId);
+      if (sheetName === undefined) return [];
       const target = label(rule);
       return Object.freeze({
         index,
-        sheetName: names.get(rule.sheetId)!,
+        sheetName,
         rule,
         range: target,
         relation:
@@ -112,8 +119,10 @@ export function reviewConditionalFormatting(p: WorkbookPresenter) {
     );
   }
   return {
-    /** Ordered workbook rules. A rule on another sheet can be reached with goTo. */
+    /** Ordered rules on visible worksheets, retaining workbook priority indices. */
     rules,
+    /** Omitted rules that still count towards the workbook limit. */
+    hiddenRules: existing.length - rules.length,
     /** Local address of the normalized, merge-aware selection. */
     range,
     /** Top-left coordinate for relative references in a new rule. */
@@ -188,7 +197,7 @@ export function reviewConditionalFormatting(p: WorkbookPresenter) {
       check(item);
       return commit(existing.filter((_, i) => i !== item.index));
     },
-    /** Go to the first cell of a rule on any worksheet. Return false if a host
+    /** Go to the first cell of a rule on a visible worksheet. Return false if a host
      * observer interrupted navigation. Refresh the review after navigating. */
     goTo(item: ReviewedCondition) {
       const rule = check(item, false);

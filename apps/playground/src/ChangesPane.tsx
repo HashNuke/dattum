@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from "react";
-import type { WorksheetChanges } from "@dattum/core";
+import { visibleSheets, type WorksheetChanges } from "@dattum/core";
 import { bindDirtyMarkers } from "./markers";
 import { WorksheetPane } from "./WorksheetPane";
 import type { Workspace, WorkspaceDocument } from "./workspace";
@@ -51,10 +51,9 @@ export function ChangesPane({
     view: typeof view;
   }>();
   const [error, warn] = useState("");
+  const sheets = visibleSheets(view.book);
   const sheetId =
-    picked && view.book.sheets.some((s) => s.id === picked)
-      ? picked
-      : view.sheetId;
+    picked && sheets.some((s) => s.id === picked) ? picked : view.sheetId;
   const ready = view.mode === "navigate" && view.revision === state.revision;
   const confirming = ready && pending?.state === state && pending.view === view;
   useLayoutEffect(
@@ -88,6 +87,15 @@ export function ChangesPane({
               ? "Workbook settings changed"
               : "No changes"}
         </strong>
+        {state.hiddenCells > 0 && (
+          <p>
+            {state.hiddenCells}{" "}
+            {state.hiddenCells === 1
+              ? "changed cell on a hidden worksheet"
+              : "changed cells on hidden worksheets"}{" "}
+            included in the total and the baseline.
+          </p>
+        )}
         {!!flags.length && (
           <div className="change-flags">{flags.join(" · ")}</div>
         )}
@@ -109,7 +117,7 @@ export function ChangesPane({
               warn("");
             }}
           >
-            {view.book.sheets.map((s) => (
+            {sheets.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} ({changes.sheetCount(s.id)})
               </option>

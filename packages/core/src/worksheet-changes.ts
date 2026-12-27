@@ -1,3 +1,4 @@
+import type { ChangeTarget } from "./changes.js";
 import { authorize } from "./copy-workbook.js";
 import { createDirtyTracker } from "./dirty.js";
 import {
@@ -10,6 +11,8 @@ import { formulaSession } from "./formula-session.js";
 import { mergeAt } from "./layout.js";
 import {
   readStoredCell,
+  visibleSheetById,
+  isVisible,
   sheetById,
   type StoredValue,
   type Workbook,
@@ -87,11 +90,18 @@ export function createWorksheetChanges(
       }
     | undefined = { source, presenter, baseline: book };
   const tracker = createDirtyTracker(source);
+  // Only added sheets can leave and return in the current history model.
+  // They are always visible. Keep just the hidden IDs for per-cell markers.
+  const hidden = new Set(
+    book.sheets.filter((s) => !isVisible(s)).map((s) => s.id),
+  );
   const listeners = new Set<() => void>();
   let marked = false;
   let issued = new WeakSet<ChangedCell>();
   function capture() {
-    return Object.freeze({ ...tracker.getSnapshot(), marked });
+    let hiddenCells = 0;
+    for (const id of hidden) hiddenCells += tracker.sheetCount(id);
+    return Object.freeze({ ...tracker.getSnapshot(), hiddenCells, marked });
   }
   let state = capture(),
     notified = state;
@@ -178,7 +188,7 @@ export function createWorksheetChanges(
     if (!now) return [];
     const { view, book, baseline, presenter: p } = now;
     const before = sheetById(baseline, sheetId),
-      after = sheetById(book, sheetId);
+      after = visibleSheetById(book, sheetId);
     if (!after) return [];
     const cells: ChangedCell[] = [];
     const valid = () =>
@@ -222,7 +232,8 @@ export function createWorksheetChanges(
       return now;
   }
   return {
-    /** Stable external-store snapshot. Count covers cell changes only. */
+    /** Stable external-store snapshot. The total includes all changed cells.
+     * hiddenCells counts the subset omitted from ordinary review and navigation. */
     getSnapshot: () => state,
     /** Listen for net changes, new comparison baselines or marker visibility. */
     subscribe(listener: () => void) {
@@ -233,17 +244,28 @@ export function createWorksheetChanges(
         listeners.delete(notify);
       };
     },
-    /** Count all dirty coordinates on one sheet without scanning the workbook. */
-    sheetCount: tracker.sheetCount,
+    /** Count dirty coordinates on a visible sheet. Unknown or hidden sheets return zero. */
+    sheetCount(sheetId?: string) {
+      return sheetId !== undefined && hidden.has(sheetId)
+        ? 0
+        : tracker.sheetCount(sheetId);
+    },
     /** Test one visible cell. Independent of the marker toggle. */
-    hasCell: tracker.hasCell,
+    hasCell(cell: ChangeTarget) {
+      if ("id" in cell) return tracker.hasCell(cell);
+      const { sheetId, row, column } = cell;
+      return (
+        (sheetId === undefined || !hidden.has(sheetId)) &&
+        tracker.hasCell({ sheetId, row, column })
+      );
+    },
     /** Enable optional cell decorations for this document. Defaults to false. */
     setMarked(enabled: boolean) {
       if (!live() || marked === enabled) return;
       marked = enabled;
       publish();
     },
-    /** Read up to 100 details per sheet. Formula text needs trusted entry and
+    /** Read up to 100 details per visible sheet. Formula text needs trusted entry and
      * an explicit raw JSON copy grant. Other formulas show protected or cached text.
      * @throws RangeError for limits outside the integer range 0 to 100.
      */
@@ -252,7 +274,12 @@ export function createWorksheetChanges(
     jump(entry: ChangedCell) {
       const stamp = state;
       const now = current(stamp);
-      if (!now || !issued.has(entry)) return false;
+      if (
+        !now ||
+        !issued.has(entry) ||
+        !visibleSheetById(now.book, entry.sheetId)
+      )
+        return false;
       const { presenter: p } = now;
       const at = mergeAt(now.view.book, entry) ?? entry;
       let updates = 0;
@@ -310,6 +337,7 @@ export function createWorksheetChanges(
       stop();
       stop = undefined;
       context = undefined;
+      hidden.clear();
       listeners.clear();
       marked = false;
       state = capture();
