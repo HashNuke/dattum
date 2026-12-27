@@ -114,3 +114,44 @@ schemas accepted the file.
 Keep validator, schema and application checks separate. This SDK target
 does not run Excel. Check the original XML against the matching schema
 before any library converts namespaces or changes the package.
+
+## Compare alternate cell values
+
+Test the two [Orders alternatives](../../packages/xlsx/fixtures/README.md#alternative-values-in-orders) and their plain controls. Use the same SDK console project described above. [Microsoft's processing settings](https://learn.microsoft.com/en-us/office/open-xml/general/introduction-to-markup-compatibility) let a reader target a specific Office version. Compare individual settings explicitly. The [3.5.1 selection code](https://github.com/dotnet/Open-XML-SDK/blob/v3.5.1/src/DocumentFormat.OpenXml.Framework/MCContext.cs#L384-L442) checks each required namespace for that target.
+
+```cs
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
+using DocumentFormat.OpenXml.Validation;
+
+foreach (var file in args)
+{
+    using var raw = SpreadsheetDocument.Open(file, false);
+    var validator = new OpenXmlValidator(FileFormatVersions.Microsoft365);
+    Console.WriteLine($"{Path.GetFileName(file)} errors {validator.Validate(raw).Count()}");
+    foreach (var target in new[] { FileFormatVersions.Office2007, FileFormatVersions.Microsoft365 })
+    {
+        var settings = new OpenSettings {
+            MarkupCompatibilityProcessSettings = new MarkupCompatibilityProcessSettings(
+                MarkupCompatibilityProcessMode.ProcessAllParts, target)
+        };
+        using var doc = SpreadsheetDocument.Open(file, false, settings);
+        var cells = doc.WorkbookPart!.WorksheetParts.Single().Worksheet.Descendants<Cell>();
+        var values = cells.Where(c => c.CellReference?.Value is "B1" or "C1");
+        foreach (var c in values)
+            Console.WriteLine($"{target} {c.CellReference} {c.CellFormula?.Text} {c.CellValue?.Text}");
+    }
+}
+```
+
+Run `dotnet run --` followed by the four local paths. Open the originals separately in Calc, recalculate and read B1, C1 and the C1 formula. Keep the originals untouched.
+
+| Reader and setting                      | Plain B1 | Alternate B1 | Alternate C1    |
+| --------------------------------------- | -------: | -----------: | --------------- |
+| Dattam, matching spreadsheet vocabulary |        5 |            5 | Stored 10       |
+| Open XML SDK 3.5.1, Office 2007         |        5 |            5 | Stored 10       |
+| Open XML SDK 3.5.1, Microsoft 365       |        5 |           37 | Stored 10       |
+| LibreOffice Calc 26.2.7.3               |        5 |           37 | Recalculated 74 |
+
+Both dialects gave the same results. The SDK reported zero validation errors in all four files. The formula is `=B1*2` in each selected version. Only Calc recalculated it in this comparison. The SDK target names describe processor settings. Desktop Excel requires a separate run. Keep the disagreement visible when testing edited downloads.

@@ -46,3 +46,14 @@ The expected import shows the label, 5 and a cached 10. Only the original keeps 
 
 - `calc-pivot.xlsx` is a LibreOffice Calc 26.2.7.3 workbook with a local DataPilot. Sales!A1:E5 contains the five fields and four orders listed in `pivot_strict.py`. Summary!A1:D5 groups Region by Product and sums Amount. D5 is 40.5. The original SHA-256 is `8cafe207d6e734c92994e7f3e09ec674f4f418bcf32b43d99c32b86ad6c46721`.
 - `pivot-strict.xlsx` is a synthetic Strict input. Rebuild with `python3 packages/xlsx/fixtures/pivot_strict.py`. The script writes the workbook, cells and relationships independently, then takes just the report, cache definition and indexed records from the Calc fixture and changes their vocabulary. The worksheet IDs are 7 and 11. There is no named table. Verify the twelve parts with the matching schemas and SDK. Calc 26.2.7.3 opened the report, retained 40.5 after recalculation and refresh, then showed 58.5 after setting Sales!E2 to 27 and refreshing again. This tests Strict consumption. Calc saved the result as Transitional. SHA-256 `a8e6c8dbaec8538516f8c665faf8fa22c49e986e67cc7d8af5944ed4d1a30dd4`.
+
+## Alternative values in Orders
+
+Run `python3 packages/xlsx/fixtures/alternatives.py` after rebuilding the dialect pair. Both variants keep every file except sheet1.xml identical to its control. Use `npm test -- packages/xlsx/markup-samples.test.ts` to check the original alternatives, the selected values and the copy restriction.
+
+| File                        | SHA-256                                                          |
+| --------------------------- | ---------------------------------------------------------------- |
+| alternate-strict.xlsx       | eda6870c5c903a697f0dfa10ebad39d6ce7d3efc67517eeca14a89947b665be3 |
+| alternate-transitional.xlsx | 54d2e4461bb75462b533d7e3d72035daa98d900ab89debbef14deddb34e808d4 |
+
+B1 offers 91 for a synthetic future namespace, 5 for the sheet vocabulary and a fallback of 37. C1 offers 98 for the future namespace and a fallback formula `=B1*2` with a stored result of 10. Dattam understands the matching sheet vocabulary in this part. It selects 5 and reads the formula and its stored result. This matches the hand-authored dialect pair exactly. A reader selecting 37 can recalculate the same formula as 74. That difference is intentional in the inputs. See [the independent checks](../../../docs/development/release-checks.md#compare-alternate-cell-values) before interpreting a successful schema validation.
