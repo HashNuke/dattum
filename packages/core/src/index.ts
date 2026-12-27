@@ -582,6 +582,7 @@ export {
   type WorkbookEntry,
   type FormulaEntry,
 } from "./authored.js";
+export { createRestorableWorkbook } from "./restore-sheets.js";
 export type { SheetVisibilityActions } from "./sheet-visibility.js";
 export { SheetVisibilityError } from "./visibility-policy.js";
 export type { SheetCreation } from "./sheet-creation.js";

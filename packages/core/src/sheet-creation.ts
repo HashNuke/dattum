@@ -1,5 +1,9 @@
 import { checkVisibility, SheetVisibilityError } from "./visibility-policy.js";
-import type { EntryActions, WorkbookEditor } from "./transactions.js";
+import type {
+  EntryActions,
+  WorkbookEditor,
+  workbookEditor,
+} from "./transactions.js";
 
 import { createWorkbook, type Worksheet, type Workbook } from "./workbook.js";
 import type { SheetDelta } from "./changes.js";
@@ -151,6 +155,29 @@ export function sheetObservers() {
   };
 }
 
+type Attach = Parameters<NonNullable<Parameters<typeof workbookEditor>[1]>>;
+// Carry a roster-only proposal through the same revision, validation and
+// history path as other edits. Expose only the appropriate public actions.
+export function sheetWriter(
+  prepare: Attach[2],
+  publish: Attach[3],
+): EntryActions["changeSheet"] {
+  return (base, sheet) =>
+    publish(
+      prepare(
+        base,
+        [],
+        "history",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        sheet,
+      ),
+      "apply",
+    );
+}
+
 /** Only hosts that explicitly request sheet creation on a new workbook
  * receive this capability. Keep it separate from cell and formula entry. */
 export type SheetCreation = Readonly<{
@@ -170,7 +197,7 @@ export type SheetCreation = Readonly<{
 export const creationGrants = new WeakSet<SheetCreation>();
 export function sheetCreation(
   editor: WorkbookEditor,
-  append: EntryActions["appendSheet"],
+  append: EntryActions["changeSheet"],
   roster: ReturnType<typeof sheetObservers>,
 ): SheetCreation {
   roster.bind(editor);

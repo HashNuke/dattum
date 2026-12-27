@@ -243,6 +243,12 @@ Keep the revision from when the user chose the action. If another edit or a host
 
 Keep the original actions with their editor. After a successful change, read the current revision again before any automatic navigation. Another subscriber may already have edited the workbook. Use the same editor for all its presenters. If an adapter caches the workbook, forward a stable editor method such as `getChangeRevision` or `subscribeChanges` unchanged so the views can coordinate pending edits.
 
+### Restore a worksheet in a custom importer
+
+If you write a file reader, check that its file format, protection settings and your application policy permit revealing hidden sheets. After those checks, call `createRestorableWorkbook({ source: "unprotected-import", workbook })` from `@dattum/core`. This is a host assertion. Core has no access to the file or its restrictions. Use it only with an ordinarily hidden worksheet to restore.
+
+The new session has `editor` and `visibility`. Call `visibility.listHidden()` when the user requests the list, and pass the selected ID and original revision to `visibility.show`. The user can undo the change. The session provides no Hide, Add Sheet, `FormulaEntry` or automatic calculation. Hosts retain the ordinary editor API, including `editor.applyFormulas`. Keep the original data and download rules. Opening a separate restored snapshot never adds permissions to an existing editor.
+
 ## Moving from the basic grid
 
 Existing `Spreadsheet`, `DataGrid` and `Grid` imports still work. Keep record editors when stable IDs and field keys identify writes. For a coordinate-based workbook, convert initial values to zero-based stored cells and call `createWorkbook`. Replace basic string commands with revisioned workbook edits. Replace `mountGrid` with `mountWorksheet` or use the React components above. Register validators and observe changes on the workbook editor. A fresh editor starts a new history.

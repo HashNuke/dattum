@@ -1,6 +1,7 @@
 import {
   sheetCreation,
   sheetObservers,
+  sheetWriter,
   type SheetCreation,
 } from "./sheet-creation.js";
 import {
@@ -189,20 +190,7 @@ export function createAuthoredWorkbook({
     (references, proposals, prepare, publish) => {
       access = {
         references,
-        appendSheet: (base, sheet) =>
-          publish(
-            prepare(
-              base,
-              [],
-              "history",
-              undefined,
-              undefined,
-              undefined,
-              undefined,
-              sheet,
-            ),
-            "apply",
-          ),
+        changeSheet: sheetWriter(prepare, publish),
         ...proposals("entry"),
         replace: (base, writes) =>
           publish(prepare(base, writes, "formula-entry"), "formula-entry"),
@@ -220,12 +208,12 @@ export function createAuthoredWorkbook({
     );
   const grant = {
     ...(sheets && {
-      sheets: sheetCreation(editor, access.appendSheet, observers!),
+      sheets: sheetCreation(editor, access.changeSheet, observers!),
     }),
     ...(visibility && {
       visibility: visibilityActions(
         editor,
-        access.appendSheet,
+        access.changeSheet,
         observers!,
         "author",
       ),

@@ -1,10 +1,11 @@
 import { expect, it, vi } from "vitest";
 import {
   createDirtyTracker,
+  createRestorableWorkbook,
   type ChangeSet,
   type WorkbookValidator,
 } from "./src/index.js";
-import { visibilitySession } from "./visibility-session.js";
+import { visibilitySession, visibilityBook } from "./visibility-session.js";
 
 it("returns only ordinary hidden navigation labels on request and keeps their physical order", () => {
   const { editor, visibility: v } = visibilitySession();
@@ -161,7 +162,10 @@ it("preserves the redo branch across a failed nested write and rejects reused sh
 });
 
 it("offers only explicit Show in an import session and permits reversal through history", () => {
-  const { editor, visibility: v } = visibilitySession(undefined, "restore");
+  const { editor, visibility: v } = createRestorableWorkbook({
+    source: "unprotected-import",
+    workbook: visibilityBook,
+  });
   expect(v).not.toHaveProperty("hide");
   expect(v.getSnapshot().canHide).toBe(false);
   v.show(0, "d");

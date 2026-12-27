@@ -52,7 +52,7 @@ export const visibilityGrants = new WeakSet<SheetVisibilityActions>();
 // draft, so the roster checks the transition again just before publication.
 export function visibilityActions(
   editor: WorkbookEditor,
-  commit: EntryActions["appendSheet"],
+  commit: EntryActions["changeSheet"],
   roster: ReturnType<typeof sheetObservers>,
   mode: "author" | "restore",
 ): SheetVisibilityActions {

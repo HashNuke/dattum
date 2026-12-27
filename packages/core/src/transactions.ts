@@ -156,7 +156,7 @@ export type EntryActions = Transactions &
     references<T>(
       factory: (...args: Parameters<typeof referenceActions>) => T,
     ): T;
-    appendSheet(base: number, sheet: SheetDelta): number;
+    changeSheet(base: number, sheet: SheetDelta): number;
     replace(base: number, writes: readonly Replacement[]): number;
   };
 type WriteMode = "scalar" | "entry" | "formula" | "formula-entry" | "history";
