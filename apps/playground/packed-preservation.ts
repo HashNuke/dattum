@@ -1,3 +1,4 @@
+import { checkPreservedRanges } from "./packed-kept-ranges.js";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { checkDimensions } from "./packed-dimensions.js";
@@ -438,6 +439,7 @@ export async function checkPreservation(
     });
     await checkOpening(page);
     await checkDimensions(page);
+    await checkPreservedRanges(page);
     await checkHidden(page);
     await checkRestoration(page);
     await checkHiddenDownloads(page);
