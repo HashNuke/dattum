@@ -29,8 +29,12 @@ The edited copy supports a single window with a valid opening position, a valid 
 
 1. In **Open an XLSX file**, choose **Open hidden sheets sample**. In Spreadsheet, use **File → Open XLSX** with the [Strict](../../packages/xlsx/fixtures/hidden-links-strict.xlsx) or [Transitional](../../packages/xlsx/fixtures/hidden-links-transitional.xlsx) sample.
 2. Catalog opens with a saved value of 21 in C2. The only other tab is Orders. Open **All sheets** and search for Rates. It has no matching tab. Close the picker. Use **Go to cell** in the file demo or the name box in Spreadsheet to visit `Orders!C2`. It shows 12. Entering `Rates!C2` leaves you on Orders because Rates is hidden.
-3. Edit Orders B2 from 5 to 8. Switch to Catalog. Its C2 now reads **Stale**. The formula refers to a hidden calculation and the editor cannot verify its cached result after the edit. Choose **Undo** and return to Orders to see 5 again.
-4. Choose **Review import** or read the workbook details next to the file demo. The original contains two hidden worksheets. **Inspect file** shows the part and connection counts. **Download original** gives you the unchanged file with both hidden sheets. Copies with edits are unavailable.
+3. Choose **All sheets → Hidden sheets**. In Spreadsheet you can also use **View → Hidden sheets** or **Review import → Hidden sheets**. On a narrow screen, **Review import** is the file icon with a magnifying glass. The file demo also offers **Hidden sheets** in its workbook details.
+4. Search for Rates and press Enter. Its tab returns before Orders. If **Import details** is still open, choose **Close**. Select the Rates tab and visit C2. The saved value is 10. Showing a worksheet leaves the saved results unverified. **Undo** hides Rates again and moves the active view to Orders. **Redo** brings Rates back.
+5. Review the workbook details. One worksheet remains hidden in this session. The original contains two. The file marks the other worksheet `veryHidden`, so it never appears in this chooser. **Inspect file** shows the part and connection counts. **Download original** gives you the unchanged file with both hidden sheets. Copies with edits are unavailable.
+6. Close **Import details** if it is open. Select Orders and edit B2 from 5 to 8. Switch to Catalog. Its C2 now reads **Stale**. The editor cannot verify the saved result after the edit. Choose **Undo** and return to Orders to see 5 again.
+
+You can repeat the workflow with the [LibreOffice sample](../../packages/xlsx/fixtures/hidden-calc.xlsx). It has a single hidden worksheet. In step 2 expect 22 in Catalog C2 and 10 in Orders C2. In step 4 expect the saved result 6 in Rates C2. Showing it leaves zero hidden worksheets in the session. The original still includes hidden data, so the same download restrictions apply.
 
 ### Use the saved opening tab in a host
 

@@ -277,7 +277,10 @@ export function WorkbookSheet({
 }
 
 /** Worksheet actions, scrollable tabs and a searchable modal picker.
- * The tab strip and picker show only visible worksheets.
+ * The strip and All sheets list show only visible worksheets. Supply
+ * `options.visibility` from `sheetVisibilityCommands` to offer the separate
+ * Hidden sheets chooser and, on authored workbooks, Hide sheet. The caller
+ * owns the chooser and should cancel it on teardown.
  * Import `@dattum/dom/sheets.css`. Memoize options to avoid dismissing an
  * open picker on parent renders. The presenter stays owned by the caller.
  * The component releases its listeners and any host hold when unmounted.

@@ -10,6 +10,12 @@ Choose [**Insert → Sheet**](spreadsheet.md#add-and-find-sheets) or use
 the plus beside **All sheets**. Both use the same
 [sheet command](embedding.md#add-sheet-controls).
 
+Use **View → Hide sheet** to leave the active worksheet and **View → Hidden
+sheets** to bring it back. The two commands are also available in **All
+sheets**. A file opened with permission to restore worksheets offers only
+**Hidden sheets**. See [the menu and tab example](embedding.md#connect-a-view-menu-and-sheet-strip)
+to share these actions in an embedded editor.
+
 Use [**Format → Conditional formatting**](number-formats.md#conditional-formatting)
 to highlight orders that reach a threshold.
 Choose [**Edit → Review changes**](changes.md) to compare stored values.
