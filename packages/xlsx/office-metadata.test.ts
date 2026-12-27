@@ -142,4 +142,148 @@ for (const { dialect, sheetNS } of [strict, transitional]) {
       expect(parts.compatibility.get(sheet)?.ignoredAttributes).toBe(1);
     },
   );
+
+  // Recognizing location or revision metadata must never change which
+  // version the reader selects. Vary one physical condition per case.
+  const pathNS = office + "2010/11/ac",
+    x15 = office + "2010/11/main";
+  const location =
+    '<loc:absPath xmlns:loc="' + pathNS + '" url="file:///synthetic/"/>';
+  const branch = '<m:Choice Requires="cap">' + location + "</m:Choice>";
+  const path =
+    '<m:AlternateContent xmlns:m="' +
+    mc +
+    '" xmlns:cap="' +
+    x15 +
+    '">' +
+    branch +
+    "</m:AlternateContent>";
+  const revisionPtr = '<h:revisionPtr documentId="sample" revIDLastSave="0"/>';
+  function inBook(body: string, ns = revision) {
+    const base = alter(book, "<workbook ", "<workbook " + declared(ns) + " ");
+    return alter(book, "<sheets>", body + "<sheets>", base);
+  }
+  it.each([
+    path,
+    revisionPtr,
+    path + revisionPtr,
+    revisionPtr + path,
+    path.replace('Requires="cap"', 'Requires=" cap&#9;"'),
+    path
+      .replaceAll("cap", "other")
+      .replaceAll("loc:", "z:")
+      .replace("xmlns:loc=", "xmlns:z="),
+    revisionPtr.replace(
+      "/>",
+      ' xmlns:g="' + office + '2016/revision10" g:uidLastSave="' + guid + '"/>',
+    ),
+    revisionPtr.replace(
+      "/>",
+      ' xmlns:c="' +
+        office +
+        '2016/revision6" c:coauthVersionLast="1" c:coauthVersionMax="2"/>',
+    ),
+  ])(
+    "allows only the location and revision omission in " + dialect + " (%#)",
+    async (body) => {
+      const report = (await allowed(inBook(body))).compatibility!;
+      expect(report.parts[0]).toMatchObject({
+        root: "workbook",
+        choices: 0,
+        fallbacks: 0,
+        noSelection: Number(body.includes("AlternateContent")),
+        ignoredElements: Number(body.includes("revisionPtr")),
+      });
+    },
+  );
+  const addBranch = (extra: string) => path.replace(branch, branch + extra);
+  it.each([
+    path + path,
+    revisionPtr + revisionPtr,
+    path.replace(x15, x15 + "/v"),
+    path.replace(pathNS, pathNS + "/v"),
+    path.replace('Requires="cap"', 'Requires="cap h"'),
+    path.replace('Requires="cap"', 'Requires="h"'),
+    path.replace(" url=", " loc:url="),
+    path.replace(" url=", ' h:other="1" url='),
+    path.replace(" url=", ' m:MustUnderstand="h" url='),
+    path.replace(' url="file:///synthetic/"', ""),
+    path.replace("absPath", "absPaths"),
+    path.replace(location, location + location),
+    path.replace(location, ""),
+    path.replace(
+      location,
+      location.replace("/>", "><sheetData/></loc:absPath>"),
+    ),
+    path.replace(location, "text" + location),
+    path.replace(location, "<![CDATA[other]]>" + location),
+    path.replace(branch, "<h:extra/>" + branch),
+    path.replace("<m:Choice ", '<m:Choice h:private="x" '),
+    path.replace("xmlns:cap=", 'm:Ignorable="h" xmlns:cap='),
+    addBranch("<m:Fallback/>"),
+    addBranch(branch),
+    addBranch('<m:Choice Requires="h"/>'),
+    path + "<h:other/>",
+    "<h:other/>" + revisionPtr,
+    revisionPtr.replace("revIDLastSave", "unknown"),
+    revisionPtr.replace("documentId", "h:documentId"),
+    revisionPtr.replace("/>", ' h:extra="1"/>'),
+    revisionPtr.replace("/>", ' m:Ignorable="h"/>'),
+    revisionPtr.replace("/>", "><h:other/></h:revisionPtr>"),
+    revisionPtr.replace("/>", ">nonempty</h:revisionPtr>"),
+    "<bookViews>" + revisionPtr + "</bookViews>",
+  ])(
+    "withholds a " +
+      dialect +
+      " copy when workbook metadata has a different shape (%#)",
+    async (body) => {
+      await withheld(inBook(body));
+    },
+  );
+  it(
+    "limits the path and revision checks to exact workbook owners in " +
+      dialect,
+    async () => {
+      await withheld(inBook(revisionPtr, revision + "-other"));
+      await withheld(alter(sheet, "<sheetData>", path + "<sheetData>"));
+      await withheld(
+        alter(book, "<sheets>", "<bookViews>" + path + "</bookViews><sheets>"),
+      );
+    },
+  );
+  it(
+    "still fails malformed XML after a recognized " + dialect + " item",
+    async () => {
+      await expect(
+        decodeXlsx(alter(book, "</workbook>", "<t></workbook>", inBook(path))),
+      ).rejects.toMatchObject({ code: "corrupt" });
+    },
+  );
+
+  it(
+    "uses only XML whitespace around the " + dialect + " Requires prefix",
+    async () => {
+      // U+FEFF is a legal name character. JavaScript trim() would silently
+      // change the prefix to another name bound to a different namespace.
+      for (const prefix of ["\uFEFFcap", "cap\uFEFF"]) {
+        const changed = path.replace(
+          'Requires="cap"',
+          'Requires="' + prefix + '"',
+        );
+        const bind = (uri: string) => "xmlns:" + prefix + '="' + uri + '" ';
+        await withheld(
+          inBook(
+            changed.replace("xmlns:cap=", bind("urn:other") + "xmlns:cap="),
+          ),
+        );
+        await allowed(
+          inBook(
+            changed
+              .replace(x15, "urn:other")
+              .replace("xmlns:cap=", bind(x15) + "xmlns:cap="),
+          ),
+        );
+      }
+    },
+  );
 }

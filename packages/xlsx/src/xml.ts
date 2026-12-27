@@ -1,4 +1,9 @@
-import { officeOmissions, type OfficeOmissions } from "./office-metadata.js";
+import {
+  officeOmissions,
+  officeShape,
+  type OfficeShape,
+  type OfficeOmissions,
+} from "./office-metadata.js";
 import { NC_NAME_RE } from "xmlchars/xmlns/1.0/ed3.js";
 import { InputIssue } from "./input-issue.js";
 import { SaxesParser, type SaxesTagNS } from "saxes";
@@ -57,12 +62,12 @@ export function scan(
   const office = officeOmissions();
   // Part 2 §6.5.3 gives Relationships only its own namespace. The media
   // types stream (§7.2.3.2.2) disallows compatibility processing entirely.
+  const resolve = (prefix: string) => parser.resolve(prefix);
   const project =
     vocabulary || namespace === pkgNS
-      ? markupCheck(namespace, vocabulary, changes, office, (prefix) =>
-          parser.resolve(prefix),
-        )
+      ? markupCheck(namespace, vocabulary, changes, office, resolve)
       : undefined;
+  let shape: OfficeShape | undefined;
   // Physical depth enforces input limits even for content never emitted.
   // Effective paths and value text advance only on retained tags.
   const raw: Action[] = [];
@@ -94,6 +99,25 @@ export function scan(
         : (project?.(tag, attrs, raw.length, parent?.path ?? "", physical) ??
           "keep");
     raw.push(action);
+    // Inspect only an omitted direct child, never a lookalike beneath
+    // a promoted, discarded or selected wrapper. Keep the captured raw
+    // attributes even when projection has removed directives from tag.
+    if (shape) {
+      if (!shape.child(raw.length, tag, attrs)) shape = undefined;
+    } else if (
+      action !== "keep" &&
+      raw.length === 2 &&
+      parent?.path === root &&
+      vocabulary &&
+      parts.compatibility
+    )
+      shape = officeShape(
+        root,
+        tag,
+        attrs,
+        typeof action === "object",
+        resolve,
+      );
     if (action !== "keep") return;
     if (parent && ["v", "f", "t"].includes(parent.name)) malformed();
     if (!depth && (roots++ || tag.uri !== namespace || tag.local !== root))
@@ -120,6 +144,7 @@ export function scan(
     run += value.length;
     if (run > limit || (!drop && text.length + value.length > limit))
       throw new InputIssue("limit", "XML text limit exceeded");
+    if (shape && /[^ \t\n\r]/.test(value)) shape = undefined;
     if (drop) return;
     // Both OPC streams have element-only content. Check each surviving
     // chunk before an adjacent link or type declaration can reset it.
@@ -131,6 +156,10 @@ export function scan(
   parser.on("closetag", () => {
     run = 0;
     const action = raw.pop();
+    if (shape && raw.length === 1) {
+      shape.finish(office);
+      shape = undefined;
+    }
     if (typeof action === "object") finishAlternative(action);
     if (action !== "keep") return;
     depth--;
