@@ -182,3 +182,21 @@ it("hands focus to the grid when embedded in a shadow root", () => {
   done();
   wrapper.remove();
 });
+
+it("releases a host activation hold on blur and on unmount, exactly once per visit", () => {
+  const release = vi.fn(),
+    hold = vi.fn(() => release);
+  const { type, key, binding, input, done } = fixture({ hold });
+  type("XFE1");
+  key("Enter");
+  expect(hold).toHaveBeenCalledOnce();
+  expect(release).not.toHaveBeenCalled();
+  input.blur();
+  expect(release).toHaveBeenCalledOnce();
+  type("B8");
+  expect(hold).toHaveBeenCalledTimes(2);
+  binding.dispose();
+  binding.dispose();
+  expect(release).toHaveBeenCalledTimes(2);
+  done();
+});

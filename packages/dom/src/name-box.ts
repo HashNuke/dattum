@@ -5,6 +5,9 @@ type Snapshot = ReturnType<WorkbookPresenter["getSnapshot"]>;
 
 /** Hooks for a worksheet whose viewport is owned by the host. */
 export type NameBoxOptions = Readonly<{
+  /** Defer automatic document switches during address entry. Return a
+   * cleanup function to release the hold on blur or disposal. */
+  hold?: () => () => void;
   /** Save the outgoing viewport before crossing to a different sheet. */
   beforeSwitch?: (outgoing: string) => void;
   /** Reveal and focus the moving endpoint after the host renders it.
@@ -106,7 +109,23 @@ export function bindNameBox(
     },
     { signal },
   );
-  input.addEventListener("focus", () => input.select(), { signal });
+  let release: (() => void) | undefined;
+  function releaseHold() {
+    const end = release;
+    release = undefined;
+    end?.();
+  }
+  input.addEventListener(
+    "focus",
+    () => {
+      input.select();
+      const end = options.hold?.();
+      // A host can unmount or move focus while registering the hold.
+      if (signal.aborted || !input.matches(":focus") || release) end?.();
+      else release = end;
+    },
+    { signal },
+  );
   input.addEventListener(
     "click",
     () => {
@@ -130,6 +149,7 @@ export function bindNameBox(
       composing = selectOnClick = false;
       box.cancel();
       refresh();
+      releaseHold();
     },
     { signal },
   );
@@ -194,6 +214,7 @@ export function bindNameBox(
       input.remove();
       error.remove();
       label.style.display = display;
+      releaseHold();
     },
   };
 }
