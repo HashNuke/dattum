@@ -3,6 +3,8 @@ import { coversCell, validArea } from "./geometry.js";
 import { address } from "./index.js";
 import { intersects } from "./layout.js";
 import {
+  ownWorkbook,
+  sealWorkbook,
   sheetById,
   validCount,
   isLiteral,
@@ -72,7 +74,7 @@ export function productFormula(
 export function define(
   book: Workbook,
   input: TableDefinition,
-  restore?: WorkbookTable,
+  mode: "edit" | "import" | { restore: WorkbookTable } = "edit",
 ) {
   const { name, sheetId, row, column, rows, columns, product } = input;
   const d = {
@@ -139,7 +141,9 @@ export function define(
       const pos = { sheetId, row: y, column: column + columns - 1 };
       const value = readStoredCell(source, pos),
         formula = productFormula(d, fields, y);
-      if (value === undefined && !restore)
+      // Only a live edit may propose writes. Import and restoration must
+      // find the exact product in the existing worksheet.
+      if (value === undefined && mode === "edit")
         writes.push({ ...pos, value: freeze({ formula }) });
       else if (
         typeof value !== "object" ||
@@ -149,12 +153,18 @@ export function define(
         throw Error("Calculated column would overwrite data");
     }
   }
-  const original = restore?.ids;
-  if (restore && (!Array.isArray(original) || original.length !== rows - 1))
+  const original = typeof mode === "object" ? mode.restore.ids : undefined;
+  if (
+    typeof mode === "object" &&
+    (!Array.isArray(original) || original.length !== rows - 1)
+  )
     throw Error("Invalid record IDs");
   const ids = Array.from({ length: rows - 1 }, (_, i) => {
     const at = row + 1 + i;
-    if (!original) return name + ":" + (book.revision + 1) + ":" + at;
+    if (!original) {
+      const created = mode === "import" ? 0 : book.revision + 1;
+      return name + ":" + created + ":" + at;
+    }
     const id = original[i];
     if (typeof id !== "string" || id.length > 128)
       throw Error("Invalid record ID");
@@ -169,12 +179,38 @@ export function define(
   const table = freeze({ ...d, fields, ids: freeze(ids) });
   return { tables: freeze([...current, table]), writes };
 }
+/**
+ * Add a validated table binding to a revision-zero workbook during import.
+ * The returned snapshot shares the restored worksheet cells and keeps saved
+ * results intact. Record IDs use the table name, revision zero and row index.
+ *
+ * Throws for later revisions, invalid definitions or a product column that
+ * would need any cell writes. Keep the previous snapshot on failure. Use
+ * WorkbookEditor.defineTable to make a live, undoable edit.
+ * @example
+ * ```ts
+ * const bound = withImportedTable(snapshot, {
+ *   name: "SalesData", sheetId: "sales",
+ *   row: 0, column: 0, rows: 5, columns: 3
+ * });
+ * ```
+ */
+export function withImportedTable(
+  snapshot: Workbook,
+  definition: TableDefinition,
+): Workbook {
+  const book = ownWorkbook(snapshot);
+  if (book.revision !== 0) throw Error("Imported tables require revision zero");
+  const { tables } = define(book, definition, "import");
+  return sealWorkbook({ ...book, tables });
+}
+
 export function restoreTables(book: Workbook, tables: Tables) {
   if (!Array.isArray(tables) || tables.length > 32)
     throw Error("Invalid table list");
   let result: Tables = empty;
   for (const t of tables)
-    result = define({ ...book, tables: result }, t, t).tables;
+    result = define({ ...book, tables: result }, t, { restore: t }).tables;
   return result;
 }
 export function append(

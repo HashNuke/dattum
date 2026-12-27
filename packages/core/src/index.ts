@@ -558,7 +558,11 @@ export {
   type LayoutEdit,
 } from "./layout.js";
 export { conditionalStyle, type ConditionalRule } from "./conditions.js";
-export type { TableDefinition, WorkbookTable } from "./tables.js";
+export {
+  withImportedTable,
+  type TableDefinition,
+  type WorkbookTable,
+} from "./tables.js";
 export {
   createTableSource,
   type TableSnapshot,
