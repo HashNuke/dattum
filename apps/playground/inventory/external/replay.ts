@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { input, openFile, type Source, type InputSuite } from "./load.js";
+import type { openFile, Source, InputSuite } from "./load.js";
 import { isolate } from "./isolate.js";
-import { assess, type Projection, type Outcome } from "./scoring.js";
+import type { Projection, Outcome } from "./scoring.js";
 import type { Scenario } from "./grid.js";
 
 export type Trial = {
@@ -34,6 +34,10 @@ type Result = {
 /** The two XLSX imports must agree before the reference engine can score
  * either one. Only ordinal outcomes cross the worker boundary. */
 export async function trial(request: Trial): Promise<Result> {
+  // Keep the parent process independent of compiled package artifacts.
+  // The evaluator resolves the checked-out TypeScript sources in isolation.
+  const { input, openFile } = await import("./load.js");
+  const { assess } = await import("./scoring.js");
   const { source, cases, json, control } = request;
   const view = JSON.parse(
     new TextDecoder().decode(input({ path: json, digest: request.jsonDigest })),

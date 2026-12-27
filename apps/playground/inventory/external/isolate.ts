@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { fork, type ChildProcess } from "node:child_process";
 
 type Failure = { status: "timeout" | "terminated" };
@@ -24,6 +25,11 @@ export function isolate<I, O>(filename: string, limit = 60000) {
       ],
       env: {
         ...globalThis.process.env,
+        // The XLSX adapter imports @dattam/core. Resolve this checkout's
+        // source even if the last package build was on a different commit.
+        TSX_TSCONFIG_PATH: fileURLToPath(
+          new URL("../../tsconfig.json", import.meta.url),
+        ),
         TZ: "UTC",
         LANG: "en_US.UTF-8",
         LC_ALL: "en_US.UTF-8",
