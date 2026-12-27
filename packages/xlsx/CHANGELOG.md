@@ -12,6 +12,7 @@
 
 ### Changed
 
+- Open tables and write formatted workbooks without starting an editor for validation. Imported table records keep their revision-zero IDs, existing formulas and saved results. No changes are needed in host applications.
 - Fresh and edited copies refuse workbooks that contain hidden worksheets. Clearing the blocked list cannot override this check. Keep the original file available for download.
 
 ### Fixed

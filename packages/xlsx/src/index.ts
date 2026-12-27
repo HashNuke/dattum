@@ -9,7 +9,7 @@ export type {
 } from "./part-types.js";
 import type { ImportedPivot, PivotExport } from "./pivot-types.js";
 export type { ImportedPivot, PivotExport } from "./pivot-types.js";
-import { createWorkbookEditor, type Workbook } from "@dattum/core";
+import { restoreWorkbook, type Workbook } from "@dattum/core";
 export { inputLimit, pivotSourceCellLimit } from "./limit.js";
 declare const __DATTUM_WORKER__: string;
 // Both operations must refer to one bundled worker program.
@@ -137,7 +137,7 @@ export async function importXlsx(
     blocked: Object.freeze(result.blocked),
     // A worker transfer loses object identity and freezes. Use the same
     // ownership boundary for tables, source counts and ordinary snapshots.
-    workbook: createWorkbookEditor(workbook).getWorkbook(),
+    workbook: restoreWorkbook(workbook),
   });
   if (includeHiddenSheets) restorable.add(opened);
   return opened;
