@@ -28,6 +28,10 @@
     "./inspect": {
       "types": "./dist/inspect.d.mts",
       "import": "./dist/inspect.mjs"
+    },
+    "./preserve": {
+      "types": "./dist/preserve.d.mts",
+      "import": "./dist/preserve.mjs"
     }
   },
   "scripts": {

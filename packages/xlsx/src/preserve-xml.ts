@@ -1,15 +1,8 @@
 import { SaxesParser, type SaxesTagNS } from "saxes";
 import { InputIssue } from "./input-issue.js";
+import type { XlsxPreservationReason as Refusal } from "./preserve.js";
+export type { Refusal };
 
-/** Only these bounded decisions can cross the worker boundary. */
-export type Refusal =
-  | "package"
-  | "workbook"
-  | "worksheet"
-  | "formula"
-  | "edit"
-  | "xml"
-  | "verification";
 export class PreservationIssue extends Error {
   constructor(readonly reason: Refusal) {
     super(reason);

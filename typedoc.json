@@ -2,6 +2,7 @@
   "entryPoints": [
     "packages/*/src/index.ts",
     "packages/xlsx/src/inspect.ts",
+    "packages/xlsx/src/preserve.ts",
     "packages/formulas/src/operations.ts"
   ],
   "tsconfig": "tsconfig.docs.json",

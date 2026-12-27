@@ -71,7 +71,13 @@ function pack() {
         ? ["dist/operations.d.mts", "dist/operations.mjs"]
         : []),
       ...(name === "xlsx"
-        ? ["dist/inspect.d.mts", "dist/inspect.mjs", "THIRD_PARTY_NOTICES"]
+        ? [
+            "dist/inspect.d.mts",
+            "dist/inspect.mjs",
+            "dist/preserve.mjs",
+            "dist/preserve.d.mts",
+            "THIRD_PARTY_NOTICES",
+          ]
         : []),
       ...(name === "dom"
         ? [
@@ -193,6 +199,8 @@ function install(dir: string, major: number, tarballs: string[]) {
  import {WorkbookSheet} from "@dattum/react";
  import {exportXlsx,XlsxError} from "@dattum/xlsx";
  import {inspectXlsx,XlsxError as InspectError} from "@dattum/xlsx/inspect";
+ import {preparePreservedXlsx,XlsxError as PreserveError} from "@dattum/xlsx/preserve";
+ assert(preparePreservedXlsx && PreserveError===XlsxError);
  assert(mountWorksheet && WorkbookSheet && exportXlsx && inspectXlsx && InspectError===XlsxError);
  const e=createSpreadsheet();const at={row:0,column:0};
  assert(e.dispatchCommand(SET_CELL_COMMAND,{...at,value:"Tea"}));
@@ -219,7 +227,15 @@ function install(dir: string, major: number, tarballs: string[]) {
       const data=await inspectXlsx(bytes);
       return data.connections("package","outgoing");
     }
-    import {fontTools} from "@dattum/core";
+    import {preparePreservedXlsx,type XlsxPreservationReason,type XlsxPreservationResult} from "@dattum/xlsx/preserve";
+    import {type Workbook,fontTools} from "@dattum/core";
+    export async function preserve(bytes:ArrayBuffer, book:Workbook):Promise<ArrayBuffer | XlsxPreservationReason | undefined>{
+      const result:XlsxPreservationResult = await preparePreservedXlsx(bytes,book);
+      if(result.status==="ready") return result.bytes;
+      // @ts-expect-error Neither a refusal nor an unchanged outcome exposes bytes.
+      result.bytes;
+      if(result.status==="refused") return result.reason;
+    }
     export const read=importXlsx;
     const args:Parameters<typeof fontTools>=[];
     const fonts:ReturnType<typeof fontTools>=fontTools(...args);

@@ -21,11 +21,12 @@ async function worker(entry: string) {
   return JSON.stringify(compactWorker(entry, result.outputFiles[0].text));
 }
 export default defineConfig(async () => ({
-  entry: ["src/index.ts", "src/inspect.ts"],
+  entry: ["src/index.ts", "src/inspect.ts", "src/preserve.ts"],
   format: "esm" as const,
   dts: true,
   define: {
     __DATTUM_WORKER__: await worker("src/worker.ts"),
+    __DATTUM_PRESERVE_WORKER__: await worker("src/preserve-worker.ts"),
     __DATTUM_INSPECT_WORKER__: await worker("src/inspect-worker.ts"),
   },
 }));
