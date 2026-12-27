@@ -43,6 +43,23 @@ try {
 }
 ```
 
+## Read a workbook from a worker
+
+Use a checkout build or a release containing `restoreWorkbook` and `visibleSheets`. Both are absent from 0.0.1.
+
+Call `restoreWorkbook` on a workbook snapshot received through structured clone. It validates the document and returns an immutable snapshot, keeping the original revisions and stored formula results. It can throw for invalid input. No editor or subscription is required.
+
+```js
+import { restoreWorkbook, visibleSheets } from "@dattum/core";
+
+export function tabNames(snapshot) {
+  const book = restoreWorkbook(snapshot);
+  return visibleSheets(book).map((sheet) => sheet.name);
+}
+```
+
+The snapshot includes hidden sheet data. Decide which readers may receive the complete workbook before sending it to a worker.
+
 ## Choose a host
 
 - Use `createSpreadsheet({ initialData: [["Tea", "12"]] })` for a simple string grid. Use `createDataGrid` for records with stable IDs and named fields, even after sorting.

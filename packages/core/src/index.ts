@@ -414,6 +414,7 @@ function sheetCommands({
 export * from "./presenter.js";
 export {
   createWorkbook,
+  ownWorkbook as restoreWorkbook,
   visibleSheets,
   readStoredCell,
   storedCells,
