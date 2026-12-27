@@ -171,6 +171,9 @@ export function mountRibbon(
     e.preventDefault();
     buttons.forEach((b, j) => (b.tabIndex = j === cursor ? 0 : -1));
     buttons[cursor].focus();
+    // Browsers can count a clipped sliver of the command as visible.
+    // Reveal the whole button while keeping the nearby sheet in place.
+    buttons[cursor].scrollIntoView?.({ block: "nearest", inline: "nearest" });
   };
   grid.addEventListener(
     "keydown",
