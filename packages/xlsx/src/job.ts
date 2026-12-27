@@ -82,6 +82,9 @@ export async function runJob<T>(
     const result = await new Promise<T>((resolve, reject) => {
       abort = () => reject(cancelled());
       signal?.addEventListener("abort", abort, { once: true });
+      // A host can wrap Worker and cancel while constructing it. Abort
+      // listeners do not receive events dispatched before registration.
+      if (signal?.aborted) return abort();
       timer = setTimeout(
         () => reject(new XlsxError("timeout", "Workbook operation timed out")),
         timeoutMs,
@@ -125,7 +128,7 @@ export async function runJob<T>(
   } finally {
     clearTimeout(timer!);
     signal?.removeEventListener("abort", abort!);
-    worker.onmessage = null;
+    worker.onmessage = worker.onerror = worker.onmessageerror = null;
     worker.terminate();
   }
 }

@@ -69,7 +69,9 @@ it("opens and inspects a typed sheet, preserving the previous session on failure
     flushSync(() => host.querySelectorAll("td")[1].click());
     expect(host.querySelector("aside")!.textContent).toContain("boolean");
     open("broken.xlsx");
-    await vi.waitFor(() => expect(host.textContent).toContain("Invalid file"));
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Could not open this workbook"),
+    );
     expect(host.textContent).toContain("Stock.xlsx");
     open("interrupted.xlsx");
     await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(3));

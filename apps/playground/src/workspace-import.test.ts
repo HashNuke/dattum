@@ -98,7 +98,11 @@ it("checks file size before reading and preserves state across a failed open and
   expect(store.getSnapshot().active).toBe(before.active);
   codec.importXlsx.mockRejectedValueOnce(Error("Invalid worksheet"));
   await store.openXlsx(file());
-  expect(store.getSnapshot().notice?.message).toContain("Invalid worksheet");
+  expect(store.getSnapshot().notice).toMatchObject({
+    kind: "error",
+    code: "open",
+    message: "Could not open this workbook. Try another XLSX file.",
+  });
   expect(store.getSnapshot().documents).toEqual(before.documents);
   await store.openXlsx(file());
   expect(store.getSnapshot().active.origin).toBe("imported");
