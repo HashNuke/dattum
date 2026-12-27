@@ -28,6 +28,16 @@ def put(row, value):
         )
     else:
         require(type(value) == str and 1 <= len(value) <= 32767)
+        # XML 1.0 character repertoire. An escaped surrogate is still invalid.
+        require(
+            all(
+                c in "\t\r\n"
+                or 32 <= ord(c) <= 0xD7FF
+                or 0xE000 <= ord(c) <= 0xFFFD
+                or ord(c) >= 0x10000
+                for c in value
+            )
+        )
         cell = ET.SubElement(
             row,
             T + "table-cell",

@@ -172,3 +172,29 @@ it("withholds credit for internal calculation diagnostics in all comparisons", (
     });
   }
 });
+
+it("keeps typed text observations even if one side cannot be sent through XML 1.0", () => {
+  const value = "a\u{1F600}";
+  for (const text of [
+    "x\ud83d",
+    "\ude00",
+    "\u0001",
+    "\ufffe",
+    "x".repeat(32768),
+  ]) {
+    const plan = result(
+      { role: "literal", rule: "equal", value },
+      value,
+      { state: "value", value: text },
+      { formula: "D1", cached: value },
+      value,
+    );
+    expect(plan.converted).toBeUndefined();
+    expect(plan.row).toMatchObject({
+      converted: "value",
+      convertedRule: "type",
+      excel: "exact",
+    });
+    expect(plan.excel?.left).toBe(value);
+  }
+});

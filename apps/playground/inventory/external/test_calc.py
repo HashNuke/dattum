@@ -14,6 +14,11 @@ def pair(left, right, rule="equal", digits=None):
 
 
 class CalcTests(unittest.TestCase):
+    def test_omit_unrepresentable_text_before_writing_xml(self):
+        for text in ["\ud800", "\udfff", "x\uffff", "\x01"]:
+            with self.assertRaises(FlatError):
+                build([pair(text, "plain")])
+
     def test_only_fixed_expressions_are_executable(self):
         value = "=1+2 & <>"
         raw = build(

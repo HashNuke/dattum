@@ -48,6 +48,23 @@ function observed(reading: Reading): Reading {
   return reading;
 }
 
+// Formula text functions can return an isolated UTF-16 surrogate. Such a
+// result is observable in JS, but even a character reference is invalid XML.
+function probeText(value: string) {
+  if (!value || value.length > 32767) return false;
+  for (const c of value) {
+    const n = c.codePointAt(0)!;
+    if (
+      (n < 32 && n !== 9 && n !== 10 && n !== 13) ||
+      (n >= 0xd800 && n <= 0xdfff) ||
+      n === 0xfffe ||
+      n === 0xffff
+    )
+      return false;
+  }
+  return true;
+}
+
 /** Prepare typed checks separately from the fresh Calc comparisons.
  * The copy's B value only gates survival. The original operand is always
  * used to run a literal check. No spreadsheet expression is exported. */
@@ -104,8 +121,8 @@ export function flatObservation(
       (answer.rule === "equal" &&
         typeof value === "string" &&
         typeof expected === "string" &&
-        !!value &&
-        !!expected);
+        probeText(value) &&
+        probeText(expected));
     if (valid) {
       plan[side] = {
         rule: answer.rule,
