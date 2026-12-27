@@ -23,6 +23,7 @@ export class XlsxError extends Error {
       | "worker"
       | "conflict"
       | "unsupported"
+      | "protected"
       | "corrupt",
     message: string,
   ) {
