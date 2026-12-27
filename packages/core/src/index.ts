@@ -679,3 +679,4 @@ export {
   type Feedback,
   type FeedbackOptions,
 } from "./feedback.js";
+export { reviewMerge, type MergeSummary, type MergeReview } from "./merge.js";
