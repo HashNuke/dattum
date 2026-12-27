@@ -1,4 +1,4 @@
-import { checkVisibility } from "./visibility-policy.js";
+import { checkVisibility, SheetVisibilityError } from "./visibility-policy.js";
 import type { EntryActions, WorkbookEditor } from "./transactions.js";
 
 import { createWorkbook, type Worksheet } from "./workbook.js";
@@ -6,16 +6,37 @@ import type { SheetDelta } from "./changes.js";
 
 // Keep roster observers private to the authored workbook. View state is
 // reset before public subscribers, even when a nested change is queued.
-type Reconcile = (delta: SheetDelta) => (() => void) | undefined;
+type Reconcile = ((delta: SheetDelta) => (() => void) | undefined) & {
+  pending?: () => boolean;
+};
 export const sheetViews = new WeakMap<
   WorkbookEditor["getChangeRevision"] | WorkbookEditor["subscribeChanges"],
   Set<Reconcile>
 >();
 
+export function observeSheets(editor: WorkbookEditor, views: Set<Reconcile>) {
+  sheetViews.set(editor.getChangeRevision, views);
+  sheetViews.set(editor.subscribeChanges, views);
+}
+
 export function sheetObservers() {
   const views = new Set<Reconcile>();
+  function pending() {
+    for (const view of views) if (view.pending?.()) return true;
+    return false;
+  }
+  function check(
+    sheets: readonly Worksheet[],
+    delta: Extract<SheetDelta, { action: "visibility" }>,
+  ) {
+    const fallback = checkVisibility(sheets, delta);
+    if (pending()) throw new SheetVisibilityError("pending");
+    return fallback;
+  }
   return {
     views,
+    pending,
+    check,
     // Only the private grant creates sheet deltas. Keep the roster writer
     // and its inverse out of editors which have a fixed roster.
     apply(sheets: Worksheet[], delta: SheetDelta) {
@@ -28,7 +49,7 @@ export function sheetObservers() {
           sheets.pop();
           break;
         case "visibility": {
-          checkVisibility(sheets, delta);
+          check(sheets, delta);
           // A sheet's physical position, stored blocks and formula owners stay put.
           const next = { ...sheets[delta.index] };
           if (delta.value === "visible") delete next.visibility;
@@ -90,8 +111,7 @@ export function sheetCreation(
   append: EntryActions["appendSheet"],
   views: Set<Reconcile>,
 ): SheetCreation {
-  sheetViews.set(editor.getChangeRevision, views);
-  sheetViews.set(editor.subscribeChanges, views);
+  observeSheets(editor, views);
   const grant = Object.freeze({
     editor,
     add(base: number) {
