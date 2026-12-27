@@ -4,6 +4,8 @@ import "@dattum/dom/sheets.css";
 import type { XlsxDialect } from "@dattum/xlsx";
 import { EditedCopy } from "./EditedCopy";
 import { WorkbookSource } from "./WorkbookSource";
+import { useSheetVisibility } from "./visibility-controls";
+import type { SheetVisibilityCommands } from "@dattum/core";
 import { parseDestination } from "./go-to";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { save } from "./save";
@@ -208,7 +210,7 @@ export function WorkbookPanel({
                 name: "Catalog and orders.xlsx",
                 label: "Open hidden sheets sample",
                 loaded:
-                  "Go to Orders!B2 and change 5 to 8. Return to Catalog. Its saved total is now stale. Review the hidden sheet count before sharing the original.",
+                  "Open Hidden sheets and choose Rates, then select its tab. Undo hides it again. Change Orders!B2 from 5 to 8 to see a stale saved total on Catalog. Review the original before sharing.",
               },
             ].map(({ url, name, label, loaded }) => (
               <button
@@ -277,9 +279,19 @@ export function WorkbookView({
   const sheets = visibleSheets(book);
   const sheet = sheets.find((sheet) => sheet.id === sheetId)!;
   const viewport = useRef<HTMLDivElement>(null);
+  const compact = !!controls;
+  // The main spreadsheet owns its own strip and shares it with its View
+  // menu. Only the standalone inspector needs a second set of controls.
+  const { commands: visibility } = useSheetVisibility(
+    presenter,
+    !compact && "original" in session ? session.visibility : undefined,
+  );
   const tabs = useMemo<SheetStripOptions>(
     () => ({
-      unavailable: "Sheet structure is read-only in this view",
+      visibility,
+      unavailable: visibility
+        ? "New sheets cannot be added to imported files"
+        : "Sheet structure is read-only in this view",
       beforeSwitch(id) {
         const node = viewport.current;
         if (node) session.scroll.set(id, [node.scrollLeft, node.scrollTop]);
@@ -311,7 +323,7 @@ export function WorkbookView({
         });
       },
     }),
-    [session],
+    [session, visibility],
   );
   useLayoutEffect(
     () => bindGridCopy(viewport.current!, presenter),
@@ -342,7 +354,6 @@ export function WorkbookView({
     left: 0,
     top: 0,
   });
-  const compact = !!controls;
   const formulaBar = useRef<FormulaBarBinding | null>(null);
   useLayoutEffect(() => {
     if (!compact) return;
@@ -861,6 +872,7 @@ export function WorkbookView({
               <h3>Workbook</h3>
               <Downloads
                 session={session}
+                visibility={visibility}
                 onLocate={() => {
                   addressLanding.current = presenter.getSnapshot();
                   requested.current = "jump";
@@ -920,9 +932,11 @@ export function WorkbookView({
 export function Downloads({
   session,
   onLocate,
+  visibility,
 }: {
   session: Session;
   onLocate?: () => void;
+  visibility?: SheetVisibilityCommands;
 }) {
   const [exportMs, setExportMs] = useState<number>();
   const [dialect, setDialect] = useState<XlsxDialect>();
@@ -958,6 +972,39 @@ export function Downloads({
   const hidden = hiddenCopyRisk(session, book);
   const blocked = hidden || !!session.blocked.length;
   const sheets = visibleSheets(book);
+  const remaining = book.sheets.length - sheets.length;
+  const availability = visibility && session.visibility?.getSnapshot();
+  const canShow = !dirty && !!availability?.canShow;
+  async function choose(button: HTMLButtonElement) {
+    // The trigger belongs to this file, even if a same-name import finishes
+    // or the outer details dialog closes during the second dialog.
+    const report = button.closest("dialog");
+    const closed = () =>
+      !button.isConnected ||
+      (report !== null && !report.open) ||
+      presenter.isDisposed();
+    if (
+      !visibility ||
+      !canShow ||
+      closed() ||
+      presenter.getSnapshot() !== frame
+    )
+      return;
+    try {
+      const { show } = visibility;
+      const context = { snapshot: frame, origin: "bar" as const };
+      if (show.enabled && !show.enabled(context)) return;
+      setStatus("");
+      await show.run({ ...context, presenter, closed });
+    } catch (error) {
+      if (!closed())
+        setStatus(
+          error instanceof Error
+            ? error.message
+            : "The worksheet could not be shown.",
+        );
+    }
+  }
   const tab = () => sheetLabels(sheets)(sheets.find((s) => s.id === sheetId)!);
   useLayoutEffect(() => {
     setDialect(undefined);
@@ -1038,6 +1085,28 @@ export function Downloads({
     // in the previous session download a different file on release.
     <div key={session.importId} className="downloads" data-export-ms={exportMs}>
       <WorkbookSource session={session} onLocate={onLocate} />
+      {hidden && (
+        <div role="status" aria-atomic="true">
+          {remaining} hidden in this session. The original download keeps the
+          saved visibility.
+          {visibility &&
+            remaining > 0 &&
+            !availability?.hidden &&
+            " No other sheets can be shown here."}
+        </div>
+      )}
+      {visibility && (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          // A native disabled button would lose the focus returned by the
+          // picker after the final sheet. Guard activation in choose as well.
+          aria-disabled={!canShow}
+          onClick={(event) => void choose(event.currentTarget)}
+        >
+          {visibility.show.label}
+        </button>
+      )}
       <button onClick={() => save(session.original, "original.xlsx")}>
         Download original
       </button>

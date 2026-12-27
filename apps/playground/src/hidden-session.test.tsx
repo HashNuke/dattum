@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
-import { createWorkbook, type Workbook } from "@dattum/core";
+import {
+  createWorkbook,
+  createWorkbookPresenter,
+  createRestorableWorkbook,
+  type Workbook,
+} from "@dattum/core";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -329,3 +334,97 @@ it("lets Go to cell land on a visible qualified address without distinguishing h
     session.presenter.dispose();
   }
 });
+
+async function restorable(extra: boolean) {
+  const book = createWorkbook([
+    { id: "r", name: "Rates", visibility: "hidden" },
+    { id: "o", name: "Orders" },
+    ...(extra
+      ? [{ id: "s", name: "Restricted", visibility: "veryHidden" as const }]
+      : []),
+    { id: "c", name: "Catalog" },
+  ]);
+  const session = await open("c", book);
+  session.presenter.dispose();
+  const { editor, visibility } = createRestorableWorkbook({
+    source: "unprotected-import",
+    workbook: session.workbook,
+  });
+  const presenter = createWorkbookPresenter(editor);
+  presenter.activate("c");
+  return { ...session, presenter, source: editor, visibility };
+}
+
+it.each([false, true])(
+  "reports the remaining count separately from the original after Show, undo and redo (veryHidden %s)",
+  async (extra) => {
+    const session = await restorable(extra);
+    const host = document.body.appendChild(document.createElement("section"));
+    const root = createRoot(host);
+    const { showModal, close } = HTMLDialogElement.prototype;
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
+    const find = (text: string) =>
+      [...host.querySelectorAll("button")].find((b) => b.textContent === text);
+    const tabs = () =>
+      [...host.querySelectorAll(".dattum-sheets button[aria-pressed]")].map(
+        (b) => b.textContent,
+      );
+    const count = extra ? 2 : 1;
+    vi.mocked(save).mockClear();
+    try {
+      flushSync(() => root.render(<WorkbookView session={session} />));
+      expect(tabs()).toEqual(["Orders", "Catalog"]);
+      expect(host.innerHTML).not.toMatch(/Rates|Restricted|Hide sheet/);
+      expect(find("Hidden sheets")?.ariaDisabled).toBe("false");
+      expect(host.textContent).toContain(count + " hidden in this session");
+      find("Hidden sheets")!.click();
+      const picker = document.querySelector<HTMLDialogElement>(
+        'dialog[aria-label="Hidden sheets"]',
+      )!;
+      expect(picker.open).toBe(true);
+      expect(picker.textContent).toContain("Rates");
+      expect(picker.innerHTML).not.toContain("Restricted");
+      picker.querySelector<HTMLElement>('[role="option"]')!.click();
+      await vi.waitFor(() =>
+        expect(tabs()).toEqual(["Rates", "Orders", "Catalog"]),
+      );
+      expect(session.presenter.getSnapshot().sheetId).toBe("c");
+      expect(host.textContent).toContain(
+        "The original contains " + count + " hidden worksheet",
+      );
+      expect(host.textContent).toContain(count - 1 + " hidden in this session");
+      expect(find("Hidden sheets")?.ariaDisabled).toBe("true");
+      find("Hidden sheets")!.click();
+      expect(document.querySelector("dialog")).toBeNull();
+      expect(find("Download data-only copy")?.disabled).toBe(true);
+      expect(find("Check edited copy")).toBeUndefined();
+      expect(save).not.toHaveBeenCalled();
+      find("Download original")!.click();
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        session.original,
+        "original.xlsx",
+      );
+      flushSync(() => session.presenter.undo());
+      expect(tabs()).toEqual(["Orders", "Catalog"]);
+      expect(host.textContent).toContain(count + " hidden in this session");
+      expect(find("Hidden sheets")?.ariaDisabled).toBe("false");
+      flushSync(() => session.presenter.redo());
+      expect(host.textContent).toContain(count - 1 + " hidden in this session");
+      expect(find("Hidden sheets")?.ariaDisabled).toBe("true");
+    } finally {
+      root.unmount();
+      host.remove();
+      session.presenter.dispose();
+      if (showModal) HTMLDialogElement.prototype.showModal = showModal;
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+      if (close) HTMLDialogElement.prototype.close = close;
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+    }
+  },
+);

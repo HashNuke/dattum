@@ -303,6 +303,7 @@ aside p {
   gap: 6px;
   margin: 12px 20px;
 }
+.downloads button[aria-disabled="true"],
 .downloads button:disabled {
   opacity: 0.55;
   cursor: default;
