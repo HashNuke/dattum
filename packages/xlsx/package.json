@@ -1,10 +1,13 @@
 {
   "name": "@dattam/xlsx",
   "version": "0.0.0",
+  "license": "Apache-2.0",
   "type": "module",
   "files": [
     "dist",
-    "THIRD_PARTY_NOTICES"
+    "THIRD_PARTY_NOTICES",
+    "LICENSE",
+    "NOTICE"
   ],
   "exports": {
     ".": {
