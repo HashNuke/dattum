@@ -218,6 +218,32 @@ try {
       console.log(JSON.stringify(data));
     }
     for (const rows of [50000, 100000]) {
+      await b("Measure addresses with " + rows + " rows").click();
+      const panel = p.getByLabel("Worksheet addresses measurements");
+      await panel
+        .getByText("200 jumps", { exact: false })
+        .waitFor({ timeout: 40000 });
+      const [download] = await Promise.all([
+        p.waitForEvent("download"),
+        b("Download addresses report").click(),
+      ]);
+      const fs = await import("node:fs/promises");
+      const data = JSON.parse(await fs.readFile(await download.path(), "utf8"));
+      assert.equal(data.scenario, "worksheet.addresses");
+      assert.equal(data.rows, rows);
+      assert.equal(data.rounds, 6);
+      assert.equal(data.direct.length, 6);
+      assert.equal(data.box.length, 6);
+      assert.equal(data.jumps, 200);
+      assert.equal(data.changes, 0);
+      assert.equal(data.reversed, 50);
+      assert.equal(data.switches, 100);
+      assert.equal(data.last, "XFD1048576");
+      assert.equal(data.selected, "A2:B" + rows);
+      assert.equal(data.environment.target, "browser");
+      console.log(JSON.stringify(data));
+    }
+    for (const rows of [50000, 100000]) {
       await b("Measure changes with " + rows + " rows").click();
       const panel = p.getByLabel("Worksheet changes measurements");
       await panel
