@@ -1,4 +1,10 @@
 import assert from "node:assert/strict";
+import {
+  aggregate,
+  unavailable,
+  countCases,
+  type Check,
+} from "./inventory/external/assertions.js";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import {
@@ -429,6 +435,91 @@ try {
     }
     await panel.getByRole("button", { name: "Show reference" }).click();
     await pairs.waitFor({ state: "detached" });
+    const observation: Check = {
+      source: "cache",
+      formula: "same",
+      inputs: "same",
+      array: "none",
+      literal: "none",
+      history: "exact",
+      excel: "exact",
+      native: "unsupported",
+      converted: "unsupported",
+      convertedExcel: "unsupported",
+    };
+    const withEvidence = sourceReport(
+      [
+        {
+          ...sources.suites[0],
+          assertions: aggregate([
+            ...Array.from({ length: 11 }, (_, i) =>
+              unavailable("xls", i === 10 ? 114 : 120),
+            ),
+            ...Array.from({ length: 3 }, (_, i) => ({
+              kind: "xlsx" as const,
+              extra: 0,
+              buckets: countCases(Array(i === 2 ? 246 : 200).fill(observation)),
+            })),
+          ]),
+        },
+        {
+          ...sources.suites[1],
+          assertions: aggregate(
+            Array.from({ length: 10 }, (_, i) =>
+              unavailable("generated", i === 9 ? 115 : 150),
+            ),
+          ),
+        },
+      ],
+      sample.build,
+    );
+    await load(JSON.stringify(withEvidence));
+    const evidence = panel.getByRole("table", {
+      name: "Source formula comparisons",
+    });
+    const answers = panel.getByLabel("Compare answers", { exact: true });
+    await evidence.waitFor();
+    await page.setViewportSize({ width: 1240, height: 800 });
+    assert.ok(
+      await evidence.evaluate(
+        (n) =>
+          n.parentElement!.clientWidth >
+            n.closest(".formula-checks")!.clientWidth * 0.85 &&
+          n.parentElement!.scrollWidth <= n.parentElement!.clientWidth + 1,
+      ),
+      "Use the full formula results width and keep the unscored column visible",
+    );
+    await page.setViewportSize({ width: 375, height: 760 });
+    assert.equal(await answers.inputValue(), "excel");
+    assert.match(await evidence.innerText(), /646/);
+    assert.match(await panel.innerText(), /3,425/);
+    await answers.selectOption("native");
+    assert.match(await evidence.innerText(), /0\s+0\s+0\s+646/);
+    await panel.getByText("Formula details", { exact: true }).click();
+    assert.match(await panel.innerText(), /Unsupported formula/);
+    await suite.selectOption("fast-formula-parser");
+    await evidence.waitFor({ state: "detached" });
+    assert.match(await panel.innerText(), /1,465/);
+    await suite.selectOption("gnumeric");
+    await evidence.waitFor();
+    assert.match(await panel.innerText(), /1,960/);
+    if (!(await panel.locator("code").isVisible())) {
+      await panel
+        .getByText("Check original files locally", { exact: true })
+        .click();
+    }
+    assert.match(await panel.innerText(), /sources gnumeric --assertions/);
+    assert.ok(
+      await panel.evaluate(
+        (n) =>
+          n.scrollWidth <= n.clientWidth + 1 &&
+          n.getBoundingClientRect().right <= innerWidth + 1,
+      ),
+    );
+    await load(JSON.stringify(sources));
+    await evidence.waitFor({ state: "detached" });
+    assert.equal(await answers.count(), 0);
+    await panel.getByRole("button", { name: "Show reference" }).click();
     assert.deepEqual(errors, []);
     console.log(
       "Offline GRID inventory, formula measurements, tag and suite filters, report validation and recovery passed",

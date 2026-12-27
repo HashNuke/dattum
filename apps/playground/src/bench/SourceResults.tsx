@@ -1,3 +1,4 @@
+import { FormulaEvidence } from "./FormulaEvidence";
 import type { ReactNode } from "react";
 import type { Suite } from "../../inventory/external/grid";
 import type { SourceReport } from "../../inventory/external/source-summary";
@@ -160,6 +161,9 @@ export function SourceResults({
           </table>
         </div>
       </details>
+      {report.suites[0].assertions && (
+        <FormulaEvidence suites={view.rows} labels={labels} />
+      )}
       <details>
         <summary>Source revisions and licenses</summary>
         <ul>
