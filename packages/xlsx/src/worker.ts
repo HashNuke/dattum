@@ -1,4 +1,4 @@
-import { exportAccess } from "./worksheet-roster.js";
+import { exportSettings } from "./worksheet-roster.js";
 import { inputFailure } from "./input-issue.js";
 import { XlsxError, type WorkbookJob } from "./job.js";
 import { decodeXlsx } from "./import.js";
@@ -7,15 +7,15 @@ import { encodeXlsx, reviewExport } from "./export.js";
 self.onmessage = async ({ data }: { data: WorkbookJob }) => {
   try {
     if ("workbook" in data) {
-      const access = exportAccess(data);
+      const settings = exportSettings(data);
       if (
         (data.mode !== "data-only" &&
-          !(data.mode === "formatted" && access.source === "new")) ||
+          !(data.mode === "formatted" && settings.source === "new")) ||
         typeof data.review !== "boolean" ||
         data.dialect === undefined
       )
         throw new XlsxError("invalid", "Missing or invalid export settings.");
-      const request = { ...access, manifest: data.manifest };
+      const request = { ...settings, manifest: data.manifest };
       if (data.review) {
         const result = reviewExport(
           data.workbook,

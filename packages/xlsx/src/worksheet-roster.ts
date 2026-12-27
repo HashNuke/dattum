@@ -23,39 +23,42 @@ function field<T extends object, K extends keyof T>(
   );
 }
 
-/** Both fields are required for new files that include hidden content. */
-export type ExportAccess = {
+/** Capture file choices apart from the workbook. Hidden content still
+ * requires both an explicit source and the opt-in below. */
+export type ExportSettings = {
   source?: "new" | undefined;
   includeHiddenSheets?: boolean | undefined;
+  includeSheetDimensions?: boolean | undefined;
 };
 
-/** Require the same explicit opt-in on each side of a file transfer. */
-export function hiddenChoice(
-  options: Pick<ExportAccess, "includeHiddenSheets">,
+export function booleanOption(
+  options: Pick<
+    ExportSettings,
+    "includeHiddenSheets" | "includeSheetDimensions"
+  >,
+  key: "includeHiddenSheets" | "includeSheetDimensions",
 ) {
-  const choice = field(options, "includeHiddenSheets");
+  const choice = field(options, key);
   if (choice === undefined) return false;
   if (typeof choice !== "boolean")
-    throw new XlsxError(
-      "invalid",
-      "Expected a boolean for includeHiddenSheets",
-    );
+    throw new XlsxError("invalid", "Expected a boolean for " + key);
   return choice;
 }
 
-/** Capture permission from own plain fields. Repeat after worker transfer. */
-export function exportAccess(access: ExportAccess) {
-  const source = field(access, "source");
-  const includeHiddenSheets = hiddenChoice(access);
-  if (
-    (source !== undefined && source !== "new") ||
-    (includeHiddenSheets && source !== "new")
-  )
+/** Capture own plain fields. Repeat after worker transfer. */
+export function exportSettings(settings: ExportSettings) {
+  const source = field(settings, "source");
+  const includeHiddenSheets = booleanOption(settings, "includeHiddenSheets");
+  const includeSheetDimensions = booleanOption(
+    settings,
+    "includeSheetDimensions",
+  );
+  if (source !== "new" && (source !== undefined || includeHiddenSheets))
     throw new XlsxError(
       "invalid",
       "Choose an explicit source for hidden worksheet export.",
     );
-  return { source, includeHiddenSheets };
+  return { source, includeHiddenSheets, includeSheetDimensions };
 }
 
 /** Validate physical positions and opening tab in both directions. Inspect
@@ -165,9 +168,8 @@ export function exportRoster(
     pivot: unknown;
     review: boolean;
   },
-  access: ExportAccess = {},
+  settings: ReturnType<typeof exportSettings>,
 ) {
-  const { source, includeHiddenSheets: include } = exportAccess(access);
   const sourceHiddenSheets = field(book, "sourceHiddenSheets");
   if (sourceHiddenSheets !== undefined)
     throw new XlsxError(
@@ -177,7 +179,7 @@ export function exportRoster(
   const { entries, revision, first, active } = worksheetRoster(
     book,
     id,
-    include,
+    settings.includeHiddenSheets,
   );
   if (first !== undefined && target.pivot !== undefined)
     throw new XlsxError(
@@ -188,11 +190,10 @@ export function exportRoster(
   // A null marker denotes the only admissible source, with no hidden original.
   const manifest = JSON.stringify({
     revision,
-    source,
+    settings,
     review: target.review,
     mode: target.mode,
     dialect: target.dialect,
-    include,
     id,
     active,
     sourceHiddenSheets: null,
@@ -205,6 +206,6 @@ export function checkRoster(actual: string, expected: unknown) {
   if (actual !== expected)
     throw new XlsxError(
       "invalid",
-      "Worksheet list or opening sheet changed during export.",
+      "Worksheet list or file settings changed during export.",
     );
 }

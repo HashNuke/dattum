@@ -6,8 +6,8 @@ export type {
 import { restoreDimensions } from "./restore-dimensions.js";
 import {
   checkImportRoster,
-  hiddenChoice,
-  exportAccess,
+  booleanOption,
+  exportSettings,
   exportRoster,
 } from "./worksheet-roster.js";
 import { restorable } from "./restore.js";
@@ -129,7 +129,7 @@ export async function importXlsx(
   bytes: ArrayBuffer,
   options: ImportOptions = {},
 ): Promise<XlsxImport> {
-  const includeHiddenSheets = hiddenChoice(options);
+  const includeHiddenSheets = booleanOption(options, "includeHiddenSheets");
   const { signal, timeoutMs = 60000 } = options;
   const result = await runJob<XlsxImport>(
     codecSource,
@@ -191,6 +191,12 @@ export type ExportOptions = XlsxOptions & {
    * With hidden sheets the default selects the first visible tab. An ID that
    * does not identify exactly one visible sheet rejects with "invalid". */
   activeSheetId?: string | undefined;
+  /** Derive a saved worksheet range from the cells written to each new sheet.
+   * Defaults to false. Empty sheets, merges and whole-axis styles omit it.
+   * Supply a boolean as an own enumerable data property. Values of other types
+   * fail with "invalid", and accessors or inherited settings with "unsupported".
+   * This option never changes an original file or enables an edited copy. */
+  includeSheetDimensions?: boolean | undefined;
   /** Target vocabulary. Defaults to Transitional. Both targets support
    * the local table and pivot subset. A failed request never changes dialect. */
   dialect?: XlsxDialect;
@@ -222,11 +228,10 @@ function exportJob(
   options: ExportOptions,
   review: boolean,
 ): Extract<WorkbookJob, { workbook: Workbook }> {
-  const access = exportAccess(options);
+  const settings = exportSettings(options);
   const { mode, blocked, activeSheetId } = options;
   if (
-    (mode !== "data-only" &&
-      !(mode === "formatted" && access.source === "new")) ||
+    (mode === "formatted" && settings.source !== "new") ||
     !Array.isArray(blocked) ||
     blocked.length
   )
@@ -237,7 +242,7 @@ function exportJob(
     workbook,
     activeSheetId,
     { mode, dialect, pivot: request, review },
-    access,
+    settings,
   );
   const pivot = exportPivot(workbook, mode, request);
   return {
@@ -247,7 +252,7 @@ function exportJob(
     dialect,
     activeSheetId,
     manifest,
-    ...access,
+    ...settings,
     review,
   };
 }
@@ -314,7 +319,7 @@ export async function reviewXlsxExport(
  * ```ts
  * const bytes = await exportXlsx(editor.getWorkbook(), {
  *   mode: "data-only", dialect: "strict", blocked: imported.blocked,
- *   activeSheetId: imported.activeSheetId
+ *   activeSheetId: imported.activeSheetId, includeSheetDimensions: true,
  * });
  * // After the author confirms inclusion of all hidden data
  * const copy = await exportXlsx(authoredSnapshot, {

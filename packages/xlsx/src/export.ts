@@ -3,8 +3,9 @@ import type { XlsxExportReview } from "./index.js";
 import { XlsxError } from "./job.js";
 import {
   exportRoster,
+  exportSettings,
   checkRoster,
-  type ExportAccess,
+  type ExportSettings,
 } from "./worksheet-roster.js";
 import { pivotParts } from "./pivot-parts.js";
 import type { PivotExport } from "./pivot-types.js";
@@ -193,7 +194,7 @@ function plan(
   requestedPivot: PivotExport | undefined,
   dialect: Vocabulary["dialect"] | undefined,
   activeSheetId: string | undefined,
-  request: (ExportAccess & { manifest?: string }) | undefined,
+  request: (ExportSettings & { manifest?: string }) | undefined,
   review: boolean,
 ) {
   // Pivot generation may replace a sheet. Validate the incoming roster
@@ -204,11 +205,12 @@ function plan(
     pivot: requestedPivot,
     review,
   } as const;
+  const settings = exportSettings(request ?? {});
   const { active, first, manifest } = exportRoster(
     book,
     activeSheetId,
     target,
-    request,
+    settings,
   );
   if (request && "manifest" in request) checkRoster(manifest, request.manifest);
   const pivot = exportPivot(book, mode, requestedPivot);
@@ -217,7 +219,7 @@ function plan(
     throw new XlsxError("unsupported", "Use formatted export for tables");
   if (book.conditions?.length)
     throw new XlsxError("unsupported", "Cannot export conditional rules");
-  return { active, first, manifest, profile, pivot, target };
+  return { active, first, manifest, profile, pivot, target, settings };
 }
 
 /** Stop at the first unsupported formula. No XML, styles or report
@@ -228,7 +230,7 @@ export function reviewExport(
   pivot: PivotExport | undefined,
   dialect: Vocabulary["dialect"],
   activeSheetId: string | undefined,
-  request: ExportAccess & { manifest: string },
+  request: ExportSettings & { manifest: string },
 ): XlsxExportReview {
   const { active } = plan(
     book,
@@ -268,12 +270,9 @@ export function encodeXlsx(
   requestedPivot?: PivotExport,
   dialect?: Vocabulary["dialect"],
   activeSheetId?: string,
-  request?: ExportAccess & {
-    manifest?: string;
-    includeSheetDimensions?: boolean | undefined;
-  },
+  request?: ExportSettings & { manifest?: string },
 ) {
-  const { active, first, manifest, profile, pivot, target } = plan(
+  const { active, first, manifest, profile, pivot, target, settings } = plan(
     book,
     mode,
     requestedPivot,
@@ -329,7 +328,7 @@ export function encodeXlsx(
   // zero based even though worksheet part names and sheetIds start at one.
   if (pivot)
     checkRoster(
-      exportRoster(book, activeSheetId, target, request).manifest,
+      exportRoster(book, activeSheetId, target, settings).manifest,
       manifest,
     );
   if (active !== undefined)
@@ -370,7 +369,7 @@ export function encodeXlsx(
       table?.layouts.get(sheet.id),
       native?.refs,
       index === active,
-      request?.includeSheetDimensions,
+      settings.includeSheetDimensions,
     );
     total += bytes.length;
     if (bytes.length > 96 * 1024 * 1024 || total > 127 * 1024 * 1024)
