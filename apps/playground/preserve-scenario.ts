@@ -12,7 +12,7 @@ const book = "xl/workbook.xml",
 
 /** Establish the expected uncompressed package directly from the synthetic
  * XML, independently of the Dattum importer and writer. */
-function checkArchive(original: Buffer, edited: Buffer, typed: boolean) {
+export function checkArchive(original: Buffer, edited: Buffer, typed: boolean) {
   const expected = unzipSync(new Uint8Array(original));
   expected[book] = strToU8(
     strFromU8(expected[book]).replace(

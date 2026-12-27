@@ -114,6 +114,7 @@ it("announces quantities, cache loss and private metadata before a separate conf
     expect(status.textContent).toContain("1 cell changed on 1 sheet");
     expect(status.textContent).toContain("2 parts updated");
     expect(status.textContent).toContain("5 kept byte for byte");
+    expect(status.textContent).toContain("Repacked as ZIP32");
     expect(status.textContent).toContain("1 saved formula result removed");
     expect(status.textContent).toContain("file location and document IDs");
     expect(save).not.toHaveBeenCalled();

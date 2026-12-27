@@ -6,6 +6,7 @@ import { parseDestination } from "./go-to";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { save } from "./save";
 import metadataUrl from "../../../packages/xlsx/fixtures/metadata-transitional.xlsx?url&inline";
+import zip64Url from "../../../packages/xlsx/fixtures/zip64/Always-stream.xlsx?url&inline";
 import alternateUrl from "../../../packages/xlsx/fixtures/alternate-transitional.xlsx?url&inline";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
 import { inspectExpression, readStoredCell } from "@dattum/core";
@@ -166,6 +167,13 @@ export function WorkbookPanel({
               label: "Open metadata sample",
               loaded:
                 "Change B1 from 5 to 8. Choose Check edited copy to keep the formatting, then review what the file will include.",
+            },
+            {
+              url: zip64Url,
+              name: "Orders-ZIP64.xlsx",
+              label: "Open ZIP64 sample",
+              loaded:
+                "Choose Inspect file to see the ZIP64 entries. Change B1 from 5 to 8, then choose Check edited copy.",
             },
           ].map(({ url, name, label, loaded }) => (
             <button

@@ -1,4 +1,5 @@
 import { exercisePreservationBenchmark } from "./preserve-benchmark-scenario.js";
+import { exerciseZip64 } from "./zip64-scenario.js";
 import { exercisePreservation } from "./preserve-scenario.js";
 import { exerciseOffice } from "./office-scenario.js";
 import { exerciseCompatibility } from "./compatibility-scenario.js";
@@ -43,6 +44,7 @@ try {
     await exerciseCompatibility(browser, base);
     await exerciseOffice(browser, base);
     await exercisePreservation(browser, base);
+    await exerciseZip64(browser, base);
     await exercisePreservationBenchmark(browser, base, 200, "formulas", true);
     await exerciseClipboardAndJump(browser, base);
     await exerciseChanges(browser, base);

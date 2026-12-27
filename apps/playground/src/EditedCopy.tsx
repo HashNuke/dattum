@@ -44,7 +44,7 @@ function Summary({ copy }: { copy: Omit<XlsxPreservedCopy, "bytes"> }) {
       </strong>
       <p>
         {quantity(copy.changedParts, "part")} updated. {copy.retainedParts} kept
-        byte for byte.
+        byte for byte. Repacked as ZIP32.
       </p>
       {copy.recalculation && (
         <p>

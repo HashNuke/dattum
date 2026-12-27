@@ -144,3 +144,31 @@ it("does not label a partial inventory as used for cells", async () => {
   expect(presenter.view().selected?.disposition).toBe("unknown");
   expect(presenter.view().incoming).toBeUndefined();
 });
+
+it.each([
+  [undefined, undefined],
+  [{ directory: false, entries: 0 }, "ZIP32"],
+  [{ directory: false, entries: 1 }, "ZIP64 (1 entry)"],
+  [{ directory: false, entries: 3 }, "ZIP64 (3 entries)"],
+  [{ directory: true, entries: 0 }, "ZIP64 (directory only)"],
+  [{ directory: true, entries: 1 }, "ZIP64 (directory and 1 entry)"],
+  [{ directory: true, entries: 7 }, "ZIP64 (directory and 7 entries)"],
+] as const)(
+  "describes the original storage %j without inferring an earlier report",
+  async (zip64, label) => {
+    const { result } = await setup();
+    const presenter = createInspector({
+      original: input.buffer,
+      observedParts: [],
+      inspect: async () => ({ ...result, zip64 }),
+    });
+    expect(presenter.view().storage).toBeUndefined();
+    await presenter.start();
+    expect(presenter.view().storage).toBe(label);
+    presenter.search("foo");
+    expect(presenter.view().storage).toBe(label);
+    const retry = presenter.start();
+    expect(presenter.view().storage).toBeUndefined();
+    await retry;
+  },
+);

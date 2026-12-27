@@ -3,6 +3,7 @@ import type {
   XlsxInspectionResult,
   XlsxOwner,
   XlsxPart,
+  XlsxZip64,
   inspectXlsx,
 } from "@dattum/xlsx/inspect";
 
@@ -23,6 +24,16 @@ type Item = Readonly<XlsxPart & { disposition: Disposition }>;
 type Direction = "incoming" | "outgoing";
 const pageSize = 20,
   linkPage = 5;
+
+/** Only describe the physical archive that the worker actually inspected.
+ * Earlier reports carried no evidence about the ZIP layout. */
+function storageLabel(zip64?: XlsxZip64) {
+  if (!zip64) return;
+  const { directory, entries } = zip64;
+  if (entries === 0) return directory ? "ZIP64 (directory only)" : "ZIP32";
+  const count = entries === 1 ? "1 entry" : entries + " entries";
+  return "ZIP64 (" + (directory ? "directory and " : "") + count + ")";
+}
 
 /** Own each inspection for the lifetime of one open view. Source observations
  * are meaningful only for the original bytes belonging to this import. */
@@ -55,6 +66,7 @@ export function createInspector({ original, observedParts, inspect }: Source) {
     return {
       status,
       report,
+      storage: storageLabel(report?.zip64),
       search,
       filter,
       total: matches.length,
