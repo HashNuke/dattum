@@ -2,8 +2,6 @@ import {
   Baseline,
   ChevronUp,
   Eraser,
-  Sigma,
-  SquareFunction,
   PaintBucket,
   TableCellsMerge,
   TableCellsSplit,
@@ -86,17 +84,7 @@ function bindCellCommands(
     ))
       button.replaceChildren(artwork(root.ownerDocument, icon));
   }
-  // Formula and number shortcuts are extensions to Home. Plain menu
-  // hosts retain their own visible labels even if their command IDs match.
-  for (const [id, icon] of Object.entries({
-    autoSum: Sigma,
-    showFormulas: SquareFunction,
-  })) {
-    for (const button of root.querySelectorAll(
-      'button[data-command="' + id + '"]:not([aria-haspopup])',
-    ))
-      button.prepend(artwork(root.ownerDocument, icon));
-  }
+  // Keep the compact captions for number-format commands in the opt-in toolbar.
   for (const [id, symbol] of Object.entries({
     currency: "$",
     percent: "%",

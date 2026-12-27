@@ -65,7 +65,7 @@ it("renders Lucide artwork inside the host document and leaves custom command la
   }
 });
 
-it("leaves host labels alone and adds formula and number artwork only with the toolbar", () => {
+it("keeps formula icons in custom ribbons and shortens number captions with the toolbar", () => {
   const host = document.body.appendChild(document.createElement("div"));
   const presenter = createWorkbookPresenter(
     createSpreadsheet({
@@ -102,8 +102,8 @@ it("leaves host labels alone and adds formula and number artwork only with the t
         toolbar ? [...labels.slice(0, 2), "$", "%", ","] : labels,
       );
       expect(buttons.map((b) => !!b.querySelector("svg"))).toEqual([
-        !!toolbar,
-        !!toolbar,
+        true,
+        true,
         false,
         false,
         false,

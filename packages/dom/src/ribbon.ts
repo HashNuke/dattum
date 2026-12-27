@@ -2,19 +2,28 @@ import { actionButton } from "./button.js";
 import { arrowDelta, actionTarget } from "./keys.js";
 import { artwork } from "./artwork.js";
 import type { createWorksheetMenus } from "@dattam/core";
-import { Clipboard, Copy, type IconNode } from "lucide";
+import type { IconNode } from "lucide";
 // Home artwork adapted from Lucide 1.96 (ISC and MIT, see
 // THIRD_PARTY_NOTICES). Join strokes into one path per icon, share the
-// rounded box and round the stock fill icon to the small toolbar grid.
+// rounded box and round small details to the toolbar grid.
 // The packaged browser test compares these strokes to the original icons.
 const path = (d: string): IconNode => [["path", { d }]];
-const square: IconNode[number] = [
-  "rect",
-  { x: "3", y: "3", width: "18", height: "18", rx: "2" },
-];
+const box = (
+  x: string,
+  y: string,
+  width: string,
+  height = width,
+  rx = "2",
+): IconNode[number] => ["rect", { x, y, width, height, rx }];
+const square = box("3", "3", "18");
 const icons: Record<string, IconNode> = {
-  paste: Clipboard,
-  copy: Copy,
+  autoSum: path("M18 7V5q0-1-1-1H6l5 8-5 8h11q1 0 1-1v-2"),
+  showFormulas: [square, ...path("M9 17c2 0 3-1 3-3v-4q0-3 3-3M9 11h6")],
+  paste: [
+    box("8", "2", "8", "4", "1"),
+    ...path("M8 4H6q-2 0-2 2v14q0 2 2 2h12q2 0 2-2V6q0-2-2-2h-2"),
+  ],
+  copy: [box("8", "8", "14"), ...path("M4 16q-2 0-2-2V4q0-2 2-2h10q2 0 2 2")],
   copyCsv: [square, ...path("M3 9h18M9 3v18")],
   bold: path(
     "M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8",
@@ -84,7 +93,17 @@ export function mountRibbon(
         };
       } else if (Object.hasOwn(icons, id)) {
         b.append(artwork(doc, icons[id]));
-        if (["paste", "copy", "copyCsv", "wrap", "clearStyle"].includes(id))
+        if (
+          [
+            "autoSum",
+            "showFormulas",
+            "paste",
+            "copy",
+            "copyCsv",
+            "wrap",
+            "clearStyle",
+          ].includes(id)
+        )
           b.append(label);
       } else b.textContent = label;
       b.onmousedown = (e) => e.preventDefault();

@@ -189,9 +189,10 @@ controller. Omit the View group and its commands if your host handles switching.
 Both layouts render the configured items in the same keyboard order. Override
 `--dattam-tool-bg` on `.dattam-toolbar` to change the compact strip's tint.
 
-The toolbar controller supplies icons for AutoSum and Show Formulas
-and short captions for currency, percent and digit grouping. A custom
-ribbon without the controller uses the command labels for those items.
+The toolbar controller supplies short captions for currency, percent
+and digit grouping. A custom ribbon without the controller uses the
+command labels for those items. AutoSum and Show Formulas display their
+icons in both layouts, including ribbons embedded without a controller.
 
 ## Change the worksheet view
 
