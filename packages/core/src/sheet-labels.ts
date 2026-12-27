@@ -1,0 +1,55 @@
+import type { WorkbookPresenter } from "./workbook-presenter.js";
+
+function normalize(name: string) {
+  return name.trim().replace(/\s+/gu, " ").toUpperCase();
+}
+
+type SheetName = Readonly<{ id: string; name: string }>;
+
+/** Keep tabs and source addresses distinguishable when an accessible name
+ * collapses repeated whitespace. Use the same one-based position in both.
+ * Invoke the result with a sheet from this list, optionally with an A1 address.
+ * @example
+ * const label = sheetLabels(snapshot.book.sheets);
+ * const reference = label(snapshot.book.sheets[0], "B3");
+ */
+export function sheetLabels(sheets: readonly SheetName[]) {
+  const names = sheets.map((s) => normalize(s.name));
+  const positions =
+    new Set(names).size === names.length
+      ? undefined
+      : new Map(sheets.map((s, i) => [s.id, i + 1]));
+  return ({ id, name }: SheetName, range?: string) => {
+    const prefix = positions ? positions.get(id) + " · " : "";
+    if (!range) return prefix + name;
+    const label = /^[a-z_][a-z0-9_]*$/i.test(name)
+      ? name
+      : "'" + name.replaceAll("'", "''") + "'";
+    return prefix + label + "!" + range;
+  };
+}
+
+/** Project worksheet buttons or filter the picker by a case-insensitive name
+ * fragment. Whitespace is folded for matching. Labels retain literal spelling
+ * and use the original order to disambiguate visually similar sheet names.
+ * Use the stable ID for activation after checking for a live navigation state.
+ *
+ * @example
+ * const matches = worksheetTabs(presenter.getSnapshot(), "sales");
+ * const current = matches.find(tab => tab.selected);
+ */
+export function worksheetTabs(
+  snapshot: ReturnType<WorkbookPresenter["getSnapshot"]>,
+  query = "",
+) {
+  const { sheets } = snapshot.book;
+  const label = sheetLabels(sheets);
+  const search = normalize(query);
+  return sheets
+    .filter((sheet) => !search || normalize(sheet.name).includes(search))
+    .map((sheet) => ({
+      id: sheet.id,
+      label: label(sheet),
+      selected: sheet.id === snapshot.sheetId,
+    }));
+}

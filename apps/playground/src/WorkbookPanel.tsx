@@ -1,4 +1,4 @@
-import { sheetLabels } from "./sheet-labels";
+import { sheetLabels } from "@dattam/core";
 import type { XlsxDialect } from "@dattam/xlsx";
 import { WorkbookSource } from "./WorkbookSource";
 import { parseDestination } from "./go-to";
