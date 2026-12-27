@@ -292,3 +292,46 @@ it("avoids a DOS timestamp transition during both input construction and output"
     clock.mockRestore();
   }
 });
+it("preserves the Open XML SDK workbook default and qualified cell tags", async () => {
+  const original = input("sdk-orders");
+  const imported = await decodeXlsx(original);
+  expect(imported.dialect).toBe("transitional");
+  expect(imported.workbook.sheets[0].name).toBe("Orders");
+  const edited = edit(imported.workbook);
+  const result = await preservedXlsx(original, edited.getWorkbook());
+  expect(result).toMatchObject({
+    status: "ready",
+    removedCaches: 1,
+    changedCells: 1,
+    changedParts: 2,
+    retainedParts: 4,
+    documentIds: false,
+    sourceLocation: false,
+  });
+  if (result.status !== "ready") throw Error(result.status);
+  const expected = unzipSync(original);
+  expected[book] = strToU8(
+    strFromU8(expected[book]).replace(
+      "</x:sheets>",
+      '</x:sheets><x:calcPr fullCalcOnLoad="1"/>',
+    ),
+  );
+  expected[sheet] = strToU8(
+    strFromU8(expected[sheet])
+      .replace("<x:v>5</x:v>", "<x:v>8</x:v>")
+      .replace("<x:v>10</x:v>", ""),
+  );
+  expect(unzipSync(new Uint8Array(result.bytes))).toEqual(expected);
+});
+it("refuses other XML content types even when all effective mappings are known", async () => {
+  const original = rewrite(
+    manifest,
+    "</Types>",
+    '<Default Extension="xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.calcChain+xml"/></Types>',
+  );
+  const edited = edit((await decodeXlsx(original)).workbook);
+  expect(await preservedXlsx(original, edited.getWorkbook())).toEqual({
+    status: "refused",
+    reason: "package",
+  });
+});

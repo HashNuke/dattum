@@ -68,3 +68,19 @@ Run `python3 packages/xlsx/fixtures/office_metadata.py` after rebuilding the Ord
 | metadata-transitional.xlsx | 5c2528159a1aa66569d2c76ee73a40a64905090b7848a1a5e942da0dcfd36800 |
 
 The independent controls have Orders A1 = Coffee, B1 = 5, C1 = `B1*2` with saved result 10 and E1 = 0.125. LibreOffice Calc 26.2.7.3 reopened both new files and recalculated 10. The Open XML SDK 3.5.1 validator reported zero errors for the Microsoft 365 target. The SDK selected B1 = 5 and C1 = `B1*2` with cache 10 when processing all parts for Office 2007 and Microsoft 365.
+
+## Workbook written by the Open XML SDK
+
+[sdk-orders.xlsx](sdk-orders.xlsx) was generated independently with the [Orders program](sdk_orders.cs), .NET 10 and DocumentFormat.OpenXml 3.5.1. The source SHA-256 is `4e7e92050f90815acbdc891a0eb96eae768915dceeb2e6072634eff00ba519b3`. Rebuild in a temporary directory from the repository root with the .NET SDK installed.
+
+```sh
+dir=$(mktemp -d)
+dotnet new console -o "$dir/Orders"
+dotnet add "$dir/Orders" package DocumentFormat.OpenXml --version 3.5.1
+cp packages/xlsx/fixtures/sdk_orders.cs "$dir/Orders/Program.cs"
+dotnet run --project "$dir/Orders" -- "$dir/sdk-orders.xlsx"
+```
+
+The SDK generates a fresh root relationship ID and ZIP timestamps. Compare uncompressed entries after normalizing only that ID. The SDK uses the workbook media type as the default XML content type, absolute package targets, an inline Coffee label and prefixed cell tags. Orders B1 is 5, C1 is `=B1*2` with saved result 10, D1 is true and E1 is 0.125 with number format 10. The program writes the Boolean as `1` per MS-OI29500 §2.1.660. The SDK constructor taking a Boolean produced `true` in a separate trial. That representation is outside this reader profile.
+
+After editing B1 to 8, check for C1 equal to 16 on initial open and E1 displayed as 12.50% under an English locale. Check the original formula and absence of a stale value in the output XML separately.

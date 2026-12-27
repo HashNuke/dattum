@@ -42,7 +42,13 @@ function checkStream(bytes: Uint8Array, namespace: string) {
             (ext === "rels" &&
               mime ===
                 "application/vnd.openxmlformats-package.relationships+xml") ||
-              (ext === "xml" && mime === "application/xml"),
+              // The Open XML SDK can declare the main workbook type as the
+              // XML default. openPackage still verifies every effective type
+              // after applying the worksheet and style overrides.
+              (ext === "xml" &&
+                (mime === "application/xml" ||
+                  mime ===
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml")),
           );
           break;
         }
