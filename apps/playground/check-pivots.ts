@@ -1,3 +1,4 @@
+import { startExample } from "./example-mode.js";
 import { exercisePivotMeasurements } from "./pivot-measurements.js";
 import { exercisePivotFiles } from "./pivot-file-scenario.js";
 import { exerciseTableFileMeasurements } from "./table-file-scenario.js";
@@ -7,6 +8,7 @@ import { numberFormatAt } from "@dattum/core";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";
+const { measure } = startExample("pivots");
 const server = await preview({
   root: "apps/playground",
   preview: { host: "127.0.0.1", port: 43132 },
@@ -153,95 +155,99 @@ try {
     );
     assert.equal(movedResult.pivot?.definition.row, "Product");
     assert.equal(movedResult.dialect, "strict");
-    // Worker source loads separately. Exercise offline editing first.
-    await p.context().setOffline(false);
-    await p.getByText("Developer details", { exact: true }).click();
-    await p.getByText("Measure pivot refresh", { exact: true }).click();
-    await b("Run pivot benchmark").click();
-    await b("Cancel benchmark").click();
-    await see("Benchmark cancelled");
-    for (const rows of [50000, 100000]) {
-      await p.getByLabel("Benchmark rows").selectOption(String(rows));
+    if (measure) {
+      // Worker source loads separately. Exercise offline editing first.
+      await p.context().setOffline(false);
+      await p.getByText("Developer details", { exact: true }).click();
+      await p.getByText("Measure pivot refresh", { exact: true }).click();
       await b("Run pivot benchmark").click();
-      await p
-        .getByText("Both totals verified", { exact: true })
-        .waitFor({ timeout: 30000 });
-      const runs = await p.locator("[data-pivot-run]").allInnerTexts();
-      assert.equal(runs.length, 2);
-      for (const [i, groups] of [8, 4096].entries()) {
-        assert(
-          runs[i].includes(
-            rows +
-              " rows · " +
-              groups +
-              " initial groups · " +
-              groups / 2 +
-              " refresh groups",
-          ),
-        );
-        assert(runs[i].endsWith("total " + (rows + 1)));
-        console.log(runs[i]);
+      await b("Cancel benchmark").click();
+      await see("Benchmark cancelled");
+      for (const rows of [50000, 100000]) {
+        await p.getByLabel("Benchmark rows").selectOption(String(rows));
+        await b("Run pivot benchmark").click();
+        await p
+          .getByText("Both totals verified", { exact: true })
+          .waitFor({ timeout: 30000 });
+        const runs = await p.locator("[data-pivot-run]").allInnerTexts();
+        assert.equal(runs.length, 2);
+        for (const [i, groups] of [8, 4096].entries()) {
+          assert(
+            runs[i].includes(
+              rows +
+                " rows · " +
+                groups +
+                " initial groups · " +
+                groups / 2 +
+                " refresh groups",
+            ),
+          );
+          assert(runs[i].endsWith("total " + (rows + 1)));
+          console.log(runs[i]);
+        }
+        const dl = p.waitForEvent("download");
+        await b("Download results").click();
+        if (process.env.DATTUM_OUTPUT)
+          await (
+            await dl
+          ).saveAs(process.env.DATTUM_OUTPUT + "/pivot-" + rows + ".json");
+        else await dl;
       }
-      const dl = p.waitForEvent("download");
-      await b("Download results").click();
-      if (process.env.DATTUM_OUTPUT)
-        await (
-          await dl
-        ).saveAs(process.env.DATTUM_OUTPUT + "/pivot-" + rows + ".json");
-      else await dl;
-    }
-    for (const rows of [50000, 100000]) {
-      await b("Measure table with " + rows + " rows").click();
-      const workload = p.getByRole("region", {
-        name: "Worksheet table measurements",
-      });
-      await workload
-        .getByText(rows + " formulas", { exact: false })
-        .waitFor({ timeout: 60000 });
-      const dl = p.waitForEvent("download");
-      await b("Download table report").click();
-      const report = JSON.parse(
-        await readFile(await (await dl).path(), "utf8"),
-      );
-      assert.equal(report.rows, rows);
-      assert.equal(report.total, rows * 6);
-      assert.equal(report.createdSteps, 1);
-      assert.equal(report.historyCells, rows);
-      assert.equal(report.restored, true);
-      assert.equal(report.appended, rows === 100000 ? "limit" : 10);
-      console.log(JSON.stringify(report));
-    }
-    await exerciseTableFileMeasurements(p);
-    const worksheet = p.getByRole("region", {
-      name: "Worksheet pivot measurements",
-    });
-    for (const rows of [50000, 100000]) {
-      await b("Measure pivot with " + rows + " rows").click();
-      await worksheet
-        .getByText(rows + " source records", { exact: false })
-        .waitFor({ timeout: 60000 });
-      const dl = p.waitForEvent("download");
-      await b("Download pivot report").click();
-      const file = await dl;
-      const report = JSON.parse(await readFile(await file.path(), "utf8"));
-      assert.equal(report.rows, rows);
-      assert.equal(report.total, rows * 6);
-      assert.equal(report.groups, 32);
-      assert.equal(report.filtered, rows * 3);
-      assert.equal(report.refreshed, rows * 3 + 6);
-      assert.equal(report.contributors, rows / 2);
-      assert.equal(report.references, rows * 4);
-      assert.equal(report.last, rows);
-      assert.equal(report.first, 1);
-      assert.equal(report.staleChecks, 10000);
-      assert(report.refused && report.retired);
-      if (process.env.DATTUM_OUTPUT)
-        await file.saveAs(
-          process.env.DATTUM_OUTPUT + "/worksheet-pivot-" + rows + ".json",
+      for (const rows of [50000, 100000]) {
+        await b("Measure table with " + rows + " rows").click();
+        const workload = p.getByRole("region", {
+          name: "Worksheet table measurements",
+        });
+        await workload
+          .getByText(rows + " formulas", { exact: false })
+          .waitFor({ timeout: 60000 });
+        const dl = p.waitForEvent("download");
+        await b("Download table report").click();
+        const report = JSON.parse(
+          await readFile(await (await dl).path(), "utf8"),
         );
-      console.log(JSON.stringify(report));
+        assert.equal(report.rows, rows);
+        assert.equal(report.total, rows * 6);
+        assert.equal(report.createdSteps, 1);
+        assert.equal(report.historyCells, rows);
+        assert.equal(report.restored, true);
+        assert.equal(report.appended, rows === 100000 ? "limit" : 10);
+        console.log(JSON.stringify(report));
+      }
+      await exerciseTableFileMeasurements(p);
+      const worksheet = p.getByRole("region", {
+        name: "Worksheet pivot measurements",
+      });
+      for (const rows of [50000, 100000]) {
+        await b("Measure pivot with " + rows + " rows").click();
+        await worksheet
+          .getByText(rows + " source records", { exact: false })
+          .waitFor({ timeout: 60000 });
+        const dl = p.waitForEvent("download");
+        await b("Download pivot report").click();
+        const file = await dl;
+        const report = JSON.parse(await readFile(await file.path(), "utf8"));
+        assert.equal(report.rows, rows);
+        assert.equal(report.total, rows * 6);
+        assert.equal(report.groups, 32);
+        assert.equal(report.filtered, rows * 3);
+        assert.equal(report.refreshed, rows * 3 + 6);
+        assert.equal(report.contributors, rows / 2);
+        assert.equal(report.references, rows * 4);
+        assert.equal(report.last, rows);
+        assert.equal(report.first, 1);
+        assert.equal(report.staleChecks, 10000);
+        assert(report.refused && report.retired);
+        if (process.env.DATTUM_OUTPUT)
+          await file.saveAs(
+            process.env.DATTUM_OUTPUT + "/worksheet-pivot-" + rows + ".json",
+          );
+        console.log(JSON.stringify(report));
+      }
+      await exercisePivotMeasurements(p);
+    } else {
+      assert.equal(await b("Download results").count(), 0);
     }
-    await exercisePivotMeasurements(p);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

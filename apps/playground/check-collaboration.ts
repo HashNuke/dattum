@@ -1,9 +1,11 @@
+import { startExample } from "./example-mode.js";
 import { readFile } from "node:fs/promises";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
 import { readStoredCell } from "@dattum/core";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import assert from "node:assert/strict";
+const { measure } = startExample("collaboration");
 const server = await preview({
   root: "apps/playground",
   preview: { host: "127.0.0.1", port: 43143 },
@@ -89,9 +91,13 @@ try {
     await guest.reload();
     await guest.getByText("Session ended", { exact: true }).waitFor();
     await guest.close();
-    await button("Measure replay").click();
-    await p.getByText("500 accepted edits", { exact: false }).waitFor();
-    console.log(await p.locator("output").innerText());
+    if (measure) {
+      await button("Measure replay").click();
+      await p.getByText("500 accepted edits", { exact: false }).waitFor();
+      console.log(await p.locator("output").innerText());
+    } else {
+      assert.equal(await p.locator("output").innerText(), "");
+    }
     await button("Preview correction").click();
     await edit("Sam", 6);
     await button("Approve correction").click();

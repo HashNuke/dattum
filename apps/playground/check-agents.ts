@@ -1,6 +1,8 @@
+import { startExample } from "./example-mode.js";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";
+const { measure } = startExample("agents");
 const server = await preview({
   root: "apps/playground",
   preview: { host: "127.0.0.1", port: 43128 },
@@ -41,17 +43,21 @@ try {
     await b("Group sales").click();
     await see("East · 24.00");
     assert.equal(await p.getByText("West · 25.50", { exact: true }).count(), 0);
-    await b("Run scans").click();
-    await b("Cancel scans").click();
-    await see("cancelled");
-    for (const rows of ["50000", "100000"]) {
-      await p.getByLabel("Scan rows").selectOption(rows);
-      assert.equal(await p.locator("[data-report]").count(), 0);
+    if (measure) {
       await b("Run scans").click();
-      await p
-        .locator('[data-report="' + rows + '"]')
-        .waitFor({ timeout: 20000 });
-      console.log(await p.locator("[data-report]").innerText());
+      await b("Cancel scans").click();
+      await see("cancelled");
+      for (const rows of ["50000", "100000"]) {
+        await p.getByLabel("Scan rows").selectOption(rows);
+        assert.equal(await p.locator("[data-report]").count(), 0);
+        await b("Run scans").click();
+        await p
+          .locator('[data-report="' + rows + '"]')
+          .waitFor({ timeout: 20000 });
+        console.log(await p.locator("[data-report]").innerText());
+      }
+    } else {
+      assert.equal(await p.locator("[data-report]").count(), 0);
     }
     await b("Reset Sales").click();
     await b("Propose correction").click();
