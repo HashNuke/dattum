@@ -1,5 +1,6 @@
 import {
   readLocalXlsx,
+  fileProblem,
   untilCancelled,
   type Codec,
   type ImportedSession,
@@ -217,7 +218,8 @@ export type FileNotice = Readonly<
   {
     message: string;
   } & (
-    | { kind: "busy" | "error" | "cancelled" }
+    | { kind: "busy" | "cancelled" }
+    | ({ kind: "error" } & ReturnType<typeof fileProblem>)
     | { kind: "ready"; id: number; held: boolean }
   )
 >;
@@ -326,7 +328,7 @@ export function createWorkspace(
       try {
         busy("Reading file…");
         if (!current()) return;
-        const codec = await untilCancelled(job.signal, load);
+        const codec = await untilCancelled(job.signal, load, "load");
         if (!current()) return;
         session = await readLocalXlsx(file, codec, job.signal, () =>
           busy("Opening workbook…"),
@@ -339,12 +341,11 @@ export function createWorkspace(
       } catch (error) {
         session?.presenter.dispose();
         if (!current()) return;
+        const problem = fileProblem(error);
+        if (!current()) return;
         pending = undefined;
-        publish(source, {
-          kind: "error",
-          message:
-            error instanceof Error ? error.message : "Unable to open workbook.",
-        });
+        if (problem.code === "cancelled") cancelled();
+        else publish(source, { kind: "error", ...problem });
         return;
       }
       if (!current()) {

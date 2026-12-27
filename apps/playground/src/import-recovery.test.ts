@@ -221,3 +221,160 @@ it.each(["typing", "commit", "move"])(
     }
   },
 );
+
+it.each([
+  ["load", "XLSX support"],
+  ["read", "local file"],
+  ["size", "32 MiB"],
+  ["invalid", "XLSX"],
+  ["conflict", "conflicting"],
+  ["unsupported", "support"],
+  ["protected", "unprotected"],
+  ["corrupt", "Could not read this XLSX file"],
+  ["limit", "local import limits"],
+  ["timeout", "timed out"],
+  ["worker", "worker"],
+  ["open", "another XLSX file"],
+  ["cancel", "cancelled"],
+] as const)(
+  "preserves the source edit, history and original bytes on %s and accepts the next file",
+  async (code, guidance) => {
+    const { store, decode, load } = fixture();
+    await store.openXlsx(file());
+    const { active, documents } = store.getSnapshot();
+    if (active.origin !== "imported") throw Error("Stock was not opened");
+    const p = active.presenter;
+    p.select({ row: 1, column: 2 });
+    for (const value of ["22", "31"]) {
+      p.draft(value);
+      expect(p.commit()).toBe(true);
+    }
+    p.undo();
+    expect(p.getSnapshot()).toMatchObject({
+      draft: "22",
+      canUndo: true,
+      canRedo: true,
+    });
+    active.session.scroll.set("s", [128, 232]);
+    const original = active.session.original.slice(0);
+    const started = gate<void>(),
+      release = gate<void>();
+    const input =
+      code === "size"
+        ? new File(["oversized test data"], "retry.xlsx")
+        : file("retry.xlsx");
+    const internal = Error("private filename or decoder detail");
+    if (code === "load") load.mockRejectedValueOnce(internal);
+    else if (code === "read")
+      vi.spyOn(input, "arrayBuffer").mockRejectedValue(internal);
+    else if (code === "cancel")
+      decode.mockImplementationOnce(async () => {
+        started.resolve();
+        await release.result;
+        throw internal;
+      });
+    else if (code !== "size")
+      decode.mockRejectedValueOnce(
+        Object.assign(internal, {
+          code: code === "open" ? "constructor" : code,
+        }),
+      );
+    const attempt = store.openXlsx(input);
+    p.draft("Unfinished");
+    const selection = p.getSnapshot(),
+      changes = active.changes.getSnapshot();
+    expect(changes.count).toBe(1);
+    if (code === "cancel") {
+      await started.result;
+      store.cancelOpen();
+      release.resolve();
+    }
+    await attempt;
+    const state = store.getSnapshot();
+    expect(state.notice?.message).toContain(guidance);
+    expect(state.notice?.message).not.toContain(internal.message);
+    if (code === "cancel") expect(state.notice?.kind).toBe("cancelled");
+    else expect(state.notice).toMatchObject({ kind: "error", code });
+    expect(state.documents).toBe(documents);
+    expect(state.active).toBe(active);
+    expect(p.getSnapshot()).toBe(selection);
+    expect(active.changes.getSnapshot()).toBe(changes);
+    expect(active.session.scroll.get("s")).toEqual([128, 232]);
+    expect(new Uint8Array(active.session.original)).toEqual(
+      new Uint8Array(original),
+    );
+    p.cancel();
+    p.redo();
+    expect(p.getSnapshot().draft).toBe("31");
+    p.undo();
+    expect(p.getSnapshot().draft).toBe("22");
+    p.undo();
+    expect(p.getSnapshot().draft).toBe("17");
+    await store.openXlsx(file("retry.xlsx"));
+    expect(store.getSnapshot().active.name).toBe("retry.xlsx");
+    expect(store.getSnapshot().notice).toBeUndefined();
+    expect(new Uint8Array(active.session.original)).toEqual(
+      new Uint8Array(original),
+    );
+    store.dispose();
+  },
+);
+
+it("keeps actionable guidance for a known format disagreement without echoing other details", () => {
+  const hint = "Workbook conformance disagrees with its dialect";
+  const issue = (message: string) =>
+    local.fileProblem(Object.assign(Error(message), { code: "conflict" }));
+  expect(issue(hint)).toMatchObject({
+    code: "conflict",
+    message: expect.stringContaining("Strict or Transitional"),
+  });
+  expect(issue(hint + " at a customer filename").message).not.toContain(
+    "customer",
+  );
+});
+
+it.each(["code", "message"])(
+  "does not execute a codec's %s accessor while reporting a failure",
+  async (field) => {
+    const { store, decode } = fixture();
+    store.newBlank();
+    const { active } = store.getSnapshot();
+    const read = vi.fn(() => {
+      store.close(active.id, active.presenter.getSnapshot());
+      throw Error("error detail unavailable");
+    });
+    const problem = Object.assign(Error("decoder"), { code: "conflict" });
+    decode.mockRejectedValueOnce(
+      Object.defineProperty(problem, field, { get: read }),
+    );
+    await store.openXlsx(file());
+    expect(read).not.toHaveBeenCalled();
+    expect(store.getSnapshot().active).toBe(active);
+    expect(active.presenter.isDisposed()).toBe(false);
+    expect(store.getSnapshot().notice).toMatchObject({
+      kind: "error",
+      code: field === "code" ? "open" : "conflict",
+    });
+    store.dispose();
+  },
+);
+
+it("keeps a document switch made during error translation and observes unreadable diagnostics", async () => {
+  const { store, decode } = fixture();
+  store.newBlank();
+  const { active } = store.getSnapshot();
+  const problem = new Proxy(Error("decoder"), {
+    getOwnPropertyDescriptor() {
+      store.close(active.id, active.presenter.getSnapshot());
+      throw Error("diagnostic unavailable");
+    },
+  });
+  decode.mockRejectedValueOnce(problem);
+  await store.openXlsx(file());
+  expect(store.getSnapshot().active.id).toBe(0);
+  expect(store.getSnapshot().notice).toBeUndefined();
+  expect(active.presenter.isDisposed()).toBe(true);
+  await store.openXlsx(file());
+  expect(store.getSnapshot().active.origin).toBe("imported");
+  store.dispose();
+});

@@ -31,6 +31,7 @@ import { projectWorksheet, address, type Cell } from "@dattam/core";
 import { windowAt, jumpTo } from "./window";
 import {
   readLocalXlsx,
+  fileProblem,
   type Codec,
   type ImportedSession as Session,
   type SheetSession,
@@ -85,10 +86,9 @@ function useFile(codec?: Codec) {
       setSession(opened);
       setStatus("Opened locally");
     } catch (error) {
-      if (pending.current === job)
-        setStatus(
-          error instanceof Error ? error.message : "Unable to read workbook",
-        );
+      if (pending.current !== job) return;
+      const problem = fileProblem(error);
+      if (pending.current === job) setStatus(problem.message);
     } finally {
       if (pending.current === job) {
         pending.current = null;
