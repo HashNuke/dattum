@@ -251,7 +251,7 @@ aside p {
   border-bottom: 1px solid #e2e6eb;
 }
 .sheet-tabs button {
-  white-space: nowrap;
+  white-space: pre;
 }
 .formula-bar textarea {
   flex: 1;

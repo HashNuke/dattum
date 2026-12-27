@@ -65,5 +65,15 @@ it("keeps preservation blocked when all pivot parts move", async () => {
   );
   const result = await decodeXlsx(zipSync(moved));
   expect(result.blocked.join()).toContain("Pivot");
-  expect(result.pivot).toBeUndefined();
+  expect(result.pivot?.definition.value).toBe("Amount");
+  expect(result.observedParts.map((x) => x.path)).toContain(
+    "xl/reports/summary1.xml",
+  );
+  const broken = "xl/history/rows1.xml";
+  moved[broken] = strToU8(
+    strFromU8(moved[broken]).replace('<x v="0"', '<x v="1"'),
+  );
+  const unsupported = await decodeXlsx(zipSync(moved));
+  expect(unsupported.blocked.join()).toContain("Pivot");
+  expect(unsupported.pivot).toBeUndefined();
 });

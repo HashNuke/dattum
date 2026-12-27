@@ -1,3 +1,5 @@
+import { exercisePivotMeasurements } from "./pivot-measurements.js";
+import { exercisePivotFiles } from "./pivot-file-scenario.js";
 import { exerciseTableFileMeasurements } from "./table-file-scenario.js";
 import { readFile } from "node:fs/promises";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
@@ -33,6 +35,7 @@ try {
       .click();
     await see("SalesData · A1:E5");
     await see("Table $40.50");
+    await exercisePivotFiles(p);
     await p.getByText("Developer details", { exact: true }).click();
     await b("Try duplicate headers").click();
     await see("Duplicate table header");
@@ -86,6 +89,7 @@ try {
     const parsed = await decodeXlsx(
       new Uint8Array(await readFile(await out.path())),
     );
+    assert.equal(parsed.dialect, "transitional");
     assert.equal(parsed.pivot?.range, "A1:E6");
     if (process.env.DATTAM_OUTPUT)
       await out.saveAs(process.env.DATTAM_OUTPUT + "/pivot.xlsx");
@@ -132,8 +136,13 @@ try {
     await p
       .getByRole("combobox", { name: "Rows", exact: true })
       .selectOption("Product");
+    const strict = p
+      .getByRole("group", { name: "Download format" })
+      .getByRole("radio", { name: "Strict", exact: true });
+    await strict.check();
     await p.getByLabel("Units in C2").fill("4");
     await b("Save C2").click();
+    assert(await strict.isChecked());
     assert(await b("Download PivotTable").isDisabled());
     await b("Refresh pivot").click();
     await see("Grand total $49.50");
@@ -143,6 +152,7 @@ try {
       new Uint8Array(await readFile(await (await moved).path())),
     );
     assert.equal(movedResult.pivot?.definition.row, "Product");
+    assert.equal(movedResult.dialect, "strict");
     // Worker source loads separately. Exercise offline editing first.
     await p.context().setOffline(false);
     await p.getByText("Developer details", { exact: true }).click();
@@ -231,6 +241,7 @@ try {
         );
       console.log(JSON.stringify(report));
     }
+    await exercisePivotMeasurements(p);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

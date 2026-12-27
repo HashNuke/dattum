@@ -1,3 +1,4 @@
+import { pivotSourceCellLimit } from "./limit.js";
 import type { PivotExport } from "./pivot-types.js";
 import {
   address,
@@ -9,7 +10,7 @@ import {
 } from "@dattam/core";
 import { strToU8 } from "fflate";
 import { pkgNS } from "./xml.js";
-import type { transitional } from "./vocabulary.js";
+import type { Vocabulary } from "./vocabulary.js";
 
 function link(relNS: string, type: string, target: string) {
   return (
@@ -35,7 +36,7 @@ export function pivotParts(
   book: Workbook,
   spec: PivotExport,
   escape: (s: string) => string,
-  { sheetNS, relNS }: typeof transitional,
+  { sheetNS, relNS }: Vocabulary,
 ) {
   if (spec.revision !== book.revision) throw Error("Stale pivot revision");
   const d = spec.definition;
@@ -53,7 +54,8 @@ export function pivotParts(
   )
     throw Error("Pivot requires an empty destination");
   const binding = book.tables?.find((t) => t.name === spec.source);
-  if (!binding || (binding.rows - 1) * binding.columns > 50000) unsupported();
+  if (!binding || (binding.rows - 1) * binding.columns > pivotSourceCellLimit)
+    unsupported();
   const source = createTableSource(
     createSpreadsheet({ workbook: book }),
     spec.source,

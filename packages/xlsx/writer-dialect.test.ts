@@ -47,21 +47,11 @@ it.each([null, "", false, "Strict", "transitional ", "toString", {}])(
     ).toThrow(expect.objectContaining({ code: "invalid" }));
   },
 );
-it("refuses Strict pivots and data-only table exports", () => {
-  const model = salesTable(),
-    book = model.editor.getWorkbook();
-  const pivot = {
-    source: "SalesData",
-    sheetId: "summary",
-    revision: book.revision,
-    definition: model.getSnapshot().pivot.definition,
-  };
-  for (const fn of [
-    () => encodeXlsx(book, "formatted", pivot, "strict"),
-    () => encodeXlsx(writerSample(1900), "formatted", pivot, "strict"),
-    () => encodeXlsx(book, "data-only", undefined, "strict"),
-  ])
-    expect(fn).toThrow(expect.objectContaining({ code: "unsupported" }));
+it("refuses data-only table exports in Strict", () => {
+  const book = salesTable().editor.getWorkbook();
+  expect(() => encodeXlsx(book, "data-only", undefined, "strict")).toThrow(
+    expect.objectContaining({ code: "unsupported" }),
+  );
 });
 it.each(["formatted ", null, false, "", "dataOnly"])(
   "rejects malformed export modes %j at serialization",

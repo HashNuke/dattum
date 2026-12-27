@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { serialize } from "node:v8";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { makeInventory } from "./src/inventory.js";
 import { readReport } from "./src/report.js";
 import { manyRelationships } from "./inspection-sample.js";
@@ -26,7 +26,17 @@ it("indexes 4096 items and 65536 relationships without truncating the last posit
   ).toEqual(last[0]);
 }, 20000);
 it("reports a partial directory at one relationship beyond the limit", async () => {
-  const report = readReport(await makeInventory(manyRelationships(source, 1)));
+  // Cross a DOS timestamp boundary for every header, including the
+  // directory. The inventory must still reach the link count check.
+  let now = Date.UTC(2026, 0, 1);
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => (now += 2000));
+  let bytes: ReturnType<typeof manyRelationships>;
+  try {
+    bytes = manyRelationships(source, 1);
+  } finally {
+    clock.mockRestore();
+  }
+  const report = readReport(await makeInventory(bytes));
   expect(report.status).toBe("partial");
   expect(report.issue?.code).toBe("limit");
   expect(report.linkCount).toBe(0);

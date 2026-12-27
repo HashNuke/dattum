@@ -226,7 +226,13 @@ are single runs, excluding setup, rendering and verification.
 
 ## Export an editable PivotTable
 
-In **Summarize sales with a pivot table**, open the Calc example to replace the current sample. The demo reads the bundled workbook locally, copies four Sales rows into a new table and turns the literal Amount values into calculated products. Change Units, refresh the report and swap Region and Product. Download PivotTable creates a new file with the source, report cells, report definition and cache.
+1. Open **Summarize sales with a pivot table**. The four initial orders total $40.50.
+2. Choose **Strict** or **Transitional** under **Download format**. The choice applies to both downloads. **Download Sales table** writes the source table. **Download PivotTable** also includes a native report, its cached source records and a separate Summary sheet.
+3. Choose **Download PivotTable**. The demo checks the exported file by reopening it locally. During the check the same button cancels the download.
+4. Open the download in the main spreadsheet. In **Review import**, expand **1 PivotTable**. The original range is Sales!A1:E5. The report sums Amount by Region and Product. Expand the source parts to see both references to the same cache.
+5. To try the Calc input, return to the sales demo and choose **Open Calc example**. This replaces the sample with an editable copy of four sales. The demo turns the literal Amount values into calculated products. Change Units, refresh the report and swap Region and Product before downloading a new file.
+
+To generate a Strict file from an authored book, supply a current revision and an empty destination worksheet. Omit `dialect` for Transitional output.
 
 ```ts
 const book = editor.getWorkbook();
@@ -234,6 +240,7 @@ const bytes = await exportXlsx(book, {
   mode: "formatted",
   source: "new",
   blocked: [],
+  dialect: "strict",
   pivot: {
     source: "SalesData",
     sheetId: "summary",
@@ -248,8 +255,8 @@ const bytes = await exportXlsx(book, {
 });
 ```
 
-Pass a newly authored workbook with an empty destination sheet and a current report revision. The worker recalculates one unfiltered sum using two text dimensions, a numeric measure and homogeneous, populated source columns. The limit is 50,000 source cells excluding headers. In-memory pivot analysis has separate limits. The demo limits downloads to Region and Product with Sum of Amount.
+The worker recalculates one unfiltered sum using two text dimensions, a numeric measure and homogeneous, populated source columns. The exported constant `pivotSourceCellLimit` is 50,000 source cells excluding headers. For five fields, that allows 10,000 data rows. Larger requests fail with `XlsxError` code `limit` before the worker receives the workbook. Filters and other aggregates fail with `unsupported`. In-memory pivot analysis has separate limits. The demo limits downloads to Region and Product with Sum of Amount.
 
 On import, inspect `result.pivot` for the source and destination IDs, source rectangle and grouping definition. Recognition requires a matching local report, worksheet output, relationships and indexed cache in the supported layout. Unsupported layouts such as shared caches remain unbound. Retain the original bytes and honor `result.blocked` even for recognized reports.
 
-LibreOffice Calc 26.2.7.3 produced the test input. In the reverse direction Calc refreshed the generated report from 54 to 63 after editing Sales C2 from 4 to 6. Swapping the two dimensions retained 63. Desktop Excel interoperability remains unverified.
+LibreOffice Calc 26.2.7.3 produced the Transitional test input. It also opened the four-order Dattam outputs in both dialects and refreshed $40.50 to $58.50 after C2 changed from 2 to 6. In a separate five-order test Calc refreshed the generated report from 54 to 63 after editing Sales C2 from 4 to 6. Swapping the two dimensions retained 63. Desktop Excel interoperability remains unverified.

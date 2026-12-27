@@ -1,3 +1,4 @@
+import type { pivotFileWorkload } from "./bench/pivot-files";
 import type { XlsxDialect } from "@dattam/xlsx";
 import type { tableFileWorkload } from "./bench/table-files";
 import type { reviewWorkload } from "./bench/change-review";
@@ -14,6 +15,7 @@ type Report = Awaited<
     | typeof clearWorkload
     | typeof listWorkload
     | typeof tableWorkload
+    | typeof pivotFileWorkload
     | typeof tableFileWorkload
     | typeof worksheetPivotWorkload
   >
@@ -32,6 +34,8 @@ export function DataMeasurements({
   const [status, setStatus] = useState("");
   const [target, setTarget] = useState<XlsxDialect | "memory">("memory");
   const group = useId();
+  const fileChoice = kind === "table" || kind === "pivot";
+  const nativePivot = kind === "pivot" && target !== "memory";
   function stop() {
     worker.current?.terminate();
     worker.current = null;
@@ -43,7 +47,7 @@ export function DataMeasurements({
     setStatus("Measuring…");
     try {
       const current =
-        kind === "table" && target !== "memory"
+        fileChoice && target !== "memory"
           ? new Worker(new URL("./table-file-worker.ts", import.meta.url), {
               type: "module",
             })
@@ -92,6 +96,12 @@ export function DataMeasurements({
           cells nearby. Check every restored value and the single undo step in a
           worker. Times exclude rendering.
         </p>
+      ) : nativePivot ? (
+        <p>
+          Write and reopen a PivotTable with 10,000 rows and five columns.
+          Larger samples check that export stops at the 50,000 source cell
+          limit. Use In memory to measure analysis at those sizes.
+        </p>
       ) : kind === "pivot" ? (
         <p>
           Group every calculated amount in a five-column range. Filter to Tea,
@@ -118,9 +128,9 @@ export function DataMeasurements({
           records the table must refuse another row. Times exclude rendering.
         </p>
       )}
-      {kind === "table" && (
+      {fileChoice && (
         <fieldset className="file-choice">
-          <legend>Table workload</legend>
+          <legend>{kind === "table" ? "Table" : "Pivot"} workload</legend>
           {(
             [
               ["memory", "In memory"],
@@ -147,11 +157,13 @@ export function DataMeasurements({
         </fieldset>
       )}
       <div className="agent-actions">
-        {[50000, 100000].map((rows) => (
-          <button key={rows} onClick={() => run(rows)}>
-            Measure {kind} with {rows} rows
-          </button>
-        ))}
+        {(nativePivot ? [10000, 50000, 100000] : [50000, 100000]).map(
+          (rows) => (
+            <button key={rows} onClick={() => run(rows)}>
+              Measure {kind} with {rows} rows
+            </button>
+          ),
+        )}
         {status === "Measuring…" && (
           <button
             onClick={() => {
@@ -199,6 +211,28 @@ function summary(report: Report) {
         " undo step · " +
         report.restored +
         " restored"
+      );
+    case "xlsx.pivot-limit":
+      return (
+        (report.dialect === "strict" ? "Strict" : "Transitional") +
+        " XLSX · export refused · " +
+        report.cells.toLocaleString() +
+        " source cells exceed the " +
+        report.limit.toLocaleString() +
+        " limit"
+      );
+    case "xlsx.pivot":
+      return (
+        (report.dialect === "strict" ? "Strict" : "Transitional") +
+        " XLSX · " +
+        report.groups +
+        " groups · " +
+        report.total +
+        " total · " +
+        report.parts +
+        " parts · " +
+        report.fileBytes.toLocaleString() +
+        " bytes"
       );
     case "xlsx.table":
       return (
@@ -270,6 +304,12 @@ function timings(report: Report): [string, number][] {
         ["Undo column", report.undoMs],
         ["Check", report.checkMs],
       ];
+    case "xlsx.pivot-limit":
+      return [
+        ["Setup and edit", report.setupMs],
+        ["Refusal", report.refusalMs],
+      ];
+    case "xlsx.pivot":
     case "xlsx.table":
       return [
         ["Setup and edit", report.setupMs],

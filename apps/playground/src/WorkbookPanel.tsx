@@ -1,3 +1,4 @@
+import { sheetLabels } from "./sheet-labels";
 import type { XlsxDialect } from "@dattam/xlsx";
 import { WorkbookSource } from "./WorkbookSource";
 import { parseDestination } from "./go-to";
@@ -189,6 +190,7 @@ export function WorkbookView({
     presenter.getSnapshot,
   );
   const { book, sheetId, extent: selection } = state;
+  const labelSheet = sheetLabels(book.sheets);
   const sheet = book.sheets.find((sheet) => sheet.id === sheetId)!;
   const viewport = useRef<HTMLDivElement>(null);
   useLayoutEffect(
@@ -439,7 +441,7 @@ export function WorkbookView({
               aria-pressed={sheetId === sheet.id}
               onClick={() => presenter.activate(sheet.id)}
             >
-              {sheet.name}
+              {labelSheet(sheet)}
             </button>
           ))}
         </div>

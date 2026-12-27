@@ -64,13 +64,14 @@ These steps describe the synthetic pair. Other packages can include many additio
 
 ## Check ordinary worksheet exports
 
-Run `npm run build:packages` first. The following command generates ten synthetic files in a **new** temporary directory. Eight use ordinary worksheets and two include named tables. It checks each part against an independent list of expected namespaces, MIME types and relationship targets. ZIP timestamps vary. The default writer's decompressed part hashes are pinned by `writer-baseline.test.ts`.
+Run `npm run build:packages` first. The following command generates twelve synthetic files in a **new** temporary directory. Eight use ordinary worksheets, two contain named tables and two add a PivotTable. It checks each part against an independent list of expected namespaces, MIME types and relationship targets. ZIP timestamps vary. The default writer's decompressed part hashes are pinned by `writer-baseline.test.ts`.
 
 ```sh
 node --import tsx --input-type=module <<'JS'
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { salesTable } from "./apps/playground/src/sales-table.ts";
 import { tableSample } from "./packages/xlsx/table-sample.ts";
 import { writerSample } from "./packages/xlsx/writer-sample.ts";
 import { checkWriterDialect } from "./packages/xlsx/writer-contract.ts";
@@ -92,6 +93,20 @@ for (const dialect of ["strict", "transitional"]) {
   checkWriterDialect(bytes, dialect);
   writeFileSync(join(output, dialect + "-tables.xlsx"), bytes);
 }
+const model = salesTable();
+const book = model.editor.getWorkbook();
+const report = {
+  source: "SalesData",
+  sheetId: "summary",
+  revision: book.revision,
+  definition: model.getSnapshot().pivot.definition,
+};
+for (const dialect of ["strict", "transitional"]) {
+  const bytes = encodeXlsx(book, "formatted", report, dialect);
+  checkWriterDialect(bytes, dialect);
+  writeFileSync(join(output, dialect + "-pivot.xlsx"), bytes);
+}
+model.dispose();
 console.log(output);
 JS
 ```
@@ -121,6 +136,22 @@ Validate all eleven parts per package. Trace the worksheet relationships to two 
 | Inventory | Stock!A1:B3 with two spaces in the label `On  hand`. The table belongs to Stock.                                    |
 
 Calc 26.2.7.3 recognized both ranges, exposed filter buttons and passed the edit check in both dialects. It saved the samples as Transitional and omitted `calculatedColumnFormula`. The worksheet retained its formulas. Check the original and the resave separately. The [table benchmark](benchmarks.md#sort-lists-and-calculate-table-columns) checks the fresh Dattam export at larger sizes.
+
+### Check the native reports
+
+Use the original twelve-part [synthetic Strict input](../../packages/xlsx/fixtures/pivot-strict.xlsx) and the separate [Calc input](../../packages/xlsx/fixtures/calc-pivot.xlsx) for reader checks. See [fixture provenance](../../packages/xlsx/fixtures/README.md#local-pivottable-inputs). These files use literal measures. Check native report behavior after changing E2 from 9 to 27 and refreshing.
+
+For the writer, validate all fifteen parts in each generated report. Trace both owners of the cache definition, the records, source table and worksheet report. Use `npm test -- packages/xlsx/pivot-output.test.ts` for an independent expansion of the field dictionaries and indexed records. Use `node --import tsx apps/playground/check-pivots.ts` for the worker and download flow.
+
+In Calc or Excel, verify an actual native report object with Region on rows, Product on columns, and Sum of Amount. Check that SalesData covers Sales!A1:E5 and the report covers Summary!A1:D5. Record repair prompts, application version and the following values.
+
+| Action                        | E2 on Sales |                        D5 on Summary |
+| ----------------------------- | ----------: | -----------------------------------: |
+| Open, recalculate and refresh |           9 |                                 40.5 |
+| Set C2 to 6 and recalculate   |          27 | 40.5 before a manual refresh in Calc |
+| Refresh again                 |          27 |                                 58.5 |
+
+Calc 26.2.7.3 identified a DataPilot and a database range in each writer sample. It passed these checks and saved both as Transitional. Desktop Excel and independent Strict authoring remain unverified. For local analysis and size checks, see [worksheet benchmarks](benchmarks.md#sort-lists-and-calculate-table-columns).
 
 ## Verify local package inspection
 

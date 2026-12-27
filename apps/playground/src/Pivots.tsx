@@ -1,3 +1,4 @@
+import type { XlsxDialect } from "@dattam/xlsx";
 import { DataMeasurements } from "./DataMeasurements";
 import { ListFilter } from "lucide-react";
 import { DeveloperDetails } from "./DeveloperDetails";
@@ -84,6 +85,8 @@ function Session({ reset }: { reset: () => void }) {
 function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
   const state = useSyncExternalStore(model.subscribe, model.getSnapshot),
     [error, report] = useState("");
+  // Keep the user's choice across edits while remounting stale export jobs.
+  const [dialect, setDialect] = useState<XlsxDialect>("transitional");
   const [field, choose] = useState(""),
     opener = useRef<HTMLButtonElement>(null);
   function close() {
@@ -242,6 +245,8 @@ function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
       <div className="agent-actions">
         {" "}
         <SalesDownload
+          dialect={dialect}
+          setDialect={setDialect}
           key={JSON.stringify([state.revision, state.pivot.definition])}
           book={model.editor.getWorkbook()}
           pivot={state.pivot}
