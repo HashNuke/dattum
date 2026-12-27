@@ -1,6 +1,6 @@
 import { minifySync } from "rolldown/utils";
 
-/** Compact the completed ES2022 bundle once. Worker URLs are constructed
+/** Compress the ES2022 bundle after esbuild has selected compact wrappers. Worker URLs are constructed
  * from the string alone, so keep legal notices inside the classic script. */
 export function compactWorker(entry: string, script: string) {
   const result = minifySync(entry, script, {

@@ -11,6 +11,10 @@ async function worker(entry: string) {
     format: "iife",
     platform: "browser",
     target: "es2022",
+    // Without identifier minification, fresh Chromium workers decoded
+    // more slowly. This also selects compact CommonJS wrappers.
+    // Leave syntax and whitespace compression to compactWorker.
+    minifyIdentifiers: true,
     legalComments: "inline",
     write: false,
   });
