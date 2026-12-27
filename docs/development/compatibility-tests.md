@@ -80,6 +80,63 @@ The reference contains 1,796 physical files and 103,758 case records. Thirteen f
 
 The fixed denominator excludes 1,242 cases under the [published method](https://github.com/GRID-is/spreadsheet-benchmark/blob/7b6278e39e38453a0420d5c0b3786ca860f3064d/METHOD.md). The published scoring rule also counts skipped cases in a workbook when an engine fails to load it. Keep those denominators separate. Most eligible cases come from IronCalc, so compare suites individually. One spill case covers its entire output rectangle.
 
+## Compare original workbooks with the Excel copies
+
+Use `sources` to check whether Dattam can open the same workbook before and after the benchmark conversion. It runs the product decoder in a separate process with a one-minute limit per file. The report keeps the two outcomes paired, including warnings and editing restrictions. A rejection labelled corrupt is a diagnosis by this build of the reader. Check the original independently before concluding the file is damaged.
+
+| Source family                                                     | Original files                      | Compared with the Excel copy |
+| ----------------------------------------------------------------- | ----------------------------------- | ---------------------------- |
+| IronCalc                                                          | 224 XLSX                            | All 224                      |
+| Apache POI                                                        | 3 XLSX and 26 XLS                   | 3 XLSX                       |
+| Gnumeric                                                          | 3 XLSX and 11 XLS                   | 3 XLSX                       |
+| LibreOffice Calc                                                  | 514 Flat OpenDocument sheets        | Excel copies only            |
+| fast-formula-parser, HyperFormula, IronCalc unit tests and Univer | 1,015 workbooks generated from code | Excel copies only            |
+
+The 37 original BIFF files and 514 FODS files participate in the provenance checks. They have no direct Dattam read in this experiment. FODS is a single XML document. An ODS package needs separate tests. Generated workbooks have no original spreadsheet. The file report includes 93 files with no eligible formula cases, of which 13 have no recorded cases at all. These counts leave the 102,516 eligible Excel cases unchanged.
+
+### Get the pinned originals
+
+Start with the GRID checkout above and a separate, empty directory for the original sources. Run the following in Bash from Dattam's repository. These setup commands fetch only the selected Git history and required files. Inspect the [upstream notices](https://github.com/GRID-is/spreadsheet-benchmark/blob/7b6278e39e38453a0420d5c0b3786ca860f3064d/THIRD-PARTY-NOTICES) before redistributing any input.
+
+```bash
+export DATTAM_SOURCES_DIR="$HOME/standards/original-workbooks"
+mkdir -p "$DATTAM_SOURCES_DIR"
+(
+  set -e
+  for suite in poi gnumeric ironcalc libreoffice
+  do
+    dest="$DATTAM_SOURCES_DIR/$suite"
+    manifest="$DATTAM_GRID_DIR/suites/$suite/manifest.json"
+    upstream=$(node -p 'require(process.argv[1]).upstream' "$manifest")
+    commit=$(node -p 'require(process.argv[1]).commit' "$manifest")
+    npm run --silent bench:compatibility -- paths "$suite" > "$dest.paths"
+    mkdir "$dest"
+    git -C "$dest" init -q
+    git -C "$dest" remote add origin "$upstream"
+    git -C "$dest" config remote.origin.promisor true
+    git -C "$dest" config remote.origin.partialclonefilter blob:none
+    git -C "$dest" fetch --no-tags --filter=blob:none --depth=1 origin "$commit"
+    git -C "$dest" sparse-checkout set --no-cone --stdin < "$dest.paths"
+    git -C "$dest" checkout --detach "$commit"
+  done
+)
+```
+
+The `paths` command prints literal paths for a single source. Keep that list local too. You can use full checkouts at the same revisions. The check verifies the scoped Git tree, expected additional files and SHA-256 digests of the selected paths and bytes. Use clean source folders, including the Git index. The runner reads the local files without fetching anything or running code from the original projects.
+
+### Inspect a run
+
+```bash
+npm run --silent bench:compatibility -- sources poi > ../poi-files.json
+npm run --silent bench:compatibility -- sources > ../source-files.json
+```
+
+1. Open [Excel compatibility](http://localhost:5173/demos/benchmarks/#excel) and choose **Open summary**. Select the local JSON file.
+2. Select **Apache POI**. Check the XLS and XLSX rows separately. The dash marks a route with no direct test. A zero means the reader attempted the files and opened none.
+3. Expand **Import outcomes** to see how each group fared on the two reads. Expand **Source revisions and licenses** for the exact upstream revisions. Choose **Show reference** to return to formula case counts.
+
+To publish a clean aggregate in a static build, set `DATTAM_SOURCES_SAMPLE="$PWD/../source-files.json"` when running `npm run build`. The **Compare originals** button requests the validated, same-origin report on demand. Leave the variable unset to omit the asset. Do not copy upstream data or private case reports into the application.
+
 ## Attribution and scope
 
 The counts summarize the GRID Spreadsheet Benchmark v1, published by GRID on 10 November 2026. We grouped its [report records](https://github.com/GRID-is/spreadsheet-benchmark/tree/7b6278e39e38453a0420d5c0b3786ca860f3064d/reports/grid-19.0.0) by suite, reference eligibility and spill range. The upstream reports are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The benchmark code uses the [Apache License 2.0](https://github.com/GRID-is/spreadsheet-benchmark/blob/7b6278e39e38453a0420d5c0b3786ca860f3064d/LICENSE). Workbooks and their contents retain their [individual licenses and notices](https://github.com/GRID-is/spreadsheet-benchmark/blob/7b6278e39e38453a0420d5c0b3786ca860f3064d/THIRD-PARTY-NOTICES). Keep all case-level output local. A suite's inclusion does not imply endorsement.
