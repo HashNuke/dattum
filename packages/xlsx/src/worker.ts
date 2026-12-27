@@ -1,3 +1,4 @@
+import { exportAccess } from "./export-roster.js";
 import { inputFailure } from "./input-issue.js";
 import { XlsxError, type WorkbookJob } from "./job.js";
 import { decodeXlsx } from "./import.js";
@@ -6,13 +7,20 @@ import { encodeXlsx } from "./export.js";
 self.onmessage = async ({ data }: { data: WorkbookJob }) => {
   try {
     if ("workbook" in data) {
+      const access = exportAccess(data);
+      if (
+        (data.mode !== "data-only" &&
+          !(data.mode === "formatted" && access.source === "new")) ||
+        data.dialect === undefined
+      )
+        throw new XlsxError("invalid", "Missing or invalid export settings.");
       const bytes = encodeXlsx(
         data.workbook,
         data.mode,
         data.pivot,
         data.dialect,
         data.activeSheetId,
-        { manifest: data.manifest },
+        { ...access, manifest: data.manifest },
       );
       self.postMessage({ result: bytes.buffer }, { transfer: [bytes.buffer] });
     } else {

@@ -282,8 +282,16 @@ function install(dir: string, major: number, tarballs: string[]) {
     export const openHidden=(bytes:ArrayBuffer)=>importXlsx(bytes,include);
     // @ts-expect-error Opening a workbook with hidden data requires an explicit boolean.
     export const badImport:ImportOptions={includeHiddenSheets:"true"};
-    // @ts-expect-error Hidden import is not an export option.
+    // @ts-expect-error Including hidden sheets requires a new authored source.
     export const badCopy:ExportOptions={mode:"data-only",blocked:[],includeHiddenSheets:true};
+    export const withHidden=(book:Workbook,mode:"data-only"|"formatted",flag?:boolean)=>
+      exportXlsx(book,{mode,blocked:[],source:"new",includeHiddenSheets:flag});
+    export const ordinary:ExportOptions={mode:"data-only",blocked:[],includeHiddenSheets:undefined};
+    export const refuseHidden:ExportOptions={mode:"data-only",blocked:[],includeHiddenSheets:false};
+    // @ts-expect-error Including hidden sheets requires a boolean.
+    export const invalidFlag:ExportOptions={mode:"formatted",source:"new",blocked:[],includeHiddenSheets:"true"};
+    // @ts-expect-error A formatted copy always requires a newly authored source.
+    export const missingSource:ExportOptions={mode:"formatted",blocked:[],includeHiddenSheets:true};
     export const target:XlsxDialect="strict";
     export const copy:ExportOptions={mode:"data-only",blocked:[],dialect:target};
     export const opening=(data: Awaited<ReturnType<typeof importXlsx>>)=>

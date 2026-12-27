@@ -212,7 +212,7 @@ The presenter starts on Orders. The DOM and React sheet strips and their pickers
 
 Omitting `visibility` and setting it to `"visible"` have the same effect. Core omits the default in snapshots. A workbook needs at least one visible sheet. Retain the exact hidden states in storage, including `veryHidden`, which excludes a sheet from ordinary unhide controls. Use compatible readers for every saved snapshot. Older readers could discard the state.
 
-Hidden worksheets are readable by the host. A visible formula can reveal a hidden sheet's name and values. Apply separate access controls before sharing a workbook. Version 1 collaboration and XLSX downloads of rewritten documents require every sheet to be visible.
+Hidden worksheets are readable by the host. A visible formula can reveal a hidden sheet's name and values. Apply separate access controls before sharing a workbook. Version 1 collaboration requires every sheet to be visible. For a newly authored workbook you can [export hidden sheets after confirmation](workbooks.md#export-hidden-worksheets-from-a-new-workbook). Files opened with hidden worksheets still require the original download, even after Show.
 
 ### Hide or show a worksheet
 

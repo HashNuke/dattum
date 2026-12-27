@@ -4,6 +4,7 @@
 
 ### Added
 
+- Include hidden and very hidden worksheets when saving an authored workbook. After confirmation pass `source: "new"` and `includeHiddenSheets: true` to `exportXlsx` in either mode. The opening tab must be visible. The first visible tab opens by default. Requests to rebuild a PivotTable still require an all-visible workbook.
 - Use `createRestorableXlsx(result)` once per original opt-in import to start an editor that can show ordinarily hidden tabs. Reopen the file to start another independent editing session.
 - Use `importXlsx(bytes, { includeHiddenSheets: true })` to keep hidden and very hidden worksheets. Build navigation from `visibleSheets` in `@dattum/core`. Read `workbook.sourceHiddenSheets` for the two original counts. The default import still refuses these files. Current writers decline a marked snapshot even after all worksheets are visible. Warn before sharing the original, which contains all hidden data.
 - Open the worksheet saved in the first workbook window using `importXlsx` and the optional `activeSheetId`. Use `openingIssue` and the accompanying warning to explain invalid positions, hidden targets, additional windows or grouped selections. A hidden target has `openingIssue: "hidden"` and falls back to the first visible worksheet. A hidden first workbook window now stops the import. To choose the opening sheet of a new data-only or formatted file, pass `activeSheetId` to `exportXlsx`. Omitting it keeps the existing output. Eligible edited copies retain the original opening tab and leftmost tab.
@@ -13,12 +14,12 @@
 ### Changed
 
 - Open tables, write formatted workbooks and verify supported pivot reports without starting a temporary editor. Pivot verification recalculates trusted source cells and leaves the imported workbook unchanged. Imported table records keep their revision-zero IDs, existing formulas and saved results. No changes are needed in host applications.
-- Fresh and edited copies refuse workbooks that contain hidden worksheets. Clearing the blocked list cannot override this check. Keep the original file available for download.
+- Fresh and edited copies refuse files that originally contained hidden worksheets, even after Show. Clearing the blocked list cannot override the original counts. Fresh exports also refuse hidden worksheets in authored workbooks by default. Keep the original file available for download.
 
 ### Fixed
 
 - Handle unsupported cell values, tables and formatting through the export error code. Cell errors point to an address without exposing a hidden worksheet’s name. Total cell count, combined text length, formatting expansion and archive size limits use the `limit` code.
-- New XLSX downloads check the original document revision, ordered worksheet IDs, names, visibility and opening choice after worker transfer. Use a core workbook snapshot with normal data properties. Inherited or computed worksheet metadata now rejects before transfer.
+- New XLSX downloads check the original document revision, ordered worksheet IDs, names, visibility, opening choice, permission, mode and dialect after worker transfer. Use a core workbook snapshot with normal data properties. Inherited or computed worksheet metadata now rejects before transfer.
 - Cancelling an import immediately after worker delivery now stops the result from opening.
 - A row or column with a hidden flag surrounded by XML whitespace now stops import as unsupported. Earlier readers could display those cells. Unknown spellings also stop the import.
 

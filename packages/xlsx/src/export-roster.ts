@@ -1,4 +1,5 @@
 import { createWorkbook, type Workbook } from "@dattum/core";
+import type { XlsxDialect } from "./index.js";
 import { XlsxError } from "./job.js";
 
 function invalid(): never {
@@ -28,24 +29,37 @@ export type ExportAccess = {
   includeHiddenSheets?: boolean | undefined;
 };
 
-/** Capture a value independent of the sheets before structured cloning.
- * Recompute it in the worker and after any sheet replacement. Worksheet
- * IDs are local to the workbook and need not equal part numbers. */
-export function exportRoster(
-  book: Workbook,
-  id?: string,
-  access: ExportAccess = {},
-) {
+/** Capture permission from own plain fields. Repeat after worker transfer. */
+export function exportAccess(access: ExportAccess) {
+  const source = field(access, "source");
   const choice = field(access, "includeHiddenSheets");
-  const include = choice === undefined ? false : choice;
+  const includeHiddenSheets = choice === undefined ? false : choice;
   if (
-    typeof include !== "boolean" ||
-    (include && field(access, "source") !== "new")
+    (source !== undefined && source !== "new") ||
+    typeof includeHiddenSheets !== "boolean" ||
+    (includeHiddenSheets && source !== "new")
   )
     throw new XlsxError(
       "invalid",
       "Choose an explicit source for hidden worksheet export.",
     );
+  return { source, includeHiddenSheets };
+}
+
+/** Capture a value independent of the sheets before structured cloning.
+ * Recompute it in the worker and after any sheet replacement. Worksheet
+ * IDs are local to the workbook and need not equal part numbers. */
+export function exportRoster(
+  book: Workbook,
+  id: string | undefined,
+  target: {
+    mode: "data-only" | "formatted";
+    dialect: XlsxDialect;
+    pivot: unknown;
+  },
+  access: ExportAccess = {},
+) {
+  const { source, includeHiddenSheets: include } = exportAccess(access);
   const sourceHiddenSheets = field(book, "sourceHiddenSheets");
   if (sourceHiddenSheets !== undefined)
     throw new XlsxError(
@@ -90,6 +104,11 @@ export function exportRoster(
   // XLSX counts physical positions, including any leading hidden tabs.
   // Leave the entire view absent for an ordinary default export.
   const hidden = entries.some((sheet) => sheet.visibility !== "visible");
+  if (hidden && target.pivot !== undefined)
+    throw new XlsxError(
+      "unsupported",
+      "PivotTable export requires every worksheet to be visible.",
+    );
   const first = hidden
     ? entries.findIndex((sheet) => sheet.visibility === "visible")
     : undefined;
@@ -101,6 +120,9 @@ export function exportRoster(
   // A null marker denotes the only admissible source, with no hidden original.
   const manifest = JSON.stringify({
     revision,
+    source,
+    mode: target.mode,
+    dialect: target.dialect,
     include,
     id,
     active,

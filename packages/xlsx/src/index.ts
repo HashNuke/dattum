@@ -1,4 +1,4 @@
-import { exportRoster } from "./export-roster.js";
+import { exportAccess, exportRoster } from "./export-roster.js";
 import { restorable } from "./restore.js";
 export { createRestorableXlsx } from "./restore.js";
 import { exportDialect, exportPivot } from "./export-policy.js";
@@ -148,7 +148,8 @@ export async function importXlsx(
 export type ExportOptions = XlsxOptions & {
   /** Worksheet to select when the new file opens. Capture the ID and
    * workbook from the same presenter snapshot. Omit for a default view.
-   * An ID that does not identify exactly one sheet rejects with "invalid". */
+   * With hidden sheets the default selects the first visible tab. An ID that
+   * does not identify exactly one visible sheet rejects with "invalid". */
   activeSheetId?: string | undefined;
   /** Target vocabulary. Defaults to Transitional. Both targets support
    * the local table and pivot subset. A failed request never changes dialect. */
@@ -156,18 +157,34 @@ export type ExportOptions = XlsxOptions & {
   /** Supply all reasons returned by the importer. Any entry blocks the copy. */
   blocked: readonly string[];
 } & (
-    | { mode: "data-only" }
     | {
-        mode: "formatted";
-        source: "new";
-        /** Optional editable report rebuilt in the worker. */ pivot?: PivotExport;
+        mode: "data-only";
+        source?: undefined;
+        includeHiddenSheets?: false | undefined;
       }
+    | ({
+        /** Assert that this is a newly authored workbook. */
+        source: "new";
+        /** Include hidden and very hidden worksheets. Defaults to false.
+         * Obtain confirmation before sharing. All recipients can read them. */
+        includeHiddenSheets?: boolean | undefined;
+      } & (
+        | { mode: "data-only" }
+        | {
+            mode: "formatted";
+            /** Optional editable report rebuilt in the worker. */ pivot?: PivotExport;
+          }
+      ))
   );
 
 /**
  * Write a fresh XLSX package with literal values, supported arithmetic and local single-range SUM formulas.
  * Formatted mode includes supported numeric and visual styles, merges, approximate column widths and fresh local tables with optional product columns. A formatted export can rebuild one local PivotTable and its cache. Data-only drops styles. Both omit cached worksheet formula results. Use original bytes for an unchanged download.
- * Workbooks with hidden sheets are refused even when the blocked list is empty.
+ * To include hidden data in a new workbook, obtain confirmation and set
+ * `source: "new"` and `includeHiddenSheets: true`. Both hidden states are
+ * retained in their original positions. Hidden sheets are readable by
+ * recipients. Pivot exports and files originally opened with hidden data
+ * remain ineligible, even after showing all originally hidden sheets.
  * Dates stay numeric with their original epoch. Data-only removes their display formats.
  * @throws XlsxError for blocked, unsupported or cancelled jobs. Invalid timeouts throw RangeError.
  * @example
@@ -176,32 +193,37 @@ export type ExportOptions = XlsxOptions & {
  *   mode: "data-only", dialect: "strict", blocked: imported.blocked,
  *   activeSheetId: imported.activeSheetId
  * });
+ * // After the author confirms inclusion of all hidden data
+ * const copy = await exportXlsx(authoredSnapshot, {
+ *   mode: "formatted", source: "new", includeHiddenSheets: true, blocked: [],
+ * });
  * ```
  */
 export async function exportXlsx(
   workbook: Workbook,
   options: ExportOptions,
 ): Promise<ArrayBuffer> {
-  const mode = options?.mode,
-    blocked = options?.blocked;
+  const access = exportAccess(options);
+  const { mode, blocked, activeSheetId } = options;
   if (
     (mode !== "data-only" &&
-      !(mode === "formatted" && options.source === "new")) ||
+      !(mode === "formatted" && access.source === "new")) ||
     !Array.isArray(blocked) ||
     blocked.length
   )
     throw new XlsxError("invalid", "Export must be explicitly permitted");
-  const pivot = exportPivot(
-    workbook,
-    mode,
-    "pivot" in options ? options.pivot : undefined,
-  );
   const dialect = exportDialect(options.dialect, workbook, mode);
-  const activeSheetId = options.activeSheetId;
-  const { manifest } = exportRoster(workbook, activeSheetId);
+  const request = "pivot" in options ? options.pivot : undefined;
+  const { manifest } = exportRoster(
+    workbook,
+    activeSheetId,
+    { mode, dialect, pivot: request },
+    access,
+  );
+  const pivot = exportPivot(workbook, mode, request);
   return runJob<ArrayBuffer>(
     codecSource,
-    { workbook, mode, pivot, dialect, activeSheetId, manifest },
+    { workbook, mode, pivot, dialect, activeSheetId, manifest, ...access },
     options,
   );
 }

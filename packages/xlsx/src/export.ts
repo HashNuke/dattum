@@ -174,20 +174,20 @@ export function encodeXlsx(
 ) {
   // Pivot generation may replace a sheet. Validate the incoming roster
   // as well as the final one used to write the window below.
+  const target = {
+    mode,
+    dialect: exportDialect(dialect, book, mode),
+    pivot: requestedPivot,
+  } as const;
   const { active, first, manifest } = exportRoster(
     book,
     activeSheetId,
+    target,
     request,
   );
   if (request && "manifest" in request) checkRoster(manifest, request.manifest);
-  if (first !== undefined && requestedPivot !== undefined)
-    throw new XlsxError(
-      "unsupported",
-      "PivotTable export requires every worksheet to be visible.",
-    );
   const pivot = exportPivot(book, mode, requestedPivot);
-  const profile =
-    exportDialect(dialect, book, mode) === "strict" ? strict : transitional;
+  const profile = target.dialect === "strict" ? strict : transitional;
   const { sheetNS, relNS } = profile;
   if (book.tables?.length && mode !== "formatted")
     throw new XlsxError("unsupported", "Use formatted export for tables");
@@ -238,7 +238,10 @@ export function encodeXlsx(
   // Select exactly one sheet in a fresh file. The workbook position is
   // zero based even though worksheet part names and sheetIds start at one.
   if (pivot)
-    checkRoster(exportRoster(book, activeSheetId, request).manifest, manifest);
+    checkRoster(
+      exportRoster(book, activeSheetId, target, request).manifest,
+      manifest,
+    );
   if (active !== undefined)
     workbook +=
       "<bookViews><workbookView " +

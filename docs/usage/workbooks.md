@@ -110,7 +110,7 @@ async function openWithHiddenSheets(file: File) {
 - Display `result.blocked` and `result.warnings` before any download. Explain that **anyone with the original file can read hidden data**. Offer its exact bytes only after a deliberate action. Visible formulas can show names and cached results from hidden cells. A hidden worksheet provides no access control.
 - Preserve the workbook for the lifetime of the view and call `presenter.dispose()` on close. Use `book.contentRevision ?? book.revision` to check cache status. A visibility change alone leaves a saved result unverified or stale as before. Subsequent content edits make saved results stale, including after undo. The editor keeps stored report cells when either end of a PivotTable is hidden. It skips reconstructing that report.
 - Read `result.workbook.sourceHiddenSheets` for separate `hidden` and `veryHidden` counts in the original file. The field is absent if all sheets were visible. Keep it when storing or restoring a snapshot. Use `visibleSheets(book)` for the current tabs. The original counts never change with edits or history.
-- The current writers refuse a workbook if it has hidden sheets or carries those original counts. Showing every sheet does not make an imported file safe to share as a new copy. Removing sheets can break references and discard data. Keep the original instead.
+- The writers refuse files that originally contained hidden sheets, even if the current worksheet list is entirely visible. Showing every sheet does not make an imported file safe to share as a new copy. Removing sheets can break references and discard data. Keep the original instead.
 - An all-hidden workbook, unknown visibility token or hidden row or column prevents import. For files with hidden sheets, active or unrecognized workbook locks and worksheet protection flags also stop import. These checks cover a subset of protection settings.
 
 ### Show an ordinarily hidden worksheet
@@ -143,6 +143,37 @@ if (result.workbook.sourceHiddenSheets?.hidden) {
 Show restores a tab in its original position. An Undo can hide it again. The session offers no direct Hide action and leaves `veryHidden` sheets out of the list. A visible formula can still contain a reference to one of them.
 
 Keep the exact result in the module instance that opened it. Copies, deserialized snapshots and already used results cannot start another session with Show. Reopen the original bytes for another independent session. Original hidden counts survive Show, and the edited download rules above still apply.
+
+### Export hidden worksheets from a new workbook
+
+Use matching checkout builds. The published 0.0.1 packages predate this feature. A new authored workbook can include both `hidden` and `veryHidden` worksheets. The export option defaults to false. **Anyone receiving the file can read all of its sheets.** Disclose both counts, the opening tab, the format and any omitted content before asking the author to confirm. An import with hidden sheets remains ineligible.
+
+```ts
+import type { Workbook } from "@dattum/core";
+import { exportXlsx } from "@dattum/xlsx";
+
+// Call only after the author approves sharing this exact snapshot.
+export function saveApprovedWorkbook(
+  workbook: Workbook,
+  activeSheetId: string,
+  signal: AbortSignal,
+) {
+  return exportXlsx(workbook, {
+    source: "new",
+    includeHiddenSheets: true,
+    mode: "formatted",
+    dialect: "strict",
+    blocked: [],
+    activeSheetId,
+    signal,
+  });
+}
+```
+
+- Supply the complete immutable snapshot and a visible sheet ID from it. Leave out `activeSheetId` to open the first visible tab. Both hidden states keep their original positions. Hidden, missing or ambiguous opening choices stop the export.
+- Both data-only and formatted downloads require the explicit opt-in for hidden sheets. Both keep supported local formulas, omit saved results and request calculation on open. Data-only drops styles, merges and column widths and cannot write tables. PivotTable generation requires all sheets to be visible.
+- Keep the reviewed snapshot and workbook session together. Dismiss a pending confirmation if the author switches tabs. Abort and discard stale results on edits, pending drafts, paste or replacement. Never retry by removing sheets, hiding a warning or switching the export mode.
+- Reopening the downloaded file requires the import opt-in. The original counts then block new and edited copies, even after showing the sheets. Keep the exact original for download. An app that needs further edits should retain the authored workbook separately.
 
 ### Recover from an interrupted open
 
