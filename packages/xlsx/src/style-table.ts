@@ -8,7 +8,7 @@ import {
   type CellAppearance,
   type Layout,
 } from "@dattam/core";
-import { sheetNS } from "./xml.js";
+import type { Vocabulary } from "./vocabulary.js";
 
 function layoutXml(
   id: string,
@@ -188,7 +188,7 @@ function components() {
 
 // Encode both layers in one temporary integer per populated style position.
 // The low four bits identify one of the nine supported numeric codes.
-export function styleTable(book: Workbook) {
+export function styleTable(book: Workbook, { sheetNS }: Vocabulary) {
   const checked = createSpreadsheet({ workbook: book }).getWorkbook();
   const codes = new Map<NumberFormatCode, number>(),
     appearances = new Map<CellAppearance, number>();

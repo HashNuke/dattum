@@ -10,7 +10,8 @@ import {
 } from "@dattam/core";
 import { strToU8, zipSync } from "fflate";
 import { inputLimit } from "./archive.js";
-import { sheetNS, pkgNS, typesNS, relNS } from "./xml.js";
+import { pkgNS, typesNS } from "./xml.js";
+import { transitional, type Vocabulary } from "./vocabulary.js";
 import { safeFormula } from "./formula.js";
 
 function escape(text: string) {
@@ -74,6 +75,7 @@ function record(
   );
 }
 function worksheet(
+  { sheetNS, relNS }: Vocabulary,
   sheet: Worksheet,
   budget: { cells: number; text: number },
   styles?: Map<number, number>,
@@ -143,6 +145,8 @@ export function encodeXlsx(
   mode: "data-only" | "formatted" = "data-only",
   pivot?: PivotExport,
 ) {
+  const profile = transitional;
+  const { sheetNS, relNS } = profile;
   if (book.tables?.length && mode !== "formatted")
     throw Error("Use formatted export for tables");
   if (book.conditions?.length) throw Error("Cannot export conditional rules");
@@ -166,7 +170,7 @@ export function encodeXlsx(
     '"><workbookPr date1904="' +
     Number(book.dateSystem === 1904) +
     '"/><sheets>';
-  const table = mode === "formatted" ? styleTable(book) : undefined;
+  const table = mode === "formatted" ? styleTable(book, profile) : undefined;
   if (table) {
     files["xl/styles.xml"] = strToU8(table.xml);
     types +=
@@ -182,7 +186,7 @@ export function encodeXlsx(
   let cache = "";
   if (pivot) {
     if (mode !== "formatted") throw Error("Use formatted export for pivots");
-    const p = pivotParts(book, pivot, escape);
+    const p = pivotParts(book, pivot, escape, profile);
     book = p.book;
     cache = p.cache;
     types += p.types;
@@ -193,7 +197,7 @@ export function encodeXlsx(
   for (const [index, sheet] of book.sheets.entries()) {
     const id = index + 1;
     const path = "worksheets/sheet" + id + ".xml";
-    const native = tableParts(table?.tables ?? [], sheet.id, escape);
+    const native = tableParts(table?.tables ?? [], sheet.id, escape, profile);
     if (native.refs) {
       Object.assign(files, native.files);
       for (const part of Object.values(native.files)) total += part.length;
@@ -204,6 +208,7 @@ export function encodeXlsx(
       types += native.types;
     }
     const bytes = worksheet(
+      profile,
       sheet,
       budget,
       table?.sheets.get(sheet.id),

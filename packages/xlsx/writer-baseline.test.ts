@@ -1,3 +1,4 @@
+import { checkWriterDialect } from "./writer-contract.js";
 import { expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { unzipSync, strFromU8 } from "fflate";
@@ -21,6 +22,8 @@ it.each([1900, 1904] as const)(
   async (epoch) => {
     const book = writerSample(epoch);
     const bytes = encodeXlsx(book);
+    checkWriterDialect(bytes, "transitional");
+    checkWriterDialect(encodeXlsx(book, "formatted"), "transitional");
     const xml = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]);
     expect(xml).toContain("<f>$B1*2</f></c>");
     expect(xml).toContain("<f>SUM($B$1:B1)</f></c>");

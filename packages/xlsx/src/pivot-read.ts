@@ -6,6 +6,7 @@ import {
   storedCells,
   type Workbook,
 } from "@dattam/core";
+import { transitional } from "./vocabulary.js";
 import { pivotParts } from "./pivot-parts.js";
 import {
   scan,
@@ -225,6 +226,7 @@ export function readPivot(
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll('"', "&quot;"),
+    transitional,
   );
   const expected = new Map(Object.entries(rebuilt.files));
   for (const [file, root] of entries)
