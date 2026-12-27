@@ -162,6 +162,28 @@ Open the aggregate with **Open summary**. Select **Apache POI** and scroll to **
 
 The engine recalculates original and saved cells with cache controls. It blocks dependent reads of unverified array outputs from either input. Compare single-cell array caches independently. Multi-cell anchors do not establish an array result. Missing evidence, unsupported expressions and interrupted files remain unscored. Exact, tolerance and mismatch counts have the same meaning as in the main replay. A shared source and two identical projections can produce identical results, so never add these figures to the main score.
 
+### Check LibreOffice's original rules
+
+Add `--calc` to an assertion run that includes LibreOffice. This optional developer check needs a local LibreOffice installation and the offline Python environment above. Set `DATTAM_SOFFICE` to the executable if `soffice` is unavailable on your path.
+
+```sh
+export DATTAM_SOFFICE=/path/to/soffice
+npm run --silent bench:compatibility -- sources libreoffice --assertions --calc > ../calc-checks.json
+npm run --silent bench:compatibility -- sources --assertions --calc > ../all-source-checks.json
+```
+
+Open either summary, select **LibreOffice Calc**, then go to **Calc expectations**. Switch **Result from** between the Excel recording and Dattam's calculation on the converted XLSX. **Compare both results** shows where both passed, where they disagreed and how often one or both could not be checked. **Case details** explains exclusions. Without `--calc` the runner needs no office application.
+
+The read-only extractor checks the pinned Flat OpenDocument sheets at the exact GRID coordinates. It checks the following evidence separately.
+
+- **Literal survival** requires a typed expected value in B that survives conversion unchanged. A formula, matrix output or missing value in the copy cannot substitute for that literal.
+- **Value and type** reports exact results, additional matches within GRID's tolerance and differences. These counts exclude predicate cases. An unsupported or unverified calculation stays unscored.
+- **Original Calc rules** evaluate ordinary equality, `ROUND` or [ROUNDSIG](https://help.libreoffice.org/latest/en-GB/text/scalc/01/func_roundsig.html) at the source precision. Only typed numbers and, for equality, nonempty XML-compatible text are eligible. Text that cannot be represented in XML can still be compared by type and value. The separate ISERROR check needs an observed error value. A string spelling an error fails. Unsupported calculations, internal limits, cycles and ambiguous NAME errors cannot establish a pass.
+
+The runner sends fresh comparison sheets with fixed expressions, scalar operands, row identifiers and control cases to a temporary Calc profile. It records the Calc version and stops on a failed control or incomplete reply. It never opens the supplied files in LibreOffice or runs their expressions there. A saved pass flag in the original file has no weight in these results.
+
+This diagnostic evaluates the Excel copy. It establishes neither equivalent OpenFormula translation nor native product support for FODS or ODS. Keep a difference as a lead to investigate. The source assertion, conversion, Excel settings and calculation engine can each affect the result.
+
 ## Attribution and scope
 
 The counts summarize the GRID Spreadsheet Benchmark v1, published by GRID on 10 November 2026. We grouped its [report records](https://github.com/GRID-is/spreadsheet-benchmark/tree/7b6278e39e38453a0420d5c0b3786ca860f3064d/reports/grid-19.0.0) by suite, reference eligibility and spill range. The upstream reports are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The benchmark code uses the [Apache License 2.0](https://github.com/GRID-is/spreadsheet-benchmark/blob/7b6278e39e38453a0420d5c0b3786ca860f3064d/LICENSE). Workbooks and their contents retain their [individual licenses and notices](https://github.com/GRID-is/spreadsheet-benchmark/blob/7b6278e39e38453a0420d5c0b3786ca860f3064d/THIRD-PARTY-NOTICES). Keep all case-level output local. A suite's inclusion does not imply endorsement.
