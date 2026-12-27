@@ -602,6 +602,12 @@ across all views. Catch stale-review errors and ask for fresh approval.
 `excluded` counts unselected direct static overlaps. The calculation
 and workbook remain owned by the host and presenter.
 
+### Trace through hidden worksheets
+
+A visible result can depend on a hidden worksheet. The calculation still follows that path. A trace can reach the visible result and shows **Hidden worksheet** in place of each hidden step. Use `match.label` and `match.via` for display. The raw dependency coordinates and workbook remain available to trusted code.
+
+Check `page.more` even if `page.matches` is empty. A page can consist entirely of references whose destinations are hidden. The optional `page.hiddenMatches` counts omitted matches across the pages read so far. Treat it as a lower bound while `more` or `incomplete` is true. In a workbook with hidden sheets, replacement requires a complete query with no hidden targets. If the last page confirms there are no hidden or unresolved matches, choose **First matches** or call `trace.first(page)` to revisit earlier results for replacement. This consumes the current page and retains the completed check only for that same query and selection. A new read starts its own check.
+
 For a narrower query, supply the existing `DependencyAccess` via
 `{ access, limit }`. It must authorize each complete rectangle and
 the reference text of every permitted owner. The scoped inspector has

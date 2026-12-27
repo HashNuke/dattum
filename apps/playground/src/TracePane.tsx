@@ -141,12 +141,20 @@ function TraceResults({
   const confirm = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const items = useRef<HTMLUListElement>(null);
+  const pager = useRef<HTMLButtonElement>(null);
+  const omitted = useRef<HTMLParagraphElement>(null);
   const alert = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
-    if (!paged || !items.current) return;
+    if (!paged) return;
+    if (!items.current) {
+      // A page may have used its entire allowance on hidden worksheets.
+      (pager.current ?? omitted.current)?.focus();
+      return;
+    }
     const container = items.current.closest(".pane-content");
     if (container) container.scrollTop = 0;
-    items.current.querySelector("button")?.focus({ preventScroll: true });
+    // Let the browser reveal the focused match below a tall omission notice.
+    items.current.querySelector("button")?.focus();
   }, [paged]);
   useLayoutEffect(() => {
     if (review) confirm.current?.focus();
@@ -162,6 +170,16 @@ function TraceResults({
         <strong>{page.label}</strong>
       </p>
       {page.message && <p>{page.message}</p>}
+      {page.hiddenMatches !== undefined && (
+        <p ref={omitted} tabIndex={-1} role="status">
+          {(page.more || page.incomplete) && "At least "}
+          {page.hiddenMatches}{" "}
+          {page.hiddenMatches === 1
+            ? "match on a hidden worksheet is omitted."
+            : "matches on hidden worksheets are omitted."}
+          {dependents && " Replacement is unavailable."}
+        </p>
+      )}
       {page.incomplete && (
         <p>
           Some references are unresolved or unavailable. Results may be
@@ -271,13 +289,18 @@ function TraceResults({
               ))}
             </ul>
           )}
-          {page.more && (
+          {(page.more || paged) && (
             <button
               type="button"
+              ref={pager}
               disabled={choices.length > 0}
-              onClick={() => action(() => next(trace.next(page)))}
+              onClick={() =>
+                action(() =>
+                  next(page.more ? trace.next(page) : trace.first(page)),
+                )
+              }
             >
-              Next matches
+              {page.more ? "Next matches" : "First matches"}
             </button>
           )}
           {selectable && !choices.length && (
