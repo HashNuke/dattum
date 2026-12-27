@@ -25,6 +25,17 @@ Now choose **Check edited copy**. Review the changes and choose **Download edite
 
 The edited copy supports a single window with a valid opening position, a valid leftmost tab and simple matching worksheet selections. Extra windows, grouped tabs, panes and zoom settings can prevent a reviewed download. The original remains available.
 
+### Find a cell beyond the saved range
+
+1. In **Open an XLSX file**, choose **Open saved range sample**. In Spreadsheet use **File → Open XLSX** with [the Strict sample](../../packages/xlsx/fixtures/dimensions-strict.xlsx) or [the Transitional sample](../../packages/xlsx/fixtures/dimensions-transitional.xlsx), then choose **Review import**.
+2. On Catalog, **Original range** shows a saved range of A1. Cell records extend to F9. Choose **Go to F9** to select Water. The formatted blank at B3 is also outside the saved range. The jump prefers a cell with data. In Spreadsheet it also closes the dialog.
+3. Switch to Orders. In Spreadsheet reopen **Review import**. Expand **Original range** and check that both entries say A1:E3. In Spreadsheet choose **Close**.
+4. Return to Catalog and change Water to Juice. In Spreadsheet reopen **Review import**. The report still describes the original file. The jump is unavailable after a content edit, including after Undo. **Download original** still contains Water.
+
+A missing saved range is normal. A larger range can reflect formatting. The cell records include explicit blanks and formulas that lack a saved result. An invalid declaration does not hide otherwise readable cells. A declared worksheet range alone never establishes whether a file can be safely rewritten.
+
+Hosts can use [the original range report](../../packages/xlsx/README.md#compare-a-saved-worksheet-range-with-its-cells). Filter by the currently visible sheet before showing any file coordinates.
+
 ### Try a workbook with hidden sheets
 
 1. In **Open an XLSX file**, choose **Open hidden sheets sample**. In Spreadsheet, use **File → Open XLSX** with the [Strict](../../packages/xlsx/fixtures/hidden-links-strict.xlsx) or [Transitional](../../packages/xlsx/fixtures/hidden-links-transitional.xlsx) sample.

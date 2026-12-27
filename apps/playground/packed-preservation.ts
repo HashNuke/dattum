@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { checkDimensions } from "./packed-dimensions.js";
 import { build } from "esbuild";
 import type { Browser, Page } from "playwright";
 
@@ -436,6 +437,7 @@ export async function checkPreservation(
       }
     });
     await checkOpening(page);
+    await checkDimensions(page);
     await checkHidden(page);
     await checkRestoration(page);
     await checkHiddenDownloads(page);
