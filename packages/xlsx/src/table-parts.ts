@@ -7,15 +7,7 @@ import {
   type WorkbookTable,
 } from "@dattam/core";
 import { strToU8 } from "fflate";
-import {
-  attribute,
-  pkgNS,
-  relationships,
-  relNS,
-  scan,
-  sheetNS,
-  type Parts,
-} from "./xml.js";
+import { attribute, pkgNS, relNS, scan, sheetNS, type Parts } from "./xml.js";
 const type = relNS + "/table";
 export const tableMime =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml";
@@ -267,21 +259,4 @@ export function readTables(
   return tables?.length
     ? createSpreadsheet({ workbook: { ...book, tables } }).getWorkbook()
     : book;
-}
-export function tableTargets(parts: Parts, file: string, refs: string[]) {
-  if (!refs.length) return [];
-  const links = relationships(
-    parts,
-    file.replace("worksheets/", "worksheets/_rels/") + ".rels",
-  );
-  return refs.map((id) => {
-    const link = links.get(id);
-    if (
-      !link ||
-      link.type !== type ||
-      !/^(?:\.\.\/|\/xl\/)tables\/[^/]+\.xml$/.test(link.target)
-    )
-      throw Error("Invalid table relationship");
-    return "xl/tables/" + link.target.split("/").at(-1);
-  });
 }

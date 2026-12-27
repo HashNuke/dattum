@@ -4,25 +4,12 @@ import {
   attribute,
   packageAttributes,
   relationships,
-  relNS,
   scan,
-  sheetNS,
   typesNS,
   type Parts,
 } from "./xml.js";
 
-export const transitional = Object.freeze({
-  dialect: "transitional",
-  sheetNS,
-  relNS,
-} as const);
-export const strict = Object.freeze({
-  dialect: "strict",
-  sheetNS: "http://purl.oclc.org/ooxml/spreadsheetml/main",
-  relNS: "http://purl.oclc.org/ooxml/officeDocument/relationships",
-} as const);
-export type Vocabulary = typeof transitional | typeof strict;
-
+import { strict, transitional, type Vocabulary } from "./vocabulary.js";
 const markup = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
 const relMime = "application/vnd.openxmlformats-package.relationships+xml";
 const manifest = "[Content_Types].xml";

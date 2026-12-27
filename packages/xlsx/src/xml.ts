@@ -2,10 +2,9 @@ import { NC_NAME_RE } from "xmlchars/xmlns/1.0/ed3.js";
 import { InputIssue } from "./input-issue.js";
 import { SaxesParser, type SaxesTagNS } from "saxes";
 
-export const sheetNS =
-  "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-export const relNS =
-  "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+import { strict, transitional } from "./vocabulary.js";
+import { markupCheck } from "./markup.js";
+export { sheetNS, relNS } from "./vocabulary.js";
 export const pkgNS =
   "http://schemas.openxmlformats.org/package/2006/relationships";
 export const typesNS =
@@ -29,6 +28,14 @@ export function scan(
   const bytes = parts.get(file);
   if (!bytes) throw Error("Missing workbook part " + file);
   const parser = new SaxesParser({ xmlns: true });
+  const vocabulary =
+    namespace === strict.sheetNS
+      ? strict
+      : namespace === transitional.sheetNS
+        ? transitional
+        : undefined;
+  const check =
+    vocabulary && markupCheck(vocabulary, (prefix) => parser.resolve(prefix));
   const stack: string[] = [];
   let text = "";
   parser.on("doctype", () => {
@@ -37,14 +44,16 @@ export function scan(
   parser.on("opentag", (tag) => {
     if (["v", "f", "t"].includes(stack.at(-1) ?? ""))
       throw Error("Nested XML inside a cell value");
-    if (!stack.length && (tag.uri !== namespace || tag.local !== root))
-      throw Error("Unexpected XML root in " + file);
+    const attrs = Object.values(tag.attributes);
     if (
       stack.length >= 48 ||
       tag.local.length > 256 ||
-      Object.values(tag.attributes).some((a) => a.value.length > 32767)
+      attrs.some((a) => a.value.length > 32767)
     )
-      throw Error("XML limits exceeded");
+      throw new InputIssue("limit", "XML limits exceeded");
+    check?.(tag, attrs, stack);
+    if (!stack.length && (tag.uri !== namespace || tag.local !== root))
+      throw Error("Unexpected XML root in " + file);
     stack.push(tag.uri === namespace ? tag.local : "?");
     text = "";
     open(stack.join("/"), tag);

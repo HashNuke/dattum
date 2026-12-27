@@ -1,6 +1,6 @@
 import { readPivot } from "./pivot-read.js";
 import type { ImportedPivot } from "./pivot-types.js";
-import { readTables, tableTargets, tableMime } from "./table-parts.js";
+import { readTables, tableMime } from "./table-parts.js";
 import { numericStyles } from "./numeric-styles.js";
 import {
   createWorkbook,
@@ -11,15 +11,10 @@ import {
 } from "@dattam/core";
 import { safeFormula } from "./formula.js";
 import { unpack } from "./archive.js";
-import {
-  scan,
-  relationships,
-  attribute,
-  sheetNS,
-  relNS,
-  typesNS,
-  type Parts,
-} from "./xml.js";
+import { scan, attribute, type Parts } from "./xml.js";
+import { openPackage, type PartLink } from "./opc.js";
+import { strict, type Vocabulary } from "./vocabulary.js";
+import { InputIssue } from "./input-issue.js";
 
 const rich = "Rich text becomes plain text.";
 const formulaWarning =
@@ -40,13 +35,18 @@ function checked(text: string) {
   if (text.length > 32767) throw Error("Cell text exceeds 32767 characters");
   return text;
 }
-function strings(parts: Parts, warnings: Set<string>) {
+function strings(
+  parts: Parts,
+  file: string | undefined,
+  { sheetNS }: Vocabulary,
+  warnings: Set<string>,
+) {
   const values: string[] = [];
   let current = "";
-  if (parts.has("xl/sharedStrings.xml")) {
+  if (file) {
     scan(
       parts,
-      "xl/sharedStrings.xml",
+      file,
       sheetNS,
       "sst",
       (path) => {
@@ -94,6 +94,7 @@ function literal(type: string, text: string, shared: string[]): Scalar {
 function worksheet(
   parts: Parts,
   file: string,
+  { sheetNS, relNS }: Vocabulary,
   shared: string[],
   warnings: Set<string>,
   sheetId: string,
@@ -190,6 +191,8 @@ function worksheet(
           throw Error("Invalid or duplicate cell position");
         previous = key;
         type = tag.attributes.t?.value ?? "n";
+        if (type === "d")
+          throw new InputIssue("unsupported", "ISO date cells are unsupported");
         raw = undefined;
         formula = undefined;
         styles.add(sheetId, position, tag.attributes.s?.value);
@@ -256,81 +259,76 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
   const blocked = new Set<string>();
   const preserveTable =
     "Imported tables require the original package for preservation.";
-  for (const file of parts.keys()) {
-    if (file.startsWith("xl/tables/")) blocked.add(preserveTable);
-    if (
-      /vbaProject|externalLinks|connections|embeddings|macrosheets/i.test(file)
-    )
-      throw Error("Active or linked workbook content is unsupported");
-    if (/pivot|slicer/i.test(file)) blocked.add(preservePivot);
-    if (
-      file.endsWith(".rels") &&
-      file !== "_rels/.rels" &&
-      file !== "xl/_rels/workbook.xml.rels"
-    ) {
-      for (const link of relationships(parts, file).values()) {
-        if (link.type.includes("/pivot")) blocked.add(preservePivot);
-        if (link.type === relNS + "/table") blocked.add(preserveTable);
-      }
-      warnings.add("Sheet attachments, comments and drawings are omitted.");
-    }
-  }
+  const pkg = openPackage(parts);
+  const { profile, workbook: main } = pkg;
+  const { sheetNS, relNS, dialect } = profile;
   const content = new Set<string>(),
     targets = new Map<string, string[]>();
-  let valid = false;
-  scan(parts, "[Content_Types].xml", typesNS, "Types", (path, tag) => {
-    if (tag.attributes.ContentType?.value.includes(".pivot"))
-      blocked.add(preservePivot);
-    if (tag.attributes.ContentType?.value === tableMime)
+  for (const [file, mime] of pkg.types) {
+    if (file.startsWith("xl/tables/") || mime.toLowerCase() === tableMime) {
       blocked.add(preserveTable);
-    if (
-      path === "Types/Override" &&
-      tag.attributes.ContentType?.value === tableMime
-    )
-      content.add(attribute(tag, "PartName").slice(1));
-    if (
-      path === "Types/Override" &&
-      tag.attributes.PartName?.value === "/xl/workbook.xml"
-    )
-      valid =
-        attribute(tag, "ContentType") ===
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
-  });
-  const roots = [...relationships(parts, "_rels/.rels").values()].filter(
-    (r) => r.type === relNS + "/officeDocument",
-  );
-  if (
-    !valid ||
-    roots.length !== 1 ||
-    !/^\/?xl\/workbook\.xml$/.test(roots[0].target)
-  )
-    throw Error("Expected an XLSX workbook");
-  const links = relationships(parts, "xl/_rels/workbook.xml.rels");
-  for (const link of links.values())
-    if (link.type.includes("/pivot")) blocked.add(preservePivot);
-  const stringLinks = [...links.values()].filter(
-    (link) => link.type === relNS + "/sharedStrings",
-  );
-  if (
-    stringLinks.length !== Number(parts.has("xl/sharedStrings.xml")) ||
-    stringLinks.some(
-      (link) =>
-        !["sharedStrings.xml", "/xl/sharedStrings.xml"].includes(link.target),
-    )
-  )
-    throw Error("Invalid shared string relationship");
-  const styles = numericStyles(parts, links, warnings);
-  const shared = strings(parts, warnings);
+      if (mime.toLowerCase() === tableMime) content.add(file);
+    }
+    if (/pivot|slicer/i.test(file) || /pivot|slicer/i.test(mime))
+      blocked.add(preservePivot);
+  }
+  for (const [owner, outgoing] of pkg.links) {
+    if (owner && owner !== main.path)
+      warnings.add("Sheet attachments, comments and drawings are omitted.");
+    for (const link of outgoing.values()) {
+      if (link.type.includes("/pivot")) blocked.add(preservePivot);
+      if (link.type === relNS + "/table") blocked.add(preserveTable);
+    }
+  }
+  const links = pkg.links.get(main.path);
+  if (!links) throw Error("Missing workbook relationship part");
+  const observedParts: PartLink[] = [main];
+  function mapped(kind: string) {
+    const files = [...links!.values()].filter(
+      (link) => link.type === relNS + "/" + kind,
+    );
+    if (files.length > 1)
+      throw new InputIssue(
+        "conflict",
+        "Duplicate workbook relationship for " + kind,
+      );
+    if (files.length) observedParts.push(files[0]);
+    return files[0]?.path;
+  }
+  const styles = numericStyles(parts, mapped("styles"), profile, warnings);
+  const shared = strings(parts, mapped("sharedStrings"), profile, warnings);
   const sources: SheetSource[] = [];
   const used = new Set<string>();
   const budget = { cells: 0, text: 0, blocked };
   let dateSystem: 1900 | 1904 = 1900;
-  scan(parts, "xl/workbook.xml", sheetNS, "workbook", (path, tag) => {
-    if (
-      path === "workbook/workbookPr" &&
-      ["1", "true"].includes(tag.attributes.date1904?.value)
-    )
-      dateSystem = 1904;
+  let declaration: Vocabulary["dialect"] | "undeclared" = "undeclared";
+  scan(parts, main.path, sheetNS, "workbook", (path, tag) => {
+    if (path === "workbook") {
+      const value = tag.attributes.conformance?.value;
+      if (value !== undefined) {
+        if (value !== dialect)
+          throw new InputIssue(
+            "conflict",
+            "Workbook conformance disagrees with its dialect",
+          );
+        declaration = dialect;
+      } else if (profile === strict) {
+        // ECMA-376 Part 1 §18.2.27 specifies a Transitional default.
+        warnings.add(
+          "Strict namespaces observed with undeclared conformance. The default is Transitional.",
+        );
+      }
+    }
+    if (path === "workbook/workbookPr") {
+      const mode = tag.attributes.dateCompatibility?.value;
+      if (mode !== undefined && !["true", "1"].includes(mode))
+        throw new InputIssue(
+          "unsupported",
+          "Unsupported workbook date compatibility mode",
+        );
+      if (["1", "true"].includes(tag.attributes.date1904?.value))
+        dateSystem = 1904;
+    }
     if (path === "workbook/pivotCaches") blocked.add(preservePivot);
     if (path === "workbook/definedNames/definedName")
       blocked.add("Defined names cannot be saved safely.");
@@ -344,12 +342,10 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
     const link = ref && links.get(ref.value);
     if (!link || link.type !== relNS + "/worksheet")
       throw Error("Missing worksheet relationship");
-    const file = link.target.startsWith("/")
-      ? link.target.slice(1)
-      : "xl/" + link.target;
-    if (used.has(file) || !/^xl\/worksheets\/[^/]+\.xml$/.test(file))
-      throw Error("Invalid worksheet target");
+    const file = link.path;
+    if (used.has(file)) throw Error("Invalid duplicate worksheet target");
     used.add(file);
+    observedParts.push(link);
     const refs: string[] = [];
     sources.push({
       id: attribute(tag, "sheetId"),
@@ -357,6 +353,7 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       cells: worksheet(
         parts,
         file,
+        profile,
         shared,
         warnings,
         attribute(tag, "sheetId"),
@@ -365,8 +362,18 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
         budget,
       ),
     });
-    if (refs.length)
-      targets.set(attribute(tag, "sheetId"), tableTargets(parts, file, refs));
+    if (refs.length) {
+      blocked.add(preserveTable);
+      const tables = refs.map((id) => {
+        const target = pkg.links.get(file)?.get(id);
+        if (!target || target.type !== relNS + "/table")
+          throw Error("Invalid table relationship");
+        return target.path;
+      });
+      if (profile === strict)
+        warnings.add("Only worksheet values are shown for Strict tables.");
+      else targets.set(attribute(tag, "sheetId"), tables);
+    }
   });
   const book = createWorkbook(sources, dateSystem, styles.ranges);
   const workbook = targets.size
@@ -375,13 +382,25 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
   let pivot: ImportedPivot | undefined;
   if (blocked.has(preservePivot)) {
     try {
+      if (profile === strict || main.path !== "xl/workbook.xml")
+        throw Error(preservePivot);
       if (blocked.has(unsupportedFormula)) throw Error(unsupportedFormula);
       pivot = readPivot(parts, workbook, [...used]);
-    } catch {
+    } catch (error) {
+      if (error instanceof InputIssue) throw error;
       warnings.add(
         "Pivot layout or cache unsupported. Only worksheet values are shown.",
       );
     }
   }
-  return { workbook, pivot, warnings: [...warnings], blocked: [...blocked] };
+  return {
+    workbook,
+    pivot,
+    dialect,
+    declaration,
+    edition: "unknown" as const,
+    observedParts,
+    warnings: [...warnings],
+    blocked: [...blocked],
+  };
 }
