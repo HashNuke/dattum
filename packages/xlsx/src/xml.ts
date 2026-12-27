@@ -107,12 +107,12 @@ export function scan(
   // Otherwise the first non-UTF-8 character can mask an unsupported label.
   const prologEnd = encoding === "utf-8" ? bytes.indexOf(62) + 1 : 0;
   let offset = 0;
-  function feed(until: number) {
+  const feed = (until: number) => {
     parser.write(
       decoder.decode(bytes.subarray(offset, until), { stream: true }),
     );
     offset = until;
-  }
+  };
   for (let i = 0; i < bytes.length; i += 65536) {
     const until = Math.min(i + 65536, bytes.length);
     if (prologEnd > i && prologEnd < until) feed(prologEnd);
@@ -137,7 +137,12 @@ export function packageAttributes(tag: SaxesTagNS, ...allowed: string[]) {
   }
 }
 
-export function relationships(parts: Parts, file: string, remaining = 65536) {
+export function relationships(
+  parts: Parts,
+  file: string,
+  remaining = 65536,
+  charge?: (length: number) => void,
+) {
   const map = new Map<
     string,
     | { mode: "internal"; type: string; target: string }
@@ -153,6 +158,9 @@ export function relationships(parts: Parts, file: string, remaining = 65536) {
     const id = attribute(tag, "Id"),
       type = attribute(tag, "Type"),
       target = attribute(tag, "Target");
+    if (id.length > 256 || type.length > 2048)
+      throw new InputIssue("limit", "Relationship metadata exceeds limit");
+    charge?.(id.length + type.length + target.length);
     if (map.has(id))
       throw new InputIssue("conflict", "Duplicate relationship identifier");
     if (!NC_NAME_RE.test(id))

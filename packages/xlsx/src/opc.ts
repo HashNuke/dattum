@@ -69,7 +69,11 @@ function assign(map: Map<string, string>, key: string, type: string) {
   map.set(key, type);
 }
 
-function contentTypes(parts: Parts, names: ReturnType<typeof indexNames>) {
+function contentTypes(
+  parts: Parts,
+  names: ReturnType<typeof indexNames>,
+  charge: (length: number) => void,
+) {
   const defaults = new Map<string, string>(),
     types = new Map<string, string>();
   scan(parts, manifest, typesNS, "Types", (path, tag) => {
@@ -80,12 +84,15 @@ function contentTypes(parts: Parts, names: ReturnType<typeof indexNames>) {
       path === "Types/Default" ? "Extension" : "PartName",
     );
     const type = attribute(tag, "ContentType");
+    charge(type.length);
     if (path === "Types/Default") {
       const ext = attribute(tag, "Extension");
       if (/[./\\\s]/.test(ext)) throw Error("Invalid part extension");
+      charge(ext.length);
       assign(defaults, asciiLower(ext), type);
     } else if (path === "Types/Override") {
       const ref = attribute(tag, "PartName");
+      charge(ref.length);
       const file = ref.startsWith("/") && names.entry(ref.slice(1));
       if (!file) throw Error("Expected an existing part for content type");
       assign(types, file, type);
@@ -107,7 +114,16 @@ function contentTypes(parts: Parts, names: ReturnType<typeof indexNames>) {
  * selects the markup vocabulary, which must agree with the consumed roots. */
 export function openPackage(parts: Parts) {
   const names = indexNames(parts.keys());
-  const types = contentTypes(parts, names);
+  // Bound character storage independently of entry count and expansion.
+  // Charge before retaining a declaration or relationship, across owners.
+  let remaining = 12 * 1024 * 1024;
+  function charge(length: number) {
+    remaining -= length;
+    if (remaining < 0)
+      throw new InputIssue("limit", "Package metadata exceeds limit");
+  }
+  for (const name of parts.keys()) charge(name.length);
+  const types = contentTypes(parts, names, charge);
   const links = new Map<string, Map<string, PartLink>>();
   const signatureParts = new Set<string>();
   const external: { owner: string; id: string; kind: "hyperlink" }[] = [];
@@ -129,7 +145,7 @@ export function openPackage(parts: Parts) {
     const outgoing = new Map<string, PartLink>();
     links.set(owner, outgoing);
     relationshipOwners.set(file, owner);
-    for (const [id, ref] of relationships(parts, file, 65536 - count)) {
+    for (const [id, ref] of relationships(parts, file, 65536 - count, charge)) {
       count++;
       const { type } = ref;
       checkActive(type);

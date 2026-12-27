@@ -1,3 +1,4 @@
+import { InputIssue } from "./input-issue.js";
 /** ECMA-376 Part 2 §6.2.2 compares only ASCII letters case insensitively.
  * Folding the full Unicode string would conflate distinct IRI segments. */
 export function asciiLower(value: string) {
@@ -55,7 +56,8 @@ export function indexNames(paths: Iterable<string>) {
   for (const file of paths) {
     if (file === "[Content_Types].xml" || file.endsWith("/")) continue;
     const k = key(file);
-    if (entries.has(k)) throw Error("Duplicate package part");
+    if (entries.has(k))
+      throw new InputIssue("conflict", "Duplicate package part");
     entries.set(k, file);
   }
   for (const name of entries.keys()) {
