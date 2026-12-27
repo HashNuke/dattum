@@ -2,14 +2,14 @@ import type { MenuCommand, MenuGroup } from "@dattam/core";
 import { navigate } from "./Contents";
 import type { Workspace, WorkspaceDocument } from "./workspace";
 
-/** The active document supplies its own output command. An import can
+/** The active document supplies its own output commands. An import can
  * retain the original or opt into data loss, never use the fresh writer. */
 export function fileMenu(
   store: Workspace,
   doc: WorkspaceDocument,
   documents: readonly WorkspaceDocument[],
   pick: () => void,
-  output: MenuCommand,
+  ...outputs: [MenuCommand, ...MenuCommand[]]
 ): { group: MenuGroup; commands: MenuCommand[] } {
   const books = documents
     .filter((book) => book !== doc)
@@ -25,7 +25,7 @@ export function fileMenu(
       items: [
         "sheet:new",
         "sheet:open",
-        output.id,
+        ...outputs.map((command) => command.id),
         ...(doc.id === 0 ? [] : ["sheet:close"]),
         null,
         ...books.map((book) => book.id),
@@ -37,7 +37,7 @@ export function fileMenu(
       ...books,
       { id: "sheet:new", label: "New blank workbook", run: store.newBlank },
       { id: "sheet:open", label: "Open XLSX", run: pick },
-      output,
+      ...outputs,
       {
         id: "sheet:close",
         label: "Close workbook",
