@@ -135,9 +135,11 @@ protected. The import displays saved formula results when present and
 does not recalculate them after edits.
 
 Choose **Review import**. Downloading the original returns the exact
-input bytes without local edits. To include edits, review the omissions
-and choose a dialect for the data-only copy when offered. Check the result in your
-spreadsheet application before relying on it.
+input bytes without local edits. Choose [Check edited copy](workbooks.md#keep-formatting-when-editing-imported-values)
+to keep formatting when changing existing numbers or booleans in eligible
+files. Review the retained metadata before downloading. For a data-only
+copy, review the omissions and choose a dialect when offered. Check the
+result in your spreadsheet application before relying on it.
 
 ## Examples with separate data
 

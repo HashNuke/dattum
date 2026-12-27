@@ -38,6 +38,8 @@ Handle rejections in your UI and allow the user to keep the original. Pass an `A
 
 ## Prepare a copy that keeps workbook parts
 
+Use a build from this checkout or a release that exports `@dattum/xlsx/preserve`. The published 0.0.1 package predates this entry.
+
 Keep the exact original buffer with its imported document. Call this optional entry after committing edits to existing numbers or booleans. Both inputs are copied for the local worker. Only the `ready` outcome has file bytes.
 
 ```js
@@ -54,7 +56,7 @@ export async function reviewCopy(original, workbook, signal) {
 
 Show the changed cell count, removed formula results and retained metadata before offering a separate download. The copy may contain private text, source locations and identifiers from the original file. A different file could yield the same imported cells. The host must keep the original and the edited document together. Abort and discard pending or ready results whenever the document, revision or draft changes.
 
-The worker checks a narrow set of parts, relationships and XML shapes. It keeps unedited part contents and creates a new ZIP. Supported formulas keep their source. Saved results are removed across all worksheets and the file requests calculation on open. Viewers that skip calculation may show blanks. A refusal leaves the original and other export choices intact.
+The worker checks a narrow set of parts, relationships and XML shapes. It keeps unedited part contents and creates a new ZIP. When supported formulas are present, the worker keeps the source expressions, removes saved numeric results across all worksheets and requests calculation on open. Viewers that skip calculation may show blanks. A refusal leaves the original and other export choices intact.
 
 ## File boundaries
 
