@@ -16,7 +16,10 @@ self.onmessage = async ({ data }: { data: WorkbookJob }) => {
       self.postMessage({ result: bytes.buffer }, { transfer: [bytes.buffer] });
     } else {
       const start = performance.now();
-      const result = await decodeXlsx(new Uint8Array(data.bytes));
+      const result = await decodeXlsx(
+        new Uint8Array(data.bytes),
+        data.includeHiddenSheets,
+      );
       self.postMessage({
         sentAt: performance.timeOrigin + performance.now(),
         result: { ...result, decodeMs: performance.now() - start },

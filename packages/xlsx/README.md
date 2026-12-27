@@ -38,9 +38,17 @@ Handle rejections in your UI and allow the user to keep the original. Pass an `A
 
 ## Open on a particular worksheet
 
-In a build that includes opening tabs, `importXlsx` returns the optional `activeSheetId` for the first workbook window. Use it with that workbook's presenter before showing the grid. Without an explicit target, open the first sheet. Show the warnings if `openingIssue` is present.
+In a build that includes opening tabs, `importXlsx` returns the optional `activeSheetId` for the first workbook window. Use it with that workbook's presenter before showing the grid. Without an explicit target, open the first visible sheet. Show the warnings if `openingIssue` is present.
 
 To select a sheet in a new data-only or formatted file, pass the worksheet ID as `activeSheetId` to `exportXlsx`. Use the same snapshot for the workbook and the ID. Omit the option for the previous writer behavior. A reviewed copy keeps the original tab even if you have switched sheets. Grouped selections, multiple windows and richer view settings can prevent a reviewed copy.
+
+## Read hidden worksheets
+
+Use matching builds of `@dattum/core` and `@dattum/xlsx` from this checkout or a release that includes `visibleSheets` and `includeHiddenSheets`. Version 0.0.1 lacks these APIs.
+
+By default, `importXlsx(bytes)` refuses files with hidden sheets. To retain them, use `importXlsx(bytes, { includeHiddenSheets: true })`. Build tabs from `visibleSheets(result.workbook)` or `worksheetTabs(presenter.getSnapshot())` in `@dattum/core`. Keep the complete workbook for references. A hidden opening tab sets `openingIssue` to `"hidden"`. The presenter starts on the first visible sheet.
+
+Warn before sharing the original. It still contains all hidden data, and visible formulas may reveal names or results. Hidden sheets have no access controls. Files with hidden sheets cannot be saved as edited or data-only copies. Hidden rows, columns and a hidden first workbook window remain unsupported.
 
 ## Prepare a copy that keeps workbook parts
 

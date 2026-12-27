@@ -44,7 +44,7 @@ async function openFile(file: File) {
 }
 ```
 
-Show `result.warnings` and call `presenter.dispose()` when releasing the view. Without an explicit tab the first sheet opens. Check `openingIssue` for `invalid` when an unusable position or container causes a fallback, `multiple` for extra windows, or `selection` when the selected tabs conflict with the opening tab. Editing applies to one worksheet at a time. Hidden worksheets and a hidden first workbook window currently prevent import.
+Show `result.warnings` and call `presenter.dispose()` when releasing the view. Without an explicit tab the first visible sheet opens. Check `openingIssue` for `invalid` when an unusable position or container causes a fallback, `multiple` for extra windows, or `selection` when the selected tabs conflict with the opening tab. Editing applies to one worksheet at a time. The default import refuses hidden worksheets. A hidden first workbook window always prevents import.
 
 To choose the opening tab of a new file, pass `activeSheetId` with the workbook captured at the same time. This works for data-only copies and formatted exports from newly authored workbooks. Use these options in a build from this checkout or a release containing the new API. Version 0.0.1 predates them.
 
@@ -66,6 +66,40 @@ try {
 ```
 
 Omit the option for the default first sheet. An empty, unknown or ambiguous ID fails with `XlsxError` code `invalid`. The ID refers to the current workbook. Its position and file-local number can change on export.
+
+### Include hidden worksheets
+
+Use matching builds of `@dattum/core` and `@dattum/xlsx` from this checkout or a release that includes `visibleSheets` and `includeHiddenSheets`. Version 0.0.1 lacks these APIs.
+
+The optional `includeHiddenSheets` flag preserves both `hidden` and `veryHidden` worksheets. Enable it when your app can limit navigation, explain what the file contains and offer the original bytes separately. Both playground views opt in. Existing calls keep their default refusal.
+
+```ts
+import {
+  createWorkbookEditor,
+  createWorkbookPresenter,
+  visibleSheets,
+} from "@dattum/core";
+import { importXlsx } from "@dattum/xlsx";
+
+async function openWithHiddenSheets(file: File) {
+  const original = await file.arrayBuffer();
+  const result = await importXlsx(original, { includeHiddenSheets: true });
+  const presenter = createWorkbookPresenter(
+    createWorkbookEditor(result.workbook),
+  );
+  if (result.activeSheetId !== undefined)
+    presenter.activate(result.activeSheetId);
+  const tabs = visibleSheets(result.workbook);
+  const hidden = result.workbook.sheets.length - tabs.length;
+  return { original, presenter, tabs, hidden, result };
+}
+```
+
+- Keep the complete workbook in file order. The first tab is position zero. A hidden tab still counts when resolving the saved position. If the file selects a hidden tab, `openingIssue` is `"hidden"` and the presenter starts on the first visible tab. An omitted position uses that same default.
+- Display `result.blocked` and `result.warnings` before any download. Explain that **anyone with the original file can read hidden data**. Offer its exact bytes only after a deliberate action. Visible formulas can show names and cached results from hidden cells. A hidden worksheet provides no access control.
+- Preserve the workbook for the lifetime of the view and call `presenter.dispose()` on close. Local edits make cached formula results stale. The editor keeps stored report cells when either end of a PivotTable is hidden. It skips reconstructing that report.
+- The current writers refuse workbooks containing hidden sheets. Removing hidden sheets can break references and discard data. Keep the original instead.
+- An all-hidden workbook, unknown visibility token or hidden row or column prevents import. For files with hidden sheets, active or unrecognized workbook locks and worksheet protection flags also stop import. These checks cover a subset of protection settings.
 
 ### Recover from an interrupted open
 

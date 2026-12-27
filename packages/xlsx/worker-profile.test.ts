@@ -116,6 +116,34 @@ it("preserves observed package identity and stable import failures across struct
     expect(Object.isFrozen(report!.parts[0])).toBe(true);
     expect(report!.parts[0]).toMatchObject({ root: "workbook", extensions: 1 });
     expect(dispose).toHaveBeenCalledTimes(13);
+    const hidden = new Uint8Array(
+      readFileSync(
+        new URL("./fixtures/hidden-links-strict.xlsx", import.meta.url),
+      ),
+    );
+    const copy = hidden.slice();
+    for (const options of [undefined, { includeHiddenSheets: false }]) {
+      await expect(importXlsx(hidden.buffer, options)).rejects.toMatchObject({
+        code: "unsupported",
+      });
+    }
+    const opened = await importXlsx(hidden.buffer, {
+      includeHiddenSheets: true,
+    });
+    expect(opened.activeSheetId).toBe("13");
+    expect(opened.workbook.sheets.map((s) => s.visibility)).toEqual([
+      "hidden",
+      undefined,
+      "veryHidden",
+      undefined,
+    ]);
+    expect(opened.workbook.sheets.every(Object.isFrozen)).toBe(true);
+    expect(opened.blocked.join()).toContain("2 hidden worksheets");
+    expect(hidden).toEqual(copy);
+    await expect(importXlsx(hidden.buffer)).rejects.toMatchObject({
+      code: "unsupported",
+    });
+    expect(dispose).toHaveBeenCalledTimes(17);
   } finally {
     vi.unstubAllGlobals();
   }

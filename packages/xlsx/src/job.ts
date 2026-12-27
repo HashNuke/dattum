@@ -41,8 +41,7 @@ export type PreservationJob = { bytes: ArrayBuffer; snapshot: Workbook };
 
 /** Single structured-clone contract shared by caller and worker. */
 export type WorkbookJob =
-  | { bytes: ArrayBuffer }
-  | PreservationJob
+  | { bytes: ArrayBuffer; includeHiddenSheets?: boolean }
   | {
       workbook: Workbook;
       mode: "data-only" | "formatted";
@@ -53,7 +52,7 @@ export type WorkbookJob =
 
 export async function runJob<T>(
   workerSource: () => string,
-  job: WorkbookJob,
+  job: WorkbookJob | PreservationJob,
   { signal, timeoutMs = 60000 }: XlsxOptions,
   beforeClone?: () => T | undefined,
 ): Promise<T> {

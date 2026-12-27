@@ -215,7 +215,7 @@ function install(dir: string, major: number, tarballs: string[]) {
   );
   writeFileSync(
     join(dir, "consumer.ts"),
-    `import {importXlsx,exportXlsx,type ExportOptions,type XlsxDialect} from "@dattum/xlsx";
+    `import {importXlsx,exportXlsx,type ExportOptions,type ImportOptions,type XlsxDialect} from "@dattum/xlsx";
     import {createWorkbook,storedCells,visibleSheets,fontTools,type SheetVisibility,type Workbook,type Worksheet} from "@dattum/core";
     export const restore=(book:Workbook) => createWorkbook(book.sheets.map(s=>({
       id:s.id,name:s.name,visibility:s.visibility,cells:storedCells(s)
@@ -224,6 +224,12 @@ function install(dir: string, major: number, tarballs: string[]) {
     export const list=(book:Workbook):readonly Worksheet[]=>visibleSheets(book);
     // @ts-expect-error The exact worksheet state is veryHidden.
     export const state:SheetVisibility="veryhidden";
+    export const include: ImportOptions={includeHiddenSheets:true};
+    export const openHidden=(bytes:ArrayBuffer)=>importXlsx(bytes,include);
+    // @ts-expect-error Opening a workbook with hidden data requires an explicit boolean.
+    export const badImport:ImportOptions={includeHiddenSheets:"true"};
+    // @ts-expect-error Hidden import is not an export option.
+    export const badCopy:ExportOptions={mode:"data-only",blocked:[],includeHiddenSheets:true};
     export const target:XlsxDialect="strict";
     export const copy:ExportOptions={mode:"data-only",blocked:[],dialect:target};
     export const opening=(data: Awaited<ReturnType<typeof importXlsx>>)=>

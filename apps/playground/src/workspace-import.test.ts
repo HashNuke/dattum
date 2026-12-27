@@ -49,6 +49,13 @@ it("opens a separate import with exact original bytes, loss report, typed values
   starter.presenter.draft("4");
   starter.presenter.commit();
   await store.openXlsx(file());
+  expect(codec.importXlsx).toHaveBeenCalledWith(
+    expect.any(ArrayBuffer),
+    expect.objectContaining({
+      includeHiddenSheets: true,
+      signal: expect.any(AbortSignal),
+    }),
+  );
   const { active, documents } = store.getSnapshot();
   expect(documents).toHaveLength(2);
   if (active.origin !== "imported") throw Error("Expected an import");

@@ -158,7 +158,7 @@ export async function readLocalXlsx(
   signal.throwIfAborted();
   opening();
   const result = await untilCancelled(signal, () =>
-    codec.importXlsx(original, { signal }),
+    codec.importXlsx(original, { signal, includeHiddenSheets: true }),
   );
   signal.throwIfAborted();
   const editor = createWorkbookEditor(result.workbook);

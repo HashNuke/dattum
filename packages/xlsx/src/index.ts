@@ -25,6 +25,17 @@ export { XlsxError, type XlsxOptions } from "./job.js";
  * Matching a vocabulary establishes neither an edition nor conformance. */
 export type XlsxDialect = "strict" | "transitional";
 
+/** Options for reading a local file. Export and inspection have separate policies. */
+export type ImportOptions = XlsxOptions & {
+  /** Keep hidden and veryHidden worksheets in the full workbook. Defaults
+   * to false, which refuses these files. Pass true only when the host uses
+   * visibleSheets or worksheetTabs for navigation and can warn about hidden
+   * content before sharing the original. Visibility does not restrict reads.
+   * Copies with edits are unavailable for these workbooks.
+   */
+  includeHiddenSheets?: boolean | undefined;
+};
+
 /** Import result. Retain the loss report with the document for subsequent downloads. */
 export type XlsxImport = Readonly<{
   /** Observed from the officeDocument relationship and consumed markup. */
@@ -42,6 +53,7 @@ export type XlsxImport = Readonly<{
    * content. Other consumers with different capabilities can show different
    * values. Keep the original file to retain all representations. */
   compatibility?: XlsxCompatibility;
+  /** The full roster in file order. Do not remove hidden sheets to create a copy. */
   workbook: Workbook;
   /** Opening worksheet from the first workbook window, resolved to a local
    * ID in this workbook. If omitted, start on its first visible sheet. Translate
@@ -68,12 +80,13 @@ export type XlsxImport = Readonly<{
  * Open local XLSX bytes in a dedicated browser worker. The caller retains the original buffer.
  * Requires permission to run blob workers. No files are fetched or uploaded.
  * @throws XlsxError for conflicting profile metadata, unsupported constructs,
- * corrupt input, resource limits, cancellation, timeout or a worker failure.
+ * corrupt input, resource limits, non-boolean hidden-sheet options, cancellation,
+ * timeout or a worker failure.
  * @throws RangeError for a timeout outside 1 through 2147483647 milliseconds.
  * @example
  * ```ts
  * import { createWorkbookEditor, createWorkbookPresenter } from "@dattum/core";
- * const result = await importXlsx(await file.arrayBuffer(), { signal });
+ * const result = await importXlsx(await file.arrayBuffer(), { signal, includeHiddenSheets: true });
  * const presenter = createWorkbookPresenter(createWorkbookEditor(result.workbook));
  * if (result.activeSheetId !== undefined) presenter.activate(result.activeSheetId);
  * // Mount the view here. Dispose the presenter when the view is released.
@@ -81,11 +94,20 @@ export type XlsxImport = Readonly<{
  */
 export async function importXlsx(
   bytes: ArrayBuffer,
-  { signal, timeoutMs = 60000 }: XlsxOptions = {},
+  {
+    signal,
+    timeoutMs = 60000,
+    includeHiddenSheets = false,
+  }: ImportOptions = {},
 ): Promise<XlsxImport> {
+  if (typeof includeHiddenSheets !== "boolean")
+    throw new XlsxError(
+      "invalid",
+      "Expected a boolean for includeHiddenSheets",
+    );
   const result = await runJob<XlsxImport>(
     codecSource,
-    { bytes },
+    { bytes, includeHiddenSheets },
     { signal, timeoutMs },
   );
   // Structured clone removes property descriptors. Reestablish immutable snapshots
