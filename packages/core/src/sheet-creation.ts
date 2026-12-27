@@ -1,0 +1,46 @@
+import type { EntryActions, WorkbookEditor } from "./transactions.js";
+
+/** Only hosts that explicitly request sheet creation on a new workbook
+ * receive this capability. Keep it separate from cell and formula entry. */
+export type SheetCreation = Readonly<{
+  /** The only editor on which this capability can create a worksheet. */
+  editor: WorkbookEditor;
+  /** Append one blank sheet, without activating a view. Returns the added
+   * sheet's stable ID and the revision at which the addition was published.
+   * A synchronous subscriber might already have made a later change.
+   * @throws Error on stale revision, failed validation or a 129th sheet.
+   * @example const added = sheets.add(editor.getChangeRevision());
+   */
+  add: (
+    baseRevision: number,
+  ) => Readonly<{ sheetId: string; revision: number }>;
+}>;
+
+export function sheetCreation(
+  editor: WorkbookEditor,
+  append: EntryActions["appendSheet"],
+): SheetCreation {
+  return Object.freeze({
+    editor,
+    add(base: number) {
+      const { revision, sheets } = editor.getWorkbook();
+      if (base !== revision) throw Error("Stale workbook revision");
+      if (sheets.length >= 128)
+        throw Error("A workbook can contain up to 128 worksheets.");
+      const names = new Set(sheets.map((s) => s.name.toUpperCase()));
+      let n = 1;
+      while (names.has("SHEET " + n)) n++;
+      // A branch can reuse a display name. Its ID must stay distinct from
+      // both a host-defined ID and every previous addition, even after undo.
+      let id = "sheet-" + (revision + 1);
+      while (sheets.some((s) => s.id === id)) id += "-";
+      const delta = Object.freeze({
+        action: "add" as const,
+        id,
+        name: "Sheet " + n,
+        index: sheets.length,
+      });
+      return Object.freeze({ sheetId: id, revision: append(base, delta) });
+    },
+  });
+}

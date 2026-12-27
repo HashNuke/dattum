@@ -1,3 +1,4 @@
+import { sheetCreation, type SheetCreation } from "./sheet-creation.js";
 import { bindEntrySession } from "./formula-session.js";
 import { formulaInput } from "./formula-input.js";
 import { createCalculation, type Calculation } from "./calculation.js";
@@ -70,11 +71,27 @@ export interface FormulaEntry extends WorkbookEntry {
     source: string,
   ): number;
 }
-type NewBook = { source: "new"; workbook: Workbook };
+type NewBook = { source: "new"; workbook: Workbook; sheets?: boolean };
 type Authored<E extends WorkbookEntry> = Readonly<{
   editor: WorkbookEditor;
   entry: E;
+  sheets?: SheetCreation;
 }>;
+type WithSheets = Readonly<{ sheets: SheetCreation }>;
+/** Create a trusted workbook with independent sheet creation and formula entry capabilities. */
+export function createAuthoredWorkbook(
+  options: NewBook & { sheets: true; formulas: true },
+): Authored<FormulaEntry> & WithSheets;
+/** Enable a separate sheet-creation capability. Omit sheets to leave the roster fixed.
+ * @example
+ * ```ts
+ * const {editor,sheets}=createAuthoredWorkbook({source:"new",workbook,sheets:true});
+ * const receipt=sheets.add(editor.getChangeRevision());
+ * ```
+ */
+export function createAuthoredWorkbook(
+  options: NewBook & { sheets: true; formulas?: boolean },
+): Authored<WorkbookEntry> & WithSheets;
 /**
  * Enable trusted direct formula edits for a new workbook. Each presenter
  * receiving this entry owns and disposes its own local calculation. Omit
@@ -112,7 +129,10 @@ export function createAuthoredWorkbook({
   source,
   workbook,
   formulas = false,
+  sheets = false,
 }: NewBook & { formulas?: boolean }): Authored<WorkbookEntry> {
+  if (typeof sheets !== "boolean")
+    throw Error("Expected a Boolean sheets option");
   if (typeof formulas !== "boolean")
     throw Error("Expected a Boolean formulas option");
   if (source !== "new")
@@ -121,6 +141,9 @@ export function createAuthoredWorkbook({
   const editor = workbookEditor(workbook, (writer) => {
     access = writer;
   });
+  const grant = sheets
+    ? { sheets: sheetCreation(editor, access.appendSheet) }
+    : {};
   const entry: WorkbookEntry = {
     editor,
     serialize: entryText,
@@ -191,7 +214,7 @@ export function createAuthoredWorkbook({
         calculate: () => createCalculation(editor),
       },
     });
-    return Object.freeze({ editor, entry: authorized });
+    return Object.freeze({ editor, ...grant, entry: authorized });
   }
   owners.set(entry, {
     editor,
@@ -199,7 +222,7 @@ export function createAuthoredWorkbook({
     bind: bindEntrySession,
     writeLiteral: access.apply,
   });
-  return Object.freeze({ editor, entry: Object.freeze(entry) });
+  return Object.freeze({ editor, ...grant, entry: Object.freeze(entry) });
 }
 
 // Formatting an existing value changes only its display. The convenience

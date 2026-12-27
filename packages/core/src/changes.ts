@@ -10,6 +10,17 @@ export type ValueChange = ChangeTarget &
     previous: StoredValue | null | undefined;
     value: StoredValue | null | undefined;
   }>;
+/** A structural change at the end of the worksheet list. Removal only
+ * occurs when undoing creation of an empty sheet. No cell data is retained. */
+export type SheetDelta = Readonly<{
+  action: "add" | "remove";
+  /** Stable internal identifier, independent of the display name. */
+  id: string;
+  /** Case-insensitively unique display name. */
+  name: string;
+  /** Zero-based insertion or removal position. */
+  index: number;
+}>;
 /** A committed local change. Sort, focus, previews and drafts never create events. */
 export type ChangeSet = Readonly<{
   revision: number;
@@ -17,6 +28,8 @@ export type ChangeSet = Readonly<{
   origin: "apply" | "entry" | "formula-entry" | "undo" | "redo" | "schema";
   transactionId?: string;
   changes: readonly ValueChange[];
+  /** Appending a blank worksheet emits this delta with no cell changes. */
+  sheet?: SheetDelta;
   tables?: Readonly<{
     previous: import("./tables.js").Tables;
     value: import("./tables.js").Tables;

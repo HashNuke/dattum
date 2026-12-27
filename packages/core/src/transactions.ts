@@ -27,7 +27,12 @@ import {
 } from "./structural.js";
 import { parseFormula } from "./expression.js";
 import { writable } from "./formatters.js";
-import { changeFeed, type ChangeSet, type ChangeSource } from "./changes.js";
+import {
+  changeFeed,
+  type ChangeSet,
+  type ChangeSource,
+  type SheetDelta,
+} from "./changes.js";
 import { commands } from "./commands.js";
 import type { Editor } from "./index.js";
 import {
@@ -38,6 +43,7 @@ import {
 } from "./proposals.js";
 import {
   blockIndex,
+  createWorkbook,
   ownWorkbook,
   sealWorkbook,
   sheetById,
@@ -69,6 +75,7 @@ export type WorkbookValidator = (
   nextLayout?: Layout,
   nextConditions?: Conditions,
   nextTables?: Tables,
+  sheet?: SheetDelta,
 ) => readonly Diagnostic[];
 
 /** A local workbook session. Selection and draft text belong to the presenter. */
@@ -82,7 +89,7 @@ export interface WorkbookEditor
   registerValidator(validate: WorkbookValidator): () => void;
   /** Return the current immutable revision. */
   getWorkbook(): Workbook;
-  /** Monotonic generation for invalidating coordinate-bound integrations after insertion, deletion, table changes, undo or redo. */
+  /** Monotonic generation for invalidating coordinate-bound integrations after row, column, worksheet or table changes, including undo and redo. */
   getStructureRevision(): number;
   /** Commit a batch atomically. Returns the resulting revision, unchanged for a no-op.
    * @throws Error on stale revision, duplicate targets, invalid coordinates or type errors.
@@ -207,6 +214,7 @@ export type EntryActions = Transactions &
     references<T>(
       factory: (...args: Parameters<typeof referenceActions>) => T,
     ): T;
+    appendSheet(base: number, sheet: SheetDelta): number;
     replace(base: number, writes: readonly Replacement[]): number;
   };
 type WriteMode = "scalar" | "entry" | "formula" | "formula-entry" | "history";
@@ -220,7 +228,7 @@ export function workbookEditor(
   // Tie sparse before/after metadata to the same history entry as its cell changes.
   type Metadata = Pick<
     ChangeSet,
-    "formatting" | "layout" | "conditions" | "tables"
+    "formatting" | "layout" | "conditions" | "tables" | "sheet"
   >;
   const metadata = new WeakMap<Batch, Metadata>();
   function difference<T>(previous: T, value?: T) {
@@ -271,6 +279,7 @@ export function workbookEditor(
     layout?: Layout,
     next?: Conditions,
     tables?: Tables,
+    sheetDelta?: SheetDelta,
   ): Batch {
     const indices: number[] = [];
     if (baseRevision !== current.revision)
@@ -421,8 +430,9 @@ export function workbookEditor(
     const formatting = difference(current.formats ?? emptyFormats, formats);
     const geometry = difference(current.layout ?? emptyLayout, layout);
     const conditions = difference(current.conditions ?? emptyConditions, next);
-    if (formatting || geometry || conditions || tables)
+    if (formatting || geometry || conditions || tables || sheetDelta)
       metadata.set(changes, {
+        ...(sheetDelta && { sheet: sheetDelta }),
         ...(formatting && { formatting }),
         ...(geometry && { layout: geometry }),
         ...(conditions && { conditions }),
@@ -446,6 +456,7 @@ export function workbookEditor(
           layout,
           next,
           tables,
+          sheetDelta,
         );
         if (!Array.isArray(diagnostics))
           throw Error("Expected synchronous validation diagnostics");
@@ -509,6 +520,14 @@ export function workbookEditor(
       const batch = grouped.get(sheet.id);
       return batch ? replace(sheet, batch) : sheet;
     });
+    // Only the private authored writer and its LIFO history can change
+    // the roster. All edits to the new sheet must be undone before removal.
+    const delta = extra?.sheet;
+    if (delta) {
+      if (delta.action === "add")
+        sheets.push(createWorkbook([delta]).sheets[0]);
+      else sheets.pop();
+    }
     const revision = current.revision + 1;
     current = sealWorkbook({
       ...current,
@@ -519,7 +538,7 @@ export function workbookEditor(
       revision,
       sheets: Object.freeze(sheets),
     });
-    if (extra?.tables || protections.get(changes)?.structural)
+    if (delta || extra?.tables || protections.get(changes)?.structural)
       structureRevision++;
     if (kind !== "undo" && kind !== "redo") {
       future.length = 0;
@@ -566,6 +585,9 @@ export function workbookEditor(
       extra?.layout?.[key],
       extra?.conditions?.[key],
       extra?.tables?.[key],
+      undo && extra?.sheet
+        ? Object.freeze({ ...extra.sheet, action: "remove" as const })
+        : extra?.sheet,
     );
     const hooks = protections.get(item);
     if (hooks) {
@@ -605,6 +627,20 @@ export function workbookEditor(
   }
   attach?.({
     references,
+    appendSheet: (base, sheet) =>
+      publish(
+        prepare(
+          base,
+          [],
+          "history",
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          sheet,
+        ),
+        "apply",
+      ),
     ...proposals("entry"),
     replace: (base, writes) =>
       publish(prepare(base, writes, "formula-entry"), "formula-entry"),
