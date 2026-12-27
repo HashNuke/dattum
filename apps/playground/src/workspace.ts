@@ -214,7 +214,7 @@ type Selection = ReturnType<WorkbookPresenter["getSnapshot"]>;
 
 /** Keep active views alive while the SPA visits a guide. Only close or final teardown disposes them. */
 export function createWorkspace(
-  load: () => Promise<Codec> = () => import("@dattam/xlsx"),
+  load: () => Promise<Codec> = () => import("./workbook-codec.js"),
 ) {
   const sample = authored(0, "Sales workbook", starter());
   sample.presenter.select({ row: 1, column: 2 });
