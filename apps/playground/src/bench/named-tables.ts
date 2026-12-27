@@ -7,9 +7,8 @@ import {
   type StoredCell,
 } from "@dattam/core";
 
-/** Time a calculated table in a disposable worker. Check one-step creation,
- * immediate undo and redo before a stress-size batch can age out of history. */
-export function tableWorkload(rows: 200 | 50000 | 100000) {
+/** Identical input cells for the memory and file measurements. */
+export function tableInput(rows: 200 | 50000 | 100000) {
   function* cells(): Generator<StoredCell> {
     for (const [column, value] of ["Units", "Price", "Amount"].entries())
       yield { row: 0, column, value };
@@ -18,11 +17,17 @@ export function tableWorkload(rows: 200 | 50000 | 100000) {
       yield { row, column: 1, value: 3 };
     }
   }
+  return createWorkbook([{ id: "s", name: "Sales", cells: cells() }]);
+}
+
+/** Time a calculated table in a disposable worker. Check one-step creation,
+ * immediate undo and redo before a stress-size batch can age out of history. */
+export function tableWorkload(rows: 200 | 50000 | 100000) {
   const start = performance.now();
   const { editor, entry } = createAuthoredWorkbook({
     source: "new",
     formulas: true,
-    workbook: createWorkbook([{ id: "s", name: "Sales", cells: cells() }]),
+    workbook: tableInput(rows),
   });
   const p = createWorkbookPresenter(editor, { entry });
   const tools = createWorksheetTables(p);

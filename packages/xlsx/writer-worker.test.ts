@@ -28,11 +28,7 @@ it("honors the dialect in both export paths across structured clone", async () =
           this.onmessage({ data: structuredClone(result) }),
         );
         void stub.onmessage!({
-          data: structuredClone(
-            tamper
-              ? { ...job, workbook: salesTable().editor.getWorkbook() }
-              : job,
-          ),
+          data: structuredClone(tamper ? { ...job, pivot: {} } : job),
         });
       }
     },
@@ -44,11 +40,16 @@ it("honors the dialect in both export paths across structured clone", async () =
       checkWriterDialect(new Uint8Array(out), dialect ?? "transitional");
     }
   }
+  const output = await exportXlsx(salesTable().editor.getWorkbook(), {
+    ...formatted,
+    dialect: "strict",
+  });
+  checkWriterDialect(new Uint8Array(output), "strict");
   tamper = true;
   await expect(
     exportXlsx(book, { ...formatted, dialect: "strict" }),
   ).rejects.toMatchObject({ name: "XlsxError", code: "unsupported" });
-  expect(dispose).toHaveBeenCalledTimes(7);
+  expect(dispose).toHaveBeenCalledTimes(8);
 });
 it("checks permission and requested vocabulary before worker allocation", async () => {
   const worker = vi.fn();
@@ -68,7 +69,7 @@ it("checks permission and requested vocabulary before worker allocation", async 
     ).rejects.toMatchObject({ name: "XlsxError", code: "invalid" });
   await expect(
     exportXlsx(salesTable().editor.getWorkbook(), {
-      ...formatted,
+      ...dataOnly,
       dialect: "strict",
     }),
   ).rejects.toMatchObject({ code: "unsupported" });

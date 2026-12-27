@@ -802,7 +802,7 @@ export function Downloads({ session }: { session: Session }) {
       {dirty && <span>Apply or discard the draft first.</span>}
       {dialect && !session.blocked.length && (
         <>
-          <fieldset className="copy-dialect" disabled={busy}>
+          <fieldset className="file-choice" disabled={busy}>
             <legend>Copy format</legend>
             {(["transitional", "strict"] as const).map((target) => (
               <label key={target}>

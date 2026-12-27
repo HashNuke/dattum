@@ -47,7 +47,7 @@ it.each([null, "", false, "Strict", "transitional ", "toString", {}])(
     ).toThrow(expect.objectContaining({ code: "invalid" }));
   },
 );
-it("refuses Strict nested objects until their writers are proven", () => {
+it("refuses Strict pivots and data-only table exports", () => {
   const model = salesTable(),
     book = model.editor.getWorkbook();
   const pivot = {
@@ -57,7 +57,6 @@ it("refuses Strict nested objects until their writers are proven", () => {
     definition: model.getSnapshot().pivot.definition,
   };
   for (const fn of [
-    () => encodeXlsx(book, "formatted", undefined, "strict"),
     () => encodeXlsx(book, "formatted", pivot, "strict"),
     () => encodeXlsx(writerSample(1900), "formatted", pivot, "strict"),
     () => encodeXlsx(book, "data-only", undefined, "strict"),

@@ -1,6 +1,8 @@
+import type { XlsxDialect } from "@dattam/xlsx";
+import type { tableFileWorkload } from "./bench/table-files";
 import type { reviewWorkload } from "./bench/change-review";
 import type { clearWorkload } from "./bench/worksheet-clear";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { browserEnvironment, downloadJson } from "./bench/browser";
 import type { listWorkload } from "./bench/lists";
 
@@ -12,6 +14,7 @@ type Report = Awaited<
     | typeof clearWorkload
     | typeof listWorkload
     | typeof tableWorkload
+    | typeof tableFileWorkload
     | typeof worksheetPivotWorkload
   >
 > & {
@@ -27,6 +30,8 @@ export function DataMeasurements({
   const worker = useRef<Worker | null>(null);
   const [report, setReport] = useState<Report>();
   const [status, setStatus] = useState("");
+  const [target, setTarget] = useState<XlsxDialect | "memory">("memory");
+  const group = useId();
   function stop() {
     worker.current?.terminate();
     worker.current = null;
@@ -37,9 +42,14 @@ export function DataMeasurements({
     setReport(undefined);
     setStatus("Measuring…");
     try {
-      const current = new Worker(new URL("./data-worker.ts", import.meta.url), {
-        type: "module",
-      });
+      const current =
+        kind === "table" && target !== "memory"
+          ? new Worker(new URL("./table-file-worker.ts", import.meta.url), {
+              type: "module",
+            })
+          : new Worker(new URL("./data-worker.ts", import.meta.url), {
+              type: "module",
+            });
       worker.current = current;
       const environment = browserEnvironment();
       current.onmessage = ({ data }) => {
@@ -57,7 +67,7 @@ export function DataMeasurements({
         stop();
         setStatus("Measurement failed.");
       };
-      current.postMessage({ kind, rows });
+      current.postMessage({ kind, rows, dialect: target });
     } catch {
       stop();
       setStatus("Worker unavailable.");
@@ -95,12 +105,46 @@ export function DataMeasurements({
           physical cell, undo and a change outside the list. Times exclude
           rendering.
         </p>
+      ) : target !== "memory" ? (
+        <p>
+          Write a table, check its package links and reopen it in a worker.
+          Verify every Amount formula after editing the last order. Timings
+          exclude rendering.
+        </p>
       ) : (
         <p>
           Build a named table with a calculated Amount column. Check the total,
           undo and redo creation, edit a unit count and check append. At 100,000
           records the table must refuse another row. Times exclude rendering.
         </p>
+      )}
+      {kind === "table" && (
+        <fieldset className="file-choice">
+          <legend>Table workload</legend>
+          {(
+            [
+              ["memory", "In memory"],
+              ["transitional", "Transitional XLSX"],
+              ["strict", "Strict XLSX"],
+            ] as const
+          ).map(([key, title]) => (
+            <label key={key}>
+              <input
+                type="radio"
+                name={group}
+                value={key}
+                checked={target === key}
+                onChange={() => {
+                  stop();
+                  setReport(undefined);
+                  setStatus("");
+                  setTarget(key);
+                }}
+              />
+              {title}
+            </label>
+          ))}
+        </fieldset>
       )}
       <div className="agent-actions">
         {[50000, 100000].map((rows) => (
@@ -155,6 +199,19 @@ function summary(report: Report) {
         " undo step · " +
         report.restored +
         " restored"
+      );
+    case "xlsx.table":
+      return (
+        (report.dialect === "strict" ? "Strict" : "Transitional") +
+        " XLSX · " +
+        report.formulas +
+        " formulas · " +
+        report.total +
+        " total · " +
+        report.parts +
+        " parts · " +
+        report.fileBytes.toLocaleString() +
+        " bytes"
       );
     case "worksheet.table":
       return (
@@ -212,6 +269,14 @@ function timings(report: Report): [string, number][] {
         ["Clear column", report.clearMs],
         ["Undo column", report.undoMs],
         ["Check", report.checkMs],
+      ];
+    case "xlsx.table":
+      return [
+        ["Setup and edit", report.setupMs],
+        ["Write", report.writeMs],
+        ["Inspect", report.inspectMs],
+        ["Reopen", report.openMs],
+        ["Recalculate and check", report.checkMs],
       ];
     case "worksheet.table":
       return [

@@ -23,11 +23,11 @@ Double-click a cell or press F2 to edit in place. The value bar shares the same 
 
 On **Sales**, enter 4 in C2. Check that the total in E10 changes to $99.00. Use **File → Download XLSX** for Transitional or **File → Download Strict XLSX** for Strict. Both actions work on **File → New blank workbook** too. They write a new file from the current revision. Reopen the result and choose **Review import** to see its dialect.
 
-| Source                           | Available downloads                                                                                                                                                                                      |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sales or a new workbook          | A formatted file in either dialect for supported cells, number formats, direct appearance, merges and approximate column widths. Native tables and pivot reports currently require Transitional.         |
-| An imported workbook             | The original input, plus a data-only copy when permitted. Open **Review import**, choose **Download data-only copy**, select **Transitional** or **Strict** and review the conversion before confirming. |
-| An import with a blocking reason | Only the original input. Changing dialect cannot restore omitted features.                                                                                                                               |
+| Source                           | Available downloads                                                                                                                                                                                                                             |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sales or a new workbook          | A formatted file in either dialect for supported cells, number formats, direct appearance, merges and approximate column widths. Both support [named tables](tables.md#workbook-download). Native pivot reports currently require Transitional. |
+| An imported workbook             | The original input, plus a data-only copy when permitted. Open **Review import**, choose **Download data-only copy**, select **Transitional** or **Strict** and review the conversion before confirming.                                        |
+| An import with a blocking reason | Only the original input. Changing dialect cannot restore omitted features.                                                                                                                                                                      |
 
 Dates remain numbers in the original date system. In a data-only copy they lose their display format. For example, 1 March 2024 appears as 45352 in the 1900 system or 43890 in the 1904 system. Formulas retain supported source expressions. Both writers omit cached results and request recalculation on open.
 
@@ -85,7 +85,7 @@ async function openLocal(file: File, signal: AbortSignal) {
 
 Relationship identifiers are local to the owner. Names identify ZIP entries. Treat names as untrusted text and keep them separate from local paths and network requests. Inspect `warnings` and `blocked` before offering a copy.
 
-A conflicting declaration or mixed workbook namespace raises `XlsxError` with code `conflict`. Unsupported constructs such as ISO date cells (`t="d"`), disabled date compatibility, hidden rows or unsupported compatibility directives can stop the import. The reader does not interpret Strict tables or pivot reports as editable objects. Opening ordinary worksheets with cached values does not imply that charts, embedded content or extensions can be saved.
+A conflicting declaration or mixed workbook namespace raises `XlsxError` with code `conflict`. Unsupported constructs such as ISO date cells (`t="d"`), disabled date compatibility, hidden rows or unsupported compatibility directives can stop the import. The reader recognizes simple tables in either dialect. Open **Review import** and expand the table count to inspect names, ranges and recognized product columns. Treat imported tables as original-only. Strict pivot reports remain unbound. Opening ordinary worksheets with cached values does not imply that charts, embedded content or extensions can be saved.
 
 ## Inspect file contents
 
@@ -95,7 +95,7 @@ A conflicting declaration or mixed workbook namespace raises `XlsxError` with co
 4. Follow the incoming connection to `xl/workbook.xml`. This clears the filter so the new part is visible. Expand **File SHA-256** to identify the entire original.
 5. Press Escape to return. On the main sheet, close **Review import** as well. Change B1 to 14, then reopen **Review import**. Download the original and a data-only copy. Only the original keeps the link. Calc recalculates C1 to 28 in the copy.
 
-The inspector reads the original even after an edit. **Used for cells** covers the workbook, sheet, style and shared text parts observed by the current import. **Package structure** includes the media type list and relationship files. **Other parts** can include themes, properties, tables or reports. **Unlinked** means no path from the package root reached the part. A digest identifies a byte sequence. It cannot establish authorship, signature validity or Excel compatibility.
+The inspector reads the original even after an edit. **Used for cells** covers the workbook, sheet, style, shared text and linked table parts observed by the current import. A table part can be inspected even if its definition cannot be bound. **Package structure** includes the media type list and relationship files. **Other parts** can include themes, properties or reports. **Unlinked** means no path from the package root reached the part. A digest identifies a byte sequence. It cannot establish authorship, signature validity or Excel compatibility.
 
 Files with a package signature marker are restricted to **Download original**. The reader also refuses protected containers, embedded workbooks and external data sources. Cancelling an inspection leaves the workbook, original and undo history intact.
 

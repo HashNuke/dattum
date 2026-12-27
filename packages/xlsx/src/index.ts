@@ -29,7 +29,7 @@ export type XlsxImport = Readonly<{
   declaration: XlsxDialect | "undeclared";
   /** A markup namespace alone cannot identify the standards edition. */
   edition: "unknown";
-  /** Workbook, worksheets, styles and strings reached through package relationships. */
+  /** Workbook, worksheets, styles, strings and table parts reached through package relationships. */
   observedParts: readonly XlsxObservedPart[];
   workbook: Workbook;
   /** Verified local sum report, if available. */
@@ -94,7 +94,7 @@ export async function importXlsx(
 /** Pass importXlsx blocked reasons for data-only copies. Formatted export requires an explicit declaration of a newly authored source. */
 export type ExportOptions = XlsxOptions & {
   /** Target vocabulary. Defaults to Transitional. Strict currently excludes
-   * native tables and pivot reports and never falls back to Transitional. */
+   * native pivot reports and never falls back to Transitional. */
   dialect?: XlsxDialect;
   /** Supply all reasons returned by the importer. Any entry blocks the copy. */
   blocked: readonly string[];

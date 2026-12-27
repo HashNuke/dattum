@@ -1,3 +1,4 @@
+import { checkWriterDialect } from "../../packages/xlsx/writer-contract.js";
 import { readFile } from "node:fs/promises";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
 import { createCalculation, createWorkbookEditor } from "@dattam/core";
@@ -33,6 +34,65 @@ function controls(p: Page) {
   return { button, data, cell, pane, field, create };
 }
 
+/** Download the active document, inspect the real file and open it through
+ * the offline worker. Closing the import must leave the author's undo stack intact. */
+async function checkStrictTable(
+  p: Page,
+  name: string,
+  range: string,
+  formula: string,
+) {
+  const source = await p.getByRole("main").getAttribute("aria-label");
+  assert(source);
+  const action = async (label: string) => {
+    for (const command of ["File", label])
+      await p
+        .getByRole("menuitem", { name: command, exact: true })
+        .press("Enter");
+  };
+  const button = (name: string) => p.getByRole("button", { name, exact: true });
+  const [file] = await Promise.all([
+    p.waitForEvent("download"),
+    action("Download Strict XLSX"),
+  ]);
+  const bytes = await readFile(await file.path());
+  checkWriterDialect(bytes, "strict");
+  if (process.env.DATTAM_OUTPUT)
+    await file.saveAs(
+      process.env.DATTAM_OUTPUT + "/" + name.toLowerCase() + "-strict.xlsx",
+    );
+  const [choice] = await Promise.all([
+    p.waitForEvent("filechooser"),
+    action("Open XLSX"),
+  ]);
+  const filename = name + "-strict.xlsx";
+  await choice.setFiles({
+    name: filename,
+    mimeType: "application/octet-stream",
+    buffer: bytes,
+  });
+  await p.getByRole("main", { name: filename, exact: true }).waitFor();
+  await p.getByRole("button", { name: /^Review import/ }).click();
+  const info = p.getByRole("group", { name: "Source workbook" });
+  await info.getByText("XLSX Strict", { exact: true }).waitFor();
+  const tables = info.getByText("1 table", { exact: true });
+  await tables.press("Enter");
+  assert((await info.innerText()).includes(name));
+  assert((await info.innerText()).includes(range));
+  assert((await info.innerText()).includes(formula));
+  assert(await button("Download data-only copy").isDisabled());
+  const [original] = await Promise.all([
+    p.waitForEvent("download"),
+    button("Download original").click(),
+  ]);
+  assert.deepEqual(await readFile(await original.path()), bytes);
+  await button("Close").press("Enter");
+  p.once("dialog", (d) => d.accept());
+  await action("Close workbook");
+  if (source !== "Sales workbook") await action("Switch to " + source);
+  await p.getByRole("main", { name: source, exact: true }).waitFor();
+}
+
 /** Review the existing calculated sales column and check occupied totals.
  * Exercise an append, a failed input, two undos and redo on the second sheet. */
 export async function exerciseSalesTables(p: Page) {
@@ -53,6 +113,12 @@ export async function exerciseSalesTables(p: Page) {
   await button("Select table").click();
   assert.equal(await p.locator('td[aria-selected="true"]').count(), 45);
   await button("Close tables").click();
+  await checkStrictTable(
+    p,
+    "Orders",
+    "Sales!A1:E9",
+    "Amount = Units × Unit price",
+  );
   await button("Undo").click();
   await data("Tables");
   await pane.getByText(/No tables/).waitFor();
@@ -167,6 +233,12 @@ export async function exerciseBlankTables(p: Page) {
   }
   if (process.env.DATTAM_OUTPUT)
     await file.saveAs(process.env.DATTAM_OUTPUT + "/products.xlsx");
+  await checkStrictTable(
+    p,
+    "Products",
+    "'Sheet 1'!B13:E16",
+    "Amount = Units × Price",
+  );
   for (let i = 0; i < 4; i++) await button("Undo").click();
   assert.equal(await cell("B13").innerText(), "");
   assert.equal(await cell("E16").innerText(), "");
@@ -194,6 +266,7 @@ export async function exerciseTableHeaders(p: Page) {
   await button("Confirm paste").click();
   await data("Create table");
   await field("Table range").fill("A18:D19");
+  await field("Table name").fill("Factors");
   await field("Calculate last column").check();
   await field("Left factor").selectOption({ index: 1 });
   await field("Right factor").selectOption("Qty");
@@ -205,6 +278,12 @@ export async function exerciseTableHeaders(p: Page) {
   );
   assert.equal(await field("B · Unit price").count(), 1);
   await button("Close tables").click();
+  await checkStrictTable(
+    p,
+    "Factors",
+    "'Sheet 1'!A18:D19",
+    "D · Amount = B · Unit  price × C · Qty",
+  );
   await button("Undo").click();
   await button("Undo").click();
 }

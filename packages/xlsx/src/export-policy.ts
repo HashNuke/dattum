@@ -16,10 +16,12 @@ export function exportDialect(
     return "transitional";
   if (dialect !== "strict")
     throw new XlsxError("invalid", "Invalid XLSX dialect");
-  if (book.tables?.length || pivot)
+  if (book.tables?.length && mode !== "formatted")
+    throw new XlsxError("unsupported", "Use formatted export for tables");
+  if (pivot)
     throw new XlsxError(
       "unsupported",
-      "Strict export is unavailable for tables and pivot reports.",
+      "Strict export is unavailable for pivot reports.",
     );
   return dialect;
 }

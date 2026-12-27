@@ -540,3 +540,29 @@ nav {
 .shared-sales .agent-actions {
   padding: 10px 14px;
 }
+.file-choice {
+  min-inline-size: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  padding: 0;
+  border: 0;
+  margin: 8px 0;
+}
+.file-choice legend {
+  padding: 0;
+  font-weight: 600;
+}
+.file-choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.file-choice input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #285ed5;
+}

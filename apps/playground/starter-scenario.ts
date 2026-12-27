@@ -181,9 +181,13 @@ export async function exerciseStarter(p: Page) {
   assert.equal(await cell("A1").innerText(), "");
   // Verify the table download before formula entry leaves a multiline
   // expression in B4, outside the subset supported by the XLSX writer.
-  await exerciseBlankDelete(p);
-  await exerciseBlankInsert(p);
-  await exerciseBlankCells(p);
+  // The earlier imported table consumed a document ID. Carry this exact
+  // name through the switch checks so a different open book cannot match.
+  const blank = await p.getByRole("main").getAttribute("aria-label");
+  assert(blank && /^Book [1-9]\d*$/.test(blank));
+  await exerciseBlankDelete(p, blank);
+  await exerciseBlankInsert(p, blank);
+  await exerciseBlankCells(p, blank);
   await exerciseBlankTables(p);
   await exerciseBlankPivot(p);
   await exerciseBlankRows(p);
@@ -195,7 +199,7 @@ export async function exerciseStarter(p: Page) {
   await p.keyboard.press("Enter");
   await fileAction(p, "Switch to Sales workbook");
   assert.equal(await cell("E10").innerText(), "$99.00");
-  await fileAction(p, "Switch to Book 1");
+  await fileAction(p, "Switch to " + blank);
   assert.equal(await p.locator("td:focus").count(), 1);
   assert.equal(await cell("A1").innerText(), "List");
   p.once("dialog", (dialog) => dialog.dismiss());
