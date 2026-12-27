@@ -110,3 +110,89 @@ it.each([1, -1, 3, -3])(
     }
   },
 );
+
+it("cancels the active resize if its pointer leaves the grid before capture", () => {
+  const grid = document.body.appendChild(document.createElement("table"));
+  const resize = bindGridResize(grid);
+  const th = grid
+    .createTHead()
+    .insertRow()
+    .appendChild(document.createElement("th"));
+  let saved: number | undefined;
+  try {
+    resize.handle(th, {
+      axis: "column",
+      label: "X",
+      size: 96,
+      set(value) {
+        saved = value;
+      },
+    });
+    const send = (el: EventTarget, type: string, pointerId: number, x = 100) =>
+      el.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          isPrimary: true,
+          pointerId,
+          clientX: x,
+        }),
+      );
+    const handle = th.firstElementChild!;
+    send(handle, "pointerdown", 7);
+    send(document, "pointercancel", 8);
+    expect(handle.hasAttribute("data-dragging")).toBe(true);
+    send(document, "pointercancel", 7);
+    expect(handle.hasAttribute("data-dragging")).toBe(false);
+    expect(document.querySelector(".dattam-size-preview")).toBeNull();
+    send(document, "pointerup", 7, 140);
+    expect(saved).toBeUndefined();
+    send(handle, "pointerdown", 8);
+    send(document, "pointerup", 8, 108);
+    expect(saved).toBe(104);
+  } finally {
+    resize.dispose();
+    grid.remove();
+  }
+});
+
+it("observes pointer capture loss at the grid inside a shadow root", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const grid = host
+    .attachShadow({ mode: "open" })
+    .appendChild(document.createElement("table"));
+  const resize = bindGridResize(grid);
+  const th = grid
+    .createTHead()
+    .insertRow()
+    .appendChild(document.createElement("th"));
+  let saved: number | undefined;
+  try {
+    resize.handle(th, {
+      axis: "column",
+      label: "X",
+      size: 96,
+      set(value) {
+        saved = value;
+      },
+    });
+    const send = (el: EventTarget, type: string, x = 10) =>
+      el.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          composed: true,
+          isPrimary: true,
+          pointerId: 3,
+          clientX: x,
+        }),
+      );
+    const handle = th.firstElementChild!;
+    send(handle, "pointerdown");
+    send(grid, "lostpointercapture");
+    send(document, "pointerup", 100);
+    expect(saved).toBeUndefined();
+    expect(handle.hasAttribute("data-dragging")).toBe(false);
+  } finally {
+    resize.dispose();
+    host.remove();
+  }
+});
