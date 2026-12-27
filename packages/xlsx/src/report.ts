@@ -70,6 +70,17 @@ export type XlsxConnection = Readonly<{
   target: number | "external";
 }>;
 
+/** Physical ZIP64 use in one validated archive, independent of worksheet
+ * dialect and of whether its package relationships could be indexed. */
+export type XlsxZip64 = Readonly<{
+  /** True when a single-disk ZIP64 version 1 end record was used. */
+  directory: boolean;
+  /** Number of ZIP entries using extended header values. Includes directory
+   * entries. Two extended headers on the same entry count once. Unused
+   * padding left by a seekable writer does not count. */
+  entries: number;
+}>;
+
 /** Indexed package relationships, or a physical inventory with a diagnostic.
  * A complete index makes no claim about worksheet content or conformance. */
 export type XlsxInspection = Readonly<{
@@ -82,6 +93,9 @@ export type XlsxInspection = Readonly<{
   }>;
   /** SHA-256 of the original archive. It identifies bytes without certifying authenticity. */
   sourceSha256: string;
+  /** New reports include this observation. Older reports may omit it.
+   * An ordinary ZIP32 archive has directory false and entries zero. */
+  zip64?: XlsxZip64;
   /** Dialect of the root officeDocument relationship when indexed. */
   dialect: XlsxDialect | null;
   /** Structural evidence only. Null means the graph is unresolved. */
@@ -132,6 +146,8 @@ export function readReport(data: ReportData): XlsxInspection {
     const { indices, starts } = direction === "incoming" ? incoming : outgoing;
     return { indices, start: starts[i], count: starts[i + 1] - starts[i] };
   }
+  // Preserve the absence of ZIP evidence on reports from older workers.
+  if (info.zip64) Object.freeze(info.zip64);
   return Object.freeze<XlsxInspection>({
     ...info,
     issue: info.issue && Object.freeze(info.issue),

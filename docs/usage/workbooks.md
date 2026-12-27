@@ -205,6 +205,8 @@ Files with a package signature marker are restricted to **Download original**. T
 
 Load the inspector entry before going offline. A file with an unreadable package graph can yield a partial inventory. A damaged archive can reject the operation before any parts are available.
 
+Builds with ZIP64 inspection include `report.zip64` on complete and partial inventories. The published 0.0.1 inspector omits this field. Check for its presence before accessing it. `directory` tells you whether the archive uses a ZIP64 version 1 end record. `entries` counts ZIP entries that used an extended value, including any directory entries. A file can use either mechanism independently. A streaming writer might use an extended header on just one worksheet. These facts describe the input container. They do not determine the XML dialect or which worksheet features can be edited.
+
 ```ts
 import { inspectXlsx, XlsxError } from "@dattum/xlsx/inspect";
 

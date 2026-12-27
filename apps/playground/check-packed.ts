@@ -222,9 +222,11 @@ function install(dir: string, major: number, tarballs: string[]) {
     // @ts-expect-error Only the two supported target vocabularies are accepted.
     export const invalid:ExportOptions={mode:"data-only",blocked:[],dialect:"default"};
     export const write=exportXlsx;
-    import {inspectXlsx,type XlsxConnection} from "@dattum/xlsx/inspect";
+    import {inspectXlsx,type XlsxConnection,type XlsxZip64} from "@dattum/xlsx/inspect";
     export async function root(bytes:ArrayBuffer):Promise<readonly XlsxConnection[]>{
       const data=await inspectXlsx(bytes);
+      const storage:XlsxZip64|undefined=data.zip64;
+      if(storage)console.log(storage.directory,storage.entries);
       return data.connections("package","outgoing");
     }
     import {preparePreservedXlsx,type XlsxPreservationReason,type XlsxPreservationResult} from "@dattum/xlsx/preserve";

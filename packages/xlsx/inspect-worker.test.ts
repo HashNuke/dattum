@@ -42,6 +42,16 @@ it("returns a standalone immutable report from an owned worker copy, with partia
     await import("./src/inspect-worker.js");
     const result = await inspectXlsx(original.buffer);
     expect(result.parts).toHaveLength(11);
+    expect(result.zip64).toEqual({ directory: false, entries: 0 });
+    const zip64 = await inspectXlsx(
+      new Uint8Array(
+        readFileSync(
+          new URL("./fixtures/zip64/Always-stream.xlsx", import.meta.url),
+        ),
+      ).buffer,
+    );
+    expect(zip64.zip64).toEqual({ directory: true, entries: 7 });
+    expect(Object.isFrozen(zip64.zip64)).toBe(true);
     expect(original.length).toBe(6025);
     expect(result.status).toBe("indexed");
     expect(Object.isFrozen(result.parts[0])).toBe(true);
@@ -51,14 +61,15 @@ it("returns a standalone immutable report from an owned worker copy, with partia
     expect(result.reportBytes).toBeGreaterThan(0);
     const broken = zipSync({ "[Content_Types].xml": strToU8("<not-valid/>") });
     const partial = await inspectXlsx(broken.buffer);
+    expect(partial.zip64).toEqual({ directory: false, entries: 0 });
     expect(partial.issue?.code).toBe("corrupt");
     expect(partial.status).toBe("partial");
     expect(partial.parts).toHaveLength(1);
     const rejected = inspectXlsx(new ArrayBuffer(0));
     await expect(rejected).rejects.toBeInstanceOf(XlsxError);
     await expect(rejected).rejects.toMatchObject({ code: "corrupt" });
-    expect(posted).toHaveBeenCalledTimes(3);
-    expect(dispose).toHaveBeenCalledTimes(3);
+    expect(posted).toHaveBeenCalledTimes(4);
+    expect(dispose).toHaveBeenCalledTimes(4);
   } finally {
     vi.unstubAllGlobals();
   }

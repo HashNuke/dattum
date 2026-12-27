@@ -40,14 +40,17 @@ async function inflate(bytes: Uint8Array<ArrayBuffer>, size: number) {
   return output;
 }
 
-/** Validate the entire central directory and payload layout before expanding
- * any entry. Optional inspection callers also collect compressed sizes. */
-export async function unpack(
-  bytes: Uint8Array<ArrayBuffer>,
-  sizes?: Map<string, number>,
-) {
+/** Most callers need only the expanded parts. The inspector consumes
+ * the complete validated result to avoid a second scan or partial data. */
+export async function unpack(bytes: Uint8Array<ArrayBuffer>) {
+  return (await openArchive(bytes)).parts;
+}
+
+/** Validate the entire directory and payload layout before expanding
+ * any entry. Publish the layout only after the final CRC check. */
+export async function openArchive(bytes: Uint8Array<ArrayBuffer>) {
   try {
-    return await readArchive(bytes, sizes);
+    return await readArchive(bytes);
   } catch (error) {
     if (error instanceof InputIssue) throw error;
     throw new InputIssue(
@@ -57,10 +60,7 @@ export async function unpack(
   }
 }
 
-async function readArchive(
-  bytes: Uint8Array<ArrayBuffer>,
-  sizes?: Map<string, number>,
-) {
+async function readArchive(bytes: Uint8Array<ArrayBuffer>) {
   if (bytes.length > inputLimit)
     throw new InputIssue("limit", "Workbook exceeds 32 MiB");
   rejectCompound(bytes);
@@ -174,7 +174,7 @@ async function readArchive(
       u32(directory) !== 0x02014b50
     )
       throw Error("Invalid ZIP directory");
-    return { directory, end, count };
+    return { directory, end, count, extendedDirectory: end !== eocd };
   }
   // An archive comment can contain other apparent end records. Only a
   // complete geometry is a candidate. Keep the first diagnostic if none fit.
@@ -212,6 +212,7 @@ async function readArchive(
     method: number;
   }[] = [];
   let p = directory,
+    extendedEntries = 0,
     total = 0;
   for (let i = 0; i < count; i++) {
     if (p + 46 > end || u32(p) !== 0x02014b50) throw Error("Invalid ZIP entry");
@@ -341,6 +342,9 @@ async function readArchive(
     const descriptor = flags & 8 ? (extended ? 20 : 12) : 0;
     if (!(matches && localCRC === crc) && !(descriptor && zero && !localCRC))
       throw Error("Invalid local ZIP sizes");
+    // Count physical entries, including directories, exactly once when
+    // either header needs a ZIP64 field to resolve a sentinel.
+    if (extended || extraBytes) extendedEntries++;
     entries.push({
       name,
       local,
@@ -385,7 +389,10 @@ async function readArchive(
     if (result.length !== size || crc32(result) !== crc)
       throw Error("Corrupt ZIP payload");
     parts.set(name, result);
-    sizes?.set(name, length);
   }
-  return parts;
+  return {
+    parts,
+    entries,
+    zip64: { directory: found.extendedDirectory, entries: extendedEntries },
+  };
 }

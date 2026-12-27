@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { strToU8, zipSync } from "fflate";
+import { makeInventory } from "./src/inventory.js";
 import { unpack } from "./src/archive.js";
 import { decodeXlsx } from "./src/import.js";
 
@@ -124,4 +125,10 @@ it("treats a literal 65535 ZIP32 count as above the application limit", async ()
   const bytes = zipSync({ a: data }, { mtime: new Date(2000, 0, 1) });
   bytes.fill(255, bytes.length - 14, bytes.length - 10);
   await expect(unpack(bytes)).rejects.toMatchObject({ code: "limit" });
+});
+
+it("distinguishes directory-only ZIP64 from member extensions", async () => {
+  const report = await makeInventory(fixtureEnd(0).bytes);
+  expect(report.status).toBe("partial");
+  expect(report.zip64).toEqual({ directory: true, entries: 0 });
 });

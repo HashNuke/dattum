@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { strToU8, zipSync } from "fflate";
+import { makeInventory } from "./src/inventory.js";
 import { unpack } from "./src/archive.js";
 
 const payload = strToU8("Coffee and tea".repeat(12));
@@ -116,4 +117,10 @@ it.each([
   await expect(unpack(bytes)).rejects.toMatchObject({
     code: bad === "version" ? "unsupported" : "corrupt",
   });
+});
+
+it("counts a central-only ZIP64 extension on a partial inventory", async () => {
+  const report = await makeInventory(sample(4).bytes);
+  expect(report.status).toBe("partial");
+  expect(report.zip64).toEqual({ directory: false, entries: 1 });
 });

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { strToU8, zipSync } from "fflate";
-import { unpack } from "./src/archive.js";
+import { openArchive, unpack } from "./src/archive.js";
 
 function sample() {
   const bytes = zipSync({
@@ -39,12 +39,11 @@ it.each([5, 22, 64, 65535])(
     const archive = new Uint8Array(bytes.length + length);
     archive.set(bytes);
     archive.set([80, 75, 5, 6], bytes.length);
-    const sizes = new Map<string, number>();
-    const parts = await unpack(archive, sizes);
+    const { parts, entries } = await openArchive(archive);
     expect(parts.get("a.xml")?.length).toBe(480);
     expect(parts.get("b")?.length).toBe(0);
-    expect(sizes.get("a.xml")).toBe(view.getUint32(18, true));
-    expect(sizes.get("b")).toBe(
+    expect(entries[0].length).toBe(view.getUint32(18, true));
+    expect(entries[1].length).toBe(
       view.getUint32(view.getUint32(end + 16, true) + 51 + 20, true),
     );
   },
