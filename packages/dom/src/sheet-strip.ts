@@ -48,6 +48,7 @@ export function bindSheetStrip(
   nav.setAttribute("aria-label", "Worksheets");
   alert.setAttribute("role", "alert");
   alert.className = "dattam-sheets-error";
+  alert.hidden = true;
   function button(label: string) {
     const b = doc.createElement("button");
     b.type = "button";
@@ -74,9 +75,11 @@ export function bindSheetStrip(
   function error(reason: unknown) {
     if (closed()) return;
     if (options.onError) options.onError(reason);
-    else
+    else {
+      alert.hidden = false;
       alert.textContent =
         reason instanceof Error ? reason.message : "Sheet operation failed.";
+    }
   }
   function canAdd(snapshot: Snapshot) {
     const { add } = options;
@@ -99,6 +102,7 @@ export function bindSheetStrip(
       !snapshot.book.sheets.some((s) => s.id === id)
     )
       return;
+    alert.hidden = true;
     alert.textContent = "";
     try {
       options.beforeSwitch?.(snapshot.sheetId);
@@ -173,6 +177,7 @@ export function bindSheetStrip(
     if (closed() || !options.add) return;
     const snapshot = p.getSnapshot();
     if (!canAdd(snapshot) || !live(snapshot)) return;
+    alert.hidden = true;
     alert.textContent = "";
     adding = add.disabled = true;
     function done() {

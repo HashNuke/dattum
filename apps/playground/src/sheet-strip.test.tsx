@@ -191,3 +191,20 @@ it("finishes teardown even if a host cannot release an activation hold", () => {
   expect(release).toHaveBeenCalledOnce();
   p.dispose();
 });
+
+it("only exposes an alert while a command error needs attention", () => {
+  const { p, host, actions, editor, add } = setup();
+  const strip = bindSheetStrip(host, p, { add });
+  const alert = () => host.querySelector("[role=alert]:not([hidden])");
+  expect(alert()).toBeNull();
+  const stop = editor.registerValidator(() => {
+    throw Error("Writer busy");
+  });
+  actions()[0].click();
+  expect(alert()?.textContent).toBe("Writer busy");
+  stop();
+  actions()[0].click();
+  expect(alert()).toBeNull();
+  strip.dispose();
+  p.dispose();
+});
