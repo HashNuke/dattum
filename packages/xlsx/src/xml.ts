@@ -138,7 +138,11 @@ export function packageAttributes(tag: SaxesTagNS, ...allowed: string[]) {
 }
 
 export function relationships(parts: Parts, file: string, remaining = 65536) {
-  const map = new Map<string, { type: string; target: string }>();
+  const map = new Map<
+    string,
+    | { mode: "internal"; type: string; target: string }
+    | { mode: "external"; type: string }
+  >();
   scan(parts, file, pkgNS, "Relationships", (path, tag) => {
     if (path === "Relationships") return packageAttributes(tag);
     packageAttributes(tag, "Id", "Target", "TargetMode", "Type");
@@ -149,11 +153,16 @@ export function relationships(parts: Parts, file: string, remaining = 65536) {
     const id = attribute(tag, "Id"),
       type = attribute(tag, "Type"),
       target = attribute(tag, "Target");
-    if (!NC_NAME_RE.test(id) || map.has(id))
-      throw new InputIssue(
-        "corrupt",
-        "Invalid or duplicate relationship identifier",
-      );
+    if (map.has(id))
+      throw new InputIssue("conflict", "Duplicate relationship identifier");
+    if (!NC_NAME_RE.test(id))
+      throw new InputIssue("corrupt", "Invalid relationship identifier");
+    // External targets never enter the graph. The owner and dialect are
+    // checked later since the package root may be the last ZIP entry.
+    if (tag.attributes.TargetMode?.value === "External") {
+      map.set(id, { mode: "external", type });
+      return;
+    }
     if (
       (tag.attributes.TargetMode &&
         tag.attributes.TargetMode.value !== "Internal") ||
@@ -164,7 +173,7 @@ export function relationships(parts: Parts, file: string, remaining = 65536) {
         "unsupported",
         "External or ambiguous relationships are unsupported",
       );
-    map.set(id, { type, target });
+    map.set(id, { mode: "internal", type, target });
   });
   return map;
 }

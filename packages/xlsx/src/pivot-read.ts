@@ -93,7 +93,7 @@ export function readPivot(
   for (const file of parts.keys()) {
     if (!file.endsWith(".rels")) continue;
     for (const [id, r] of relationships(parts, file)) {
-      if (!r.type.includes("/pivot")) continue;
+      if (r.mode === "external" || !r.type.includes("/pivot")) continue;
       const key = file + "|" + r.type.slice(relNS.length + 1);
       check(r.type.startsWith(relNS + "/") && !links.has(key));
       links.set(key, id + "|" + r.target);

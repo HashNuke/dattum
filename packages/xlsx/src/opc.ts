@@ -4,6 +4,7 @@ import { InputIssue } from "./input-issue.js";
 import {
   attribute,
   packageAttributes,
+  pkgNS,
   relationships,
   scan,
   typesNS,
@@ -14,6 +15,18 @@ import { strict, transitional, type Vocabulary } from "./vocabulary.js";
 const markup = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
 const relMime = "application/vnd.openxmlformats-package.relationships+xml";
 const manifest = "[Content_Types].xml";
+// Part 2, Tables E.2 and E.3. Treat any one of the package markers conservatively.
+// These checks never attempt to verify a signature.
+const signatureTypes = new Set(
+  ["certificate", "origin", "xmlsignature+xml"].map(
+    (s) => "application/vnd.openxmlformats-package.digital-signature-" + s,
+  ),
+);
+const signatureLinks = new Set(
+  ["certificate", "origin", "signature"].map(
+    (s) => pkgNS + "/digital-signature/" + s,
+  ),
+);
 const known = new Set([
   "officeDocument",
   "worksheet",
@@ -96,23 +109,42 @@ export function openPackage(parts: Parts) {
   const names = indexNames(parts.keys());
   const types = contentTypes(parts, names);
   const links = new Map<string, Map<string, PartLink>>();
+  const signatureParts = new Set<string>();
+  const external: { owner: string; id: string; kind: "hyperlink" }[] = [];
+  const pending: { id: string; owner: string; type: string }[] = [];
+  const relationshipOwners = new Map<string, string>();
   let count = 0;
   let profile: Vocabulary | undefined;
   let workbook: PartLink | undefined;
   for (const [file, mime] of types) {
+    if (
+      /^_xmlsignatures\//i.test(file) ||
+      signatureTypes.has(asciiLower(mime.split(";", 1)[0].trim()))
+    )
+      signatureParts.add(file);
     const owner = names.owner(file);
     if ((owner !== undefined) !== (asciiLower(mime) === relMime))
       throw new InputIssue("conflict", "Invalid relationship part type");
     if (owner === undefined) continue;
     const outgoing = new Map<string, PartLink>();
     links.set(owner, outgoing);
-    for (const [id, { type, target }] of relationships(
-      parts,
-      file,
-      65536 - count,
-    )) {
+    relationshipOwners.set(file, owner);
+    for (const [id, ref] of relationships(parts, file, 65536 - count)) {
       count++;
+      const { type } = ref;
       checkActive(type);
+      if (ref.mode === "external") {
+        if (
+          type !== strict.relNS + "/hyperlink" &&
+          type !== transitional.relNS + "/hyperlink"
+        )
+          throw new InputIssue(
+            "unsupported",
+            "Unsupported external relationship",
+          );
+        pending.push({ id, owner, type });
+        continue;
+      }
       if (
         type === strict.relNS + "/package" ||
         type === transitional.relNS + "/package"
@@ -121,10 +153,11 @@ export function openPackage(parts: Parts) {
           "unsupported",
           "Embedded packages are unsupported",
         );
-      const path = names.resolve(owner, target);
+      const path = names.resolve(owner, ref.target);
       if (!path) throw Error("Missing relationship target part");
       const link = { id, owner, path, type, contentType: types.get(path)! };
       outgoing.set(id, link);
+      if (signatureLinks.has(type)) signatureParts.add(path);
       const dialect = [strict, transitional].find(
         (p) => type === p.relNS + "/officeDocument",
       );
@@ -161,5 +194,28 @@ export function openPackage(parts: Parts) {
         );
     }
   }
-  return { profile, workbook, links, types };
+  if (pending.length) {
+    const sheetPaths = new Set(
+      [...(links.get(workbook.path)?.values() ?? [])]
+        .filter((link) => link.type === profile.relNS + "/worksheet")
+        .map((link) => link.path),
+    );
+    for (const { id, owner, type } of pending) {
+      if (type !== profile.relNS + "/hyperlink" || !sheetPaths.has(owner))
+        throw new InputIssue(
+          "unsupported",
+          "Unsupported external hyperlink owner or dialect",
+        );
+      external.push({ id, owner, kind: "hyperlink" });
+    }
+  }
+  return {
+    profile,
+    workbook,
+    links,
+    types,
+    external,
+    relationshipOwners,
+    signatureParts,
+  };
 }
