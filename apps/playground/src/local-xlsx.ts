@@ -26,6 +26,24 @@ export type ImportedSession = SheetSession &
     inspect?: Codec["inspectXlsx"];
   };
 
+/** Stop waiting for the module, browser read or decoder on cancellation.
+ * The underlying module load and file read cannot be stopped. Observe both
+ * outcomes even after abort, so a late rejection never escapes the caller.
+ * Only use for results that do not need explicit disposal.
+ */
+export function untilCancelled<T>(
+  signal: AbortSignal,
+  start: () => Promise<T>,
+) {
+  signal.throwIfAborted();
+  let cancel: () => void;
+  return new Promise<T>((resolve, reject) => {
+    cancel = () => reject(signal.reason);
+    signal.addEventListener("abort", cancel, { once: true });
+    start().then(resolve, reject);
+  }).finally(() => signal.removeEventListener("abort", cancel));
+}
+
 /** Read the user's local file once. Retain the exact source even after edits.
  * File.arrayBuffer cannot be interrupted. Drop its result on cancellation.
  * The caller owns a returned session and must dispose its presenter on close.
@@ -40,11 +58,12 @@ export async function readLocalXlsx(
   signal.throwIfAborted();
   if (file.size > codec.inputLimit)
     throw Error("Choose an XLSX file up to 32 MiB.");
-  const original = await file.arrayBuffer();
+  const original = await untilCancelled(signal, () => file.arrayBuffer());
   signal.throwIfAborted();
   opening();
-  signal.throwIfAborted();
-  const result = await codec.importXlsx(original, { signal });
+  const result = await untilCancelled(signal, () =>
+    codec.importXlsx(original, { signal }),
+  );
   signal.throwIfAborted();
   const editor = createWorkbookEditor(result.workbook);
   return {

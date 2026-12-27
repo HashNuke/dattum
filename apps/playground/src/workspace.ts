@@ -1,4 +1,9 @@
-import { readLocalXlsx, type Codec, type ImportedSession } from "./local-xlsx";
+import {
+  readLocalXlsx,
+  untilCancelled,
+  type Codec,
+  type ImportedSession,
+} from "./local-xlsx";
 import {
   createAuthoredWorkbook,
   createDeadlines,
@@ -248,10 +253,20 @@ export function createWorkspace(
   function check() {
     if (closed) throw Error("Workspace closed");
   }
+  // Abort dispatches synchronously. A callback may start a replacement
+  // open, switch documents or dispose the store. Its intent takes priority.
   function abort() {
+    const before = state;
     const job = pending;
     pending = undefined;
     job?.abort();
+    return !closed && !pending && state === before;
+  }
+  function cancelled() {
+    publish(state.active, {
+      kind: "cancelled",
+      message: "Import cancelled.",
+    });
   }
   function uniqueName(file: string) {
     const used = new Set(openDocuments.map((doc) => doc.name));
@@ -299,23 +314,30 @@ export function createWorkspace(
      * invalidates this request. A dismissed picker never calls this method. */
     async openXlsx(file: File) {
       check();
-      abort();
+      if (!abort()) return;
       const job = (pending = new AbortController()),
         source = state.active;
       const current = () =>
         !closed && pending === job && state.active === source;
       const busy = (message: string) =>
         publish(source, { kind: "busy", message });
-      let session: ImportedSession;
+      let session: ImportedSession | undefined;
+      let doc: ImportedDocument;
       try {
         busy("Reading file…");
         if (!current()) return;
-        const codec = await load();
+        const codec = await untilCancelled(job.signal, load);
         if (!current()) return;
         session = await readLocalXlsx(file, codec, job.signal, () =>
           busy("Opening workbook…"),
         );
+        if (!current()) {
+          session.presenter.dispose();
+          return;
+        }
+        doc = imported(next, uniqueName(session.name), session);
       } catch (error) {
+        session?.presenter.dispose();
         if (!current()) return;
         pending = undefined;
         publish(source, {
@@ -326,11 +348,11 @@ export function createWorkspace(
         return;
       }
       if (!current()) {
-        session.presenter.dispose();
+        doc.dispose();
         return;
       }
       pending = undefined;
-      const doc = imported(next++, uniqueName(session.name), session);
+      next++;
       documents.set(doc.id, doc);
       openDocuments = list();
       // Keep the native textarea and IME context intact if the user started
@@ -351,11 +373,8 @@ export function createWorkspace(
     cancelOpen() {
       check();
       if (!pending) return;
-      abort();
-      publish(state.active, {
-        kind: "cancelled",
-        message: "Import cancelled.",
-      });
+      if (!abort()) return;
+      cancelled();
     },
     dismissNotice() {
       check();
@@ -370,7 +389,7 @@ export function createWorkspace(
     },
     newBlank() {
       check();
-      abort();
+      if (!abort()) return;
       const id = next++;
       const doc = authored(
         id,
@@ -386,7 +405,7 @@ export function createWorkspace(
       const doc = documents.get(id);
       if (!doc) throw Error("Unknown workbook");
       if (state.active !== doc) {
-        abort();
+        if (!abort()) return;
         publish(doc);
       }
     },
@@ -396,7 +415,13 @@ export function createWorkspace(
       if (id !== current.id || current.presenter.getSnapshot() !== expected)
         throw Error("Workbook changed");
       if (current === sample) throw Error("Keep the starter workbook open");
-      abort();
+      if (!abort()) return;
+      // The import's abort callback may have edited this same presenter
+      // without changing the workspace. Its old close approval is stale.
+      if (current.presenter.getSnapshot() !== expected) {
+        cancelled();
+        throw Error("Workbook changed");
+      }
       documents.delete(id);
       openDocuments = list();
       try {
