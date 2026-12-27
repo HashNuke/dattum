@@ -1,0 +1,85 @@
+.formula-checks,
+.formula-checks footer {
+  display: block;
+}
+.formula-checks-top,
+.formula-checks-top div,
+.formula-controls,
+.formula-checks button,
+.formula-checks dl div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.formula-checks-top,
+.formula-checks dl div {
+  justify-content: space-between;
+}
+.formula-checks-top h1 {
+  margin: 0;
+}
+.formula-checks-top {
+  margin-bottom: 10px;
+}
+.formula-checks [hidden] {
+  display: none;
+}
+.formula-checks .formula-total {
+  margin: 18px 0 6px;
+}
+.formula-checks .formula-total strong {
+  color: #143569;
+}
+.formula-checks table th[scope="row"] {
+  text-align: left;
+  color: #1c3351;
+  background: transparent;
+  font-weight: 500;
+  white-space: normal;
+}
+.formula-checks .results tr > :last-child {
+  text-align: right;
+}
+.formula-checks [role="alert"] {
+  color: #aa2727;
+}
+.formula-checks details {
+  margin: 12px 0;
+}
+.formula-checks summary {
+  color: #204fb5;
+  cursor: pointer;
+}
+.formula-checks dl {
+  max-width: 34em;
+  font-size: 14px;
+  line-height: 1.75;
+  font-variant-numeric: tabular-nums;
+}
+.formula-checks code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.formula-checks footer {
+  border-top: 1px solid #dbe0e9;
+  padding-top: 16px;
+  margin-top: 22px;
+  color: #495569;
+  font-size: 13px;
+}
+.formula-checks a {
+  color: #204fb5;
+}
+@media (max-width: 650px) {
+  .formula-checks .wide-count {
+    display: none;
+  }
+  .formula-checks .results :is(th, td) {
+    padding: 8px 4px;
+    font-size: 13px;
+  }
+  .formula-checks .results th[scope="row"] {
+    overflow-wrap: anywhere;
+  }
+}

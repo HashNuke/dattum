@@ -34,6 +34,8 @@ JSON reports use `presentation.replay` version 1. Setup, mount and disposal are 
 
 ## Local XLSX round trip
 
+For the external formula case inventory and suite exclusions, see [Check the external Excel reference set](compatibility-tests.md).
+
 Use the same Chromium setup as the presentation benchmark. Run one fresh browser per size.
 
 ```sh
