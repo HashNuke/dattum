@@ -46,7 +46,7 @@ import { windowAt, jumpTo } from "./window";
 import {
   readLocalXlsx,
   fileProblem,
-  hiddenCopyRisk,
+  dataOnlyPlan,
   untilCancelled,
   type Codec,
   type ImportedSession as Session,
@@ -977,8 +977,10 @@ export function Downloads({
   );
   const { book, sheetId } = frame;
   const dirty = frame.mode !== "navigate";
-  const hidden = hiddenCopyRisk(session, book);
-  const blocked = hidden || !!session.blocked.length;
+  const { hidden, blocked, includeSheetDimensions } = dataOnlyPlan(
+    session,
+    book,
+  );
   const sheets = visibleSheets(book);
   const remaining = book.sheets.length - sheets.length;
   const availability = visibility && session.visibility?.getSnapshot();
@@ -1049,6 +1051,7 @@ export function Downloads({
           mode: "data-only",
           dialect,
           activeSheetId: sheetId,
+          ...(includeSheetDimensions && { includeSheetDimensions }),
           blocked: session.blocked,
           signal: job.signal,
         }),
@@ -1158,6 +1161,12 @@ export function Downloads({
             <p>
               The copy opens on <bdi>{writingTab ?? tab()}</bdi>.
             </p>
+            {includeSheetDimensions && (
+              <p>
+                This copy rebuilds saved ranges from exported cells where
+                possible.
+              </p>
+            )}
             <strong aria-live="polite">
               {dialect === session.dialect
                 ? dialect === "strict"

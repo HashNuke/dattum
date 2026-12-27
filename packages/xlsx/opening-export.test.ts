@@ -39,6 +39,11 @@ it.each([
     try {
       const bytes = encodeXlsx(book, mode, undefined, dialect);
       expect(createHash("sha256").update(bytes).digest("hex")).toBe(hash);
+      expect(
+        encodeXlsx(book, mode, undefined, dialect, undefined, {
+          includeSheetDimensions: false,
+        }),
+      ).toEqual(bytes);
       expect(encodeXlsx(book, mode, undefined, dialect, undefined)).toEqual(
         bytes,
       );

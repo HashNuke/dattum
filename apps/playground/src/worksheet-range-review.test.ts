@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi, afterEach } from "vitest";
 import { decodeXlsx } from "../../../packages/xlsx/src/import";
-import { readLocalXlsx, type ImportedSession } from "./local-xlsx";
+import {
+  dataOnlyPlan,
+  readLocalXlsx,
+  type ImportedSession,
+} from "./local-xlsx";
 import { originalRangeReview } from "./worksheet-range-review";
 
 const sessions: ImportedSession[] = [];
@@ -184,4 +188,22 @@ it("presents a larger declaration neutrally and distinguishes invalid declaratio
     expect(summary?.detail).toBeTruthy();
     expect(summary?.goTo).toBeUndefined();
   }
+});
+
+it("checks hidden and blocked sources before inspecting ranges for a fresh file", async () => {
+  const get = vi.fn(() => {
+    throw Error("Read a blocked source report");
+  });
+  const hidden = await open("hidden-strict");
+  const visible = await open();
+  for (const session of [hidden, { ...visible, blocked: ["unavailable"] }]) {
+    const guarded = Object.defineProperty({ ...session }, "sheetDimensions", {
+      get,
+    });
+    expect(dataOnlyPlan(guarded, session.source.getWorkbook())).toMatchObject({
+      blocked: true,
+      includeSheetDimensions: false,
+    });
+  }
+  expect(get).not.toHaveBeenCalled();
 });

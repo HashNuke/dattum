@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type { Browser, Locator } from "playwright";
+import { checkWriterDialect } from "../../packages/xlsx/writer-contract.js";
 import { controls } from "./line-controls.js";
 import { fileAction } from "./starter-scenario.js";
 
@@ -25,7 +26,7 @@ export async function exerciseWorksheetRanges(browser: Browser, base: string) {
         : { width: 1240, height: 800 },
       hasTouch: main,
     });
-    const { cell } = controls(page);
+    const { cell, label } = controls(page);
     const errors: Error[] = [],
       requests: string[] = [];
     page.on("pageerror", (error) => errors.push(error));
@@ -35,7 +36,8 @@ export async function exerciseWorksheetRanges(browser: Browser, base: string) {
     const activate = (l: Locator) => (main ? l.tap() : l.press("Enter"));
     const dialog = page.getByRole("dialog", { name: "Import details" });
     const section = page.locator(".source-range");
-    const file = "dimensions-" + (main ? "strict" : "transitional") + ".xlsx";
+    const dialect = main ? "strict" : "transitional";
+    const file = "dimensions-" + dialect + ".xlsx";
     const original = await readFile("packages/xlsx/fixtures/" + file);
     async function review() {
       if (main)
@@ -80,6 +82,64 @@ export async function exerciseWorksheetRanges(browser: Browser, base: string) {
       );
       assert(await button("Undo").isDisabled());
     }
+    async function closeReview() {
+      if (main)
+        await activate(
+          dialog.getByRole("button", { name: "Close", exact: true }),
+        );
+    }
+    // A data-only copy drops the blank B3 style. Once F9 is cleared
+    // the only remaining record in Catalog is A1.
+    async function rebuild(kind: "edit" | "clear") {
+      const ref = kind === "edit" ? "A1:F9" : "A1";
+      const choice = button("Download data-only copy");
+      await activate(choice);
+      await page
+        .locator(".copy-loss")
+        .getByText(/rebuilds saved ranges from exported cells/)
+        .waitFor();
+      if (kind === "edit") {
+        await activate(button("Keep editing"));
+        assert.equal(await button("Confirm download").count(), 0);
+        await activate(choice);
+      }
+      if (main)
+        await page.getByRole("radio", { name: "Strict", exact: true }).check();
+      const [copy] = await Promise.all([
+        page.waitForEvent("download"),
+        activate(button("Confirm download")),
+      ]);
+      const data = await readFile(await copy.path());
+      checkWriterDialect(data, dialect);
+      const parts = unzipSync(data);
+      const catalog = strFromU8(parts["xl/worksheets/sheet2.xml"]);
+      assert.match(strFromU8(parts["xl/workbook.xml"]), /activeTab="1"/);
+      assert.match(
+        strFromU8(parts["xl/worksheets/sheet1.xml"]),
+        /<dimension ref="A1:E3"\/>/,
+      );
+      assert(catalog.includes('<dimension ref="' + ref + '"/><sheetViews>'));
+      assert.deepEqual(
+        [...catalog.matchAll(/<c r="([^"]+)"/g)].map((m) => m[1]),
+        kind === "edit" ? ["A1", "F9"] : ["A1"],
+      );
+      const name = "range-" + kind + "-" + dialect + ".xlsx";
+      if (process.env.DATTUM_OUTPUT)
+        await copy.saveAs(process.env.DATTUM_OUTPUT + "/" + name);
+      await closeReview();
+      await open(name, data);
+      assert.match(await section.innerText(), /Original range · Catalog/);
+      assert.equal(await section.getAttribute("open"), null);
+      await activate(section.locator("summary"));
+      assert.deepEqual(await section.locator("dd").allTextContents(), [
+        ref,
+        ref,
+      ]);
+      assert.equal(await section.getByRole("button").count(), 0);
+      await closeReview();
+      assert.equal(await cell("A1").innerText(), "Cocoa");
+      assert(await button("Undo").isDisabled());
+    }
     try {
       await page.goto(
         new URL(main ? "spreadsheet/" : "demos/workbooks/", base).href,
@@ -118,10 +178,7 @@ export async function exerciseWorksheetRanges(browser: Browser, base: string) {
         "A1:E3",
       ]);
       assert.equal(await button("Go to F9").count(), 0);
-      if (main)
-        await activate(
-          dialog.getByRole("button", { name: "Close", exact: true }),
-        );
+      await closeReview();
       await activate(button("Catalog"));
       await cell("F9").dblclick();
       await cell("F9").locator("textarea").fill("Juice");
@@ -138,10 +195,19 @@ export async function exerciseWorksheetRanges(browser: Browser, base: string) {
         activate(button("Download original")),
       ]);
       assert.deepEqual(await readFile(await download.path()), original);
-      if (main)
-        await activate(
-          dialog.getByRole("button", { name: "Close", exact: true }),
-        );
+      await rebuild("edit");
+      const address = main
+        ? label
+        : page.getByLabel("Go to cell", { exact: true });
+      await address.fill("F9");
+      await address.press("Enter");
+      assert.equal(await cell("F9").innerText(), "Juice");
+      await cell("F9").dblclick();
+      await cell("F9").locator("textarea").fill("");
+      await page.keyboard.press("Enter");
+      assert.equal(await cell("F9").innerText(), "");
+      await review();
+      await rebuild("clear");
       await open(
         "wide.xlsx",
         changeCatalog(original, (x) =>
@@ -155,10 +221,7 @@ export async function exerciseWorksheetRanges(browser: Browser, base: string) {
         "A1:F9",
       ]);
       assert.equal(await section.getByRole("button").count(), 0);
-      if (main)
-        await activate(
-          dialog.getByRole("button", { name: "Close", exact: true }),
-        );
+      await closeReview();
       await open(
         "unreadable.xlsx",
         changeCatalog(original, (x) =>
@@ -174,10 +237,7 @@ export async function exerciseWorksheetRanges(browser: Browser, base: string) {
         /PrivateTag/,
       );
       assert.equal(await section.getByRole("button").count(), 0);
-      if (main)
-        await activate(
-          dialog.getByRole("button", { name: "Close", exact: true }),
-        );
+      await closeReview();
       await open(
         "blank.xlsx",
         changeCatalog(original, (x) =>
@@ -235,10 +295,7 @@ export async function exerciseWorksheetRanges(browser: Browser, base: string) {
         .getByText("1 hidden in this session.", { exact: false })
         .waitFor();
       await assertPrivate();
-      if (main)
-        await activate(
-          dialog.getByRole("button", { name: "Close", exact: true }),
-        );
+      await closeReview();
       await activate(button("Rates"));
       await review();
       assert.deepEqual(await section.locator("dd").allTextContents(), [
@@ -249,10 +306,7 @@ export async function exerciseWorksheetRanges(browser: Browser, base: string) {
         await page.locator("body").ariaSnapshot(),
         /V888|Internal/,
       );
-      if (main)
-        await activate(
-          dialog.getByRole("button", { name: "Close", exact: true }),
-        );
+      await closeReview();
       await activate(button("Undo"));
       await review();
       await assertPrivate();

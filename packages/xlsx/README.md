@@ -61,6 +61,29 @@ export function originalRange(result: XlsxImport, activeId: string) {
 - `cellRecords` gives the bounds of explicit cell records, including formatted blanks and formulas without a cached result. It is null if there are no records. Formatting may extend outside this rectangle.
 - `outside` points to the first content cell outside the declaration, falling back to an explicit blank. The original coordinates never move with later edits. Only navigate when the sheet and coordinates still match the active document.
 
+## Rebuild worksheet ranges in a new copy
+
+Use a build with `includeSheetDimensions` to save a range calculated from what the writer actually exports. This option is off by default. It applies to both Strict and Transitional files and to both formatted and data-only copies. The original worksheet report is never copied into the output.
+
+```ts
+import { exportXlsx, type XlsxImport } from "@dattum/xlsx";
+
+export function dataCopy(file: XlsxImport, signal: AbortSignal) {
+  return exportXlsx(file.workbook, {
+    mode: "data-only",
+    dialect: file.dialect,
+    blocked: file.blocked,
+    activeSheetId: file.activeSheetId,
+    includeSheetDimensions: true,
+    signal,
+  });
+}
+```
+
+A worksheet with data in B9 and F2 gets the rectangle `B2:F9`. A single cell gets its own address. The writer counts a formula without a cached result and a blank with an explicit cell style. It omits the optional range on empty sheets or when a merge or a style covering an entire row or column makes the used area uncertain. A data-only copy drops formatting and merges first, so it can have a different range.
+
+Supply the option as an own enumerable boolean. If you call `reviewXlsxExport`, pass the same options to the review and the export. A review builds no XML. The option never enables a blocked export, authorizes hidden content or changes `preparePreservedXlsx`.
+
 ## Read hidden worksheets
 
 Use matching builds of `@dattum/core` and `@dattum/xlsx` from this checkout or a release that includes `visibleSheets` and `includeHiddenSheets`. Version 0.0.1 lacks these APIs.

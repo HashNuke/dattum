@@ -1,9 +1,11 @@
+import { recordBounds } from "./dimensions.js";
 import type { XlsxExportReview } from "./index.js";
 import { XlsxError } from "./job.js";
 import {
   exportRoster,
+  exportSettings,
   checkRoster,
-  type ExportAccess,
+  type ExportSettings,
 } from "./worksheet-roster.js";
 import { pivotParts } from "./pivot-parts.js";
 import type { PivotExport } from "./pivot-types.js";
@@ -120,16 +122,22 @@ function worksheet(
   layout?: { cols: string; merges: string },
   refs = "",
   selected = false,
+  includeSheetDimensions = false,
 ) {
   const { cols = "", merges = "" } = layout ?? {};
+  // §18.3.1.35 includes the first cell of each formatted column even
+  // without a c record. Omit the optional dimension wherever axis styles
+  // or merges could extend the used area beyond the records we emit.
+  const bounds =
+    includeSheetDimensions && !columns?.size && !rows?.size && !merges
+      ? recordBounds()
+      : undefined;
   const xml = [
-    '<worksheet xmlns="' +
-      sheetNS +
-      (refs ? '" xmlns:r="' + relNS : "") +
-      '">' +
-      (selected
-        ? '<sheetViews><sheetView workbookViewId="0" tabSelected="1"/></sheetViews>'
-        : "") +
+    '<worksheet xmlns="' + sheetNS + (refs ? '" xmlns:r="' + relNS : "") + '">',
+    "", // Filled before sheetViews once the last physical cell is known.
+    (selected
+      ? '<sheetViews><sheetView workbookViewId="0" tabSelected="1"/></sheetViews>'
+      : "") +
       cols +
       "<sheetData>",
   ];
@@ -170,10 +178,13 @@ function worksheet(
           columns?.get(cell.column),
       ),
     );
+    bounds?.add(cell);
   }
   if (last !== -1) xml.push("</row>");
   emitBefore(1048576);
   xml.push("</sheetData>" + merges + refs + "</worksheet>");
+  const ref = bounds?.ref();
+  if (ref) xml[1] = '<dimension ref="' + ref + '"/>';
   return strToU8(xml.join(""));
 }
 
@@ -183,7 +194,7 @@ function plan(
   requestedPivot: PivotExport | undefined,
   dialect: Vocabulary["dialect"] | undefined,
   activeSheetId: string | undefined,
-  request: (ExportAccess & { manifest?: string }) | undefined,
+  request: (ExportSettings & { manifest?: string }) | undefined,
   review: boolean,
 ) {
   // Pivot generation may replace a sheet. Validate the incoming roster
@@ -194,11 +205,12 @@ function plan(
     pivot: requestedPivot,
     review,
   } as const;
+  const settings = exportSettings(request ?? {});
   const { active, first, manifest } = exportRoster(
     book,
     activeSheetId,
     target,
-    request,
+    settings,
   );
   if (request && "manifest" in request) checkRoster(manifest, request.manifest);
   const pivot = exportPivot(book, mode, requestedPivot);
@@ -207,7 +219,7 @@ function plan(
     throw new XlsxError("unsupported", "Use formatted export for tables");
   if (book.conditions?.length)
     throw new XlsxError("unsupported", "Cannot export conditional rules");
-  return { active, first, manifest, profile, pivot, target };
+  return { active, first, manifest, profile, pivot, target, settings };
 }
 
 /** Stop at the first unsupported formula. No XML, styles or report
@@ -218,7 +230,7 @@ export function reviewExport(
   pivot: PivotExport | undefined,
   dialect: Vocabulary["dialect"],
   activeSheetId: string | undefined,
-  request: ExportAccess & { manifest: string },
+  request: ExportSettings & { manifest: string },
 ): XlsxExportReview {
   const { active } = plan(
     book,
@@ -258,9 +270,9 @@ export function encodeXlsx(
   requestedPivot?: PivotExport,
   dialect?: Vocabulary["dialect"],
   activeSheetId?: string,
-  request?: ExportAccess & { manifest?: string },
+  request?: ExportSettings & { manifest?: string },
 ) {
-  const { active, first, manifest, profile, pivot, target } = plan(
+  const { active, first, manifest, profile, pivot, target, settings } = plan(
     book,
     mode,
     requestedPivot,
@@ -316,7 +328,7 @@ export function encodeXlsx(
   // zero based even though worksheet part names and sheetIds start at one.
   if (pivot)
     checkRoster(
-      exportRoster(book, activeSheetId, target, request).manifest,
+      exportRoster(book, activeSheetId, target, settings).manifest,
       manifest,
     );
   if (active !== undefined)
@@ -357,6 +369,7 @@ export function encodeXlsx(
       table?.layouts.get(sheet.id),
       native?.refs,
       index === active,
+      settings.includeSheetDimensions,
     );
     total += bytes.length;
     if (bytes.length > 96 * 1024 * 1024 || total > 127 * 1024 * 1024)
