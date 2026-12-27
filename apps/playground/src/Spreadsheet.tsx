@@ -10,10 +10,10 @@ import {
   createFeedback,
   sheetCommand,
   type ConfirmationRequest,
-  type DeletionSummary,
-  type MergeSummary,
   type Feedback,
 } from "@dattum/core";
+import { DownloadEffects } from "./DownloadEffects";
+import type { SheetDecision } from "./sheet-download";
 import { ConfirmationDialog } from "./ConfirmationDialog";
 import { WorksheetNotice, type Notice, MergeEffects } from "./WorksheetNotice";
 import { DeletionEffects } from "./DeletionEffects";
@@ -211,7 +211,7 @@ function AuthoredWorksheet({
   const [exercise, setExercise] = useState<{ index: number; visit: number }>();
   const [guiding, setGuiding] = useState(false);
   const [decision, setDecision] =
-    useState<ConfirmationRequest<DeletionSummary | MergeSummary>>();
+    useState<ConfirmationRequest<SheetDecision>>();
   const [notice, setNotice] = useState<Notice>();
   const [menuDocuments, setMenuDocuments] = useState(documents);
   const [menus, setMenus] = useState<ReturnType<typeof sheetMenus>>();
@@ -260,13 +260,13 @@ function AuthoredWorksheet({
   // second file can change the menu while a decision is still outstanding.
   const lifetime = useRef<{
     signal: AbortSignal;
-    feedback: Feedback<DeletionSummary | MergeSummary>;
+    feedback: Feedback<SheetDecision>;
   } | null>(null);
   useLayoutEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     let occurrence = 0;
-    const feedback = createFeedback<DeletionSummary | MergeSummary>({
+    const feedback = createFeedback<SheetDecision>({
       signal,
       notify(message) {
         const snapshot = doc.presenter.getSnapshot();
@@ -359,6 +359,16 @@ function AuthoredWorksheet({
     field?.focus({ preventScroll: true });
     field?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [presenter]);
+  const resumeDownload = useCallback(() => {
+    const root = host.current;
+    if (
+      root?.isConnected &&
+      !doc.presenter.isDisposed() &&
+      store.getSnapshot().active === doc &&
+      !root.querySelector("dialog[open]")
+    )
+      focusWorkbook(root, doc);
+  }, [doc, store]);
   const strip = useMemo<SheetStripOptions>(
     () => ({
       add: blocked ? undefined : addSheet,
@@ -448,13 +458,23 @@ function AuthoredWorksheet({
         {decision && (
           <ConfirmationDialog
             request={decision}
+            onWithdraw={
+              "openingSheet" in decision.detail ? resumeDownload : undefined
+            }
             region={
-              "axis" in decision.detail
-                ? "Effects of deletion"
-                : "Effects of merge"
+              "openingSheet" in decision.detail
+                ? "Download details"
+                : "axis" in decision.detail
+                  ? "Effects of deletion"
+                  : "Effects of merge"
             }
           >
-            {"axis" in decision.detail ? (
+            {"openingSheet" in decision.detail ? (
+              <DownloadEffects
+                summary={decision.detail}
+                message={decision.message}
+              />
+            ) : "axis" in decision.detail ? (
               <DeletionEffects summary={decision.detail} />
             ) : (
               <MergeEffects

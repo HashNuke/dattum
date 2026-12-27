@@ -1,4 +1,3 @@
-import type { XlsxDialect } from "@dattum/xlsx";
 import type { WorksheetMenuOptions, createWorksheetToolbar } from "@dattum/dom";
 import { fileMenu } from "./worksheet-files";
 import type {
@@ -9,15 +8,12 @@ import type {
 import {
   cellTools,
   deletionTools,
-  type DeletionSummary,
-  type MergeSummary,
   type Feedback,
   reviewedMerge,
   insertionTools,
   fontTools,
   formulaTools,
   numberTools,
-  visibleSheets,
   viewTools,
   worksheetMenus,
   type MenuCommand,
@@ -25,7 +21,7 @@ import {
   type TraceDirection,
 } from "@dattum/core";
 import { confirmDeletion } from "./DeletionEffects";
-import { save } from "./save";
+import { sheetDownload, type SheetDecision } from "./sheet-download";
 
 export type WorksheetTool =
   | TraceDirection
@@ -45,7 +41,7 @@ export function sheetMenus(
   doc: AuthoredDocument,
   documents: readonly WorkspaceDocument[],
   pick: () => void,
-  feedback: Feedback<DeletionSummary | MergeSummary>,
+  feedback: Feedback<SheetDecision>,
   addSheet: MenuCommand,
   showSteps: () => void,
   goTo: () => void,
@@ -89,65 +85,13 @@ export function sheetMenus(
       },
     };
   }
-  // Let the codec check the captured revision, including native object support.
-  // Both actions share the same errors and never retry with a different dialect.
-  function download(dialect: XlsxDialect): MenuCommand {
-    const strict = dialect === "strict";
-    return {
-      id: strict ? "sheet:downloadStrict" : "sheet:download",
-      label: strict ? "Download Strict XLSX" : "Download XLSX",
-      async run({ snapshot, closed }) {
-        // A tab switch leaves the captured workbook intact. An edit or
-        // Undo can remove the chosen sheet while the codec is loading.
-        function current() {
-          if (signal.aborted || closed?.() || doc.presenter.isDisposed())
-            return false;
-          if (
-            doc.editor.getChangeRevision() === snapshot.revision &&
-            doc.editor.getWorkbook() === snapshot.book &&
-            doc.presenter.getSnapshot().mode === "navigate"
-          )
-            return true;
-          feedback.notify({
-            severity: "warning",
-            summary:
-              "Workbook changed. Check the active sheet and download again.",
-          });
-          return false;
-        }
-        if (
-          visibleSheets(snapshot.book).length !== snapshot.book.sheets.length
-        ) {
-          if (current())
-            feedback.notify({
-              severity: "warning",
-              summary:
-                "Show all hidden sheets or undo Hide before downloading a copy.",
-            });
-          return;
-        }
-        const { exportXlsx } = await import("./workbook-codec.js");
-        if (!current()) return;
-        const bytes = await exportXlsx(snapshot.book, {
-          mode: "formatted",
-          source: "new",
-          activeSheetId: snapshot.sheetId,
-          blocked: [],
-          dialect,
-          signal,
-        });
-        if (current())
-          save(bytes, strict ? "Spreadsheet-strict.xlsx" : "Spreadsheet.xlsx");
-      },
-    };
-  }
   const files = fileMenu(
     store,
     doc,
     documents,
     pick,
-    download("transitional"),
-    download("strict"),
+    report(sheetDownload(store, doc, feedback, signal, "transitional")),
+    report(sheetDownload(store, doc, feedback, signal, "strict")),
   );
   return {
     toolbar,

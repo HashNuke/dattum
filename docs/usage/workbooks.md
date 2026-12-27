@@ -146,6 +146,11 @@ Keep the exact result in the module instance that opened it. Copies, deserialize
 
 ### Export hidden worksheets from a new workbook
 
+1. In **Spreadsheet** (`/spreadsheet/`), select **Sales** and choose **View → Hide sheet**. Inventory becomes active.
+2. Choose **File → Download XLSX**. Check the hidden counts, opening sheet and file type. Press Escape to return to the grid without saving.
+3. Choose **File → Download Strict XLSX** to request the other vocabulary. Review the same details again. Choose **Download** only when you intend to share all sheets.
+4. Open this copy using **File → Open XLSX**. Inventory opens first. Use **View → Hidden sheets** to show Sales. Retain the original authored workbook for later edits.
+
 Use matching checkout builds. The published 0.0.1 packages predate this feature. A new authored workbook can include both `hidden` and `veryHidden` worksheets. The export option defaults to false. **Anyone receiving the file can read all of its sheets.** Disclose both counts, the opening tab, the format and any omitted content before asking the author to confirm. An import with hidden sheets remains ineligible.
 
 ```ts

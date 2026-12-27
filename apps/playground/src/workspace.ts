@@ -176,6 +176,19 @@ function authored(id: number, name: string, book: Workbook) {
   const presenter = createWorkbookPresenter(editor, {
     entry,
   });
+  // Watch before exposing the presenter. A later listener may immediately
+  // cancel a draft or return to the same tab inside a nested publication.
+  let tab = presenter.getSnapshot().sheetId;
+  let inputVersion = 0,
+    tabVersion = 0;
+  const stop = presenter.subscribe(() => {
+    const { mode, sheetId } = presenter.getSnapshot();
+    if (mode !== "navigate") inputVersion++;
+    if (sheetId !== tab) {
+      tab = sheetId;
+      tabVersion++;
+    }
+  });
   const changes = createWorksheetChanges(editor, presenter);
   const release = registerCopyPolicy(presenter, () => true);
   const deadlines = createDeadlines<symbol>();
@@ -183,6 +196,12 @@ function authored(id: number, name: string, book: Workbook) {
     id,
     name,
     origin: "authored" as const,
+    get inputVersion() {
+      return inputVersion;
+    },
+    get tabVersion() {
+      return tabVersion;
+    },
     deadlines,
     sheets,
     visibility,
@@ -190,6 +209,7 @@ function authored(id: number, name: string, book: Workbook) {
     editor,
     presenter,
     dispose() {
+      stop();
       deadlines.dispose();
       changes.dispose();
       release();
@@ -250,7 +270,10 @@ export function createWorkspace(
   }
   const initial = snapshot(sample);
   let state = initial;
+  let activation = 0;
   function publish(active: WorkspaceDocument, notice?: FileNotice) {
+    // Capture every document switch before listeners can switch back.
+    if (active !== state.active) activation++;
     state = snapshot(active, notice);
     for (const fn of listeners) fn();
   }
@@ -287,6 +310,9 @@ export function createWorkspace(
   }
   return {
     getSnapshot: () => state,
+    get activation() {
+      return activation;
+    },
     /** Secondary views can own drafts outside the sheet presenter. Keep
      * those views mounted until the user can explicitly switch documents. */
     holdActivation(doc: WorkspaceDocument) {

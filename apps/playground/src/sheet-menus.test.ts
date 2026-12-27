@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import {
   createFeedback,
+  type ConfirmationRequest,
   createWorksheetMenus,
   sheetCommand,
   sheetVisibilityCommands,
@@ -10,10 +11,13 @@ import { createWorksheetToolbar } from "@dattum/dom";
 import { createWorkspace } from "./workspace";
 import { sheetMenus } from "./sheet-menus";
 import { save } from "./save";
-import { exportXlsx } from "./workbook-codec";
+import { exportXlsx, reviewXlsxExport } from "./workbook-codec";
 
 vi.mock("./save", () => ({ save: vi.fn() }));
-vi.mock("./workbook-codec", () => ({ exportXlsx: vi.fn() }));
+vi.mock("./workbook-codec", () => ({
+  exportXlsx: vi.fn(),
+  reviewXlsxExport: vi.fn(),
+}));
 
 function fixture() {
   const desk = createWorkspace();
@@ -21,7 +25,10 @@ function fixture() {
   if (doc.origin !== "authored") throw Error("Expected Sales");
   const { presenter: p } = doc;
   const notify = vi.fn();
-  const feedback = createFeedback({ notify });
+  const present = vi.fn((request: ConfirmationRequest<unknown>) =>
+    request.answer("cancel"),
+  );
+  const feedback = createFeedback({ notify, present });
   const controller = new AbortController();
   const noop = () => {};
   const options = sheetMenus(
@@ -49,6 +56,7 @@ function fixture() {
     editor: doc.editor,
     menus,
     notify,
+    present,
     dispose() {
       menus.dispose();
       feedback.dispose();
@@ -232,27 +240,77 @@ it("offers the same visibility commands in View and protects the last tab", asyn
 });
 
 it.each(["sheet:download", "sheet:downloadStrict"])(
-  "warns before %s with a hidden sheet and recovers after Show",
+  "reviews before %s and recovers after Cancel and Show",
   async (id) => {
-    const { menus, notify, dispose } = fixture();
+    const { menus, notify, present, dispose } = fixture();
+    const dialect = id === "sheet:downloadStrict" ? "strict" : "transitional";
     vi.mocked(save).mockClear();
     vi.mocked(exportXlsx)
       .mockClear()
       .mockResolvedValueOnce(new ArrayBuffer(16));
+    vi.mocked(reviewXlsxExport).mockClear().mockResolvedValueOnce({
+      mode: "formatted",
+      dialect,
+      openingSheet: "Inventory",
+      hidden: 1,
+      veryHidden: 0,
+    });
     try {
       await menus.run("hideSheet", "bar");
       await menus.run(id, "bar");
-      expect(notify).toHaveBeenCalledExactlyOnceWith({
-        severity: "warning",
-        summary: expect.stringMatching(/show.*hidden sheets.*undo/i),
-      });
+      expect(present).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          title: "Download hidden sheets?",
+          action: "Download",
+          detail: expect.objectContaining({
+            dialect,
+            openingSheet: "Inventory",
+          }),
+        }),
+      );
+      expect(notify).not.toHaveBeenCalled();
       expect(exportXlsx).not.toHaveBeenCalled();
       expect(save).not.toHaveBeenCalled();
       await menus.run("hiddenSheets", "bar");
       await menus.run(id, "bar");
+      expect(reviewXlsxExport).toHaveBeenCalledOnce();
       expect(save).toHaveBeenCalledOnce();
     } finally {
       dispose();
     }
   },
 );
+
+it("reports one unsupported hidden formula before the disclosure and permits retry", async () => {
+  const { menus, notify, present, dispose } = fixture();
+  vi.mocked(save).mockClear();
+  vi.mocked(exportXlsx).mockClear().mockResolvedValueOnce(new ArrayBuffer(16));
+  const problem =
+    "Cannot safely export cell B2 on a hidden worksheet. This formula is outside the XLSX subset.";
+  vi.mocked(reviewXlsxExport)
+    .mockReset()
+    .mockRejectedValueOnce(Error(problem))
+    .mockResolvedValueOnce({
+      mode: "formatted",
+      dialect: "transitional",
+      openingSheet: "Inventory",
+      hidden: 1,
+      veryHidden: 0,
+    });
+  try {
+    await menus.run("hideSheet", "bar");
+    await menus.run("sheet:download", "bar");
+    expect(present).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledExactlyOnceWith({
+      severity: "error",
+      summary: problem,
+    });
+    expect(exportXlsx).not.toHaveBeenCalled();
+    present.mockImplementationOnce((q) => q.answer("accept"));
+    await menus.run("sheet:download", "bar");
+    expect(present).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+  }
+});

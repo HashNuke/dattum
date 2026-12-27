@@ -90,7 +90,12 @@ export async function exerciseVisibility(browser: Browser, base: string) {
     await action("Undo").click();
     await active("Inventory");
     await fileAction(page, "Download XLSX");
-    await page.getByText(/Show all hidden sheets or undo Hide/).waitFor();
+    const disclosure = page.getByRole("dialog", {
+      name: "Download hidden sheets?",
+    });
+    await disclosure.waitFor();
+    await disclosure.getByRole("button", { name: "Cancel" }).tap();
+    await disclosure.waitFor({ state: "detached" });
     assert.deepEqual(downloads, []);
     await action("Redo").click();
     await button("Sales").waitFor();

@@ -13,7 +13,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function open(fail = false, mute = true) {
+function open(fail = false, mute = true, onWithdraw?: () => void) {
   // jsdom provides HTMLDialogElement without the native modal methods.
   dialogPrototype.showModal = function (this: HTMLDialogElement) {
     if (fail) throw Error("Not mounted");
@@ -43,7 +43,7 @@ function open(fail = false, mute = true) {
   flushSync(() =>
     root.render(
       <StrictMode>
-        <ConfirmationDialog request={request} />
+        <ConfirmationDialog request={request} onWithdraw={onWithdraw} />
       </StrictMode>,
     ),
   );
@@ -149,3 +149,20 @@ it("starts a replacement decision at the top without carrying an earlier opt-in"
   root.unmount();
   feedback.dispose();
 });
+
+it.each(["withdraw", "normal", "other target", "new dialog"])(
+  "restores focus only for an unanswered dialog removed with focus inside during %s",
+  async (cause) => {
+    const restore = vi.fn();
+    const { root, feedback, result, button } = open(false, false, restore);
+    const target = document.body.appendChild(document.createElement("button"));
+    if (cause === "other target") target.focus();
+    if (cause === "normal") button("Cancel").click();
+    root.unmount();
+    if (cause === "new dialog") target.focus();
+    await result;
+    await Promise.resolve();
+    expect(restore).toHaveBeenCalledTimes(cause === "withdraw" ? 1 : 0);
+    feedback.dispose();
+  },
+);
