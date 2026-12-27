@@ -11,7 +11,12 @@ import { expandRange, mergeAt, columnWidthAt } from "./layout.js";
 import { localFormats, writable } from "./formatters.js";
 import { selectionBand } from "./selection.js";
 import { address, columnName, type Cell } from "./index.js";
-import { checkPosition, sheetById, readStoredCell } from "./workbook.js";
+import {
+  checkPosition,
+  isVisible,
+  visibleSheetById,
+  readStoredCell,
+} from "./workbook.js";
 import { parseCellEdit, type WorkbookEditor } from "./transactions.js";
 
 import { previewPaste, rectangle } from "./paste.js";
@@ -64,6 +69,8 @@ export type WorkbookPresenterOptions = Readonly<{
 }>;
 /**
  * Share worksheet selection, draft validation and undo controls across views.
+ * Start on the first visible worksheet. Hidden IDs are unavailable to
+ * activation and navigation, even while a draft is open.
  * Switching sheets or selecting another cell discards an uncommitted draft.
  * Dispose when the host releases the workbook.
  */
@@ -92,7 +99,7 @@ export function createWorkbookPresenter(
   }
   let visit = 0;
   let intent = 0;
-  let sheetId = editor.getWorkbook().sheets[0].id;
+  let sheetId = editor.getWorkbook().sheets.find(isVisible)!.id;
   const listeners = new Set<() => void>();
   let draft: { base: number; text: string; formula: boolean } | undefined;
   let error = "";
@@ -123,14 +130,14 @@ export function createWorkbookPresenter(
   }
   function snapshot() {
     let book = editor.getWorkbook(),
-      sheet = sheetById(book, sheetId);
+      sheet = visibleSheetById(book, sheetId);
     // A facade wrapping both observable handles cannot be enrolled in
     // the private sheet observer. Re-read after its cleanup, which can
     // throw or publish a newer revision synchronously.
     if (!sheet) {
       forget(sheetId, book.sheets.length)?.();
       book = editor.getWorkbook();
-      sheet = sheetById(book, sheetId)!;
+      sheet = visibleSheetById(book, sheetId)!;
     }
     const anchor = (at: Cell) => {
       const m = mergeAt(book, { ...at, sheetId });
@@ -265,7 +272,12 @@ export function createWorkbookPresenter(
     if (sheetId === id) {
       visit++;
       const siblings = editor.getWorkbook().sheets;
-      sheetId = (siblings[index - 1] ?? siblings.at(-1)!).id;
+      // Sheet deltas use physical indices. Skip hidden neighbors while
+      // restoring the nearest previous tab, then look forward if needed.
+      sheetId = (
+        siblings.slice(0, index).reverse().find(isVisible) ??
+        siblings.slice(index).find(isVisible)!
+      ).id;
       error =
         draft || proposal
           ? "This sheet was removed. Its pending edit was cancelled."
@@ -318,7 +330,8 @@ export function createWorkbookPresenter(
   function switchTo(id: string) {
     active();
     // Change-feed callbacks can run before the normal view subscription.
-    if (!sheetById(editor.getWorkbook(), id)) throw Error("Unknown sheet");
+    if (!visibleSheetById(editor.getWorkbook(), id))
+      throw Error("Unknown sheet");
     intent++;
     if (id !== sheetId) {
       visit++;
@@ -569,7 +582,8 @@ export function createWorkbookPresenter(
         listeners.delete(listener);
       };
     },
-    /** Return to a sheet and restore its last selection. */
+    /** Return to a visible sheet and restore its last selection.
+     * @throws Error if the sheet is hidden or unknown. The draft stays intact. */
     activate,
     /** Select an entire zero-based column, optionally extending from the anchor.
      * Keeps the focused row in view. Returns false during editing, paste review
@@ -701,7 +715,7 @@ export function createWorkbookPresenter(
           revision = formulas!.entry.applyFormula(base, at, text.slice(1));
         else if (entry) revision = entry.apply(base, at, text);
         else {
-          const sheet = sheetById(state.book, sheetId)!;
+          const sheet = visibleSheetById(state.book, sheetId)!;
           const value = parseCellEdit(readStoredCell(sheet, at), text);
           revision = editor.apply(base, [{ ...at, value }]);
         }

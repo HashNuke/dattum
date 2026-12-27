@@ -1,5 +1,11 @@
 # @dattum/dom
 
+## Unreleased
+
+### Added
+
+- Use `bindSheetStrip` with workbooks that have hidden sheets. The tabs and the searchable All sheets list show only visible worksheets and keep selection aligned when hidden sheets occur between tabs.
+
 ## 0.0.1 - 2026-12-27
 
 ### Added

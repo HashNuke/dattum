@@ -11,6 +11,7 @@ import { columnName, type WorkbookPresenter } from "./index.js";
 import { intersects } from "./layout.js";
 import { rectangle } from "./paste.js";
 import {
+  visibleSheetById,
   blockIndex,
   parseAddress,
   readStoredCell,
@@ -193,7 +194,9 @@ export function createWorksheetList(
   const editor = session.entry.editor;
   const structure = editor.getStructureRevision();
   const { sheetId } = state;
-  let sheet = state.book.sheets.find((s) => s.id === sheetId)!;
+  const firstSheet = visibleSheetById(state.book, sheetId);
+  if (!firstSheet) throw Error("Unknown worksheet");
+  let sheet = firstSheet;
   const name = sheet.name;
   const area = listArea(sheet, { range, header });
   let data = readList(state, sheet, area, header);
@@ -223,7 +226,7 @@ export function createWorksheetList(
           "Sheet, structure or edit mode changed. Open the list again.",
         );
       if (next.book !== state.book) {
-        const source = next.book.sheets.find((s) => s.id === sheetId);
+        const source = visibleSheetById(next.book, sheetId);
         if (!source || source.name !== name)
           throw Error("Worksheet changed. Open the list again.");
         const reuse =

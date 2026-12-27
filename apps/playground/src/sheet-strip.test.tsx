@@ -16,14 +16,23 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup() {
+function setup(hidden = false) {
   const { editor, sheets, entry } = createAuthoredWorkbook({
     source: "new",
     sheets: true,
-    workbook: createWorkbook([
-      { id: "a", name: "Tea  house" },
-      { id: "b", name: "Tea house" },
-    ]),
+    workbook: createWorkbook(
+      hidden
+        ? [
+            { id: "r", name: "Rates", visibility: "hidden" },
+            { id: "a", name: "Orders" },
+            { id: "i", name: "Internal", visibility: "veryHidden" },
+            { id: "b", name: "Catalog" },
+          ]
+        : [
+            { id: "a", name: "Tea  house" },
+            { id: "b", name: "Tea house" },
+          ],
+    ),
   });
   const p = createWorkbookPresenter(editor, { entry });
   const host = document.body.appendChild(document.createElement("div"));
@@ -208,3 +217,61 @@ it("only exposes an alert while a command error needs attention", () => {
   strip.dispose();
   p.dispose();
 });
+it.each(["dom", "react"])(
+  "only renders visible tabs and picker options in %s",
+  (mode) => {
+    const { host, actions, p, options, open, editor } = setup(true);
+    const mount = () => {
+      if (mode === "dom") return bindSheetStrip(host, p, options).dispose;
+      const root = createRoot(host);
+      flushSync(() =>
+        root.render(<SheetStrip presenter={p} options={options} />),
+      );
+      return () => root.unmount();
+    };
+    const dispose = mount();
+    try {
+      expect(
+        [...actions()].slice(2).map((button) => button.textContent),
+      ).toEqual(["Orders", "Catalog"]);
+      expect(actions()[2].getAttribute("aria-pressed")).toBe("true");
+      actions()[3].click();
+      expect(p.getSnapshot().sheetId).toBe("b");
+      expect(actions()[3].getAttribute("aria-pressed")).toBe("true");
+      const dialog = open();
+      const optionsInDialog = () => [
+        ...dialog.querySelectorAll<HTMLElement>('[role="option"]'),
+      ];
+      expect(optionsInDialog().map((row) => row.textContent)).toEqual([
+        "Orders",
+        "Catalog",
+      ]);
+      expect(host.innerHTML).not.toMatch(/Rates|Internal/);
+      const input = dialog.querySelector("input")!;
+      input.value = "rates";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      expect(optionsInDialog()).toEqual([]);
+      expect(dialog.textContent).toContain("No matching sheets");
+      input.value = "orders";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      optionsInDialog()[0].click();
+      expect(p.getSnapshot().sheetId).toBe("a");
+      actions()[0].click();
+      expect([...actions()].slice(2).map((b) => b.textContent)).toEqual([
+        "Orders",
+        "Catalog",
+        "Sheet 1",
+      ]);
+      const removed = actions()[4];
+      editor.undo();
+      expect(p.getSnapshot().sheetId).toBe("b");
+      const before = p.getSnapshot();
+      removed.click();
+      expect(p.getSnapshot()).toBe(before);
+      expect(host.innerHTML).not.toMatch(/Rates|Internal/);
+    } finally {
+      dispose();
+      p.dispose();
+    }
+  },
+);

@@ -40,6 +40,17 @@ export function sheetById(book: Workbook, id: string) {
   return book.sheets.find((sheet) => sheet.id === id);
 }
 
+// Keep presentation policy separate from the complete ID lookup used
+// by calculations, storage, structural edits and low-level host reads.
+export function isVisible({ visibility }: Worksheet) {
+  return visibility === undefined || visibility === "visible";
+}
+
+export function visibleSheetById(book: Workbook, id: string) {
+  const sheet = sheetById(book, id);
+  return sheet && isVisible(sheet) ? sheet : undefined;
+}
+
 /** Return the worksheets available for navigation in workbook order.
  * Keep using the complete workbook for storage, calculations and references.
  * Visibility does not protect data from readers of the workbook.
@@ -53,9 +64,7 @@ export function sheetById(book: Workbook, id: string) {
  * ```
  */
 export function visibleSheets(book: Workbook): readonly Worksheet[] {
-  return book.sheets.filter(
-    ({ visibility }) => visibility === undefined || visibility === "visible",
-  );
+  return book.sheets.filter(isVisible);
 }
 
 /** Input for one worksheet. Omit cells for an empty sheet. */
