@@ -1,3 +1,4 @@
+import { recordBounds } from "./dimensions.js";
 import type { XlsxExportReview } from "./index.js";
 import { XlsxError } from "./job.js";
 import {
@@ -120,16 +121,22 @@ function worksheet(
   layout?: { cols: string; merges: string },
   refs = "",
   selected = false,
+  includeSheetDimensions = false,
 ) {
   const { cols = "", merges = "" } = layout ?? {};
+  // §18.3.1.35 includes the first cell of each formatted column even
+  // without a c record. Omit the optional dimension wherever axis styles
+  // or merges could extend the used area beyond the records we emit.
+  const bounds =
+    includeSheetDimensions && !columns?.size && !rows?.size && !merges
+      ? recordBounds()
+      : undefined;
   const xml = [
-    '<worksheet xmlns="' +
-      sheetNS +
-      (refs ? '" xmlns:r="' + relNS : "") +
-      '">' +
-      (selected
-        ? '<sheetViews><sheetView workbookViewId="0" tabSelected="1"/></sheetViews>'
-        : "") +
+    '<worksheet xmlns="' + sheetNS + (refs ? '" xmlns:r="' + relNS : "") + '">',
+    "", // Filled before sheetViews once the last physical cell is known.
+    (selected
+      ? '<sheetViews><sheetView workbookViewId="0" tabSelected="1"/></sheetViews>'
+      : "") +
       cols +
       "<sheetData>",
   ];
@@ -170,10 +177,13 @@ function worksheet(
           columns?.get(cell.column),
       ),
     );
+    bounds?.add(cell);
   }
   if (last !== -1) xml.push("</row>");
   emitBefore(1048576);
   xml.push("</sheetData>" + merges + refs + "</worksheet>");
+  const ref = bounds?.ref();
+  if (ref) xml[1] = '<dimension ref="' + ref + '"/>';
   return strToU8(xml.join(""));
 }
 
@@ -258,7 +268,10 @@ export function encodeXlsx(
   requestedPivot?: PivotExport,
   dialect?: Vocabulary["dialect"],
   activeSheetId?: string,
-  request?: ExportAccess & { manifest?: string },
+  request?: ExportAccess & {
+    manifest?: string;
+    includeSheetDimensions?: boolean | undefined;
+  },
 ) {
   const { active, first, manifest, profile, pivot, target } = plan(
     book,
@@ -357,6 +370,7 @@ export function encodeXlsx(
       table?.layouts.get(sheet.id),
       native?.refs,
       index === active,
+      request?.includeSheetDimensions,
     );
     total += bytes.length;
     if (bytes.length > 96 * 1024 * 1024 || total > 127 * 1024 * 1024)

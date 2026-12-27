@@ -57,6 +57,32 @@ export function contains({ start, end }: Bounds, at: Cell) {
   );
 }
 
+/** Bound a sparse stream of physical cell records in constant space. Both
+ * corners of the result can be empty. Do not retain any record. */
+export function recordBounds() {
+  let top = Infinity,
+    left = Infinity,
+    bottom = -1,
+    right = -1;
+  return {
+    add(position: Cell) {
+      const { row, column } = position;
+      top = Math.min(top, row);
+      left = Math.min(left, column);
+      bottom = Math.max(bottom, row);
+      right = Math.max(right, column);
+    },
+    ref() {
+      return bottom < 0
+        ? null
+        : describe({
+            start: { row: top, column: left },
+            end: { row: bottom, column: right },
+          });
+    },
+  };
+}
+
 const tag = "worksheet/dimension";
 
 /** Observe only the selected XML paths from scan(). Keep constant state
@@ -66,10 +92,7 @@ export function observeDimensions(sheetId: string) {
   let saved: Bounds | undefined,
     passed = false,
     inside = false;
-  let top = Infinity,
-    left = Infinity,
-    bottom = -1,
-    right = -1;
+  const records = recordBounds();
   let witness: XlsxSheetDimension["outside"];
 
   function invalid(reason: "malformed" | "misplaced" | "duplicate") {
@@ -110,11 +133,7 @@ export function observeDimensions(sheetId: string) {
       inside = false;
     },
     record(position: Cell, content: boolean) {
-      const { row, column } = position;
-      top = Math.min(top, row);
-      left = Math.min(left, column);
-      bottom = Math.max(bottom, row);
-      right = Math.max(right, column);
+      records.add(position);
       if (
         saved &&
         (!witness || (content && witness.kind === "blank")) &&
@@ -129,13 +148,7 @@ export function observeDimensions(sheetId: string) {
       return Object.freeze({
         sheetId,
         declaration: Object.freeze(declaration),
-        cellRecords:
-          bottom < 0
-            ? null
-            : describe({
-                start: { row: top, column: left },
-                end: { row: bottom, column: right },
-              }),
+        cellRecords: records.ref(),
         ...(witness && { outside: Object.freeze(witness) }),
       });
     },
