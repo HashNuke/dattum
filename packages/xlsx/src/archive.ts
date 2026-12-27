@@ -67,6 +67,24 @@ async function readArchive(
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = (at: number) => view.getUint16(at, true);
   const u32 = (at: number) => view.getUint32(at, true);
+  const wide = (at: number) => view.getBigUint64(at, true);
+  // Only marker-bearing headers depend on this field. Ordinary producers
+  // sometimes leave padding behind after a seekable writer learns the size.
+  function extension(at: number, end: number, expected: number) {
+    let found = -1;
+    while (at < end) {
+      if (at + 4 > end) throw Error("Truncated ZIP extra field");
+      const size = u16(at + 2);
+      if (u16(at) === 1) {
+        if (found !== -1 || size !== expected)
+          throw Error("Invalid ZIP64 extra field");
+        found = at + 4;
+      }
+      at += 4 + size;
+    }
+    if (at !== end || found === -1) throw Error("Missing ZIP64 field");
+    return found;
+  }
   const text = (at: number, n: number) =>
     decoder.decode(bytes.subarray(at, at + n));
   // The comment may itself contain a ZIP marker. Accept only candidates
@@ -107,7 +125,7 @@ async function readArchive(
       end >= 20 &&
       u32(end - 20) === 0x07064b50)
   )
-    throw new InputIssue("unsupported", "ZIP64 workbooks are unsupported");
+    throw new InputIssue("unsupported", "Unsupported ZIP64 layout");
   if (u32(end + 4) || u16(end + 8) !== count)
     throw new InputIssue("unsupported", "Split ZIP workbooks are unsupported");
   if (count > 4096) throw new InputIssue("limit", "Too many ZIP entries");
@@ -117,6 +135,7 @@ async function readArchive(
   const entries: {
     local: number;
     next: number;
+    descriptor: number;
     name: string;
     start: number;
     length: number;
@@ -142,7 +161,7 @@ async function readArchive(
         "Split ZIP workbooks are unsupported",
       );
     if ([length, size, local].includes(0xffffffff))
-      throw new InputIssue("unsupported", "ZIP64 workbooks are unsupported");
+      throw new InputIssue("unsupported", "Unsupported ZIP64 layout");
     if (method !== 0 && method !== 8 && method !== 99)
       throw new InputIssue("unsupported", "Unsupported ZIP compression method");
     // OPC §7.3.6 constrains the whole central file header, including comments.
@@ -173,7 +192,6 @@ async function readArchive(
     if (
       local + 30 > directory ||
       u32(local) !== 0x04034b50 ||
-      u16(local + 4) !== u16(p + 6) ||
       u16(local + 6) !== flags ||
       u32(local + 10) !== u32(p + 12) ||
       u16(local + 8) !== method ||
@@ -191,40 +209,80 @@ async function readArchive(
         "unsupported",
         "Unsupported ZIP flags or compression method",
       );
-    // A small member can still request ZIP64 locally with ordinary central sizes.
-    if (u32(local + 18) === 0xffffffff || u32(local + 22) === 0xffffffff)
-      throw new InputIssue("unsupported", "ZIP64 workbooks are unsupported");
     if (method === 0 && length !== size) throw Error("Invalid stored ZIP size");
-    const start = local + 30 + nameLength + u16(local + 28);
-    let next = start + length;
+    const extra = local + 30 + nameLength,
+      start = extra + u16(local + 28),
+      next = start + length;
     if (next > directory) throw Error("Invalid ZIP bounds");
-    const matches = (a: number) =>
-      u32(a) === crc && u32(a + 4) === length && u32(a + 8) === size;
-    if (flags & 8) {
-      if (next + 12 > directory) throw Error("Invalid ZIP bounds");
-      // Some office suites stream entries with zero local sizes and a trailing descriptor.
-      if (
-        !matches(local + 14) &&
-        (u32(local + 14) || u32(local + 18) || u32(local + 22))
+    const localCRC = u32(local + 14),
+      localLength = u32(local + 18),
+      localSize = u32(local + 22);
+    const extended = localLength === 0xffffffff || localSize === 0xffffffff;
+    const localVersion = u16(local + 4),
+      centralVersion = u16(p + 6);
+    let matches = localLength === length && localSize === size,
+      zero = localLength === 0 && localSize === 0;
+    if (extended) {
+      // A streaming writer can reserve both wide sizes locally even if
+      // the completed central directory needs no ZIP64 records at all.
+      if (localVersion !== 45)
+        throw new InputIssue("unsupported", "Unsupported ZIP64 layout");
+      if (localSize !== 0xffffffff || localLength !== 0xffffffff)
+        throw Error("Incomplete local ZIP64 sizes");
+      const at = extension(extra, start, 16);
+      const expanded = wide(at),
+        compressed = wide(at + 8);
+      matches = expanded === BigInt(size) && compressed === BigInt(length);
+      zero = expanded === 0n && compressed === 0n;
+    }
+    if (
+      localVersion !== centralVersion &&
+      !(
+        extended &&
+        (centralVersion === 20 || (centralVersion === 10 && !method))
       )
-        throw Error("Invalid local ZIP sizes");
-      if (u32(next) === 0x08074b50 && !matches(next)) next += 4;
-      if (next + 12 > directory) throw Error("Invalid ZIP bounds");
-      if (!matches(next)) throw Error("Invalid ZIP descriptor");
-      next += 12;
-    } else if (!matches(local + 14)) throw Error("Invalid ZIP sizes");
-    if (next > directory) throw Error("Invalid ZIP bounds");
-    entries.push({ name, local, next, start, length, size, method, crc });
+    )
+      throw Error("ZIP versions disagree");
+    const descriptor = flags & 8 ? (extended ? 20 : 12) : 0;
+    if (!(matches && localCRC === crc) && !(descriptor && zero && !localCRC))
+      throw Error("Invalid local ZIP sizes");
+    entries.push({
+      name,
+      local,
+      next,
+      descriptor,
+      start,
+      length,
+      size,
+      method,
+      crc,
+    });
     names.add(asciiLower(name));
     p += headerSize;
   }
   const ordered = [...entries].sort((a, b) => a.local - b.local);
-  if (
-    p !== end ||
-    ordered.some((entry, i) => entry.local !== (ordered[i - 1]?.next ?? 0)) ||
-    ordered[count - 1].next !== directory
-  )
-    throw Error("Unexpected ZIP layout");
+  if (p !== end || ordered[0].local !== 0) throw Error("Unexpected ZIP layout");
+  // Physical neighbors determine whether the optional signature is present.
+  // A CRC can itself equal the signature. Validate before any decompression.
+  for (const [index, entry] of ordered.entries()) {
+    const boundary = ordered[index + 1]?.local ?? directory;
+    let at = entry.next;
+    if (!entry.descriptor) {
+      if (at !== boundary) throw Error("Unexpected ZIP layout");
+      continue;
+    }
+    if (at + entry.descriptor + 4 === boundary && u32(at) === 0x08074b50)
+      at += 4;
+    if (
+      at + entry.descriptor !== boundary ||
+      u32(at) !== entry.crc ||
+      (entry.descriptor === 20
+        ? wide(at + 4) !== BigInt(entry.length) ||
+          wide(at + 12) !== BigInt(entry.size)
+        : u32(at + 4) !== entry.length || u32(at + 8) !== entry.size)
+    )
+      throw Error("Invalid ZIP descriptor");
+  }
   const parts = new Map<string, Uint8Array>();
   for (const { start, length, size, method, crc, name } of entries) {
     const data = bytes.subarray(start, start + length);

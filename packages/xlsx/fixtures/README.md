@@ -84,3 +84,12 @@ dotnet run --project "$dir/Orders" -- "$dir/sdk-orders.xlsx"
 The SDK generates a fresh root relationship ID and ZIP timestamps. Compare uncompressed entries after normalizing only that ID. The SDK uses the workbook media type as the default XML content type, absolute package targets, an inline Coffee label and prefixed cell tags. Orders B1 is 5, C1 is `=B1*2` with saved result 10, D1 is true and E1 is 0.125 with number format 10. The program writes the Boolean as `1` per MS-OI29500 §2.1.660. The SDK constructor taking a Boolean produced `true` in a separate trial. That representation is outside this reader profile.
 
 After editing B1 to 8, check for C1 equal to 16 on initial open and E1 displayed as 12.50% under an English locale. Check the original formula and absence of a stale value in the output XML separately.
+
+## ZIP64 records in small workbooks
+
+Run `python3 packages/xlsx/fixtures/zip64/python_samples.py` with Python 3.14.4 to repack the Strict Orders fixture. The input XML and the seven part names stay identical. Only the worksheet uses extended local sizes. The ordinary central directory records the final sizes.
+
+- `zip64/python-seek.xlsx` stores both actual sizes in the local extension.
+- `zip64/python-stream.xlsx` starts with zeros in that extension. A descriptor after the worksheet data gives the CRC and both 64-bit sizes.
+
+Check the part names and each uncompressed byte against `dialect-strict.xlsx` independently of the Dattum writer. Compression and ZIP metadata can vary by producer version. Both files displayed Coffee, 5, 10 and 12.50% in A1, B1, C1 and E1 on opening in LibreOffice Calc 26.2.7.3. The Open XML SDK 3.5.1 reported zero errors on both examples with markup compatibility processing off and on.
