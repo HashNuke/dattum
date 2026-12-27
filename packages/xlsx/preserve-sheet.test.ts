@@ -235,3 +235,23 @@ it.each([
     preserveSheet(indexes, strToU8(bad), strict, source, new Map([["B1", 8]])),
   ).toThrow(PreservationIssue);
 });
+
+it("refuses an inline span whose decoded text disagrees with the source", () => {
+  const bytes = strToU8(
+    '<worksheet xmlns="' +
+      namespace +
+      '"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Tea</t></is></c></row></sheetData></worksheet>',
+  );
+  const source = createWorkbook([
+    { id: "s", name: "Order", cells: [{ row: 0, column: 0, value: "Coffee" }] },
+  ]);
+  expect(() =>
+    preserveSheet(
+      indexes,
+      bytes,
+      strict,
+      source.sheets[0],
+      new Map([["A1", "Milk"]]),
+    ),
+  ).toThrow(PreservationIssue);
+});

@@ -4,6 +4,8 @@ import {
   type StoredCell,
   type Worksheet,
 } from "@dattum/core";
+import type { LiteralEdit } from "./preserve-changes.js";
+import { encodeText, decodeText } from "./text.js";
 import { safeFormula } from "./formula.js";
 import { officeAttribute } from "./office-metadata.js";
 import {
@@ -43,7 +45,7 @@ export function preserveSheet(
   bytes: Uint8Array,
   profile: Vocabulary,
   source: Worksheet,
-  edits?: ReadonlyMap<string, number | boolean>,
+  edits?: ReadonlyMap<string, LiteralEdit>,
 ) {
   const stored = storedCells(source);
   let rows = false,
@@ -54,6 +56,7 @@ export function preserveSheet(
     ref = "",
     stage: "start" | "formula" | "value" | "inline" = "start";
   let current: StoredCell;
+  let inline = "";
   let selected: Set<string>;
   let changed = 0,
     formulas = 0,
@@ -155,13 +158,33 @@ export function preserveSheet(
           checkAttributes(tag, [], "worksheet", whitespace);
           check(stage === "start" && typeof current.value === "string");
           stage = "inline";
+          inline = "";
           break;
         default:
           check(false);
       }
     },
+    text(node, value) {
+      if (node.path === cell + "/is/t" && edits?.has(ref)) inline += value;
+    },
     close(node, edit) {
       switch (node.path) {
+        case cell + "/is/t": {
+          const change = edits?.get(ref);
+          if (change === undefined) break;
+          // Even a plain projected string may have hidden comments or CDATA.
+          // Replacing that span would also delete the original markup.
+          check(
+            typeof change === "string" &&
+              !node.tag.isSelfClosing &&
+              inline.length > 0 &&
+              !edit.source.slice(node.content, node.close).includes("<") &&
+              decodeText(inline) === current.value,
+          );
+          edit.replace(node.content, node.close, encodeText(change));
+          changed++;
+          break;
+        }
         case cell + "/f": {
           const value = current.value;
           requireProfile(
@@ -204,6 +227,7 @@ export function preserveSheet(
               );
             const change = edits?.get(ref);
             if (change !== undefined) {
+              requireProfile(type !== "s", "edit");
               check(
                 (type === "b" && typeof change === "boolean") ||
                   (type === "n" && Number.isFinite(change)),

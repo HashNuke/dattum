@@ -10,6 +10,7 @@ import { styleCount, stringCount } from "./preserve-indexes.js";
 import { preservationGraph } from "./preserve-package.js";
 import { preserveSheet } from "./preserve-sheet.js";
 import { PreservationIssue, requireProfile } from "./preserve-xml.js";
+import type { XlsxTextIssue } from "./preserve.js";
 import type { Parts } from "./xml.js";
 
 function rewrite(
@@ -136,13 +137,22 @@ export async function preservedXlsx(
     opened = decodeParts(parts);
   const decoded = performance.now();
   let changes: ValueChanges | undefined;
+  let textIssue: XlsxTextIssue | undefined;
   try {
-    changes = preservedChanges(opened.document.workbook, current);
-  } catch {
+    changes = preservedChanges(opened.document.workbook, current, (issue) => {
+      textIssue = issue;
+    });
+  } catch (error) {
+    if (error instanceof InputIssue) throw error;
     // Structurally typed callers can pass an invalid sparse container.
     changes = undefined;
   }
-  if (!changes) return { status: "refused", reason: "edit" } as const;
+  if (!changes)
+    return {
+      status: "refused",
+      reason: "edit",
+      ...(textIssue ? { textIssue } : {}),
+    } as const;
   if (!changes.size) return { status: "unchanged" } as const;
   const compared = performance.now();
   try {

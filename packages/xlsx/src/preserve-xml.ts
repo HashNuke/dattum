@@ -36,6 +36,8 @@ export type Edit = {
 export type EditBudget = { remaining: number; partLimit?: number };
 type Visitor = {
   budget?: EditBudget;
+  /** XML-decoded content. Markup-sensitive edits also inspect the physical span. */
+  text?(node: OpenElement, value: string): void;
   open?(
     node: OpenElement,
     edit: Edit,
@@ -137,7 +139,9 @@ export function changeXml(bytes: Uint8Array, visitor: Visitor) {
       refuse();
   });
   const checkText = (s: string) => {
-    const name = stack.at(-1)?.tag.local;
+    const current = stack.at(-1);
+    if (current) visitor.text?.(current, s);
+    const name = current?.tag.local;
     if (name !== "t" && name !== "v" && name !== "f" && /[^ \t\r\n]/.test(s))
       refuse();
   };

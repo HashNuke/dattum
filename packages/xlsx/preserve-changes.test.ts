@@ -61,7 +61,6 @@ it("compares formula source independently of the editor's saved results", () => 
   expect(preservedChanges(input, uncached)).toEqual(new Map());
 });
 it.each([
-  ["replace text", make([{ ...cells[0], value: "Tea" }, ...cells.slice(1)])],
   ["insert", make([...cells, { row: 10, column: 1, value: 8 }])],
   ["clear", make(cells.filter((_c, i) => i !== 3))],
   ["relocate", make(cells.map((c, i) => (i === 1 ? { ...c, row: 9 } : c)))],
@@ -181,4 +180,36 @@ it("matches genuinely empty feature lists with absent fields", () => {
       ],
     }),
   ).toBeUndefined();
+});
+
+it("reports existing text changes separately from storage eligibility", () => {
+  const target = make([{ ...cells[0], value: "Tea" }, ...cells.slice(1)]);
+  expect(preservedChanges(input, target)).toEqual(
+    new Map([["s", new Map([["A1", "Tea"]])]]),
+  );
+});
+
+it.each([false, true])(
+  "points to a cleared text cell with a later match %s",
+  (later) => {
+    const old = make(later ? cells : cells.slice(0, 1));
+    const next = make(later ? cells.slice(1) : []);
+    const issues: unknown[] = [];
+    expect(
+      preservedChanges(old, next, (issue) => issues.push(issue)),
+    ).toBeUndefined();
+    expect(issues).toEqual([
+      { sheetIndex: 0, row: 0, column: 0, kind: "empty" },
+    ]);
+  },
+);
+it("does not blame a text cell for a new cell before it", () => {
+  const text: StoredCell = { row: 0, column: 1, value: "Tea" };
+  const issues: unknown[] = [];
+  expect(
+    preservedChanges(make([text]), make([cells[0], text]), (issue) =>
+      issues.push(issue),
+    ),
+  ).toBeUndefined();
+  expect(issues).toEqual([]);
 });

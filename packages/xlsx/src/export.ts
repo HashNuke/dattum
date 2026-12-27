@@ -14,26 +14,9 @@ import { pkgNS, typesNS } from "./xml.js";
 import { exportDialect, exportPivot } from "./export-policy.js";
 import { strict, transitional, type Vocabulary } from "./vocabulary.js";
 import { safeFormula } from "./formula.js";
+import { escapeXml, encodeText } from "./text.js";
+import { expandedTextLimit } from "./limit.js";
 
-function escape(text: string) {
-  if (text.length > 32767 || /[\ud800-\udfff\ufffe\uffff]/u.test(text))
-    throw Error("Text outside XLSX limits");
-  for (const ch of text)
-    if (ch.charCodeAt(0) < 32 && !"\t\r\n".includes(ch))
-      throw Error("Unsupported control character");
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/\r/g, "&#13;")
-    .replace(/\n/g, "&#10;")
-    .replace(/\t/g, "&#9;");
-}
-function string(text: string) {
-  // Quoting a literal escape prefix prevents Excel interpreting it as an encoded character.
-  return escape(text).replace(/_(?=x[0-9a-f]{4}_)/gi, "_x005F_");
-}
 function record(
   sheetName: string,
   ref: string,
@@ -44,7 +27,9 @@ function record(
     '<c r="' + ref + '"' + (style !== undefined ? ' s="' + style + '"' : "");
   if (value === undefined) return start + "/>";
   if (typeof value === "string")
-    return start + ' t="inlineStr"><is><t>' + string(value) + "</t></is></c>";
+    return (
+      start + ' t="inlineStr"><is><t>' + encodeText(value) + "</t></is></c>"
+    );
   if (typeof value === "boolean")
     return start + ' t="b"><v>' + Number(value) + "</v></c>";
   if (typeof value === "number" && Number.isFinite(value))
@@ -62,9 +47,9 @@ function record(
         "#N/A",
       ].includes(value.error)
     )
-      return start + ' t="e"><v>' + escape(value.error) + "</v></c>";
+      return start + ' t="e"><v>' + escapeXml(value.error) + "</v></c>";
     if ("formula" in value && safeFormula(value.formula))
-      return start + "><f>" + escape(value.formula) + "</f></c>";
+      return start + "><f>" + escapeXml(value.formula) + "</f></c>";
   }
   const where =
     "Cannot safely export cell " + ref + " on “" + sheetName + "”. ";
@@ -115,7 +100,7 @@ function worksheet(
   for (const cell of outputCells(sheet, styles)) {
     if (++budget.cells > 1000000) throw Error("Too many cells");
     if (typeof cell.value === "string") budget.text += cell.value.length;
-    if (budget.text > 32 * 1024 * 1024) throw Error("Too much cell text");
+    if (budget.text > expandedTextLimit) throw Error("Too much cell text");
     if (last !== cell.row) {
       if (last !== -1) xml.push("</row>");
       last = cell.row;
@@ -243,7 +228,7 @@ export function encodeXlsx(
       '"/>';
     workbook +=
       '<sheet name="' +
-      string(sheet.name) +
+      encodeText(sheet.name) +
       '" sheetId="' +
       id +
       '" r:id="r' +

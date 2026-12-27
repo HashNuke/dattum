@@ -6,10 +6,31 @@ import {
   type Workbook,
   type Worksheet,
 } from "@dattum/core";
+import { InputIssue } from "./input-issue.js";
+import { expandedTextLimit } from "./limit.js";
+import type { XlsxTextIssue } from "./preserve.js";
+import { invalidUnicode } from "./text.js";
+
+export type LiteralEdit = number | boolean | string;
+
+function textProblem(value: StoredValue): XlsxTextIssue["kind"] | undefined {
+  if (typeof value !== "string") return "type";
+  if (!value.length) return "empty";
+  if (value.length > 32767) return "length";
+  if (invalidUnicode.test(value)) return "character";
+  // LF is the only supported control. In particular, trim() leaves NEL
+  // (U+0085) intact even at the edge of a cell.
+  for (const ch of value) {
+    const code = ch.charCodeAt(0);
+    if ((code < 32 && ch !== "\n") || (code >= 127 && code <= 159))
+      return "character";
+  }
+  if (value.trim() !== value) return "edgeSpace";
+}
 
 /** Edits keyed by stable sheet ID and source cell address. An empty map
  * means the original still represents the committed document. */
-export type ValueChanges = Map<string, Map<string, number | boolean>>;
+export type ValueChanges = Map<string, Map<string, LiteralEdit>>;
 
 // A new field in core requires an explicit preservation decision. The runtime
 // check also covers workbooks from JavaScript and other package versions.
@@ -85,6 +106,7 @@ function populated<T extends readonly unknown[]>(list: T | undefined) {
 export function preservedChanges(
   original: Workbook,
   current: Workbook,
+  onTextIssue?: (issue: XlsxTextIssue) => void,
 ): ValueChanges | undefined {
   if (
     !current ||
@@ -105,6 +127,7 @@ export function preservedChanges(
     return;
 
   const edits: ValueChanges = new Map();
+  let units = 0;
   for (const [i, source] of original.sheets.entries()) {
     const target: Worksheet = current.sheets[i];
     if (
@@ -112,31 +135,63 @@ export function preservedChanges(
       !onlyFields(target, sheetFields) ||
       source.id !== target.id ||
       source.name !== target.name ||
-      source.rows !== target.rows ||
-      source.columns !== target.columns ||
       !target.blocks
     )
       return;
-    const changes = new Map<string, number | boolean>();
+    const changes = new Map<string, LiteralEdit>();
     const cells = storedCells(target);
     for (const sourceCell of storedCells(source)) {
       const match = cells.next();
-      if (match.done) return;
+      if (
+        match.done ||
+        match.value.row !== sourceCell.row ||
+        match.value.column !== sourceCell.column
+      ) {
+        // A missing coordinate can mean deletion or an earlier insertion.
+        // Confirm deletion by point lookup before sending the user to a cell.
+        if (
+          typeof sourceCell.value === "string" &&
+          readStoredCell(target, sourceCell) === undefined
+        )
+          onTextIssue?.({
+            kind: "empty",
+            sheetIndex: i,
+            row: sourceCell.row,
+            column: sourceCell.column,
+          });
+        return;
+      }
       const cell = match.value;
       // A host can supply a structurally typed document. Require the same
       // address from point lookup as from iteration, including sparse rows.
-      if (
-        cell.row !== sourceCell.row ||
-        cell.column !== sourceCell.column ||
-        readStoredCell(target, sourceCell) !== cell.value
-      )
-        return;
+      if (readStoredCell(target, sourceCell) !== cell.value) return;
       const a = sourceCell.value,
         b = cell.value;
+      if (typeof b === "string") {
+        units += b.length;
+        if (units > expandedTextLimit)
+          throw new InputIssue(
+            "limit",
+            "Expanded cell text exceeds workbook limit",
+          );
+      }
       if (equalValue(a, b)) continue;
+      if (typeof a === "string") {
+        const kind = textProblem(b);
+        if (kind) {
+          onTextIssue?.({
+            kind,
+            sheetIndex: i,
+            row: cell.row,
+            column: cell.column,
+          });
+          return;
+        }
+      }
       if (
         typeof b !== typeof a ||
         !(
+          (typeof b === "string" && a !== "") ||
           typeof b === "boolean" ||
           (typeof b === "number" && Number.isFinite(b))
         )
@@ -144,7 +199,14 @@ export function preservedChanges(
         return;
       changes.set(address(cell), b);
     }
-    if (!cells.next().done) return;
+    // Clearing the last text cell can shrink the used area. Check dimensions
+    // after the paired walk so the refusal can still name that cell.
+    if (
+      !cells.next().done ||
+      source.rows !== target.rows ||
+      source.columns !== target.columns
+    )
+      return;
     if (changes.size) edits.set(source.id, changes);
   }
   return edits;
