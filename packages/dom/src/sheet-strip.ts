@@ -38,7 +38,14 @@ export function bindSheetStrip(
   host: HTMLElement,
   p: WorkbookPresenter,
   options: SheetStripOptions = {},
-) {
+): {
+  /** Recheck external command availability after host state changes.
+   * Workbook and selection changes already refresh the strip automatically. */
+  refresh(): void;
+  /** Close the picker, release any hold and remove this strip and its listeners.
+   * Safe to call repeatedly. The host still owns the presenter. */
+  dispose(): void;
+} {
   const doc = host.ownerDocument,
     win = doc.defaultView!;
   const nav = doc.createElement("nav"),
