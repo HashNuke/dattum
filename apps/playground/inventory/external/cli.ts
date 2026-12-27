@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { cpus, totalmem } from "node:os";
 import { isDeepStrictEqual, parseArgs } from "node:util";
+import { paths } from "./originals.js";
 import { inventory } from "./grid.js";
 import { inventoryReport, replayReport } from "./summary.js";
 import { replay } from "./replay.js";
@@ -9,7 +10,7 @@ import { caseSet, comparison, record, save } from "./compare.js";
 import { revision } from "../../revision.js";
 
 const usage =
-  "Use inventory [suite ...] or replay [suite ...] [--save-cases path] [--compare path]";
+  "Use inventory [suite ...], paths <suite> or replay [suite ...] [--save-cases path] [--compare path]";
 function options() {
   try {
     const {
@@ -23,8 +24,9 @@ function options() {
       },
     });
     if (
-      (action !== "inventory" && action !== "replay") ||
-      (action === "inventory" && Object.keys(values).length) ||
+      (action !== "inventory" && action !== "replay" && action !== "paths") ||
+      (action === "paths" && selection.length !== 1) ||
+      (action !== "replay" && Object.keys(values).length) ||
       Object.values(values).some((v) => !v?.trim())
     )
       throw Error();
@@ -57,6 +59,15 @@ async function run() {
     process.env.DATTAM_GRID_DIR ?? "",
     selection.length ? selection : undefined,
   );
+  if (action === "paths") {
+    const [suite] = suites;
+    return paths(
+      suite.name,
+      suite.workbooks.map((b) => b.file),
+    )
+      .map((path) => "/" + path)
+      .join("\n");
+  }
   if (action === "inventory")
     return inventoryReport(
       suites.map((s) => s.summary),
@@ -98,7 +109,10 @@ async function run() {
 }
 
 try {
-  console.log(JSON.stringify(await run(), null, 2));
+  const result = await run();
+  console.log(
+    typeof result === "string" ? result : JSON.stringify(result, null, 2),
+  );
 } catch (error) {
   console.error(
     error instanceof Error ? error.message : "Could not read the reference",
