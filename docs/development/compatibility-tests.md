@@ -137,6 +137,31 @@ npm run --silent bench:compatibility -- sources > ../source-files.json
 
 To publish a clean aggregate in a static build, set `DATTAM_SOURCES_SAMPLE="$PWD/../source-files.json"` when running `npm run build`. The **Compare originals** button requests the validated, same-origin report on demand. Leave the variable unset to omit the asset. Do not copy upstream data or private case reports into the application.
 
+### Check the answers inside the original files
+
+Use the same pinned offline Python environment as **Run Excel comparisons**. Add `--assertions` to check the original workbooks against the recorded Excel values. An original XLSX can supply calculation inputs to the independent extractor even if Dattam's file reader rejects the workbook.
+
+```bash
+npm run --silent bench:compatibility -- sources poi --assertions > ../poi-answers.json
+npm run --silent bench:compatibility -- sources --assertions > ../source-answers.json
+```
+
+Open the aggregate with **Open summary**. Select **Apache POI** and scroll to **Formula evidence**. Each row identifies the source of the answer used for comparison. Change **Compare answers** to see how Dattam calculates the same inputs before and after Excel resaved the file. **Formula details** explains type differences, unsupported functions and unavailable answers. The report can also be supplied through `DATTAM_SOURCES_SAMPLE` at build time.
+
+| Comparison                   | What it measures                                                                                               |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Excel vs source              | Excel’s typed result against the original test literal or historical cache                                     |
+| Dattam on original vs source | Dattam calculating the original projected cells against that answer                                            |
+| Dattam on copy vs source     | Dattam calculating the Excel projection against the original answer, requiring any expected literal to survive |
+| Dattam on copy vs Excel      | The same calculation against the independently typed Excel result                                              |
+| Original cache vs Excel      | How often the two saved results agree, regardless of authored test expectations                                |
+
+**What counts as an answer.** For the three POI XLSX inputs, Dattam checks the row markers, formula and a literal expected cell. The layout rules follow the pinned XSSF tests for [operators and functions](https://github.com/apache/poi/blob/6327f056ba3cfdae326a0261a236460592b80f5c/poi-ooxml/src/test/java/org/apache/poi/xssf/usermodel/TestFormulaEvaluatorOnXSSF.java), [matrix formulas](https://github.com/apache/poi/blob/6327f056ba3cfdae326a0261a236460592b80f5c/poi-ooxml/src/test/java/org/apache/poi/xssf/usermodel/TestMatrixFormulasFromXMLSpreadsheet.java) and [multiple sheets](https://github.com/apache/poi/blob/6327f056ba3cfdae326a0261a236460592b80f5c/poi-ooxml/src/test/java/org/apache/poi/xssf/usermodel/TestMultiSheetFormulaEvaluatorOnXSSF.java). This reads expected cells and uses Dattam's comparison rules. It does not execute POI tests or reproduce POI's ignore lists. IronCalc and Gnumeric provide historical cached results here. Their original producers may have used Excel too. The Gnumeric workbook summaries are separate upstream checks.
+
+**What is compared.** Every eligible case belongs to its original format. BIFF, FODS and generated cases remain in the denominator even where direct answers are unavailable. The input comparison covers all typed cells, expanded formula text, reference shape, date system and sheet order across the workbook. Defined names, tables, external links and additional calculation settings can leave the comparison uncertain. A change to any projected input affects the whole workbook's input label. Target expression changes are also counted separately. A projected match does not establish full workbook equivalence.
+
+The engine recalculates original and saved cells with cache controls. It blocks dependent reads of unverified array outputs from either input. Compare single-cell array caches independently. Multi-cell anchors do not establish an array result. Missing evidence, unsupported expressions and interrupted files remain unscored. Exact, tolerance and mismatch counts have the same meaning as in the main replay. A shared source and two identical projections can produce identical results, so never add these figures to the main score.
+
 ## Attribution and scope
 
 The counts summarize the GRID Spreadsheet Benchmark v1, published by GRID on 10 November 2026. We grouped its [report records](https://github.com/GRID-is/spreadsheet-benchmark/tree/7b6278e39e38453a0420d5c0b3786ca860f3064d/reports/grid-19.0.0) by suite, reference eligibility and spill range. The upstream reports are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The benchmark code uses the [Apache License 2.0](https://github.com/GRID-is/spreadsheet-benchmark/blob/7b6278e39e38453a0420d5c0b3786ca860f3064d/LICENSE). Workbooks and their contents retain their [individual licenses and notices](https://github.com/GRID-is/spreadsheet-benchmark/blob/7b6278e39e38453a0420d5c0b3786ca860f3064d/THIRD-PARTY-NOTICES). Keep all case-level output local. A suite's inclusion does not imply endorsement.
