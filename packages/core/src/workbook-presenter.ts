@@ -1,8 +1,8 @@
 import { freeze } from "./immutable.js";
 import type { ActiveDrafts } from "./name-box.js";
 import type { WorksheetDestination } from "./destination.js";
-import { listen, type SheetDelta } from "./changes.js";
-import { sheetViews } from "./sheet-creation.js";
+import { listen } from "./changes.js";
+import { watchSheets } from "./sheet-creation.js";
 import { sameCell, coversArea } from "./geometry.js";
 import { entryPermission, type WorkbookEntry } from "./authored.js";
 import type { Calculation } from "./calculation.js";
@@ -141,11 +141,10 @@ export function createWorkbookPresenter(
   function snapshot() {
     let book = editor.getWorkbook(),
       sheet = visibleSheetById(book, sheetId);
-    // A facade wrapping both observable handles cannot be enrolled in
-    // the private sheet observer. Re-read after its cleanup, which can
-    // throw or publish a newer revision synchronously.
+    // Custom editors may replace the whole roster without a sheet delta.
+    // Cleanup can trigger another revision, so re-read the snapshot.
     if (!sheet) {
-      forget(sheetId)?.();
+      leave(sheetId)?.();
       book = editor.getWorkbook();
       sheet = visibleSheetById(book, sheetId)!;
     }
@@ -274,13 +273,16 @@ export function createWorkbookPresenter(
     }
     return published;
   }
-  function forget(id: string) {
-    cursors.delete(id);
+  function leave(id: string, fallback?: string) {
+    // Removed sheets lose their view. Hidden sheets keep the complete cursor
+    // for a later explicit return, including extended and header selections.
+    if (!fallback) cursors.delete(id);
     if (sheetId === id) {
       visit++;
       // Only an appended sheet can be removed. The previous visible tab
       // is the last one left, even with hidden sheets at the physical end.
-      sheetId = editor.getWorkbook().sheets.filter(isVisible).at(-1)!.id;
+      sheetId =
+        fallback ?? editor.getWorkbook().sheets.filter(isVisible).at(-1)!.id;
       error =
         draft || proposal
           ? "This sheet was removed. Its pending edit was cancelled."
@@ -298,24 +300,25 @@ export function createWorkbookPresenter(
         };
     }
   }
-  function reconcile(delta: SheetDelta) {
-    const cleanup = delta.action === "remove" ? forget(delta.id) : undefined;
-    update();
-    return cleanup;
-  }
   const stop = editor.subscribe(() => refresh(false));
-  const views =
-    sheetViews.get(editor.getChangeRevision) ??
-    sheetViews.get(editor.subscribeChanges);
-  views?.add(reconcile);
+  // Check the published mode even if history is about to discard a draft.
+  const unwatch = watchSheets?.(
+    editor,
+    state.book,
+    leave,
+    update,
+    () =>
+      state.mode !== "navigate" || !!addressDrafts.get(guardSelection)?.size,
+  );
   function history(direction: "undo" | "redo") {
     active();
     if (proposal) return;
+    const before = state,
+      saved = draft;
     draft = undefined;
     error = "";
     try {
-      const before = state,
-        request = ++intent;
+      const request = ++intent;
       if (!editor[direction]()) refresh();
       else if (
         !disposed &&
@@ -325,6 +328,7 @@ export function createWorkbookPresenter(
       )
         activate(state.book.sheets.at(-1)!.id);
     } catch (e) {
+      if (before === state) draft = saved;
       error = e instanceof Error ? e.message : "History blocked";
       refresh();
     }
@@ -738,7 +742,7 @@ export function createWorkbookPresenter(
       // releasing any resources so a rejected close leaves this view usable.
       writable(editor);
       stop();
-      views?.delete(reconcile);
+      unwatch?.();
       calculation?.dispose();
       formats.dispose();
       discard();

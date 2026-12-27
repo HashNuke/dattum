@@ -1,6 +1,6 @@
 import { freeze, empty } from "./immutable.js";
 import { sheetLabels, normalizeSheetName } from "./sheet-labels.js";
-import { observeSheets, type sheetObservers } from "./sheet-creation.js";
+import type { sheetObservers } from "./sheet-creation.js";
 import type { EntryActions, WorkbookEditor } from "./transactions.js";
 import { SheetVisibilityError } from "./visibility-policy.js";
 import { isVisible } from "./workbook.js";
@@ -56,8 +56,8 @@ export function visibilityActions(
   roster: ReturnType<typeof sheetObservers>,
   mode: "author" | "restore",
 ): SheetVisibilityActions {
+  roster.bind(editor);
   const { getWorkbook } = editor;
-  observeSheets(editor, roster.views);
   editor.registerValidator(
     (_, book, _formats, _layout, _conditions, _tables, sheet) => {
       if (sheet?.action === "visibility") roster.check(book.sheets, sheet);

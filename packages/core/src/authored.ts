@@ -170,7 +170,7 @@ export function createAuthoredWorkbook({
     observers,
   );
   const grant = observers
-    ? { sheets: sheetCreation(editor, access.appendSheet, observers.views) }
+    ? { sheets: sheetCreation(editor, access.appendSheet, observers) }
     : {};
   const entry: WorkbookEntry = {
     editor,

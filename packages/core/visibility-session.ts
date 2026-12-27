@@ -39,6 +39,6 @@ export function visibilitySession(
   return {
     editor,
     visibility,
-    sheets: sheetCreation(editor, commit, roster.views),
+    sheets: sheetCreation(editor, commit, roster),
   };
 }

@@ -595,7 +595,10 @@ export function workbookEditor(
         guard,
       );
     },
-    getWorkbook: () => current,
+    getWorkbook() {
+      roster?.reading(current);
+      return current;
+    },
     getStructureRevision: () => structureRevision,
     subscribe(listener) {
       return listen(listeners, listener, guard);

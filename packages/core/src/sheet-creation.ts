@@ -1,28 +1,82 @@
 import { checkVisibility, SheetVisibilityError } from "./visibility-policy.js";
 import type { EntryActions, WorkbookEditor } from "./transactions.js";
 
-import { createWorkbook, type Worksheet } from "./workbook.js";
+import { createWorkbook, type Worksheet, type Workbook } from "./workbook.js";
 import type { SheetDelta } from "./changes.js";
 
 // Keep roster observers private to the authored workbook. View state is
 // reset before public subscribers, even when a nested change is queued.
-type Reconcile = ((delta: SheetDelta) => (() => void) | undefined) & {
-  pending?: () => boolean;
+type Reconcile = ((
+  unavailable?: string,
+  fallback?: string,
+) => (() => void) | undefined) & {
+  pending: () => boolean;
 };
-export const sheetViews = new WeakMap<
-  WorkbookEditor["getChangeRevision"] | WorkbookEditor["subscribeChanges"],
-  Set<Reconcile>
->();
-
-export function observeSheets(editor: WorkbookEditor, views: Set<Reconcile>) {
-  sheetViews.set(editor.getChangeRevision, views);
-  sheetViews.set(editor.subscribeChanges, views);
+// Prefer stable editor handles. A wrapper may return its own cached
+// snapshot and two independent editors may share that exact snapshot.
+const sessions = new WeakMap<object, Set<Reconcile>>();
+function handles(editor: WorkbookEditor) {
+  return [
+    editor,
+    editor.getWorkbook,
+    editor.getChangeRevision,
+    editor.subscribeChanges,
+    editor.subscribe,
+    editor.registerValidator,
+  ];
 }
 
+// Some hosts bind every method and wrap both subscriptions and cleanup.
+// In that case identify the owner during a dedicated read, away from any
+// auxiliary subscriptions. A nested presenter gets its own lookup scope.
+let collecting: ((book: Workbook, views: Set<Reconcile>) => void) | undefined;
+function session(editor: WorkbookEditor, book: Workbook) {
+  for (const handle of handles(editor)) {
+    const views = sessions.get(handle);
+    if (views) return views;
+  }
+  let match: Set<Reconcile> | undefined;
+  const previous = collecting;
+  collecting = (current, observers) => {
+    if (current === book) match = observers;
+  };
+  try {
+    editor.getWorkbook();
+  } finally {
+    collecting = previous;
+  }
+  return match;
+}
+
+function watch(
+  editor: WorkbookEditor,
+  book: Workbook,
+  leave: (id: string, fallback?: string) => (() => void) | undefined,
+  update: () => void,
+  pending: () => boolean,
+) {
+  const views = session(editor, book);
+  if (!views) return;
+  function reconcile(lost?: string, fallback?: string) {
+    const cleanup = lost ? leave(lost, fallback) : undefined;
+    update();
+    return cleanup;
+  }
+  reconcile.pending = pending;
+  views.add(reconcile);
+  return () => views.delete(reconcile);
+}
+// This hook only exists once a host opts into roster actions. A private
+// registration never installs a grant on another editor or view.
+export let watchSheets: typeof watch | undefined;
 export function sheetObservers() {
+  watchSheets = watch;
   const views = new Set<Reconcile>();
+  // Choose the neighbor under the final guard. Keep that decision with this
+  // delta even when publishing it leads to another edit or history reversal.
+  const neighbors = new WeakMap<SheetDelta, string>();
   function pending() {
-    for (const view of views) if (view.pending?.()) return true;
+    for (const view of views) if (view.pending()) return true;
     return false;
   }
   function check(
@@ -34,7 +88,12 @@ export function sheetObservers() {
     return fallback;
   }
   return {
-    views,
+    bind(editor: WorkbookEditor) {
+      for (const handle of handles(editor)) sessions.set(handle, views);
+    },
+    reading(book: Workbook) {
+      collecting?.(book, views);
+    },
     pending,
     check,
     // Only the private grant creates sheet deltas. Keep the roster writer
@@ -49,7 +108,8 @@ export function sheetObservers() {
           sheets.pop();
           break;
         case "visibility": {
-          check(sheets, delta);
+          const target = check(sheets, delta);
+          if (target) neighbors.set(delta, target);
           // A sheet's physical position, stored blocks and formula owners stay put.
           const next = { ...sheets[delta.index] };
           if (delta.value === "visible") delete next.visibility;
@@ -72,11 +132,13 @@ export function sheetObservers() {
       });
     },
     reconcile(delta: SheetDelta) {
+      const fallback = neighbors.get(delta);
+      const lost = delta.action === "remove" || fallback ? delta.id : undefined;
       const cleanup: (() => void)[] = [];
       for (const view of [...views]) {
         if (!views.has(view)) continue;
         try {
-          const cancel = view(delta);
+          const cancel = view(lost, fallback);
           if (cancel) cleanup.push(cancel);
         } catch {
           console.error("Sheet view refresh failed");
@@ -109,9 +171,9 @@ export const creationGrants = new WeakSet<SheetCreation>();
 export function sheetCreation(
   editor: WorkbookEditor,
   append: EntryActions["appendSheet"],
-  views: Set<Reconcile>,
+  roster: ReturnType<typeof sheetObservers>,
 ): SheetCreation {
-  observeSheets(editor, views);
+  roster.bind(editor);
   const grant = Object.freeze({
     editor,
     add(base: number) {
