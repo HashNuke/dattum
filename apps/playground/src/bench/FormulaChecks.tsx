@@ -7,9 +7,15 @@ import {
   type Summary,
 } from "../../inventory/external/summary";
 import { browserEnvironment } from "./browser";
+import {
+  parseSourceReport,
+  type SourceReport,
+} from "../../inventory/external/source-summary";
+import { SourceResults } from "./SourceResults";
 import { FormulaResults } from "./FormulaResults";
 import "./formula-checks.css";
 declare const __RECORDED_GRID__: boolean;
+declare const __RECORDED_SOURCES__: boolean;
 
 const labels = {
   "fast-formula-parser": "fast-formula-parser",
@@ -37,14 +43,18 @@ const number = (n: number) => n.toLocaleString("en-US");
 export function FormulaChecks() {
   const opener = useRef<HTMLButtonElement>(null);
   const example = useRef<HTMLButtonElement>(null);
+  const sources = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const [report, setReport] = useState<Summary>();
+  const [report, setReport] = useState<Summary | SourceReport>();
   const [version, reset] = useState(0);
   const [tag, pick] = useState("");
   const [filter, select] = useState("");
   const [error, setError] = useState("");
   const [busy, reading] = useState(false);
-  const available = report?.suites ?? baseline;
+  const available =
+    report?.mode === "sources"
+      ? baseline.filter((s) => report.suites.some((x) => x.name === s.name))
+      : (report?.suites ?? baseline);
   const rows = available.filter((s) => !filter || s.name === filter);
   const totalsForView = totals(rows);
   const skips = new Map<string, number>();
@@ -52,7 +62,7 @@ export function FormulaChecks() {
     for (const [reason, n] of Object.entries(suite.skips))
       skips.set(reason, (skips.get(reason) ?? 0) + n);
   const current = browserEnvironment();
-  async function load(file?: File) {
+  async function load(file?: File, originals = false) {
     reading(true);
     try {
       // Only a deliberate request for the host's public example performs a
@@ -60,16 +70,33 @@ export function FormulaChecks() {
       let input: Blob;
       if (file) input = file;
       else {
-        const response = await fetch("/demos/benchmarks/recorded.json", {
-          mode: "same-origin",
-          cache: "no-store",
-        });
+        const response = await fetch(
+          originals
+            ? "/demos/benchmarks/sources.json"
+            : "/demos/benchmarks/recorded.json",
+          {
+            mode: "same-origin",
+            cache: "no-store",
+          },
+        );
         if (!response.ok) throw Error();
         input = await response.blob();
       }
       if (input.size > 2 * 1024 * 1024) throw Error();
-      const parsed = parseSummary(await input.text());
-      if (!file && example.current === document.activeElement)
+      const value = await input.text();
+      // A file picker accepts either type of aggregate. Each built-in
+      // recording must agree with the button that was activated.
+      const parsed =
+        originals || (file && JSON.parse(value)?.mode === "sources")
+          ? parseSourceReport(value)
+          : parseSummary(value);
+      if (!file && parsed.mode !== (originals ? "sources" : "replay"))
+        throw Error();
+      if (
+        !file &&
+        (sources.current === document.activeElement ||
+          example.current === document.activeElement)
+      )
         opener.current?.focus({ preventScroll: true });
       pick("");
       reset((v) => v + 1);
@@ -142,6 +169,20 @@ export function FormulaChecks() {
                 View recorded run
               </button>
             )}
+          {typeof __RECORDED_SOURCES__ !== "undefined" &&
+            __RECORDED_SOURCES__ &&
+            !report && (
+              <button
+                type="button"
+                ref={sources}
+                aria-disabled={busy}
+                onClick={() => {
+                  if (!busy) void load(undefined, true);
+                }}
+              >
+                Compare originals
+              </button>
+            )}
           <input
             hidden
             ref={picker}
@@ -168,9 +209,11 @@ export function FormulaChecks() {
         </div>
       </div>
       <p>
-        {report?.mode === "replay"
-          ? "Compare Dattam’s calculated values with Excel for Windows. Exact matches require the same value and type."
-          : "Excel for Windows recalculated these files for the GRID benchmark. This inventory counts test inputs. Open a run to see Dattam’s results."}
+        {report?.mode === "sources"
+          ? "Compare what Dattam opens directly with what it opens after Excel resaves the same workbook. Formula accuracy is measured separately."
+          : report?.mode === "replay"
+            ? "Compare Dattam’s calculated values with Excel for Windows. Exact matches require the same value and type."
+            : "Excel for Windows recalculated these files for the GRID benchmark. This inventory counts test inputs. Open a run to see Dattam’s results."}
       </p>
       {error && <p role="alert">{error}</p>}
       {report && (
@@ -186,10 +229,19 @@ export function FormulaChecks() {
           {report.build.dirty && " · Local changes"} ·{" "}
           {report.mode === "inventory"
             ? "Reference inventory"
-            : "Recorded replay"}
+            : report.mode === "sources"
+              ? "Original file comparison"
+              : "Recorded replay"}
         </p>
       )}
-      {report?.mode === "replay" ? (
+      {report?.mode === "sources" ? (
+        <SourceResults
+          report={report}
+          filter={filter}
+          labels={labels}
+          suiteChoice={suiteChoice}
+        />
+      ) : report?.mode === "replay" ? (
         <FormulaResults
           key={version}
           labels={labels}
@@ -234,43 +286,51 @@ export function FormulaChecks() {
           </div>
         </>
       )}
-      <p>
-        {tag && "Across the selected suites, "}
-        {number(totalsForView.excluded)} of {number(totalsForView.rows)} cases
-        are excluded. {number(totalsForView.spills)} eligible cases spill into
-        multiple cells.
-        {!!totalsForView.withoutCases && (
-          <>
-            {" "}
-            Files without formula cases still count toward file loading (
-            {totalsForView.withoutCases}).
-          </>
-        )}
-      </p>
-      <details>
-        <summary>Why cases are excluded</summary>
-        <dl>
-          {Array.from(skips, ([reason, n]) => (
-            <div key={reason}>
-              <dt>{reasons[reason]}</dt>
-              <dd>{number(n)}</dd>
-            </div>
-          ))}
-        </dl>
-      </details>
+      {report?.mode !== "sources" && (
+        <>
+          <p>
+            {tag && "Across the selected suites, "}
+            {number(totalsForView.excluded)} of {number(totalsForView.rows)}{" "}
+            cases are excluded. {number(totalsForView.spills)} eligible cases
+            spill into multiple cells.
+            {!!totalsForView.withoutCases && (
+              <>
+                {" "}
+                Files without formula cases still count toward file loading (
+                {totalsForView.withoutCases}).
+              </>
+            )}
+          </p>
+          <details>
+            <summary>Why cases are excluded</summary>
+            <dl>
+              {Array.from(skips, ([reason, n]) => (
+                <div key={reason}>
+                  <dt>{reasons[reason]}</dt>
+                  <dd>{number(n)}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        </>
+      )}
       <details>
         <summary>
-          {report?.mode === "replay"
-            ? "Run this comparison locally"
-            : "Run the inventory locally"}
+          {report?.mode === "sources"
+            ? "Check original files locally"
+            : report?.mode === "replay"
+              ? "Run this comparison locally"
+              : "Run the inventory locally"}
         </summary>
         <p>
-          Set DATTAM_GRID_DIR to the pinned checkout. Save the command output as
-          a JSON file and select Open summary. Files stay on this device.
+          Set DATTAM_GRID_DIR to the pinned checkout.{" "}
+          {report?.mode === "sources" &&
+            "Set DATTAM_SOURCES_DIR to the parent folder of the original checkouts. "}
+          Save the command output as a JSON file and select Open summary. Files
+          stay on this device.
         </p>
         <code>
-          npm run --silent bench:compatibility --{" "}
-          {report?.mode === "replay" ? "replay" : "inventory"}
+          npm run --silent bench:compatibility -- {report?.mode ?? "inventory"}
           {rows.length === baseline.length
             ? ""
             : " " + rows.map((s) => s.name).join(" ")}

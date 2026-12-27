@@ -7,6 +7,11 @@ import {
   replayReport,
   parseSummary,
 } from "./inventory/external/summary.js";
+import {
+  parseSourceReport,
+  sourceReport,
+  summarizePairs,
+} from "./inventory/external/source-summary.js";
 import { readFileSync } from "node:fs";
 
 const server = process.env.DATTAM_URL
@@ -80,6 +85,50 @@ try {
       );
       await page.getByRole("button", { name: "Show reference" }).click();
       await summary.waitFor({ state: "detached" });
+    }
+    const pairs = page.getByRole("table", {
+      name: "Original and resaved workbooks",
+    });
+    if (process.env.DATTAM_SOURCES_SAMPLE) {
+      const recorded = page.getByRole("button", { name: "Compare originals" });
+      const expected = parseSourceReport(
+        readFileSync(process.env.DATTAM_SOURCES_SAMPLE, "utf8"),
+      );
+      const received = page.waitForResponse((r) =>
+        r.url().endsWith("/demos/benchmarks/sources.json"),
+      );
+      if (process.env.DATTAM_GRID_SAMPLE) {
+        await page.route(
+          "**/demos/benchmarks/sources.json",
+          async (request) => {
+            await page
+              .getByRole("button", { name: "View recorded run" })
+              .focus();
+            await request.continue();
+          },
+          { times: 1 },
+        );
+      }
+      await recorded.press("Enter");
+      assert.deepEqual(await (await received).json(), expected);
+      await pairs.waitFor();
+      const groups = expected.suites.reduce(
+        (n, s) => n + new Set(s.pairs.map((row) => row.kind)).size,
+        0,
+      );
+      assert.equal(await pairs.locator("tbody tr").count(), groups);
+      assert.ok(
+        await page
+          .getByRole("button", { name: "Open summary" })
+          .evaluate((n) => n === document.activeElement),
+      );
+      await page.getByRole("button", { name: "Show reference" }).click();
+      await pairs.waitFor({ state: "detached" });
+    } else {
+      assert.equal(
+        await page.getByRole("button", { name: "Compare originals" }).count(),
+        0,
+      );
     }
     await page.context().setOffline(true);
     const panel = page.getByRole("region", { name: "Excel formula tests" });
@@ -279,6 +328,107 @@ try {
           n.scrollWidth <= n.clientWidth + 1,
       ),
     );
+    const sources = sourceReport(
+      [
+        summarizePairs("gnumeric", [
+          ...Array(11).fill({
+            kind: "xls",
+            original: "outside",
+            saved: "warnings",
+            noEligible: false,
+          }),
+          {
+            kind: "xlsx",
+            original: "loaded",
+            saved: "unsupported",
+            noEligible: false,
+          },
+          ...Array(2).fill({
+            kind: "xlsx",
+            original: "restricted-warnings",
+            saved: "loaded",
+            noEligible: false,
+          }),
+        ]),
+        summarizePairs(
+          "fast-formula-parser",
+          Array(10).fill({
+            kind: "generated",
+            original: "outside",
+            saved: "loaded",
+            noEligible: false,
+          }),
+        ),
+      ],
+      sample.build,
+    );
+    await load(JSON.stringify(sources));
+    await pairs.waitFor();
+    assert.equal(await pairs.locator("tbody tr").count(), 3);
+    assert.match(await panel.innerText(), /3 of 3 original XLSX files opened/);
+    assert.match(await panel.innerText(), /2 of 3 Excel copies opened/);
+    await suite.selectOption("fast-formula-parser");
+    assert.equal(await pairs.locator("tbody tr").count(), 1);
+    assert.match(await panel.innerText(), /generated from/i);
+    assert.doesNotMatch(await panel.innerText(), /3 of 3 original/);
+    await suite.selectOption("gnumeric");
+    await panel.getByText("Import outcomes", { exact: true }).click();
+    const breakdown = panel.getByRole("table", {
+      name: "Paired reader outcomes",
+    });
+    await breakdown.waitFor();
+    assert.ok(
+      await breakdown
+        .getByRole("columnheader", { name: "Files" })
+        .evaluate((n) => {
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          return range.getClientRects().length === 1;
+        }),
+      "Keep the count heading readable on phones",
+    );
+    assert.match(await breakdown.innerText(), /Restricted with warnings/);
+    assert.ok(
+      await panel.evaluate(
+        (n) =>
+          n.scrollWidth <= n.clientWidth + 1 &&
+          n.getBoundingClientRect().right <= innerWidth + 1,
+      ),
+    );
+    await load(JSON.stringify({ ...sources, formula: "private" }));
+    await panel.getByRole("alert").waitFor();
+    assert.equal(await suite.inputValue(), "gnumeric");
+    assert.equal(await pairs.locator("tbody tr").count(), 2);
+    assert.doesNotMatch(await panel.innerText(), /private/);
+    await panel.getByRole("button", { name: "Show reference" }).click();
+    await pairs.waitFor({ state: "detached" });
+    for (const name of ["libreoffice", "univer"] as const) {
+      const fods = name === "libreoffice";
+      const other = summarizePairs(
+        name,
+        Array.from({ length: fods ? 514 : 474 }, (_, i) => ({
+          kind: fods ? "fods" : "generated",
+          original: "outside",
+          saved: "unsupported",
+          noEligible: i < (fods ? 33 : 25),
+        })),
+      );
+      await load(
+        JSON.stringify(sourceReport([sources.suites[1], other], sample.build)),
+      );
+      await pairs
+        .getByText(fods ? "LibreOffice Calc" : "Univer", { exact: false })
+        .first()
+        .waitFor();
+      const scope = await panel.locator(".formula-note").first().innerText();
+      assert.match(
+        scope,
+        fods ? /514 Flat OpenDocument/ : /484 workbooks generated/,
+      );
+      assert.doesNotMatch(scope, /no original workbook|JavaScript/);
+    }
+    await panel.getByRole("button", { name: "Show reference" }).click();
+    await pairs.waitFor({ state: "detached" });
     assert.deepEqual(errors, []);
     console.log(
       "Offline GRID inventory, formula measurements, tag and suite filters, report validation and recovery passed",
