@@ -1,3 +1,4 @@
+import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 import { checkWriterDialect } from "../../packages/xlsx/writer-contract.js";
 import { inspectSource } from "./inspect-scenario.js";
 import { checkImportDensity } from "./import-density.js";
@@ -232,6 +233,66 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
       page.once("dialog", (d) => d.accept());
       await fileAction(page, "Close workbook");
       await page.getByRole("main", { name: "Sales workbook" }).waitFor();
+      const originalPivot = await readFile(
+        "packages/xlsx/fixtures/pivot-strict.xlsx",
+      );
+      const pivotFile = touch ? spacedPivot(originalPivot) : originalPivot;
+      await open({
+        name: "pivot-strict.xlsx",
+        mimeType: "application/octet-stream",
+        buffer: pivotFile,
+      });
+      await page
+        .getByRole("main", { name: "pivot-strict.xlsx", exact: true })
+        .waitFor();
+      if (touch)
+        assert.equal(
+          await button("1 · Stock Report").innerText(),
+          "1 · Stock  Report",
+        );
+      await button(touch ? "2 · Stock Report" : "Summary").click();
+      assert.equal(await cell("D5").innerText(), "40.5");
+      await fileAction(page, "Import details and downloads");
+      await sourceInfo.getByText("XLSX Strict", { exact: true }).waitFor();
+      await sourceInfo
+        .getByText("1 PivotTable", { exact: true })
+        .press("Enter");
+      const text = await sourceInfo.innerText();
+      if (touch) {
+        assert(text.includes("'Stock  Report'!A1:E5"), text);
+        assert(text.includes("Sum of Total  amount"), text);
+        assert(text.includes("Rows · Order type"), text);
+        assert(text.includes("Columns · Order  type"), text);
+      } else {
+        assert.match(text, /Sales!A1:E5/);
+        assert.match(text, /Sum of Amount/);
+      }
+      await sourceInfo.getByText("6 source parts", { exact: true }).click();
+      const cache = sourceInfo.getByRole("listitem").filter({
+        has: page.getByText("xl/pivotCache/pivotCacheDefinition1.xml", {
+          exact: true,
+        }),
+      });
+      const sources = await cache.allInnerTexts();
+      assert(
+        sources.some(
+          (t) =>
+            t.includes("xl/workbook.xml") &&
+            t.includes("xl/pivotTables/pivotTable1.xml"),
+        ),
+      );
+      assert(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      );
+      assert(await button("Download data-only copy").isDisabled());
+      const pivotCopy = await download(() =>
+        button("Download original").click(),
+      );
+      assert.deepEqual(await readFile(pivotCopy), pivotFile);
+      await button("Close").click();
+      page.once("dialog", (d) => d.accept());
+      await fileAction(page, "Close workbook");
+      await page.getByRole("main", { name: "Sales workbook" }).waitFor();
       await open({
         name: "reopen.xlsx",
         mimeType: "application/octet-stream",
@@ -439,4 +500,22 @@ async function pendingImport(
   page.once("dialog", (d) => d.accept());
   await fileAction(page, "Close workbook");
   assert.equal(await cell("E10").innerText(), "$99.00");
+}
+
+// A second real package makes collapsed whitespace visible in the browser.
+// The two sheet names and the two dimensions differ only in spacing.
+function spacedPivot(original: Buffer) {
+  const parts = unzipSync(original);
+  for (const [name, bytes] of Object.entries(parts)) {
+    if (name.startsWith("xl/") && name.endsWith(".xml"))
+      parts[name] = strToU8(
+        strFromU8(bytes)
+          .replaceAll("Sales", "Stock  Report")
+          .replaceAll("Summary", "Stock Report")
+          .replaceAll("Amount", "Total  amount")
+          .replaceAll("Region", "Order type")
+          .replaceAll("Product", "Order  type"),
+      );
+  }
+  return Buffer.from(zipSync(parts));
 }

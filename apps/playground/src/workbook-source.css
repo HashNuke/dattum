@@ -63,6 +63,6 @@
   font: inherit;
 }
 /* Worksheet and field names may differ only by repeated spaces. */
-.workbook-source .source-table bdi {
+.workbook-source bdi {
   white-space: break-spaces;
 }

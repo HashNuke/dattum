@@ -1,3 +1,4 @@
+import { sheetLabels } from "./sheet-labels";
 import { columnLabels } from "./column-labels";
 import { address, type Workbook } from "@dattam/core";
 import { InspectFile } from "./FileContents";
@@ -8,7 +9,15 @@ import "./workbook-source.css";
  * visible in the XML. The edition and verification status are independent. */
 export function WorkbookSource({ session }: { session: ImportedSession }) {
   const { dialect, declaration, observedParts } = session;
-  const count = observedParts.length;
+  // A pivot cache has two owners. Count its path once and show both
+  // relationships without treating either file-local ID as a global key.
+  const parts = new Map<string, (typeof observedParts)[number][]>();
+  for (const link of observedParts) {
+    const group = parts.get(link.path);
+    if (group) group.push(link);
+    else parts.set(link.path, [link]);
+  }
+  const count = parts.size;
   return (
     <div className="workbook-source" role="group" aria-label="Source workbook">
       <strong>XLSX {dialect === "strict" ? "Strict" : "Transitional"}</strong>
@@ -23,22 +32,32 @@ export function WorkbookSource({ session }: { session: ImportedSession }) {
           {count} source {count === 1 ? "part" : "parts"}
         </summary>
         <p>
-          Workbook, sheet, style, text and table parts read from this file.
-          These names do not verify conformance.
+          These are the parts read from the original file. Their names do not
+          establish conformance.
         </p>
         <ol>
-          {observedParts.map((part) => (
-            <li key={part.path}>
-              <bdi>{part.path}</bdi>
-              <small>
-                {part.type.slice(part.type.lastIndexOf("/") + 1)} ·{" "}
-                <bdi>{part.id}</bdi>
-              </small>
+          {[...parts].map(([path, links]) => (
+            <li key={path}>
+              <bdi>{path}</bdi>
+              {links.map(({ owner, id, type }) => (
+                <small key={JSON.stringify([owner, id])}>
+                  {type.slice(type.lastIndexOf("/") + 1)} · <bdi>{id}</bdi>
+                  {links.length > 1 && (
+                    <>
+                      {" "}
+                      from <bdi>{owner}</bdi>
+                    </>
+                  )}
+                </small>
+              ))}
             </li>
           ))}
         </ol>
       </details>
       <TableSources workbook={session.workbook} />
+      {session.pivot && (
+        <PivotSource workbook={session.workbook} pivot={session.pivot} />
+      )}
       {session.inspect && (
         <InspectFile session={session} inspect={session.inspect} />
       )}
@@ -50,6 +69,7 @@ export function WorkbookSource({ session }: { session: ImportedSession }) {
  * still appear in the part list and the loss report. */
 function TableSources({ workbook }: { workbook: Workbook }) {
   const tables = workbook.tables;
+  const labelSheet = sheetLabels(workbook.sheets);
   if (!tables?.length) return null;
   return (
     <details>
@@ -59,9 +79,6 @@ function TableSources({ workbook }: { workbook: Workbook }) {
       <ol>
         {tables.map((t) => {
           const sheet = workbook.sheets.find((s) => s.id === t.sheetId)!;
-          const prefix = /^[a-z_][a-z0-9_]*$/i.test(sheet.name)
-            ? sheet.name
-            : "'" + sheet.name.replaceAll("'", "''") + "'";
           const end = address({
             row: t.row + t.rows - 1,
             column: t.column + t.columns - 1,
@@ -74,7 +91,7 @@ function TableSources({ workbook }: { workbook: Workbook }) {
                 <bdi>{t.name}</bdi>
               </strong>
               <small>
-                <bdi>{prefix + "!" + address(t) + ":" + end}</bdi> · {rows}{" "}
+                <bdi>{labelSheet(sheet, address(t) + ":" + end)}</bdi> · {rows}{" "}
                 {rows === 1 ? "record" : "records"}
               </small>
               {t.product && (
@@ -92,6 +109,43 @@ function TableSources({ workbook }: { workbook: Workbook }) {
           );
         })}
       </ol>
+    </details>
+  );
+}
+
+/** The layout belongs to the source file. No refresh runs on local edits. */
+function PivotSource({
+  workbook,
+  pivot,
+}: {
+  workbook: Workbook;
+  pivot: NonNullable<ImportedSession["pivot"]>;
+}) {
+  const labelSheet = sheetLabels(workbook.sheets);
+  const source = workbook.sheets.find((s) => s.id === pivot.sourceSheetId)!;
+  const report = workbook.sheets.find((s) => s.id === pivot.sheetId)!;
+  const { row, column, value } = pivot.definition;
+  return (
+    <details>
+      <summary>1 PivotTable</summary>
+      <strong>
+        <bdi>{"Sum of " + value}</bdi>
+      </strong>
+      <small>
+        Source · <bdi>{labelSheet(source, pivot.range)}</bdi>
+      </small>
+      <small>
+        Report · <bdi>{labelSheet(report)}</bdi>
+      </small>
+      <small>
+        Rows · <bdi>{row}</bdi>
+      </small>
+      <small>
+        Columns · <bdi>{column}</bdi>
+      </small>
+      <p>
+        This report reflects the original file. Local edits do not refresh it.
+      </p>
     </details>
   );
 }
