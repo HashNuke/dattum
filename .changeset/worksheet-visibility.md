@@ -1,6 +1,7 @@
 ---
 "@dattum/core": minor
 "@dattum/dom": minor
+"@dattum/react": minor
 "@dattum/xlsx": minor
 ---
 
@@ -15,3 +16,5 @@ Opt into Hide and Show on newly authored workbooks. Use the original revision an
 Use `createRestorableXlsx` for one Show-only session per original opt-in XLSX import. Custom file readers can explicitly verify their own files before calling `createRestorableWorkbook` in core.
 
 Use `sheetVisibilityCommands` with `chooseHiddenSheet` for an accessible, searchable list of ordinary hidden worksheets.
+
+Use the optional visibility commands inside All sheets with either the plain DOM binding or React SheetStrip.

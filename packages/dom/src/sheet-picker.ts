@@ -198,9 +198,12 @@ export function sheetPicker(
       return;
     }
     const { left, top } = anchor.getBoundingClientRect();
+    // The All sheets list needs space for a wrapping tab in addition to
+    // the optional actions and last-visible explanation on touch screens.
+    const extra = dialog.querySelector("footer")?.offsetHeight ?? 0;
     const bottom = Math.max(
       8,
-      Math.min(win.innerHeight - top + 4, win.innerHeight - 180),
+      Math.min(win.innerHeight - top + 4, win.innerHeight - 180 - extra),
     );
     dialog.style.bottom = bottom + "px";
     dialog.style.maxHeight = Math.max(0, win.innerHeight - bottom - 8) + "px";

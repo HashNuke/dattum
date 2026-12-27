@@ -1,7 +1,8 @@
-import { Menu, Plus } from "lucide";
+import { Eye, EyeOff, Menu, Plus } from "lucide";
 import {
   worksheetTabs,
   type MenuCommand,
+  type SheetVisibilityCommands,
   type WorkbookPresenter,
 } from "@dattum/core";
 import { artwork } from "./artwork.js";
@@ -11,6 +12,10 @@ import { sheetPicker } from "./sheet-picker.js";
 export type SheetStripOptions = Readonly<{
   /** Supply the same sheetCommand used by Insert → Sheet. Disabled by default. */
   add?: MenuCommand;
+  /** Share the commands returned by `sheetVisibilityCommands` with the View
+   * menu. Show these actions below the All sheets list. No actions by default.
+   * The host owns the hidden-sheet chooser. Abort that chooser on unmount. */
+  visibility?: SheetVisibilityCommands;
   /** Short explanation for a disabled Add button, e.g. for an imported file. */
   unavailable?: string;
   /** Save the outgoing viewport before switching to a different sheet by ID. */
@@ -80,7 +85,9 @@ export function bindSheetStrip(
   // DOM child indices follow visible tabs, independent of file positions.
   let tabs: ReturnType<typeof worksheetTabs> = [];
   let current: HTMLButtonElement | undefined;
-  let modal: { snapshot: Snapshot; close: () => void } | undefined;
+  let modal:
+    | { snapshot: Snapshot; close: () => void; refreshActions?: () => void }
+    | undefined;
   const closed = () => disposed || p.isDisposed();
   function error(reason: unknown) {
     if (closed()) return;
@@ -143,6 +150,7 @@ export function bindSheetStrip(
       modal.close();
       return;
     }
+    modal?.refreshActions?.();
     const { book, mode, sheetId } = snapshot;
     add.disabled = !canAdd(snapshot);
     add.title = add.disabled
@@ -226,14 +234,95 @@ export function bindSheetStrip(
     }
     finish();
   };
+  // Keep the tab order unchanged. The optional actions live inside the
+  // explicit All sheets dialog and never add hidden labels to its list.
+  function appendVisibility(
+    dialog: HTMLDialogElement,
+    snapshot: Snapshot,
+    finish: () => boolean,
+  ) {
+    const controls = options.visibility;
+    if (!controls) return;
+    const footer = doc.createElement("footer");
+    footer.className = "dattum-sheet-actions";
+    const updates: (() => void)[] = [];
+    function addAction(command: MenuCommand, hide: boolean) {
+      const action = button(command.label);
+      action.append(artwork(doc, hide ? EyeOff : Eye), command.label);
+      if (!hide) action.setAttribute("aria-haspopup", "dialog");
+      const enabled = () =>
+        !command.enabled ||
+        command.enabled({ origin: "bar", snapshot }) === true;
+      updates.push(() => {
+        try {
+          action.disabled = !enabled();
+        } catch {
+          action.disabled = true;
+        }
+      });
+      action.onclick = () => {
+        // Releasing a document hold or restoring focus can replace this view.
+        if (
+          action.disabled ||
+          !dialog.open ||
+          !action.isConnected ||
+          modal?.close !== finish
+        )
+          return;
+        if (!finish() || !live(snapshot) || modal) return;
+        try {
+          if (!enabled()) return;
+          alert.hidden = true;
+          alert.textContent = "";
+          if (hide) options.beforeSwitch?.(snapshot.sheetId);
+          if (!live(snapshot)) return;
+          const result = command.run({
+            presenter: p,
+            snapshot,
+            origin: "bar",
+            closed,
+          });
+          function done() {
+            if (!hide || closed()) return;
+            const after = p.getSnapshot();
+            if (
+              after.revision === snapshot.revision + 1 &&
+              after.mode === "navigate" &&
+              after.sheetId !== snapshot.sheetId
+            )
+              options.onActivate?.(after.sheetId);
+          }
+          if (result) void result.then(done).catch(error);
+          else done();
+        } catch (reason) {
+          error(reason);
+        }
+      };
+      footer.append(action);
+    }
+    if (controls.hide) {
+      addAction(controls.hide, true);
+      if (tabs.length === 1) {
+        const note = doc.createElement("p");
+        note.textContent =
+          "Keep one worksheet visible. Add or show another sheet first.";
+        footer.append(note);
+      }
+    }
+    addAction(controls.show, false);
+    dialog.append(footer);
+    return () => {
+      for (const update of updates) update();
+    };
+  }
   all.onclick = () => {
     if (closed() || modal) return;
     const snapshot = p.getSnapshot();
     if (!live(snapshot)) return;
     let release: (() => void) | undefined;
     const picker = sheetPicker(all, snapshot, finish);
-    function finish(id?: string) {
-      if (modal?.close !== finish) return;
+    function finish(id?: string): boolean {
+      if (modal?.close !== finish) return false;
       modal = undefined;
       all.setAttribute("aria-expanded", "false");
       picker.dispose();
@@ -241,14 +330,15 @@ export function bindSheetStrip(
         release?.();
       } catch (reason) {
         error(reason);
-        return;
+        return false;
       } finally {
         refresh();
       }
-      if (!live(snapshot)) return;
+      if (!live(snapshot) || modal) return false;
       if (id === undefined || id === snapshot.sheetId)
         all.focus({ preventScroll: true });
       else choose(snapshot, id);
+      return true;
     }
     try {
       release = options.hold?.();
@@ -256,11 +346,12 @@ export function bindSheetStrip(
         release?.();
         return;
       }
-      modal = { snapshot, close: finish };
+      const refreshActions = appendVisibility(picker.dialog, snapshot, finish);
+      modal = { snapshot, close: finish, refreshActions };
       host.append(picker.dialog);
       all.setAttribute("aria-expanded", "true");
       refresh();
-      picker.show();
+      if (modal?.close === finish) picker.show();
     } catch (e) {
       finish();
       error(e);
