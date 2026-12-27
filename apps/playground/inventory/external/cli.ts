@@ -12,7 +12,7 @@ import { caseSet, comparison, record, save } from "./compare.js";
 import { revision } from "../../revision.js";
 
 const usage =
-  "Use inventory [suite ...], paths <suite>, sources [suite ...] or replay [suite ...] [--save-cases path] [--compare path]";
+  "Use inventory [suite ...], paths <suite>, sources [suite ...] [--assertions] or replay [suite ...] [--save-cases path] [--compare path]";
 function options() {
   try {
     const {
@@ -23,6 +23,7 @@ function options() {
       options: {
         "save-cases": { type: "string" },
         compare: { type: "string" },
+        assertions: { type: "boolean" },
       },
     });
     if (
@@ -31,13 +32,16 @@ function options() {
         action !== "paths" &&
         action !== "sources") ||
       (action === "paths" && selection.length !== 1) ||
-      (action !== "replay" && Object.keys(values).length) ||
-      Object.values(values).some((v) => !v?.trim())
+      (action !== "replay" &&
+        (values.compare !== undefined || values["save-cases"] !== undefined)) ||
+      (values.assertions && action !== "sources") ||
+      Object.values(values).some((v) => typeof v === "string" && !v.trim())
     )
       throw Error();
     return {
       action,
       selection,
+      assertions: values.assertions,
       saveTo: values["save-cases"],
       compareTo: values.compare,
     };
@@ -55,7 +59,7 @@ function previous(path: string) {
 /** Inventory is read-only. Replay prints only aggregate evidence to stdout.
  * A regression produces exit status 2 while retaining the current summary. */
 async function run() {
-  const { action, selection, saveTo, compareTo } = options();
+  const { action, selection, saveTo, compareTo, assertions } = options();
   const start = performance.now();
   const started = new Date().toISOString();
   const build = revision();
@@ -77,7 +81,11 @@ async function run() {
     const rows = [];
     for (const suite of suites)
       rows.push(
-        await inspectSources(process.env.DATTAM_SOURCES_DIR ?? "", suite),
+        await inspectSources(
+          process.env.DATTAM_SOURCES_DIR ?? "",
+          suite,
+          assertions,
+        ),
       );
     if (!isDeepStrictEqual(build, revision()))
       throw Error("Build changed during source checks");

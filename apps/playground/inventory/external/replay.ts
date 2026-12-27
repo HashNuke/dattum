@@ -76,7 +76,7 @@ export async function trial(request: Trial): Promise<Result> {
 
 /** Prepare the independent inputs offline in a private, disposable directory.
  * Each suite is a single batch to avoid starting Python per workbook. */
-function prepare(sources: Source[], folder: string) {
+export function prepare(sources: Source[], folder: string) {
   const script = fileURLToPath(new URL("./projection.py", import.meta.url));
   let output;
   try {
