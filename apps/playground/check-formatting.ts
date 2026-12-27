@@ -174,6 +174,28 @@ try {
       console.log(JSON.stringify(data));
     }
     for (const rows of [50000, 100000]) {
+      await b("Measure merge with " + rows + " rows").click();
+      const panel = p.getByLabel("Worksheet merge measurements");
+      await panel
+        .getByText("65535 values removed", { exact: false })
+        .waitFor({ timeout: 40000 });
+      const [download] = await Promise.all([
+        p.waitForEvent("download"),
+        b("Download merge report").click(),
+      ]);
+      const fs = await import("node:fs/promises");
+      const data = JSON.parse(await fs.readFile(await download.path(), "utf8"));
+      assert.equal(data.scenario, "worksheet.merge");
+      assert.equal(data.range, "A" + (rows - 255) + ":IV" + rows);
+      assert.equal(data.removed, 65535);
+      assert.equal(data.restored, 65535);
+      assert.equal(data.retained, rows - 255);
+      assert.equal(data.steps, 1);
+      assert.equal(data.revision, 3);
+      assert.equal(data.environment.target, "browser");
+      console.log(JSON.stringify(data));
+    }
+    for (const rows of [50000, 100000]) {
       await b("Measure changes with " + rows + " rows").click();
       const panel = p.getByLabel("Worksheet changes measurements");
       await panel

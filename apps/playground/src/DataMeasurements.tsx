@@ -1,3 +1,4 @@
+import type { mergeWorkload } from "./bench/worksheet-merge";
 import type { pivotFileWorkload } from "./bench/pivot-files";
 import type { XlsxDialect } from "@dattam/xlsx";
 import type { tableFileWorkload } from "./bench/table-files";
@@ -12,6 +13,7 @@ import type { tableWorkload } from "./bench/named-tables";
 type Report = Awaited<
   ReturnType<
     | typeof reviewWorkload
+    | typeof mergeWorkload
     | typeof clearWorkload
     | typeof listWorkload
     | typeof tableWorkload
@@ -27,7 +29,7 @@ type Report = Awaited<
 export function DataMeasurements({
   kind,
 }: {
-  kind: "list" | "table" | "pivot" | "clear" | "changes";
+  kind: "list" | "table" | "pivot" | "clear" | "merge" | "changes";
 }) {
   const worker = useRef<Worker | null>(null);
   const [report, setReport] = useState<Report>();
@@ -89,6 +91,12 @@ export function DataMeasurements({
           Change every row and apply 20 formats with and without tracking in a
           worker. Read 100 changes at a time, jump to a second sheet, then check
           undo and redo across a new baseline. Times exclude rendering.
+        </p>
+      ) : kind === "merge" ? (
+        <p>
+          Review and merge the last 256 rows across 256 populated columns.
+          Verify every value after undo and redo. Worker times exclude rendering
+          and the wait for confirmation.
         </p>
       ) : kind === "clear" ? (
         <p>
@@ -203,6 +211,17 @@ function summary(report: Report) {
         report.found +
         " · undo and redo verified"
       );
+    case "worksheet.merge":
+      return (
+        report.range +
+        " · " +
+        report.removed +
+        " values removed · " +
+        report.steps +
+        " undo step · " +
+        report.restored +
+        " restored"
+      );
     case "worksheet.clear":
       return (
         report.cleared +
@@ -295,6 +314,15 @@ function timings(report: Report): [string, number][] {
         ["20 reads", report.readMs],
         ["Jump", report.jumpMs],
         ["New baseline", report.acceptMs],
+      ];
+    case "worksheet.merge":
+      return [
+        ["Setup", report.setupMs],
+        ["Review", report.reviewMs],
+        ["Commit", report.commitMs],
+        ["Undo", report.undoMs],
+        ["Redo", report.redoMs],
+        ["Check", report.checkMs],
       ];
     case "worksheet.clear":
       return [
