@@ -1,13 +1,13 @@
-import { columnName, type Cell } from "./index.js";
+import { columnName, type Cell } from "./values.js";
 import {
   parseFormula,
   type FormulaReference,
   type ReferencePoint,
 } from "./expression.js";
-import type { Workbook } from "./workbook.js";
 
 /** A source coordinate qualified by the stable worksheet ID. */
 export type FormulaCell = Cell & Readonly<{ sheetId: string }>;
+/** A sheet-qualified inclusive rectangle in zero-based coordinates. */
 export type Area = {
   sheetId: string;
   top: number;
@@ -15,8 +15,13 @@ export type Area = {
   bottom: number;
   right: number;
 };
+/** Resolve an A1 reference using worksheet names and the calling sheet's stable ID.
+ * Return undefined if the named sheet is absent. Whole axes stay a single rectangle.
+ */
 export function resolve(
-  book: Workbook,
+  book: {
+    readonly sheets: readonly { readonly name: string; readonly id: string }[];
+  },
   sheetId: string,
   ref: FormulaReference,
 ): Area | undefined {
@@ -52,6 +57,9 @@ export function printPoint(p: ReferencePoint) {
     (row === undefined ? "" : (p.fixedRow ? "$" : "") + (row + 1))
   );
 }
+/** Rewrite a parsed occurrence while retaining its original sheet qualifier.
+ * Returns just the replacement text. Out-of-bounds endpoints throw RangeError.
+ */
 export function transformReference(
   source: string,
   r: FormulaReference,

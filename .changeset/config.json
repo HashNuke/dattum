@@ -6,7 +6,15 @@
   "changelog": false,
   "commit": false,
   "ignore": [],
-  "fixed": [["@dattum/core", "@dattum/dom", "@dattum/react", "@dattum/xlsx"]],
+  "fixed": [
+    [
+      "@dattum/core",
+      "@dattum/dom",
+      "@dattum/formulas",
+      "@dattum/react",
+      "@dattum/xlsx"
+    ]
+  ],
   "linked": [],
   "updateInternalDependencies": "patch",
   "stagedPublishing": false

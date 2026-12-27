@@ -6,7 +6,7 @@ import {
   type DependencyMatch,
   type DependencyPage,
 } from "./dependencies.js";
-import { parseFormula } from "./expression.js";
+import { parseFormula } from "@dattum/formulas";
 import { formulaSession } from "./formula-session.js";
 import { expandRange, mergeAt } from "./layout.js";
 import { tableAt } from "./tables.js";

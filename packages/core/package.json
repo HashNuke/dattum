@@ -27,5 +27,8 @@
   "scripts": {
     "build": "tsdown src/index.ts --format esm --dts",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dattum/formulas": "0.0.1"
   }
 }

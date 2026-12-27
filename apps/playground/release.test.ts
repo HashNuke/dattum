@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 
 const root = new URL("../../", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), "utf8");
-const packages = ["core", "dom", "react", "xlsx"];
+const packages = ["core", "dom", "formulas", "react", "xlsx"];
 const scope = (name: string) => "@dattum/" + name;
 const project = JSON.parse(read("package.json"));
 const lock = JSON.parse(read("package-lock.json"));
@@ -12,7 +12,7 @@ const author = "Akash Manohar John";
 // Verify the local graph without asking the public registry to resolve it.
 // Use the core version so these checks remain valid for later releases.
 const version = JSON.parse(read("packages/core/package.json")).version;
-it("reserves publishing for the four synchronized Dattum workspaces", () => {
+it("reserves publishing for the synchronized Dattum workspaces", () => {
   expect(project).toMatchObject({ name: "dattum", private: true });
   expect(version).not.toBe("0.0.0");
   expect(JSON.parse(read("apps/playground/package.json"))).toMatchObject({
@@ -31,6 +31,7 @@ it("reserves publishing for the four synchronized Dattum workspaces", () => {
   expect(published).toEqual(packages);
   expect(JSON.parse(read(".changeset/config.json"))).toMatchObject({
     access: "public",
+    changelog: false,
     fixed: [packages.map(scope)],
   });
   expect(lock.name).toBe(project.name);
@@ -41,6 +42,9 @@ it.each(packages)(
   (name) => {
     const dir = "packages/" + name;
     const manifest = JSON.parse(read(dir + "/package.json"));
+    expect(read("CHANGELOG.md")).toContain(
+      "[" + scope(name) + "](" + dir + "/CHANGELOG.md)",
+    );
     expect(manifest).toMatchObject({
       name: scope(name),
       version,
@@ -64,7 +68,13 @@ it.each(packages)(
       dep.startsWith("@dattum/"),
     );
     const expected =
-      name === "core" ? [] : name === "react" ? ["core", "dom"] : ["core"];
+      name === "formulas"
+        ? []
+        : name === "core"
+          ? ["formulas"]
+          : name === "react"
+            ? ["core", "dom"]
+            : ["core"];
     expect(Object.fromEntries(deps)).toEqual(
       Object.fromEntries(expected.map((n) => [scope(n), version])),
     );

@@ -4,13 +4,8 @@ import { patchLayout, type Layout } from "./layout.js";
 import { patchFormats, type Formats } from "./styles.js";
 import type { Cell } from "./index.js";
 
-/** A stored scalar. Missing coordinates are blank, distinct from an empty string. */
-export type Scalar = string | number | boolean | Readonly<{ error: string }>;
-/** Formula source omits the leading equals sign. Imported caches may be stale. */
-export type StoredValue =
-  Scalar | Readonly<{ formula: string; cached?: Scalar }>;
-/** A populated zero-based position within one sheet. */
-export type StoredCell = Cell & Readonly<{ value: StoredValue }>;
+import type { Scalar, StoredValue, StoredCell } from "@dattum/formulas";
+export type { Scalar, StoredValue, StoredCell };
 type Row = Readonly<Record<number, StoredValue>>;
 type Block = Readonly<Record<number, Row>>;
 /** Sparse immutable worksheet. Dimensions cover populated cells only. Use readStoredCell and storedCells to access values. */

@@ -1,7 +1,7 @@
 import { checkDeletionCaches } from "./delete-caches.js";
 import { deleteReferences, type LineDeletion } from "./delete-references.js";
 import { deleteGeometry, type DeletionGeometry } from "./delete-geometry.js";
-import type { FormulaCell } from "./references.js";
+import type { FormulaCell } from "@dattum/formulas";
 import {
   permit,
   structuralWrite,

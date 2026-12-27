@@ -1,9 +1,6 @@
-import {
-  dynamicCalls,
-  parseFormula,
-  type ParsedFormula,
-} from "./expression.js";
-import { resolve, type Area, type FormulaCell } from "./references.js";
+import { parseFormula, type ParsedFormula } from "@dattum/formulas";
+import { dynamicCalls, resolve, type Area } from "@dattum/formulas/operations";
+import type { FormulaCell } from "@dattum/formulas";
 import { spatial } from "./spatial.js";
 import type { Workbook } from "./workbook.js";
 import type { WorkbookEditor } from "./transactions.js";

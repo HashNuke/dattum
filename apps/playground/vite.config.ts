@@ -85,7 +85,16 @@ export default defineConfig(({ command }) => ({
         ? []
         : [
             {
-              find: /^@dattum\/(core|dom|react)$/,
+              find: /^@dattum\/formulas\/operations$/,
+              replacement: fileURLToPath(
+                new URL(
+                  "../../packages/formulas/src/operations.ts",
+                  import.meta.url,
+                ),
+              ),
+            },
+            {
+              find: /^@dattum\/(core|dom|formulas|react)$/,
               replacement: fileURLToPath(
                 new URL("../../packages/$1/src/index.ts", import.meta.url),
               ),

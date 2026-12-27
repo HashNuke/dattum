@@ -25,7 +25,7 @@ import {
   referenceActions,
   type ReferenceActions,
 } from "./structural.js";
-import { parseFormula } from "./expression.js";
+import { parseFormula } from "@dattum/formulas";
 import { writable } from "./formatters.js";
 import {
   changeFeed,

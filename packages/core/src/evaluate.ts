@@ -1,5 +1,6 @@
-import { parseFormula, type Expression } from "./expression.js";
-import { resolve, type Area, type FormulaCell } from "./references.js";
+import { parseFormula, type Expression } from "@dattum/formulas";
+import { resolve, type Area } from "@dattum/formulas/operations";
+import type { FormulaCell } from "@dattum/formulas";
 import {
   type Scalar,
   type Workbook,

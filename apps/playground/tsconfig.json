@@ -6,6 +6,10 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "node"],
     "paths": {
+      "@dattum/formulas": ["../../packages/formulas/src/index.ts"],
+      "@dattum/formulas/operations": [
+        "../../packages/formulas/src/operations.ts"
+      ],
       "@dattum/core": ["../../packages/core/src/index.ts"],
       "@dattum/react": ["../../packages/react/src/index.ts"],
       "@dattum/dom": ["../../packages/dom/src/index.ts"]

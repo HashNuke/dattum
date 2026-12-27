@@ -1,5 +1,9 @@
-import { dynamicCalls, parseFormula } from "./expression.js";
-import { resolve, transformReference } from "./references.js";
+import { parseFormula } from "@dattum/formulas";
+import {
+  dynamicCalls,
+  resolve,
+  transformReference,
+} from "@dattum/formulas/operations";
 import type { Workbook } from "./workbook.js";
 
 /** Whole rows or columns of the named worksheet. The start is zero-based

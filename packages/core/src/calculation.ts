@@ -5,9 +5,10 @@ import {
   type DependencyAccess,
 } from "./dependencies.js";
 import { spatial } from "./spatial.js";
-import { parseFormula } from "./expression.js";
+import { parseFormula } from "@dattum/formulas";
 import { error, evaluate, type Value } from "./evaluate.js";
-import { resolve, type Area, type FormulaCell } from "./references.js";
+import { resolve, type Area } from "@dattum/formulas/operations";
+import type { FormulaCell } from "@dattum/formulas";
 import type { WorkbookEditor } from "./transactions.js";
 import { storedCells, readStoredCell } from "./workbook.js";
 

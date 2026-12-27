@@ -1,4 +1,4 @@
-import type { Area } from "./references.js";
+import type { Area } from "@dattum/formulas/operations";
 
 export function intersects(a: Area, b: Area) {
   return (

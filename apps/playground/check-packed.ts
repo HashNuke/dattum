@@ -28,7 +28,7 @@ import { checkHighlights } from "./packed-highlights.js";
 import { exerciseHost } from "./embed-scenario.js";
 
 const root = mkdtempSync(join(tmpdir(), "dattum-pack-"));
-const names = ["core", "dom", "react", "xlsx"];
+const names = ["core", "dom", "formulas", "react", "xlsx"];
 function run(cwd: string, cmd: string, args: string[]) {
   return execFileSync(cmd, args, {
     cwd,

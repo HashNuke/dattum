@@ -4,7 +4,7 @@ import { cellTarget } from "./cell-tools.js";
 import { planDeletion, type DeletionImpact } from "./delete-plan.js";
 import type { LineDeletion } from "./delete-references.js";
 import { commitWorksheet, entrySession } from "./formula-session.js";
-import type { FormulaCell } from "./references.js";
+import type { FormulaCell } from "@dattum/formulas";
 import {
   scope,
   coordinate,
