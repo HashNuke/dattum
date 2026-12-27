@@ -1,11 +1,13 @@
 import { stockRow } from "./stock.ts";
 import { readFileSync } from "node:fs";
 import { strToU8, unzipSync, zipSync } from "fflate";
+import { zip64Stock } from "./zip64-stock.ts";
 
 /** Substitute only Stock in the independently authored package. Columns A, B, C and AZ. */
 export function largeFixture(
   rows: number,
   annotation: "plain" | "unknown" | "office" = "plain",
+  archive: "zip32" | "zip64" = "zip32",
 ) {
   if (!Number.isSafeInteger(rows) || rows < 1 || rows > 100000)
     throw RangeError("Expected 1 to 100000 rows");
@@ -45,7 +47,9 @@ export function largeFixture(
     );
   }
   xml.push("</sheetData></worksheet>");
-  parts["xl/worksheets/sheet1.xml"] = strToU8(xml.join(""));
-  const mtime = new Date(2000, 0, 1);
-  return zipSync(parts, { mtime, level: 3 });
+  const stock = "xl/worksheets/sheet1.xml";
+  parts[stock] = strToU8(xml.join(""));
+  const options = { mtime: new Date(2000, 0, 1), level: 3 } as const;
+  if (archive === "zip64") return zip64Stock(parts, stock, options);
+  return zipSync(parts, options);
 }

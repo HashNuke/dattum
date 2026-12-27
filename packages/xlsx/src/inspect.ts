@@ -7,6 +7,7 @@ export type {
   XlsxOwner,
   XlsxConnection,
   XlsxInspection,
+  XlsxZip64,
 } from "./report.js";
 
 declare const __DATTUM_INSPECT_WORKER__: string;
@@ -35,6 +36,7 @@ export type XlsxInspectionResult = XlsxInspection &
  * ```ts
  * import { inspectXlsx } from "@dattum/xlsx/inspect";
  * const report = await inspectXlsx(await file.arrayBuffer(), { signal });
+ * if (report.zip64) console.log(report.zip64.entries);
  * if (report.status === "indexed") {
  *   console.log(report.connections("package", "outgoing"));
  * }

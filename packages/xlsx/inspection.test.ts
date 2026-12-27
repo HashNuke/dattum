@@ -245,3 +245,44 @@ it("bounds inherited media type labels before they can be repeated across the gr
   expect(report).toMatchObject({ status: "partial", issue: { code: "limit" } });
   expect(report.parts.every((p) => p.mediaType === null)).toBe(true);
 });
+
+it.each([
+  ["python-seek", "strict", false, 1],
+  ["python-stream", "strict", false, 1],
+  ["AsNeeded-seek", "transitional", false, 0],
+  ["AsNeeded-stream", "transitional", false, 0],
+  ["Always-seek", "transitional", true, 7],
+  ["Always-stream", "transitional", true, 7],
+  ["AlwaysWithCompatibility-seek", "transitional", true, 7],
+  ["AlwaysWithCompatibility-stream", "transitional", true, 7],
+] as const)(
+  "reports the storage used for %s independently of worksheet dialect",
+  async (name, dialect, directory, entries) => {
+    const original = source("dialect-" + dialect);
+    const sample = source("zip64/" + name);
+    const report = readReport(await makeInventory(sample));
+    const ordinary = readReport(await makeInventory(original));
+    expect(report.zip64).toEqual({ directory, entries });
+    expect(Object.isFrozen(report.zip64)).toBe(true);
+    expect(ordinary.zip64).toEqual({ directory: false, entries: 0 });
+    expect(report.sourceSha256).not.toEqual(ordinary.sourceSha256);
+    expect(report.dialect).toBe(dialect);
+    expect(report.status).toBe("indexed");
+    // The archive sizes may differ. Every expanded item, hash, and role agrees.
+    const omitCompressed = (p: { compressedBytes: number }) => ({
+      ...p,
+      compressedBytes: undefined,
+    });
+    expect(report.parts.map(omitCompressed)).toEqual(
+      ordinary.parts.map(omitCompressed),
+    );
+    const sheet = report.parts.find((p) => p.role === "worksheet")!;
+    expect(sheet.compressedBytes).toBe(dialect === "strict" ? 227 : 233);
+  },
+);
+it("distinguishes an older report with no ZIP observations", async () => {
+  const { zip64, ...old } = await makeInventory(source());
+  expect(zip64).toBeDefined();
+  expect(readReport(old).zip64).toBeUndefined();
+  expect("zip64" in readReport(old)).toBe(false);
+});

@@ -43,6 +43,7 @@ export async function checkInspection(browser: Browser, dir: string) {
   const end=performance.now();
   document.querySelector("output").value=JSON.stringify({
     durationMs:end-start,inspectMs:report.inspectMs,deliveryMs:report.deliveryMs,
+    zip64:report.zip64,frozen:Object.isFrozen(report.zip64),
     reportBytes:report.reportBytes,status:report.status,parts:report.parts.length,
     count:report.linkCount, last:report.connections("package","outgoing",65532)[0]?.id,
     external:report.connections(report.parts.find(p=>p.role==="worksheet").index,"outgoing")[0]?.target
@@ -134,6 +135,16 @@ export async function checkInspection(browser: Browser, dir: string) {
     }
     const fixture = (name: string) =>
       readFileSync(resolve("packages/xlsx/fixtures/" + name + ".xlsx"));
+    for (const [name, directory, entries] of [
+      ["zip64/python-stream", false, 1],
+      ["zip64/Always-stream", true, 7],
+      ["zip64/AsNeeded-seek", false, 0],
+    ] as const) {
+      const result = await inspect(fixture(name));
+      assert.equal(result.status, "indexed");
+      assert.deepEqual(result.zip64, { directory, entries });
+      assert.equal(result.frozen, true);
+    }
     assert.equal((await inspect(fixture("calc-catalog"))).external, "external");
     const report = await inspect(
       Buffer.from(manyRelationships(fixture("dialect-strict"))),

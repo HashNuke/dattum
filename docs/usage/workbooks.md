@@ -201,9 +201,22 @@ The inspector reads the original even after an edit. **Used for cells** covers t
 
 Files with a package signature marker are restricted to **Download original**. The reader also refuses protected containers, embedded workbooks and external data sources. Cancelling an inspection leaves the workbook, original and undo history intact.
 
+### Check the storage layout before downloading
+
+Some writers use ZIP64 even for small files. The label in **File contents** describes how the original was packed. It stays the same while you edit.
+
+1. In the workbook demo at `/demos/workbooks/`, choose **Open ZIP64 sample**, then **Inspect file**. Expect **ZIP64 (directory and 7 entries)**.
+2. Close the inspector and change B1 from 5 to 8. C1 shows **Stale** because the saved result refers to the previous value.
+3. Choose **Check edited copy**. The review identifies the cleared formula result and the new ZIP32 archive. Choose **Download edited copy**, then open the downloaded file. Check B1, the 12.50% display in E1 and the **ZIP32** label in **Inspect file**. A calculating spreadsheet app can now recalculate C1 as 16.
+4. To see a file with just one extended header, open the [Python streaming sample](../../packages/xlsx/fixtures/zip64/python-stream.xlsx) through **File → Open XLSX** in the spreadsheet at `/spreadsheet/`. Choose **Review import → Inspect file**. Expect **ZIP64 (1 entry)**.
+
+**Download original** keeps every original byte and excludes your edits. An edited copy uses fresh packaging. Both ZIP32 and ZIP64 inputs have the same [local file limits](../development/spreadsheetml.md#scope-and-resource-limits).
+
 ### Add an optional inspector to a browser host
 
 Load the inspector entry before going offline. A file with an unreadable package graph can yield a partial inventory. A damaged archive can reject the operation before any parts are available.
+
+Builds with ZIP64 inspection include `report.zip64` on complete and partial inventories. The published 0.0.1 inspector omits this field. Check for its presence before accessing it. `directory` tells you whether the archive uses a ZIP64 version 1 end record. `entries` counts ZIP entries that used an extended value, including any directory entries. A file can use either mechanism independently. A streaming writer might use an extended header on just one worksheet. These facts describe the input container. They do not determine the XML dialect or which worksheet features can be edited.
 
 ```ts
 import { inspectXlsx, XlsxError } from "@dattum/xlsx/inspect";

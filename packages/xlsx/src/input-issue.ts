@@ -26,7 +26,7 @@ export function inputFailure(cause: unknown) {
     "Unsupported external relationship",
     "Active or linked workbook content is unsupported",
     "Unsupported package XML encoding",
-    "ZIP64 workbooks are unsupported",
+    "Unsupported ZIP64 layout",
     "Unsupported spreadsheet compatibility markup",
     "Encrypted ZIP entries cannot be opened",
     "Protected Office packages cannot be opened",

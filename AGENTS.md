@@ -50,6 +50,10 @@ requirement in `~/notes/dattum/milestones/index.md`.
 
 ## Performance
 
+Run one benchmark pass at the end of each numbered milestone. Use focused
+correctness tests at checkpoints and on individual PRs. Record the matched
+workloads, environment and results with the milestone.
+
 Aim for responsive editing, navigation, and scrolling with around 50k rows.
 Use 100k rows as a stress test where some slowdown is reasonable. Compare
 like-for-like workloads and watch for regressions. For larger datasets,

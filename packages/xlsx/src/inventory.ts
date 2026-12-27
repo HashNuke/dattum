@@ -1,6 +1,6 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
-import { unpack } from "./archive.js";
+import { openArchive } from "./archive.js";
 import { inputFailure } from "./input-issue.js";
 import { openPackage, signatureLinks } from "./opc.js";
 import { asciiLower } from "./part-name.js";
@@ -128,8 +128,7 @@ function reachable(edges: ReturnType<typeof connections>, size: number) {
 export async function makeInventory(
   bytes: Uint8Array<ArrayBuffer>,
 ): Promise<ReportData> {
-  const sizes = new Map<string, number>();
-  const items = await unpack(bytes, sizes);
+  const { parts: items, entries, zip64 } = await openArchive(bytes);
   const names = new Map([...items.keys()].map((name, i) => [name, i]));
   let pkg: Package | undefined, issue: ReportData["issue"];
   try {
@@ -172,7 +171,7 @@ export async function makeInventory(
       sha256: digest(data),
       owner,
       reachable: !pkg || directory ? null : manifest || !!seen[from],
-      compressedBytes: sizes.get(name)!,
+      compressedBytes: entries[index].length,
       bytes: data.length,
     });
   }
@@ -182,6 +181,7 @@ export async function makeInventory(
     status: pkg ? "indexed" : "partial",
     issue,
     sourceSha256: digest(bytes),
+    zip64,
     dialect: pkg?.profile.dialect ?? null,
     hasSignature: pkg ? pkg.signatureParts.size > 0 : null,
   };
