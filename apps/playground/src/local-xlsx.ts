@@ -59,6 +59,19 @@ export function hiddenCopyRisk(session: ImportedSession, live: Workbook) {
   );
 }
 
+/** A data-only file gets fresh ranges if the original saved any. Never
+ * inspect a blocked workbook's declarations to populate a copy preview. */
+export function dataOnlyPlan(session: ImportedSession, live: Workbook) {
+  const hidden = hiddenCopyRisk(session, live);
+  const blocked = hidden || !!session.blocked.length;
+  const includeSheetDimensions =
+    !blocked &&
+    !!session.sheetDimensions?.some(
+      ({ declaration }) => declaration.status !== "absent",
+    );
+  return { hidden, blocked, includeSheetDimensions };
+}
+
 const messages = {
   load: "Could not load XLSX support. Reload to retry.",
   size: "Choose an XLSX file up to 32 MiB.",

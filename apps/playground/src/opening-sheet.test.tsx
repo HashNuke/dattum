@@ -2,6 +2,7 @@
 import { it, expect, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
+import type { XlsxImport } from "@dattum/xlsx";
 import { createWorkbook } from "@dattum/core";
 import { readLocalXlsx } from "./local-xlsx";
 import { Downloads } from "./WorkbookPanel";
@@ -9,7 +10,10 @@ import { save } from "./save";
 
 vi.mock("./save", () => ({ save: vi.fn() }));
 
-function open(activeSheetId?: string) {
+function open(
+  activeSheetId?: string,
+  sheetDimensions?: XlsxImport["sheetDimensions"],
+) {
   const file = {
     name: "Catalog.xlsx",
     size: 4,
@@ -35,6 +39,7 @@ function open(activeSheetId?: string) {
       importXlsx: async () => ({
         workbook,
         activeSheetId,
+        ...(sheetDimensions && { sheetDimensions }),
         dialect: "strict",
         declaration: "strict",
         edition: "unknown",
@@ -80,8 +85,8 @@ it("rejects a stale opening ID supplied by the file adapter", async () => {
   await expect(open("missing")).rejects.toMatchObject({ code: "open" });
 });
 
-async function download() {
-  const session = await open("19");
+async function download(sheetDimensions?: XlsxImport["sheetDimensions"]) {
+  const session = await open("19", sheetDimensions);
   const { presenter } = session;
   const host = document.createElement("div");
   document.body.append(host);
@@ -216,3 +221,46 @@ it("returns to the original opening sheet and its cursor without discarding a dr
     presenter.dispose();
   }
 });
+
+it.each(["valid", "invalid", "absent", "legacy"] as const)(
+  "reviews the %s declaration on another worksheet before making a data copy",
+  async (status) => {
+    const rebuild = status === "valid" || status === "invalid";
+    const reports: XlsxImport["sheetDimensions"] =
+      status === "legacy"
+        ? undefined
+        : [
+            {
+              sheetId: "74",
+              cellRecords: "A1",
+              declaration:
+                status === "invalid"
+                  ? { status, reason: "malformed" }
+                  : status === "valid"
+                    ? { status, ref: "A1" }
+                    : { status },
+            },
+            {
+              sheetId: "19",
+              cellRecords: "A1",
+              declaration: { status: "absent" },
+            },
+          ];
+    const { host, session, click, finish, dispose } = await download(reports);
+    try {
+      const preview = host.querySelector(".copy-loss")!.textContent!;
+      expect(
+        preview.includes("rebuilds saved ranges from exported cells"),
+      ).toBe(rebuild);
+      click("Confirm download");
+      const [book, options] = vi.mocked(session.write).mock.calls[0];
+      expect(book).toBe(session.source.getWorkbook());
+      expect(options.includeSheetDimensions ?? false).toBe(rebuild);
+      expect(options.activeSheetId).toBe("19");
+      finish();
+      await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+    } finally {
+      dispose();
+    }
+  },
+);
