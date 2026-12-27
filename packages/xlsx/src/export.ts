@@ -256,7 +256,9 @@ export function encodeXlsx(
   files["xl/workbook.xml"] = strToU8(
     workbook + '</sheets><calcPr fullCalcOnLoad="1"/>' + cache + "</workbook>",
   );
-  const bytes = zipSync(files, { level: 3 });
+  // fflate otherwise reads the clock separately for local and central headers.
+  // Crossing a two-second DOS time boundary would produce inconsistent entries.
+  const bytes = zipSync(files, { level: 3, mtime: Date.now() });
   if (bytes.length > inputLimit)
     throw Error("Compressed workbook exceeds limit");
   return bytes;
