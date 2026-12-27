@@ -11,6 +11,18 @@ The file stays on this device. The app loads its optional XLSX worker code over 
 
 Each open import retains its original bytes (up to 32 MiB), parsed sheets and edit history in memory. Close unused files. A reload clears all local sessions. Imports use a scrolling window, with direct address entry, resize handles, worksheet tabs, history and copy commands. Adjust a heading edge with the pointer or focus its handle and use the arrow keys. Home resets the size. These view changes stay local. The initial density for each sheet follows the screen size when first displayed. On exceptionally large displays the scroll area stops growing to keep the mounted window within 10,000 cells. All addresses remain reachable. The authoring toolbar, formula entry and formatted download belong to Sales and new workbooks.
 
+### Recover from an interrupted open
+
+Choose **Cancel import** to keep working in the current workbook. **Dismiss** returns focus to the cell or its editor. If a valid file finishes while you are typing, **Switch workbook** opens it and keeps the previous draft available under **File**. A file that fails to open never joins that menu.
+
+1. Open [stock.xlsx](../../packages/xlsx/fixtures/stock.xlsx). Enter `B100` in the name box. Double-click B100, enter 22 and press Enter. Double-click B100 again, enter 31, press Enter, then undo once. B100 shows 22.
+2. Use **File → Open XLSX** with an incomplete download. A message suggests trying a fresh copy. Dismiss it. Redo still restores 31. Undo brings back 22.
+3. Open [typed-calc.xlsx](../../packages/xlsx/fixtures/typed-calc.xlsx). Items A1 reads **Café**. Return to **stock.xlsx** using **File**. Your edit remains in B100. **Review import → Download original** still returns the input file without those edits.
+
+If an import is slow, you can start a cell edit while it runs. A cancellation or failed read keeps the draft. The name box and Open XLSX command stay disabled during an edit. Finish with Enter or cancel with Escape before choosing a different file.
+
+The worker has a 60-second default timeout. Loading the file tools and reading the local file happen first. Cancelling during either step stops Dattam waiting for the result. The browser may finish that work in the background.
+
 ## Inspect the file in the focused example
 
 In **Open an XLSX file**, wait for **Ready for offline use**, choose **Open XLSX**, and select `packages/xlsx/fixtures/stock.xlsx`. File processing stays on this device. The playground loads the optional worker code before enabling the picker. It needs permission to start blob workers. Reloading the site itself may require a connection.
