@@ -1,0 +1,38 @@
+[
+  {
+    "part": 1,
+    "archiveSha256": "9d0bcad9cf06054785b03762fcfadbf6bab7e54a5f9d69434e34b7fd464d4129",
+    "document": "Ecma Office Open XML Part 1 - Fundamentals And Markup Language Reference.pdf",
+    "pdfSha256": "7cccfd0ad0e2ef89316acece15e44a8a088d0603ce4bba4e7b0361b50d13a37d",
+    "pages": 5039,
+    "outlines": 4605,
+    "supplements": 5
+  },
+  {
+    "part": 2,
+    "archiveSha256": "1d489dc491168ea1f9e9a59063acc8dd5f02b4ad1d21aa7ec19ba9a58d020c70",
+    "document": "Ecma Office Open XML Part 2 - Open Packaging Conventions.pdf",
+    "pdfSha256": "18701071fe15f39389761f82512c70d2effbf22bd16dd034f2939797ff5f6147",
+    "pages": 95,
+    "outlines": 0,
+    "supplements": 2
+  },
+  {
+    "part": 3,
+    "archiveSha256": "42294159fbbbe9393ccadac95b859d7729cc68d908898bcbe31034dda059daa8",
+    "document": "Ecma Office Open XML Part 3 - Markup Compatibility and Extensibility.pdf",
+    "pdfSha256": "3742ae2573fcf2eec6878ee345bf540541b77df47f09a57603851ca2d02dfa13",
+    "pages": 43,
+    "outlines": 0,
+    "supplements": 0
+  },
+  {
+    "part": 4,
+    "archiveSha256": "bd25da1109f73762356596918bf5ff8b74a1331642dba5f1c1d1dfc6bed34ecd",
+    "document": "Ecma Office Open XML Part 4 - Transitional Migration Features.pdf",
+    "pdfSha256": "753990eae4920e5c75ffca700be7ea73390cd9725530b756a3e68d33757354ee",
+    "pages": 1553,
+    "outlines": 851,
+    "supplements": 2
+  }
+]
