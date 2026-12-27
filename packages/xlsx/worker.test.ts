@@ -120,3 +120,57 @@ it("separates decode time from cross-thread delivery", async () => {
     vi.unstubAllGlobals();
   }
 });
+it("accepts a source owned by an embedding frame while rejecting array views", async () => {
+  const { runInNewContext } = await import("node:vm");
+  const source = runInNewContext("new ArrayBuffer(16)") as ArrayBuffer;
+  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal(
+    "Worker",
+    class {
+      onmessage!: (e: { data: unknown }) => void;
+      terminate() {}
+      postMessage({ bytes }: { bytes: ArrayBuffer }) {
+        expect(bytes.byteLength).toBe(16);
+        this.onmessage({ data: { code: "corrupt", error: "Not a ZIP" } });
+      }
+    },
+  );
+  try {
+    await expect(importXlsx(source)).rejects.toMatchObject({ code: "corrupt" });
+    expect(source.byteLength).toBe(16);
+    await expect(
+      importXlsx(new Uint8Array(16) as unknown as ArrayBuffer),
+    ).rejects.toMatchObject({ code: "invalid" });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+it("sends the exact native source bytes even if a buffer subclass changes allocation size", async () => {
+  class HeaderBuffer extends ArrayBuffer {
+    constructor(n: number) {
+      super(n + 4);
+    }
+  }
+  const input = new HeaderBuffer(8);
+  new Uint8Array(input).fill(42);
+  let actual: Uint8Array | undefined;
+  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal(
+    "Worker",
+    class {
+      onmessage!: (e: { data: unknown }) => void;
+      terminate() {}
+      postMessage({ bytes }: { bytes: ArrayBuffer }) {
+        actual = new Uint8Array(bytes);
+        this.onmessage({ data: { code: "corrupt", error: "Not a ZIP" } });
+      }
+    },
+  );
+  try {
+    await expect(importXlsx(input)).rejects.toMatchObject({ code: "corrupt" });
+    expect(actual).toEqual(new Uint8Array(12).fill(42));
+    expect(input.byteLength).toBe(12);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

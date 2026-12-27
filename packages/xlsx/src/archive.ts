@@ -2,8 +2,8 @@ import { rejectCompound } from "./compound.js";
 import { InputIssue } from "./input-issue.js";
 import { asciiLower } from "./part-name.js";
 const mib = 1024 * 1024;
-/** Maximum compressed input in bytes, available for file picker checks before allocation. */
-export const inputLimit = 32 * mib;
+import { inputLimit } from "./limit.js";
+export { inputLimit } from "./limit.js";
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
   for (let bit = 0; bit < 8; bit++)
