@@ -3,6 +3,7 @@ import { address } from "./index.js";
 import { intersects } from "./layout.js";
 import {
   sheetById,
+  isLiteral,
   readStoredCell,
   type Workbook,
   type StoredCell,
@@ -210,8 +211,7 @@ export function append(
       };
     const value = values[i];
     if (
-      !["string", "boolean", "number"].includes(typeof value) ||
-      (typeof value === "number" && !Number.isFinite(value)) ||
+      !isLiteral(value) ||
       (t.product &&
         [t.product.left, t.product.right].includes(t.fields[i]) &&
         typeof value !== "number")

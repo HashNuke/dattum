@@ -1,5 +1,6 @@
 import type { EntryActions, WorkbookEditor } from "./transactions.js";
 
+import { createWorkbook, type Worksheet } from "./workbook.js";
 import type { SheetDelta } from "./changes.js";
 
 // Keep roster observers private to the authored workbook. View state is
@@ -14,6 +15,17 @@ export function sheetObservers() {
   const views = new Set<Reconcile>();
   return {
     views,
+    // Only the private grant creates sheet deltas. Keep the roster writer
+    // and its inverse out of editors which never grant sheet creation.
+    apply(sheets: Worksheet[], delta: SheetDelta) {
+      if (delta.action === "add")
+        sheets.push(createWorkbook([delta]).sheets[0]);
+      // LIFO history rolls back every edit on this sheet before its creation.
+      else sheets.pop();
+    },
+    invert(delta: SheetDelta): SheetDelta {
+      return Object.freeze({ ...delta, action: "remove" });
+    },
     reconcile(delta: SheetDelta) {
       const cleanup: (() => void)[] = [];
       for (const view of [...views]) {

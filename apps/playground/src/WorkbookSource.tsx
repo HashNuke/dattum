@@ -1,10 +1,10 @@
 import { CompatibilityReview } from "./CompatibilityReview";
 import { useSyncExternalStore } from "react";
-import { sheetLabels } from "@dattum/core";
+import { sheetLabels, visibleSheets } from "@dattum/core";
 import { columnLabels } from "./column-labels";
 import { address, type Workbook } from "@dattum/core";
 import { InspectFile } from "./FileContents";
-import type { ImportedSession } from "./local-xlsx";
+import { hiddenCount, type ImportedSession } from "./local-xlsx";
 import "./workbook-source.css";
 
 /** Show observed source metadata beside the original download. A dialect is
@@ -26,6 +26,8 @@ export function WorkbookSource({
     else parts.set(link.path, [link]);
   }
   const count = parts.size;
+  const hidden = hiddenCount(session.workbook);
+  const partSummary = count + (count === 1 ? " source part" : " source parts");
   return (
     <div className="workbook-source" role="group" aria-label="Source workbook">
       <strong>XLSX {dialect === "strict" ? "Strict" : "Transitional"}</strong>
@@ -35,39 +37,52 @@ export function WorkbookSource({
           : "Declared by workbook"}{" "}
         · Edition unknown
       </div>
+      {hidden > 0 && (
+        <p>
+          <strong>
+            The original contains {hidden} hidden{" "}
+            {hidden === 1 ? "worksheet" : "worksheets"}.
+          </strong>{" "}
+          Anyone with the file can read that data. You can download the
+          original, but no copy with edits.
+        </p>
+      )}
       {session.activeSheetId !== undefined && (
         <OpeningTab session={session} onLocate={onLocate} />
       )}
       {session.compatibility && (
         <CompatibilityReview report={session.compatibility} />
       )}
-      <details>
-        <summary>
-          {count} source {count === 1 ? "part" : "parts"}
-        </summary>
-        <p>
-          These are the parts read from the original file. Their names do not
-          establish conformance.
-        </p>
-        <ol>
-          {[...parts].map(([path, links]) => (
-            <li key={path}>
-              <bdi>{path}</bdi>
-              {links.map(({ owner, id, type }) => (
-                <small key={JSON.stringify([owner, id])}>
-                  {type.slice(type.lastIndexOf("/") + 1)} · <bdi>{id}</bdi>
-                  {links.length > 1 && (
-                    <>
-                      {" "}
-                      from <bdi>{owner}</bdi>
-                    </>
-                  )}
-                </small>
-              ))}
-            </li>
-          ))}
-        </ol>
-      </details>
+      {/* Part names and relationship IDs can contain worksheet labels. */}
+      {hidden > 0 ? (
+        <div>{partSummary}</div>
+      ) : (
+        <details>
+          <summary>{partSummary}</summary>
+          <p>
+            These are the parts read from the original file. Their names do not
+            establish conformance.
+          </p>
+          <ol>
+            {[...parts].map(([path, links]) => (
+              <li key={path}>
+                <bdi>{path}</bdi>
+                {links.map(({ owner, id, type }) => (
+                  <small key={JSON.stringify([owner, id])}>
+                    {type.slice(type.lastIndexOf("/") + 1)} · <bdi>{id}</bdi>
+                    {links.length > 1 && (
+                      <>
+                        {" "}
+                        from <bdi>{owner}</bdi>
+                      </>
+                    )}
+                  </small>
+                ))}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       <TableSources workbook={session.workbook} />
       {session.pivot && (
         <PivotSource workbook={session.workbook} pivot={session.pivot} />
@@ -93,9 +108,11 @@ function OpeningTab({
     presenter.getSnapshot,
     presenter.getSnapshot,
   );
-  const target = workbook.sheets.find((s) => s.id === activeSheetId);
-  if (!target) return null;
-  const label = sheetLabels(workbook.sheets)(target);
+  const sheets = visibleSheets(workbook);
+  const target = sheets.find((s) => s.id === activeSheetId);
+  if (!target || !visibleSheets(state.book).some((s) => s.id === target.id))
+    return null;
+  const label = sheetLabels(sheets)(target);
   return (
     <div className="opening-tab">
       Original opens on <bdi>{label}</bdi>
@@ -125,16 +142,26 @@ function OpeningTab({
  * still appear in the part list and the loss report. */
 function TableSources({ workbook }: { workbook: Workbook }) {
   const tables = workbook.tables;
-  const labelSheet = sheetLabels(workbook.sheets);
+  const sheets = visibleSheets(workbook);
+  const labelSheet = sheetLabels(sheets);
   if (!tables?.length) return null;
+  const shown = tables.filter((t) => sheets.some((s) => s.id === t.sheetId));
+  const hidden = tables.length - shown.length;
+  if (!shown.length)
+    return (
+      <p>
+        {hidden} {hidden === 1 ? "table" : "tables"} on hidden worksheets
+      </p>
+    );
   return (
     <details>
       <summary>
         {tables.length} {tables.length === 1 ? "table" : "tables"}
+        {hidden > 0 && " · " + hidden + " on hidden worksheets"}
       </summary>
       <ol>
-        {tables.map((t) => {
-          const sheet = workbook.sheets.find((s) => s.id === t.sheetId)!;
+        {shown.map((t) => {
+          const sheet = sheets.find((s) => s.id === t.sheetId)!;
           const end = address({
             row: t.row + t.rows - 1,
             column: t.column + t.columns - 1,
@@ -177,9 +204,11 @@ function PivotSource({
   workbook: Workbook;
   pivot: NonNullable<ImportedSession["pivot"]>;
 }) {
-  const labelSheet = sheetLabels(workbook.sheets);
-  const source = workbook.sheets.find((s) => s.id === pivot.sourceSheetId)!;
-  const report = workbook.sheets.find((s) => s.id === pivot.sheetId)!;
+  const sheets = visibleSheets(workbook);
+  const labelSheet = sheetLabels(sheets);
+  const source = sheets.find((s) => s.id === pivot.sourceSheetId);
+  const report = sheets.find((s) => s.id === pivot.sheetId);
+  if (!source || !report) return <p>1 PivotTable uses a hidden worksheet</p>;
   const { row, column, value } = pivot.definition;
   return (
     <details>

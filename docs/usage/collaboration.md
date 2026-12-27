@@ -4,6 +4,8 @@ In **Collaboration**, pause deliveries. The initial named table is revision 1. D
 
 ## Connect a host
 
+Version 1 rooms require every worksheet to be visible. The authority and replicas refuse initial snapshots and explicit edit bases containing hidden worksheets. A rejected recovery snapshot leaves the current document and pending proposal intact. Keep such documents local. Removing the visibility field would expose the underlying data.
+
 Give each ordered document stream a protocol version, document ID, epoch and engine settings ID. Change the epoch when restarting without the old receipt history. Authorize the entire workbook before giving anyone a snapshot. Authenticate participants through the host connection. Never derive the sender from the edit payload.
 
 ```ts

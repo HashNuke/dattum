@@ -1,3 +1,5 @@
+import { isLiteral } from "./workbook.js";
+import { coordinate } from "./structural.js";
 import type { CellChange, CellWrite } from "./transactions.js";
 
 /** A local scalar transaction. Use explicit undefined to match or write a blank. */
@@ -55,14 +57,6 @@ export function fail(
 ): never {
   throw new Rejection({ code, field, message, operationIndex });
 }
-function scalar(v: unknown) {
-  return (
-    v === undefined ||
-    typeof v === "string" ||
-    typeof v === "boolean" ||
-    Number.isFinite(v)
-  );
-}
 function capture(request: TransactionRequest) {
   const { transactionId, baseRevision, operations, version } = request;
   if (
@@ -101,9 +95,10 @@ function capture(request: TransactionRequest) {
       !Number.isInteger(column)
     )
       fail("bounds", "position", "Invalid target", i);
-    if (!scalar(expected))
+    if (expected !== undefined && !isLiteral(expected))
       fail("type", "expected", "Invalid expected scalar", i);
-    if (!scalar(value)) fail("type", "value", "Invalid scalar", i);
+    if (value !== undefined && !isLiteral(value))
+      fail("type", "value", "Invalid scalar", i);
     units +=
       sheetId.length +
       (typeof expected === "string" ? expected.length : 0) +
@@ -213,11 +208,7 @@ export function localTransactions(
       if (!plan) throw Error("Unknown or expired preview");
       const { transactionId, intent, baseRevision, writes } = plan;
       const batch = prepare(baseRevision, writes);
-      const affected = Object.freeze(
-        batch.map(({ row, column, sheetId }) =>
-          Object.freeze({ sheetId, row, column }),
-        ),
-      );
+      const affected = Object.freeze(batch.map(coordinate));
       let receipt!: TransactionReceipt;
       // Record acceptance before notifying observers, including for no-ops.
       publish(

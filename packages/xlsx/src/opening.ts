@@ -1,5 +1,5 @@
 import type { SaxesTagNS } from "saxes";
-import type { Workbook } from "@dattum/core";
+import { visibleSheets, type Workbook } from "@dattum/core";
 import type { XlsxImport } from "./index.js";
 import { InputIssue } from "./input-issue.js";
 
@@ -11,6 +11,8 @@ export function tabIndex(raw: string) {
 
 const messages = {
   invalid: "The saved opening tab is invalid. The first sheet opens instead.",
+  hidden:
+    "The saved opening tab is hidden. The first visible sheet opens instead.",
   multiple: "Only the first workbook window is shown.",
   selection:
     "Only the opening sheet is selected. Edits affect one sheet at a time.",
@@ -56,20 +58,29 @@ export function openingView() {
       );
     },
     resolve(
-      { sheets }: Workbook,
+      workbook: Workbook,
       warnings: Set<string>,
     ): Pick<XlsxImport, "activeSheetId" | "openingIssue"> {
-      let current = sheets[position ?? 0];
+      const { sheets } = workbook;
+      const [first] = visibleSheets(workbook);
+      let current = position === undefined ? first : sheets[position];
       let issue: XlsxImport["openingIssue"];
       // A caller can branch on the most important limitation and still
       // present all of the warnings when several conditions coincide.
       function warn(reason: keyof typeof messages) {
         issue ??= reason;
-        warnings.add(messages[reason]);
+        warnings.add(
+          reason === "invalid" && first !== sheets[0]
+            ? "The saved opening tab is invalid. The first visible sheet opens instead."
+            : messages[reason],
+        );
       }
       if (!current || containers > 1 || (containers && !views)) {
         warn("invalid");
-        current = sheets[0];
+        current = first;
+      } else if (current.visibility && current.visibility !== "visible") {
+        warn("hidden");
+        current = first;
       }
       if (views > 1) warn("multiple");
       for (const [id, selected] of selection) {
@@ -79,7 +90,8 @@ export function openingView() {
       return {
         ...(issue && { openingIssue: issue }),
         ...(position !== undefined &&
-          issue !== "invalid" && { activeSheetId: current.id }),
+          issue !== "invalid" &&
+          issue !== "hidden" && { activeSheetId: current.id }),
       };
     },
   };

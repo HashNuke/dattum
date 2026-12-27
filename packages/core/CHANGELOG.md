@@ -1,5 +1,13 @@
 # @dattum/core
 
+## Unreleased
+
+### Added
+
+- Set `visibility` to `hidden` or `veryHidden` when creating a worksheet. Use `visibleSheets(workbook)` for navigation and keep the full workbook for snapshots and formulas. Presenters start on the first visible sheet. The address resolver, tabs and worksheet projections skip hidden targets. Leave at least one sheet visible. Version 1 collaboration rooms reject hidden worksheets on creation, join and recovery.
+- Trace formulas through hidden sheets to visible results. Use `hiddenMatches` to explain omitted destinations and check `more` even on an empty page. Replacement is unavailable if hidden matches are omitted or their impact is uncertain.
+- Review visible changes and conditional rules while keeping hidden worksheets in the totals. Use `hiddenCells` on a change snapshot or `hiddenRules` on a conditional review to explain the difference.
+
 ## 0.0.1 - 2026-12-27
 
 ### Added

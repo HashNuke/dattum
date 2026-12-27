@@ -224,27 +224,32 @@ nav {
   color: #465670;
 }
 .file-samples {
+  --columns: 2;
   order: 1;
   flex-basis: 100%;
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .file-samples button {
+  flex: 1 1 calc(100% / var(--columns) - 6px);
+  min-width: 0;
+  box-sizing: border-box;
   min-block-size: 44px;
   padding: 5px 8px;
   font-size: 13px;
+  line-height: 1.2;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 @media (min-width: 640px) {
   .file-samples {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --columns: 4;
   }
 }
 @media (min-width: 1180px) {
   .file-samples {
-    grid-template-columns: repeat(6, auto);
+    --columns: 7;
   }
 }
 .file-bar > button:first-of-type {
@@ -265,7 +270,6 @@ aside p {
   margin: 10px 20px;
   overflow-wrap: anywhere;
 }
-.sheet-tabs,
 .formula-bar {
   display: flex;
   align-items: center;
@@ -273,9 +277,6 @@ aside p {
   padding: 8px 14px;
   overflow: auto;
   border-bottom: 1px solid #e2e6eb;
-}
-.sheet-tabs button {
-  white-space: pre;
 }
 .formula-bar textarea {
   flex: 1;
@@ -320,6 +321,21 @@ aside p {
   border: 1px solid #bdc9dc;
   border-radius: 4px;
   padding-inline: 6px;
+}
+@media (max-width: 600px) {
+  .file-bar + section .bar:has(> .jump) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .file-bar + section .bar h1 {
+    grid-column: 1 / -1;
+  }
+  .file-bar + section .bar .jump {
+    margin: 0;
+  }
+  .file-bar + section .bar .jump input {
+    flex: 1;
+  }
 }
 .ranges :is(label, button, dl) {
   display: block;

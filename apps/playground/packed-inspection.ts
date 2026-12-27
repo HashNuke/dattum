@@ -64,6 +64,9 @@ export async function checkInspection(browser: Browser, dir: string) {
   for (const code of [normal, both, inspector])
     assert(!code.text.includes("removedCaches"));
   assert(!preservation.text.includes("sourceSha256"));
+  // A reviewed copy never rebuilds a native report or its cache.
+  assert(both.text.includes("DattumPivot"));
+  assert(!preservation.text.includes("DattumPivot"));
   assert(!normal.text.includes("sourceSha256"));
   assert(inspector.text.includes("sourceSha256"));
   assert(!inspector.text.includes("observedParts"));

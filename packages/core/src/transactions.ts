@@ -1,3 +1,4 @@
+import type { sheetObservers } from "./sheet-creation.js";
 import {
   append,
   define,
@@ -29,6 +30,7 @@ import { parseFormula } from "@dattum/formulas";
 import { writable } from "./formatters.js";
 import {
   changeFeed,
+  listen,
   type ChangeSet,
   type ChangeSource,
   type SheetDelta,
@@ -44,8 +46,8 @@ import {
 } from "./proposals.js";
 import {
   writeSheet,
-  createWorkbook,
   ownWorkbook,
+  isLiteral,
   sealWorkbook,
   sheetById,
   readStoredCell,
@@ -182,10 +184,10 @@ export function workbookEditor(
       kind: "apply" | "entry" | "formula-entry",
     ) => number,
   ) => void,
-  reconcile?: (delta: SheetDelta) => void,
+  roster?: ReturnType<typeof sheetObservers>,
 ): WorkbookEditor {
   let current = ownWorkbook(initial);
-  const feed = changeFeed(reconcile);
+  const feed = changeFeed(roster?.reconcile, guard);
   type Batch = readonly CellChange[];
   // Tie sparse before/after metadata to the same history entry as its cell changes.
   type Metadata = Pick<
@@ -214,9 +216,13 @@ export function workbookEditor(
   }
   const rules = new Set<WorkbookValidator>();
   let preparing = false;
-  const getChangeRevision = () => current.revision;
+  // Retain the original subscription handles even if a host wraps the editor.
+  const source = {
+    subscribeChanges: feed.subscribeChanges,
+    getChangeRevision: () => current.revision,
+  };
   function guard() {
-    writable({ getChangeRevision, subscribeChanges: feed.subscribeChanges });
+    writable(source);
     if (preparing) throw Error("Cannot change the editor during validation");
   }
   // Hold the same guard through caller-owned input reads and validation.
@@ -348,8 +354,7 @@ export function workbookEditor(
         if (
           !Object.hasOwn(write, "value") ||
           (value !== undefined &&
-            (!["string", "number", "boolean"].includes(typeof value) ||
-              (typeof value === "number" && !Number.isFinite(value)) ||
+            (!isLiteral(value) ||
               (typeLocked &&
                 previous !== undefined &&
                 typeof previous !== typeof value)))
@@ -465,21 +470,16 @@ export function workbookEditor(
     }
     const grouped = new Map<string, Replacement[]>();
     for (const change of changes) {
-      if (!grouped.has(change.sheetId)) grouped.set(change.sheetId, []);
-      grouped.get(change.sheetId)!.push(change);
+      const batch = grouped.get(change.sheetId);
+      if (batch) batch.push(change);
+      else grouped.set(change.sheetId, [change]);
     }
     const sheets = current.sheets.map((sheet) => {
       const batch = grouped.get(sheet.id);
       return batch ? writeSheet(sheet, batch) : sheet;
     });
-    // Only the private authored writer and its LIFO history can change
-    // the roster. All edits to the new sheet must be undone before removal.
     const delta = extra?.sheet;
-    if (delta) {
-      if (delta.action === "add")
-        sheets.push(createWorkbook([delta]).sheets[0]);
-      else sheets.pop();
-    }
+    if (delta) roster!.apply(sheets, delta);
     const revision = current.revision + 1;
     current = sealWorkbook({
       ...current,
@@ -537,9 +537,7 @@ export function workbookEditor(
       extra?.layout?.[key],
       extra?.conditions?.[key],
       extra?.tables?.[key],
-      undo && extra?.sheet
-        ? Object.freeze({ ...extra.sheet, action: "remove" as const })
-        : extra?.sheet,
+      undo && extra?.sheet ? roster!.invert(extra.sheet) : extra?.sheet,
     );
     const hooks = protections.get(item);
     if (hooks) {
@@ -583,33 +581,18 @@ export function workbookEditor(
     ...proposals("apply"),
     ...commands(guard),
     ...references(referenceActions),
-    subscribeChanges(listener) {
-      guard();
-      const off = feed.subscribeChanges(listener);
-      return () => {
-        guard();
-        off();
-      };
-    },
-    getChangeRevision,
+    ...source,
     registerValidator(validate) {
-      guard();
-      const rule: WorkbookValidator = (...args) => validate(...args);
-      rules.add(rule);
-      return () => {
-        guard();
-        rules.delete(rule);
-      };
+      return listen<WorkbookValidator>(
+        rules,
+        (...args) => validate(...args),
+        guard,
+      );
     },
     getWorkbook: () => current,
     getStructureRevision: () => structureRevision,
     subscribe(listener) {
-      guard();
-      listeners.add(listener);
-      return () => {
-        guard();
-        listeners.delete(listener);
-      };
+      return listen(listeners, listener, guard);
     },
     canUndo: () => past.length > 0,
     canRedo: () => future.length > 0,

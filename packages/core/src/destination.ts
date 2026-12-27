@@ -1,6 +1,6 @@
 import type { Cell } from "./index.js";
 import type { ReferencePoint } from "@dattum/formulas";
-import type { Workbook } from "./workbook.js";
+import { isVisible, type Workbook } from "./workbook.js";
 import { parseReference } from "@dattum/formulas/operations";
 
 type Location = Readonly<{ book: Workbook; sheetId: string }>;
@@ -44,7 +44,7 @@ export function parseCellDestination(input: string): Cell {
  * Accepts A1 cells or rectangles, optionally qualified with a sheet name.
  * Quote spaces and double any apostrophe inside the quoted label. Identifiers
  * without a target return `unknown` without creating or changing any data.
- * @throws RangeError on malformed references, unknown sheets or whole axes.
+ * @throws RangeError on malformed references, hidden or unknown sheets or whole axes.
  * @example
  * const place = resolveDestination(presenter.getSnapshot(), "'Q1 sales'!$C$8:A2");
  */
@@ -61,8 +61,10 @@ export function resolveDestination(
     return Object.freeze({ kind: "unknown", name: text });
   const ref = reference(text);
   const name = ref.sheet?.toUpperCase();
-  const matches = book.sheets.filter((s) =>
-    name === undefined ? s.id === sheetId : s.name.toUpperCase() === name,
+  const matches = book.sheets.filter(
+    (s) =>
+      isVisible(s) &&
+      (name === undefined ? s.id === sheetId : s.name.toUpperCase() === name),
   );
   if (matches.length !== 1)
     throw RangeError("Choose an existing, unambiguous sheet name.");

@@ -64,6 +64,12 @@ edit or a paste review. Check that the host still shows the same document
 before accepting or jumping. Use `changes.setMarked(true)` to request
 markers and test mounted positions with `changes.hasCell(position)`.
 
+The total and the accepted baseline include hidden worksheets. The
+`hiddenCells` count in `changes.getSnapshot()` reports how many changed
+cells are on those sheets. Sheet choices, per-sheet counts, comparison values,
+markers and jumps cover visible worksheets. A trusted host that needs every
+change can use `createDirtyTracker` directly.
+
 Comparison values require raw JSON copy access. Formula text also requires
 trusted formula editing and explicit permission to copy source. Cached
 formulas show a protected label and, when allowed, a potentially stale

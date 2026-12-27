@@ -1,3 +1,4 @@
+import { allVisible } from "./visibility.js";
 import { pivotSourceCellLimit } from "./limit.js";
 import type { Workbook } from "@dattum/core";
 import { XlsxError } from "./job.js";
@@ -7,6 +8,11 @@ import type { Vocabulary } from "./vocabulary.js";
 /** Recheck the local ID against the worker's final roster. A stale target
  * must fail before serialization instead of opening the wrong worksheet. */
 export function exportTab(book: Workbook, id?: string) {
+  if (!allVisible(book))
+    throw new XlsxError(
+      "unsupported",
+      "Cannot save hidden worksheets in a new file.",
+    );
   if (id === undefined) return;
   if (typeof id === "string" && id.trim() && book.sheets.length <= 128) {
     const matches = book.sheets.filter((s) => s.id === id);

@@ -1,3 +1,4 @@
+import { allVisible } from "./visibility.js";
 import type { preservedXlsx } from "./preserve-output.js";
 import type { Workbook } from "@dattum/core";
 import type { XlsxDialect } from "./index.js";
@@ -90,7 +91,8 @@ export type XlsxPreservedCopy = Readonly<{
 }>;
 
 /** An unchanged or refused request never returns partial workbook bytes.
- * All outcomes include milliseconds for worker reply transfer and scheduling. */
+ * All outcomes include milliseconds for worker reply transfer and scheduling.
+ * A local refusal before starting the worker reports zero. */
 export type XlsxPreservationResult = (
   | XlsxPreservedCopy
   | Readonly<{ status: "unchanged" }>
@@ -124,6 +126,7 @@ export type XlsxPreservationResult = (
  * A single window may specify in-range activeTab and firstSheet positions.
  * Matching worksheet views may reference window zero and set tabSelected.
  * Conflicting or grouped selections and richer view settings are refused.
+ * A snapshot with hidden worksheets is refused before transfer.
  * Requires blob workers. No server, file upload or external lookup is used.
  *
  * @param original - The exact ArrayBuffer used to import this workbook.
@@ -154,5 +157,11 @@ export function preparePreservedXlsx(
     () => __DATTUM_PRESERVE_WORKER__,
     { bytes: original, snapshot: workbook },
     options,
+    // Check here too. Structured clone drops inherited and non-enumerable
+    // properties and could otherwise turn a hidden worksheet into a visible one.
+    () =>
+      allVisible(workbook)
+        ? undefined
+        : { status: "refused", reason: "edit", deliveryMs: 0 },
   );
 }

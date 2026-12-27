@@ -169,7 +169,7 @@ export function createAuthoredWorkbook({
           publish(prepare(base, writes, "entry"), "entry"),
       };
     },
-    observers?.reconcile,
+    observers,
   );
   const grant = observers
     ? { sheets: sheetCreation(editor, access.appendSheet, observers.views) }

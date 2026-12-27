@@ -1,6 +1,11 @@
 import { sameCell } from "./geometry.js";
 import { writable } from "./formatters.js";
-import { changeFeed, type ChangeSource, type ValueChange } from "./changes.js";
+import {
+  changeFeed,
+  listen,
+  type ChangeSource,
+  type ValueChange,
+} from "./changes.js";
 export type {
   ChangeSource,
   ChangeSet,
@@ -295,10 +300,7 @@ function createEditor(
     getChangeRevision: () => revision,
     getState: () => state,
     subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listen(listeners, listener);
     },
     ...commands(() => writable(editor)),
   };
@@ -423,6 +425,7 @@ function sheetCommands({
 export * from "./presenter.js";
 export {
   createWorkbook,
+  visibleSheets,
   readStoredCell,
   storedCells,
   parseAddress,
@@ -430,6 +433,7 @@ export {
   type StoredValue,
   type StoredCell,
   type Worksheet,
+  type SheetVisibility,
   type Workbook,
   type SheetSource,
 } from "./workbook.js";

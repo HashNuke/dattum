@@ -61,18 +61,29 @@ export interface ChangeSource {
   subscribeChanges(listener: (batch: ChangeSet) => void): () => void;
 }
 
+// Host callbacks that allow duplicate registrations provide their own
+// wrapper. Only editor subscriptions guard both registration and cleanup.
+export function listen<T>(targets: Set<T>, target: T, guard?: () => void) {
+  guard?.();
+  targets.add(target);
+  return () => {
+    guard?.();
+    targets.delete(target);
+  };
+}
+
 // Capture recipients at commit time. A listener may synchronously perform
 // another edit. Deliver it only after all observers have seen this revision.
-export function changeFeed(reconcile?: (delta: SheetDelta) => void) {
+export function changeFeed(
+  reconcile?: (delta: SheetDelta) => void,
+  guard?: () => void,
+) {
   const listeners = new Set<(e: ChangeSet) => void>();
   const queue: { event: ChangeSet; targets: typeof listeners }[] = [];
   let delivering = false;
   function subscribeChanges(listener: (e: ChangeSet) => void) {
     const target = (e: ChangeSet) => listener(e);
-    listeners.add(target);
-    return () => {
-      listeners.delete(target);
-    };
+    return listen(listeners, target, guard);
   }
   function emit(batch: ChangeSet) {
     if (!listeners.size && !batch.sheet) return;

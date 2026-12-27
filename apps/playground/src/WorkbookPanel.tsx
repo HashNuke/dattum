@@ -1,4 +1,6 @@
-import { sheetLabels } from "@dattum/core";
+import { resolveDestination, sheetLabels, visibleSheets } from "@dattum/core";
+import { SheetStrip } from "@dattum/react";
+import "@dattum/dom/sheets.css";
 import type { XlsxDialect } from "@dattum/xlsx";
 import { EditedCopy } from "./EditedCopy";
 import { WorkbookSource } from "./WorkbookSource";
@@ -8,6 +10,7 @@ import { save } from "./save";
 import metadataUrl from "../../../packages/xlsx/fixtures/metadata-transitional.xlsx?url&inline";
 import productUrl from "../../../packages/xlsx/fixtures/labels-transitional.xlsx?url&inline";
 import openingUrl from "../../../packages/xlsx/fixtures/opening-transitional.xlsx?url&inline";
+import hiddenUrl from "../../../packages/xlsx/fixtures/hidden-links-transitional.xlsx?url&inline";
 import zip64Url from "../../../packages/xlsx/fixtures/zip64/Always-stream.xlsx?url&inline";
 import alternateUrl from "../../../packages/xlsx/fixtures/alternate-transitional.xlsx?url&inline";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
@@ -19,6 +22,7 @@ import {
   bindFormulaBar,
   bindNameBox,
   type FormulaBarBinding,
+  type SheetStripOptions,
   type NameBoxOptions,
 } from "@dattum/dom";
 import { dimensions, useResizeHandles } from "./sizing";
@@ -26,6 +30,7 @@ import { bindRangeDrag, handleLineBreak } from "@dattum/dom";
 import { FixtureEvidence } from "./FixtureEvidence";
 import {
   useId,
+  useMemo,
   useEffect,
   useLayoutEffect,
   useSyncExternalStore,
@@ -38,6 +43,7 @@ import { windowAt, jumpTo } from "./window";
 import {
   readLocalXlsx,
   fileProblem,
+  hiddenCopyRisk,
   untilCancelled,
   type Codec,
   type ImportedSession as Session,
@@ -197,6 +203,13 @@ export function WorkbookPanel({
                 loaded:
                   "Choose Inspect file to see the ZIP64 entries. Change B1 from 5 to 8, then choose Check edited copy.",
               },
+              {
+                url: hiddenUrl,
+                name: "Catalog and orders.xlsx",
+                label: "Open hidden sheets sample",
+                loaded:
+                  "Go to Orders!B2 and change 5 to 8. Return to Catalog. Its saved total is now stale. Review the hidden sheet count before sharing the original.",
+              },
             ].map(({ url, name, label, loaded }) => (
               <button
                 key={name}
@@ -223,7 +236,11 @@ export function WorkbookPanel({
             (model.ready ? "Ready for offline use" : "Loading XLSX…")}
         </span>
       </div>
-      {session ? <WorkbookView session={session} /> : children}
+      {session ? (
+        <WorkbookView key={session.importId} session={session} />
+      ) : (
+        children
+      )}
     </>
   );
 }
@@ -257,9 +274,45 @@ export function WorkbookView({
     presenter.getSnapshot,
   );
   const { book, sheetId, extent: selection } = state;
-  const labelSheet = sheetLabels(book.sheets);
-  const sheet = book.sheets.find((sheet) => sheet.id === sheetId)!;
+  const sheets = visibleSheets(book);
+  const sheet = sheets.find((sheet) => sheet.id === sheetId)!;
   const viewport = useRef<HTMLDivElement>(null);
+  const tabs = useMemo<SheetStripOptions>(
+    () => ({
+      unavailable: "Sheet structure is read-only in this view",
+      beforeSwitch(id) {
+        const node = viewport.current;
+        if (node) session.scroll.set(id, [node.scrollLeft, node.scrollTop]);
+      },
+      onActivate(id) {
+        const node = viewport.current;
+        if (!node) return;
+        node.focus({ preventScroll: true });
+        // The focused demo can be taller than a landscape phone. Wait for
+        // the restored virtual window, then move only the page. Scrolling
+        // the grid again would overwrite the user's per-sheet position.
+        const win = node.ownerDocument.defaultView;
+        win?.requestAnimationFrame(() => {
+          if (
+            node !== viewport.current ||
+            session.presenter.isDisposed() ||
+            session.presenter.getSnapshot().sheetId !== id
+          )
+            return;
+          const target = node.ownerDocument.activeElement;
+          if (!target || !node.contains(target)) return;
+          const box = target.getBoundingClientRect();
+          if (box.top < 0 || box.bottom > win.innerHeight)
+            win.scrollBy(
+              0,
+              box.top -
+                (win.innerHeight - Math.min(box.height, win.innerHeight)) / 2,
+            );
+        });
+      },
+    }),
+    [session],
+  );
   useLayoutEffect(
     () => bindGridCopy(viewport.current!, presenter),
     [presenter],
@@ -541,6 +594,26 @@ export function WorkbookView({
                 if (state.mode !== "navigate") return;
                 let dest: Cell;
                 try {
+                  if ("original" in session && input.value.includes("!")) {
+                    // Resolve against visible tabs before switching. This
+                    // single-cell control does not select multiple cells.
+                    const target = resolveDestination(state, input.value);
+                    if (
+                      target.kind !== "range" ||
+                      target.anchor.row !== target.extent.row ||
+                      target.anchor.column !== target.extent.column
+                    )
+                      throw RangeError("Enter one cell, such as Orders!B2.");
+                    if (target.sheetId !== state.sheetId)
+                      tabs.beforeSwitch?.(state.sheetId);
+                    const landing = presenter.navigate(state, target);
+                    if (!landing) return;
+                    setJumpError("");
+                    addressLanding.current = landing;
+                    requested.current = "jump";
+                    setFrame((current) => ({ ...current }));
+                    return;
+                  }
                   dest = parseDestination(input.value);
                 } catch (error) {
                   setJumpError((error as Error).message);
@@ -573,20 +646,7 @@ export function WorkbookView({
           </button>
         </div>
         {jumpError && <p role="alert">{jumpError}</p>}
-        {!compact && (
-          <div className="sheet-tabs">
-            {book.sheets.map((sheet) => (
-              <button
-                key={sheet.id}
-                disabled={state.mode !== "navigate"}
-                aria-pressed={sheetId === sheet.id}
-                onClick={() => presenter.activate(sheet.id)}
-              >
-                {labelSheet(sheet)}
-              </button>
-            ))}
-          </div>
-        )}
+        {!compact && <SheetStrip presenter={presenter} options={tabs} />}
         <form
           className="formula-bar"
           onSubmit={(event) => {
@@ -800,7 +860,6 @@ export function WorkbookView({
             <>
               <h3>Workbook</h3>
               <Downloads
-                key={session.name}
                 session={session}
                 onLocate={() => {
                   addressLanding.current = presenter.getSnapshot();
@@ -896,8 +955,10 @@ export function Downloads({
   );
   const { book, sheetId } = frame;
   const dirty = frame.mode !== "navigate";
-  const tab = () =>
-    sheetLabels(book.sheets)(book.sheets.find((s) => s.id === sheetId)!);
+  const hidden = hiddenCopyRisk(session, book);
+  const blocked = hidden || !!session.blocked.length;
+  const sheets = visibleSheets(book);
+  const tab = () => sheetLabels(sheets)(sheets.find((s) => s.id === sheetId)!);
   useLayoutEffect(() => {
     setDialect(undefined);
     setExportMs(undefined);
@@ -913,7 +974,7 @@ export function Downloads({
       !dialect ||
       pending.current ||
       dirty ||
-      session.blocked.length ||
+      blocked ||
       presenter.isDisposed() ||
       presenter.getSnapshot() !== frame
     )
@@ -973,19 +1034,19 @@ export function Downloads({
     }
   }
   return (
-    <div className="downloads" data-export-ms={exportMs}>
-      <WorkbookSource
-        key={session.name}
-        session={session}
-        onLocate={onLocate}
-      />
+    // A held Space activates a button on keyup. Never let a button pressed
+    // in the previous session download a different file on release.
+    <div key={session.importId} className="downloads" data-export-ms={exportMs}>
+      <WorkbookSource session={session} onLocate={onLocate} />
       <button onClick={() => save(session.original, "original.xlsx")}>
         Download original
       </button>
-      {session.preserve && <EditedCopy session={session} onLocate={onLocate} />}
+      {session.preserve && !hidden && (
+        <EditedCopy session={session} onLocate={onLocate} />
+      )}
       <button
         ref={opener}
-        disabled={busy || dirty || !!session.blocked.length}
+        disabled={busy || dirty || blocked}
         aria-expanded={dialect !== undefined}
         onClick={() => {
           setDialect(dialect ? undefined : "transitional");
@@ -998,7 +1059,7 @@ export function Downloads({
       {dirty && !session.preserve && (
         <span>Apply or discard the draft first.</span>
       )}
-      {dialect && !session.blocked.length && (
+      {dialect && !blocked && (
         <>
           <fieldset className="file-choice" disabled={busy}>
             <legend>Copy format</legend>
@@ -1041,7 +1102,7 @@ export function Downloads({
           </div>
           <button
             ref={submit}
-            disabled={!busy && (dirty || !!session.blocked.length)}
+            disabled={!busy && (dirty || blocked)}
             onClick={busy ? () => pending.current?.abort() : write}
           >
             {busy ? "Cancel export" : "Confirm download"}

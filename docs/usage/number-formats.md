@@ -273,6 +273,11 @@ navigation, a draft or a committed edit. Stale applications throw. A
 preview never changes the workbook. Applying a change creates one undo
 step.
 
+The review lists only rules on visible worksheets. Its `hiddenRules` count
+explains any gaps in rule numbering. Hidden rules retain their original
+priority and count towards the workbook limit of 32. Editing or removing a
+visible rule keeps rules on other worksheets intact.
+
 ### Replace a workbook's rules
 
 In **Format percentages**, select A2 and enable rules. Reverse priority, enable

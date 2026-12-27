@@ -137,6 +137,9 @@ export function encodeXlsx(
   dialect?: Vocabulary["dialect"],
   activeSheetId?: string,
 ) {
+  // Pivot generation may replace a sheet. Validate the incoming roster
+  // as well as the final one used to write the window below.
+  let active = exportTab(book, activeSheetId);
   const pivot = exportPivot(book, mode, requestedPivot);
   const profile =
     exportDialect(dialect, book, mode) === "strict" ? strict : transitional;
@@ -190,7 +193,7 @@ export function encodeXlsx(
   }
   // Select exactly one sheet in a fresh file. The workbook position is
   // zero based even though worksheet part names and sheetIds start at one.
-  const active = exportTab(book, activeSheetId);
+  if (pivot) active = exportTab(book, activeSheetId);
   if (active !== undefined)
     workbook +=
       '<bookViews><workbookView activeTab="' + active + '"/></bookViews>';

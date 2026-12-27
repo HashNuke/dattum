@@ -9,6 +9,14 @@ it("rejects oversized or cancelled requests before allocating a worker", async (
     importXlsx(new ArrayBuffer(1), { signal: AbortSignal.abort() }),
   ).rejects.toMatchObject({ code: "cancelled" });
 });
+it.each([null, 1, "true", {}])(
+  "rejects a non-boolean hidden sheet opt-in %# before allocating a worker",
+  async (value) => {
+    await expect(
+      importXlsx(new ArrayBuffer(1), { includeHiddenSheets: value as boolean }),
+    ).rejects.toMatchObject({ code: "invalid" });
+  },
+);
 it("transfers only an owned copy, terminates on cancellation and ignores stale replies", async () => {
   const instances: FakeWorker[] = [];
   class FakeWorker {
@@ -17,7 +25,11 @@ it("transfers only an owned copy, terminates on cancellation and ignores stale r
     constructor() {
       instances.push(this);
     }
-    postMessage(data: { bytes: ArrayBuffer }, buffers: ArrayBuffer[]) {
+    postMessage(
+      data: { bytes: ArrayBuffer; includeHiddenSheets?: boolean },
+      buffers: ArrayBuffer[],
+    ) {
+      expect(data.includeHiddenSheets).toBe(instances.length === 1);
       expect(buffers).toEqual([data.bytes]);
       structuredClone(data, { transfer: buffers });
     }
@@ -27,7 +39,10 @@ it("transfers only an owned copy, terminates on cancellation and ignores stale r
   const input = new ArrayBuffer(2);
   const controller = new AbortController();
   try {
-    const result = importXlsx(input, { signal: controller.signal });
+    const result = importXlsx(input, {
+      signal: controller.signal,
+      includeHiddenSheets: true,
+    });
     controller.abort();
     await expect(result).rejects.toMatchObject({ code: "cancelled" });
     expect(input.byteLength).toBe(2);

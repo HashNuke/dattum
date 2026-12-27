@@ -219,3 +219,27 @@ it.each([cache, records, report])(
     }
   },
 );
+
+it.each([0, 1])(
+  "refuses to rebuild a pivot when worksheet %i is hidden, including the replaced destination",
+  (index) => {
+    const model = salesTable();
+    const book = model.editor.getWorkbook();
+    const sheets = book.sheets.map((sheet, i) =>
+      i === index ? { ...sheet, visibility: "hidden" as const } : sheet,
+    );
+    expect(() =>
+      encodeXlsx(
+        { ...book, sheets },
+        "formatted",
+        {
+          source: "SalesData",
+          sheetId: "summary",
+          revision: book.revision,
+          definition: model.getSnapshot().pivot.definition,
+        },
+        "strict",
+      ),
+    ).toThrow(expect.objectContaining({ code: "unsupported" }));
+  },
+);

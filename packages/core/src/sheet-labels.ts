@@ -1,3 +1,4 @@
+import { visibleSheets } from "./workbook.js";
 import type { WorkbookPresenter } from "./workbook-presenter.js";
 
 function normalize(name: string) {
@@ -10,8 +11,9 @@ type SheetName = Readonly<{ id: string; name: string }>;
  * collapses repeated whitespace. Use the same one-based position in both.
  * Invoke the result with a sheet from this list, optionally with an A1 address.
  * @example
- * const label = sheetLabels(snapshot.book.sheets);
- * const reference = label(snapshot.book.sheets[0], "B3");
+ * const sheets = visibleSheets(snapshot.book);
+ * const label = sheetLabels(sheets);
+ * const reference = label(sheets[0], "B3");
  */
 export function sheetLabels(sheets: readonly SheetName[]) {
   const names = sheets.map((s) => normalize(s.name));
@@ -29,9 +31,9 @@ export function sheetLabels(sheets: readonly SheetName[]) {
   };
 }
 
-/** Project worksheet buttons or filter the picker by a case-insensitive name
+/** Project visible worksheet buttons or filter the picker by a case-insensitive name
  * fragment. Whitespace is folded for matching. Labels retain literal spelling
- * and use the original order to disambiguate visually similar sheet names.
+ * and use the visible order to disambiguate visually similar sheet names.
  * Use the stable ID for activation after checking for a live navigation state.
  *
  * @example
@@ -42,7 +44,7 @@ export function worksheetTabs(
   snapshot: ReturnType<WorkbookPresenter["getSnapshot"]>,
   query = "",
 ) {
-  const { sheets } = snapshot.book;
+  const sheets = visibleSheets(snapshot.book);
   const label = sheetLabels(sheets);
   const search = normalize(query);
   return sheets

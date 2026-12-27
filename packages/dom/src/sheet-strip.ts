@@ -25,6 +25,7 @@ export type SheetStripOptions = Readonly<{
 
 /**
  * Append Add, All sheets and scrollable worksheet buttons to a host.
+ * Only visible worksheets appear in the tab strip and picker.
  * Import `@dattum/dom/sheets.css`. The caller owns the presenter. Invoke
  * refresh after changing external command availability. Dispose the binding
  * before releasing the presenter to close the picker and release its hold.
@@ -76,6 +77,8 @@ export function bindSheetStrip(
   let disposed = false,
     adding = false;
   let previous: Snapshot | undefined;
+  // DOM child indices follow visible tabs, independent of file positions.
+  let tabs: ReturnType<typeof worksheetTabs> = [];
   let current: HTMLButtonElement | undefined;
   let modal: { snapshot: Snapshot; close: () => void } | undefined;
   const closed = () => disposed || p.isDisposed();
@@ -106,7 +109,7 @@ export function bindSheetStrip(
     if (
       !live(snapshot) ||
       id === snapshot.sheetId ||
-      !snapshot.book.sheets.some((s) => s.id === id)
+      !tabs.some((s) => s.id === id)
     )
       return;
     alert.hidden = true;
@@ -153,11 +156,15 @@ export function bindSheetStrip(
       (prior !== sheets &&
         (prior.length !== sheets.length ||
           sheets.some(
-            (s, i) => s.id !== prior[i].id || s.name !== prior[i].name,
+            (s, i) =>
+              s.id !== prior[i].id ||
+              s.name !== prior[i].name ||
+              s.visibility !== prior[i].visibility,
           )));
     if (rebuild) {
+      tabs = worksheetTabs(snapshot);
       track.replaceChildren(
-        ...worksheetTabs(snapshot).map(({ id, label }) => {
+        ...tabs.map(({ id, label }) => {
           const tab = button(label);
           tab.textContent = label;
           tab.onclick = () => {
@@ -170,7 +177,7 @@ export function bindSheetStrip(
     }
     const moved = rebuild || previous?.sheetId !== sheetId;
     if (moved || mode !== previous?.mode) {
-      sheets.forEach(({ id }, index) => {
+      tabs.forEach(({ id }, index) => {
         const tab = track.children[index] as HTMLButtonElement;
         tab.disabled = mode !== "navigate";
         tab.setAttribute("aria-pressed", String(id === sheetId));

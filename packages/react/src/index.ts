@@ -277,6 +277,7 @@ export function WorkbookSheet({
 }
 
 /** Worksheet actions, scrollable tabs and a searchable modal picker.
+ * The tab strip and picker show only visible worksheets.
  * Import `@dattum/dom/sheets.css`. Memoize options to avoid dismissing an
  * open picker on parent renders. The presenter stays owned by the caller.
  * The component releases its listeners and any host hold when unmounted.

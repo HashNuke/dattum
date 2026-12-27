@@ -11,13 +11,20 @@ import { formulaSession } from "./formula-session.js";
 import { expandRange, mergeAt } from "./layout.js";
 import { tableAt } from "./tables.js";
 import type { ReferencePreview } from "./structural.js";
-import { parseAddress, readStoredCell, type Workbook } from "./workbook.js";
+import {
+  isVisible,
+  parseAddress,
+  readStoredCell,
+  type Workbook,
+} from "./workbook.js";
 import type { WorkbookPresenter } from "./workbook-presenter.js";
 
 type State = ReturnType<WorkbookPresenter["getSnapshot"]>;
 /** Inspect the inputs of a formula or find the formulas affected by a selection. */
 export type TraceDirection = "precedents" | "dependents";
-/** An occurrence with a jump target and the ordered witness path to its owner. */
+/** A visible jump target. Use label and via for display. Hidden steps
+ * have a generic label and no corresponding token in the view. As in the
+ * workbook snapshot, raw dependency coordinates remain trusted host data. */
 export type TraceMatch = DependencyMatch &
   Readonly<{
     label: string;
@@ -29,7 +36,12 @@ export type FormulaTracePage = Readonly<{
   direction: TraceDirection;
   label: string;
   revision: number;
+  /** A page may contain no visible rows even when more is true. */
   matches: readonly TraceMatch[];
+  /** Count omitted from this and previous pages because the target is
+   * hidden. Absent for zero. A lower bound while more or incomplete is true.
+   * Matches denied by the host policy are never counted. */
+  hiddenMatches?: number;
   more: boolean;
   incomplete: boolean;
   /** Only a finished downstream traversal can rule out a cycle. */
@@ -110,6 +122,9 @@ type Request = {
   area: string;
   inputs?: DependencyPage;
   start: number;
+  // Retain a completed visibility check only within this exact query.
+  checked?: boolean;
+  hiddenMatches?: number;
   cursor?: symbol;
 };
 const expired = "Formula trace expired. Read the current selection again.";
@@ -119,6 +134,8 @@ const expired = "Formula trace expired. Read the current selection again.";
  * A new read, selection, draft, history change or policy version expires the
  * previous page. Pass the original page and occurrence objects to actions.
  * Read again on presenter updates. Call dispose when the inspector closes.
+ * The query can traverse hidden sheets to reach visible results. In workbooks
+ * with hidden sheets, replacement requires a complete query without omissions.
  *
  * @example
  * const trace = createFormulaTrace(presenter);
@@ -191,25 +208,50 @@ export function createFormulaTrace(
     const more = inputs
       ? start + rows.length < inputs.matches.length
       : result.truncated;
+    // Filter only after traversal. Removing hidden sheets from the graph
+    // would disconnect visible formulas reached through hidden precedents.
+    // Charge all rows to the same page limit, including omitted matches.
+    const hidden = new Set(
+      book.sheets.filter((s) => !isVisible(s)).map((s) => s.id),
+    );
+    const visible = rows.filter(
+      (m) => !hidden.has((inputs ? m.area : m.owner).sheetId),
+    );
+    const hiddenMatches =
+      (req.hiddenMatches ?? 0) + rows.length - visible.length;
     const single = state.range.rows === 1 && state.range.columns === 1;
-    const write =
+    const checked =
+      !result.incomplete && !hiddenMatches && (!more || req.checked === true);
+    const candidate =
       !access &&
       single &&
       direction === "dependents" &&
       !protectedCell(state, selection);
+    const write = candidate && (!hidden.size || checked);
     const supported = new Map<string, boolean>();
-    const matches = rows.map((m) =>
-      Object.freeze({
-        ...m,
+    const matches = visible.map((m) => {
+      const { token, ...edge } = m;
+      return Object.freeze({
+        ...edge,
+        ...(token !== undefined && !hidden.has(m.area.sheetId) && { token }),
         label: label(book, inputs ? m.area : cellArea(m.owner)),
         via: Object.freeze(
-          m.path.slice(0, -1).map((at) => label(book, cellArea(at))),
+          m.path
+            .slice(0, -1)
+            .map((at) =>
+              hidden.has(at.sheetId)
+                ? "Hidden worksheet"
+                : label(book, cellArea(at)),
+            ),
         ),
         editable: write && direct(state, m, supported),
-      }),
-    );
+      });
+    });
     let message: string | undefined;
-    if (!matches.length) {
+    if (candidate && !write && !result.incomplete && !hiddenMatches && more)
+      message =
+        "Check the remaining matches for hidden targets before replacing references. Choose First matches to return.";
+    if (!matches.length && !hiddenMatches) {
       if (!inputs) message = "No matching formulas found.";
       else if (result.incomplete) message = "No resolved references available.";
       else {
@@ -225,6 +267,7 @@ export function createFormulaTrace(
       label: name(book, sheetId) + area,
       revision,
       matches: Object.freeze(matches),
+      ...(hiddenMatches ? { hiddenMatches } : {}),
       more,
       incomplete: result.incomplete,
       cycle:
@@ -237,7 +280,13 @@ export function createFormulaTrace(
     if (updates !== generation) throw Error(expired);
     current = {
       page,
-      request: { ...req, start: start + rows.length, cursor: result.cursor },
+      request: {
+        ...req,
+        checked,
+        hiddenMatches,
+        start: start + rows.length,
+        cursor: result.cursor,
+      },
     };
     return page;
   }
@@ -378,6 +427,17 @@ export function createFormulaTrace(
           start: 0,
         },
         generation,
+      );
+    },
+    /** Return to the first page of the exact same query. Once the final
+     * page confirms that no targets are hidden or unresolved, earlier
+     * occurrences can be reviewed for replacement. Consumes the old page.
+     * @throws Error if the page, selection or policy has expired. */
+    first(page: FormulaTracePage) {
+      const req = assertPage(page);
+      return load(
+        { ...req, start: 0, hiddenMatches: 0, cursor: undefined },
+        invalidate(),
       );
     },
     /** Consume the next page. A consumed page cannot be used again. */

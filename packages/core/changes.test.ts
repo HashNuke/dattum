@@ -130,3 +130,40 @@ it("reports flexible field writes but skips view updates", () => {
     value: "A",
   });
 });
+
+it("guards each subscription and cleanup during a workbook transaction", () => {
+  const editor = createSpreadsheet({
+    workbook: createWorkbook([{ id: "s", name: "Inventory" }]),
+  });
+  const seen: number[] = [];
+  const listener = ({ revision }: ChangeSet) => seen.push(revision);
+  const first = editor.subscribeChanges(listener);
+  const second = editor.subscribeChanges(listener);
+  let renders = 0;
+  const unsubscribe = editor.subscribe(() => renders++);
+  const validate = () => {
+    for (const action of [
+      first,
+      second,
+      unsubscribe,
+      remove,
+      () => editor.subscribeChanges(listener),
+      () => editor.subscribe(() => {}),
+      () => editor.registerValidator(() => []),
+    ]) {
+      expect(action).toThrow(/validation/);
+    }
+    return [];
+  };
+  const remove = editor.registerValidator(validate);
+  editor.apply(0, [{ ...a, value: 1 }]);
+  remove();
+  first();
+  first();
+  editor.undo();
+  second();
+  unsubscribe();
+  editor.redo();
+  expect(seen).toEqual([1, 1, 2]);
+  expect(renders).toBe(2);
+});

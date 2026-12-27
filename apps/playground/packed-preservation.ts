@@ -66,6 +66,80 @@ async function checkOpening(page: Page) {
   }
 }
 
+/** Prove both the import opt-in and the independent writer guards through
+ * the installed web workers. A partial client projection cannot authorize
+ * saving over hidden sheets retained in the original. */
+async function checkHidden(page: Page) {
+  for (const dialect of ["strict", "transitional"]) {
+    const name = "hidden-links-" + dialect + ".xlsx";
+    const buffer = readFileSync(
+      new URL("../../packages/xlsx/fixtures/" + name, import.meta.url),
+    );
+    await page
+      .locator("input")
+      .setInputFiles({ name, mimeType: "application/octet-stream", buffer });
+    const result = await page.evaluate(async () => {
+      const { importXlsx, exportXlsx, preparePreservedXlsx, XlsxError } = (
+        window as unknown as { workbooks: Consumer }
+      ).workbooks;
+      const source = await document
+        .querySelector("input")!
+        .files![0].arrayBuffer();
+      const before = new Uint8Array(source.slice(0));
+      const check = {
+        async refusal(promise: Promise<unknown>) {
+          try {
+            await promise;
+            return "accepted";
+          } catch (error) {
+            if (error instanceof XlsxError) return error.code;
+            throw error;
+          }
+        },
+      };
+      const legacy = await check.refusal(importXlsx(source));
+      const { workbook, blocked, activeSheetId } = await importXlsx(source, {
+        includeHiddenSheets: true,
+      });
+      const states = workbook.sheets.map((s) => s.visibility ?? "visible");
+      const fresh = await check.refusal(
+        exportXlsx(workbook, { mode: "data-only", blocked: [] }),
+      );
+      const review = await preparePreservedXlsx(source, workbook);
+      const flattened = {
+        ...workbook,
+        sheets: workbook.sheets.map((s) => ({ ...s, visibility: undefined })),
+      };
+      const altered = await check.refusal(
+        preparePreservedXlsx(source, flattened),
+      );
+      const after = new Uint8Array(source);
+      return {
+        legacy,
+        activeSheetId,
+        states,
+        blocked: blocked.some((s) => s.includes("2 hidden worksheets")),
+        fresh,
+        review: review.status,
+        altered,
+        intact:
+          before.length === after.length &&
+          before.every((x, i) => after[i] === x),
+      };
+    });
+    assert.deepEqual(result, {
+      legacy: "unsupported",
+      activeSheetId: "13",
+      states: ["hidden", "visible", "veryHidden", "visible"],
+      blocked: true,
+      fresh: "unsupported",
+      review: "refused",
+      altered: "unsupported",
+      intact: true,
+    });
+  }
+}
+
 /** Exercise the installed entry, including cancellation after dispatch and
  * the shared error class. Only an explicit edit can produce new bytes. */
 export async function checkPreservation(
@@ -208,6 +282,7 @@ export async function checkPreservation(
       }
     });
     await checkOpening(page);
+    await checkHidden(page);
     assert.deepEqual(errors, []);
     assert(Number.isFinite(report.durationMs) && report.durationMs >= 0);
     const { durationMs, ...facts } = report;

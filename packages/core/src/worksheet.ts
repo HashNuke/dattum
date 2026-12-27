@@ -4,7 +4,7 @@ import { appearanceAt } from "./appearance.js";
 import { numericText } from "./styles.js";
 import { address, columnName, type Cell } from "./index.js";
 import {
-  sheetById,
+  visibleSheetById,
   readStoredCell,
   type Scalar,
   type StoredValue,
@@ -75,7 +75,7 @@ export function displayCell(
  * Selection may be off screen. Cached formula results are unverified.
  * @param calculated - Optional live formula reader for the same trusted revision. The inspector retains stored metadata.
  * @param showFormulas - Show stored source in the grid for a trusted source view.
- * @throws RangeError for an unknown sheet, invalid position or oversized request.
+ * @throws RangeError for a hidden or unknown sheet, invalid position or oversized request.
  */
 export function projectWorksheet(
   book: Workbook,
@@ -86,7 +86,7 @@ export function projectWorksheet(
   calculated?: import("./calculation.js").Calculation["read"],
   showFormulas = false,
 ) {
-  const sheet = sheetById(book, sheetId);
+  const sheet = visibleSheetById(book, sheetId);
   if (!sheet) throw new RangeError("Unknown worksheet");
   if (
     ![window.rows, window.columns].every((n) => Number.isInteger(n) && n > 0) ||
@@ -171,7 +171,7 @@ export type WorksheetOrder = Readonly<{ column: number; descending: boolean }>;
  * Omit order to reset. Blanks stay last and ties follow source order. Mixed
  * types, formulas and errors disable the affected key. Source cells, caches,
  * selection and history are untouched. Limited to 10,000 projected cells.
- * @throws RangeError for a clipped rectangle, invalid header or out-of-area key.
+ * @throws RangeError for a hidden or unknown sheet, clipped rectangle, invalid header or out-of-area key.
  */
 export function projectWorksheetOrder(
   state: ReturnType<
@@ -180,6 +180,8 @@ export function projectWorksheetOrder(
   area: WorksheetArea,
   order?: WorksheetOrder,
 ) {
+  const sheet = visibleSheetById(state.book, state.sheetId);
+  if (!sheet) throw new RangeError("Unknown worksheet");
   if (
     typeof area.header !== "boolean" ||
     area.rows <= Number(area.header) ||
@@ -211,7 +213,6 @@ export function projectWorksheetOrder(
     state.calculated,
     state.showFormulas,
   );
-  const sheet = sheetById(state.book, state.sheetId)!;
   const body = view.rows.slice(Number(area.header));
   const rows = body.map((r) => ({
     ...r,
