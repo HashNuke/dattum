@@ -3,6 +3,8 @@ import { checkConditions, type Conditions } from "./conditions.js";
 import { patchLayout, type Layout } from "./layout.js";
 import { patchFormats, type Formats } from "./styles.js";
 import type { Cell } from "./index.js";
+import { checkPosition, copyValue } from "@dattum/formulas/operations";
+export { checkPosition, copyValue };
 
 import type { Scalar, StoredValue, StoredCell } from "@dattum/formulas";
 export type { Scalar, StoredValue, StoredCell };
@@ -42,18 +44,6 @@ export type SheetSource = Readonly<{
 export function blockIndex(row: number) {
   return Math.floor(row / 256);
 }
-export function checkPosition({ row, column }: Cell) {
-  if (
-    !Number.isInteger(row) ||
-    row < 0 ||
-    row >= 1048576 ||
-    !Number.isInteger(column) ||
-    column < 0 ||
-    column >= 16384
-  )
-    throw new RangeError("Invalid worksheet position");
-}
-
 /** Parse an uppercase, unqualified A1 address. Throws RangeError outside A1 through XFD1048576. */
 export function parseAddress(text: string): Cell {
   const match = /^([A-Z]{1,3})([1-9]\d{0,6})$/.exec(text);
@@ -68,12 +58,10 @@ export function parseAddress(text: string): Cell {
 /** Read one stored value without converting types. Returns undefined for a blank cell. */
 export function readStoredCell(
   sheet: Worksheet,
-  position: Cell,
+  { row, column }: Cell,
 ): StoredValue | undefined {
-  checkPosition(position);
-  return sheet.blocks[blockIndex(position.row)]?.[position.row]?.[
-    position.column
-  ];
+  checkPosition({ row, column });
+  return sheet.blocks[blockIndex(row)]?.[row]?.[column];
 }
 
 /** Iterate only populated coordinates in row-major order. */
@@ -87,37 +75,6 @@ export function* storedCells(sheet: Worksheet): Generator<StoredCell> {
       }
     }
   }
-}
-
-function scalar(value: Scalar): Scalar {
-  if (typeof value === "number" && Number.isFinite(value))
-    return value === 0 ? 0 : value;
-  if (typeof value === "boolean" || typeof value === "string") return value;
-  if (
-    value &&
-    typeof value === "object" &&
-    typeof value.error === "string" &&
-    value.error
-  )
-    return Object.freeze({ error: value.error });
-  throw new TypeError("Invalid cell value");
-}
-export function copyValue(value: StoredValue): StoredValue {
-  if (value && typeof value === "object" && "formula" in value) {
-    if (
-      typeof value.formula !== "string" ||
-      !value.formula.trim() ||
-      value.formula.trimStart().startsWith("=")
-    )
-      throw new TypeError(
-        "Expected formula source without a leading equals sign",
-      );
-    return Object.freeze({
-      formula: value.formula,
-      ...(value.cached === undefined ? {} : { cached: scalar(value.cached) }),
-    });
-  }
-  return scalar(value);
 }
 
 /**

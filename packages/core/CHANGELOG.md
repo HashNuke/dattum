@@ -13,3 +13,7 @@
 
 - Formula parsing, highlighting and copying are also available directly from `@dattum/formulas`. Existing imports from core still work.
 - Local checkout users should import from `@dattum/core` and update related workspaces together. The public package includes the Apache-2.0 license and notice.
+
+### Fixed
+
+- Read cell coordinates and formula values once so JavaScript getters cannot change what the editor stores or looks up after validation.

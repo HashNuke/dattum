@@ -19,3 +19,8 @@ export {
   highlightFormula,
   type FormulaHighlight,
 } from "./formula-highlight.js";
+export {
+  createFormulaSheet,
+  type FormulaSheet,
+  type FormulaRange,
+} from "./sheet.js";

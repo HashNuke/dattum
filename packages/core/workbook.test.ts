@@ -96,3 +96,26 @@ it("captures each source coordinate once, validates it and freezes the exact sto
   expect(sheet.rows).toBe(258);
   expect(Object.isFrozen(sheet.blocks[1][257])).toBe(true);
 });
+
+it("reads the exact worksheet address it validates", () => {
+  const [sheet] = createWorkbook([
+    {
+      id: "s",
+      name: "Sales",
+      cells: [
+        { row: 0, column: 0, value: 1 },
+        { row: 1, column: 0, value: 9 },
+      ],
+    },
+  ]).sheets;
+  let row = 0;
+  expect(
+    readStoredCell(sheet, {
+      get row() {
+        return row++;
+      },
+      column: 0,
+    }),
+  ).toBe(1);
+  expect(row).toBe(1);
+});
