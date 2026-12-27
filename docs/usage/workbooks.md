@@ -151,6 +151,16 @@ In the focused example, open **Developer details → Fixture verification**. The
 
 The list shows eight examples. It does not count supported spreadsheet features. Developers can [reproduce the full inventory](../development/spreadsheetml.md) offline.
 
+### Trace a compatibility rule
+
+[Open a workbook in the focused example](#inspect-the-file-in-the-focused-example). Expand **Developer details → Fixture verification**. Choose either ECMA-376 target and expand **Standard clauses**. These controls work offline after the example is ready.
+
+1. Keep **3 · Markup compatibility** selected. Choose **9.4** and **MCE-050**. Compare the proposed checks for a selected and an unselected branch. “Deferred” means the behavior still needs proof.
+2. Choose **8**. Change the validation target between Strict and Transitional to see the worksheet extension declaration in each vocabulary.
+3. Choose **A.2.7** to see how an informative illustration differs from a requirement. **PDF identity** shows the exact source and its checksum.
+
+These entries explain how to read the standard. Opening this panel leaves your file unchanged and performs no conformance check on it.
+
 ### Single-range SUM
 
 The reader and writer recognize a local SUM over one finite rectangle, for example `SUM(A1:A2)` or `SUM($A$2:A1)`. The source can use either case, mixed anchors and reversed endpoints. It must fit within A1 through XFD1048576. The writer preserves that text, omits saved results and requests recalculation on open. Spaces inside the expression, sheet qualifiers, full columns, multiple arguments and nested calls are outside this interchange subset. A locally valid formula such as `IF(A1,1,0)` can still block a download. Correct or undo the indicated cell and try again.

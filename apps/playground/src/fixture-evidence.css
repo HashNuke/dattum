@@ -54,3 +54,14 @@
   display: block;
   color: #495569;
 }
+.fixture-evidence dl {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.fixture-evidence dt {
+  color: #233858;
+  font-weight: 600;
+}
+.fixture-evidence dd {
+  margin: 2px 0 10px;
+}

@@ -1,0 +1,963 @@
+{
+  "pdfSha256": "3742ae2573fcf2eec6878ee345bf540541b77df47f09a57603851ca2d02dfa13",
+  "textSha256": "8a5170f9a812c92ef60d5300b6c9bf848dfc48d813fc45665e79e76f6f7364e3",
+  "clauses": {
+    "Foreword": {
+      "topic": "Edition history",
+      "page": 5,
+      "kind": "informative"
+    },
+    "Introduction": {
+      "topic": "Compatibility in Office XML",
+      "page": 6,
+      "kind": "informative"
+    },
+    "1": {
+      "topic": "Where these rules apply",
+      "page": 9,
+      "kind": "normative"
+    },
+    "2": {
+      "topic": "XML dependencies",
+      "page": 10,
+      "kind": "normative"
+    },
+    "3": {
+      "topic": "Vocabulary",
+      "page": 11,
+      "kind": "normative"
+    },
+    "3.1": {
+      "topic": "Application capabilities",
+      "page": 11,
+      "kind": "normative"
+    },
+    "3.2": {
+      "topic": "Opaque extension",
+      "page": 11,
+      "kind": "normative"
+    },
+    "3.3": {
+      "topic": "Extension map",
+      "page": 11,
+      "kind": "normative"
+    },
+    "3.4": {
+      "topic": "Host format",
+      "page": 11,
+      "kind": "normative"
+    },
+    "3.5": {
+      "topic": "Preprocessor",
+      "page": 11,
+      "kind": "normative"
+    },
+    "3.6": {
+      "topic": "Capability mismatch",
+      "page": 11,
+      "kind": "normative"
+    },
+    "3.7": {
+      "topic": "Understood vocabulary",
+      "page": 11,
+      "kind": "normative"
+    },
+    "4": {
+      "topic": "How to read the specification",
+      "page": 12,
+      "kind": "normative"
+    },
+    "5": {
+      "topic": "Structure of the document",
+      "page": 13,
+      "kind": "informative"
+    },
+    "6": {
+      "topic": "Processing overview",
+      "page": 14,
+      "kind": "informative"
+    },
+    "7": {
+      "topic": "Directive grammar",
+      "page": 16,
+      "kind": "normative"
+    },
+    "7.1": {
+      "topic": "Namespace and placement",
+      "page": 16,
+      "kind": "normative"
+    },
+    "7.2": {
+      "topic": "Ignorable",
+      "page": 16,
+      "kind": "normative"
+    },
+    "7.3": {
+      "topic": "ProcessContent",
+      "page": 18,
+      "kind": "normative"
+    },
+    "7.4": {
+      "topic": "MustUnderstand",
+      "page": 18,
+      "kind": "normative"
+    },
+    "7.5": {
+      "topic": "AlternateContent",
+      "page": 19,
+      "kind": "normative"
+    },
+    "7.6": {
+      "topic": "Choice",
+      "page": 20,
+      "kind": "normative"
+    },
+    "7.7": {
+      "topic": "Fallback",
+      "page": 20,
+      "kind": "normative"
+    },
+    "8": {
+      "topic": "Designated extension points",
+      "page": 22,
+      "kind": "normative"
+    },
+    "9": {
+      "topic": "Processing model",
+      "page": 24,
+      "kind": "normative"
+    },
+    "9.1": {
+      "topic": "Inputs, equivalence and diagnostics",
+      "page": 24,
+      "kind": "normative"
+    },
+    "9.2": {
+      "topic": "Drop or promote content",
+      "page": 25,
+      "kind": "normative"
+    },
+    "9.3": {
+      "topic": "Select a branch",
+      "page": 26,
+      "kind": "normative"
+    },
+    "9.4": {
+      "topic": "Construct the effective document",
+      "page": 27,
+      "kind": "normative"
+    },
+    "A": {
+      "topic": "Worked illustrations",
+      "page": 31,
+      "kind": "informative"
+    },
+    "A.1": {
+      "topic": "Syntax illustrations",
+      "page": 31,
+      "kind": "informative"
+    },
+    "A.1.1": {
+      "topic": "Reading the syntax examples",
+      "page": 31,
+      "kind": "informative"
+    },
+    "A.1.2": {
+      "topic": "Ignorable aliases",
+      "page": 31,
+      "kind": "informative"
+    },
+    "A.1.3": {
+      "topic": "Invalid Ignorable",
+      "page": 31,
+      "kind": "informative"
+    },
+    "A.1.4": {
+      "topic": "ProcessContent aliases",
+      "page": 32,
+      "kind": "informative"
+    },
+    "A.1.5": {
+      "topic": "Invalid ProcessContent",
+      "page": 32,
+      "kind": "informative"
+    },
+    "A.1.6": {
+      "topic": "Invalid MustUnderstand",
+      "page": 32,
+      "kind": "informative"
+    },
+    "A.1.7": {
+      "topic": "Future branch types",
+      "page": 33,
+      "kind": "informative"
+    },
+    "A.2": {
+      "topic": "Evaluation illustrations",
+      "page": 33,
+      "kind": "informative"
+    },
+    "A.2.1": {
+      "topic": "Reading the evaluation examples",
+      "page": 33,
+      "kind": "informative"
+    },
+    "A.2.2": {
+      "topic": "Ignoring a vocabulary",
+      "page": 33,
+      "kind": "informative"
+    },
+    "A.2.3": {
+      "topic": "Promoting descendants",
+      "page": 34,
+      "kind": "informative"
+    },
+    "A.2.4": {
+      "topic": "Unknown required markup",
+      "page": 37,
+      "kind": "informative"
+    },
+    "A.2.5": {
+      "topic": "Testing capabilities",
+      "page": 37,
+      "kind": "informative"
+    },
+    "A.2.6": {
+      "topic": "Resolving alternatives",
+      "page": 38,
+      "kind": "informative"
+    },
+    "A.2.7": {
+      "topic": "Extensions and ignored markup",
+      "page": 39,
+      "kind": "informative"
+    },
+    "B": {
+      "topic": "Illustrative validation grammar",
+      "page": 41,
+      "kind": "informative"
+    },
+    "Bibliography": {
+      "topic": "Further reading",
+      "page": 43,
+      "kind": "informative"
+    }
+  },
+  "rules": [
+    {
+      "key": "MCE-001",
+      "ref": "1",
+      "from": [9, 4],
+      "to": [9, 7],
+      "kind": "context",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Use the compatibility vocabulary in both workbook dialects.",
+      "positive": "The same directive in Strict and Transitional",
+      "negative": "A similar name in a different namespace"
+    },
+    {
+      "key": "MCE-002",
+      "ref": "2",
+      "from": [10, 4],
+      "to": [10, 6],
+      "kind": "context",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Resolve a dated dependency at its stated edition and track changes to undated dependencies.",
+      "positive": "Pinned W3C reference",
+      "negative": "Substituting a later revision without review"
+    },
+    {
+      "key": "MCE-003",
+      "ref": "2",
+      "from": [10, 7],
+      "to": [10, 15],
+      "kind": "context",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Check XML 1.0, XML Base, the XML Infoset and Namespaces in XML separately.",
+      "positive": "Qualified name resolved with the current namespace context",
+      "negative": "An unbound prefix or a lost base"
+    },
+    {
+      "key": "MCE-004",
+      "ref": "3.1",
+      "from": [11, 6],
+      "to": [11, 7],
+      "kind": "context",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Accept a set of namespace names as application capabilities.",
+      "positive": "A supported vocabulary under an alias",
+      "negative": "A familiar prefix bound to another vocabulary"
+    },
+    {
+      "key": "MCE-005",
+      "ref": "3.2",
+      "from": [11, 9],
+      "to": [11, 11],
+      "kind": "context",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Suspend processing of attributes and contents at a designated extension.",
+      "positive": "Nested alternative within a spreadsheet extension list",
+      "negative": "A namesake in a vendor vocabulary"
+    },
+    {
+      "key": "MCE-006",
+      "ref": "3.3",
+      "from": [11, 13],
+      "to": [11, 14],
+      "kind": "context",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Identify extension points with a separate set of expanded names.",
+      "positive": "A spreadsheet extension under another prefix",
+      "negative": "Only a local name matches"
+    },
+    {
+      "key": "MCE-007",
+      "ref": "3.4",
+      "from": [11, 16],
+      "to": [11, 17],
+      "kind": "context",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Check applicability in the specification of each part.",
+      "positive": "SpreadsheetML applies Part 3 via Part 1 clause 10",
+      "negative": "A package vocabulary with no established permission"
+    },
+    {
+      "key": "MCE-008",
+      "ref": "3.5",
+      "from": [11, 19],
+      "to": [11, 20],
+      "kind": "context",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Isolate preprocessing from interpretation of the resulting document.",
+      "positive": "Effective markup goes to a sheet reader",
+      "negative": "A discarded value reaches that reader"
+    },
+    {
+      "key": "MCE-009",
+      "ref": "3.6",
+      "from": [11, 22],
+      "to": [11, 24],
+      "kind": "context",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Distinguish a capability mismatch from a syntax diagnostic.",
+      "positive": "Well-formed required vocabulary missing",
+      "negative": "Invalid directive syntax"
+    },
+    {
+      "key": "MCE-010",
+      "ref": "3.7",
+      "from": [11, 26],
+      "to": [11, 27],
+      "kind": "context",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "An understood namespace needs processing capability for its elements and attributes.",
+      "positive": "Explicitly implemented content",
+      "negative": "Merely recognizing a URI"
+    },
+    {
+      "key": "MCE-011",
+      "ref": "4",
+      "from": [12, 4],
+      "to": [12, 18],
+      "kind": "context",
+      "role": "review",
+      "status": "deferred",
+      "stage": "A1b",
+      "summary": "Distinguish notation and explanatory passages from required behavior.",
+      "positive": "An inline illustration separated from its context",
+      "negative": "Treating sample text as a normative constraint"
+    },
+    {
+      "key": "MCE-012",
+      "ref": "7.1",
+      "from": [16, 5],
+      "to": [16, 7],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Use the 2006 compatibility namespace for all six directives.",
+      "positive": "A different prefix for the same URI",
+      "negative": "A lookalike URI"
+    },
+    {
+      "key": "MCE-013",
+      "ref": "7.1",
+      "from": [16, 10],
+      "to": [16, 11],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Allow compatibility attributes on ordinary elements and on compatibility elements.",
+      "positive": "Ignorable on a choice",
+      "negative": "Unqualified Ignorable has no directive meaning"
+    },
+    {
+      "key": "MCE-014",
+      "ref": "7.1",
+      "from": [16, 12],
+      "to": [16, 13],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Exclude attributes in the reserved XML namespace on compatibility elements.",
+      "positive": "An ordinary attribute allowed by the enclosing vocabulary",
+      "negative": "xml:lang on a choice"
+    },
+    {
+      "key": "MCE-015",
+      "ref": "7.2",
+      "from": [16, 15],
+      "to": [16, 18],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Ignorable accepts zero or more in-scope prefixes separated by XML whitespace, including outer whitespace.",
+      "positive": "Empty and repeated aliases with tabs",
+      "negative": "Unbound prefix or a comma-separated pair"
+    },
+    {
+      "key": "MCE-016",
+      "ref": "7.2",
+      "from": [16, 17],
+      "to": [16, 18],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Each ignored namespace must differ from the compatibility namespace.",
+      "positive": "A vendor namespace",
+      "negative": "An alias of the compatibility namespace"
+    },
+    {
+      "key": "MCE-017",
+      "ref": "7.3",
+      "from": [18, 4],
+      "to": [18, 7],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "ProcessContent accepts an empty list or prefixed local names and prefixed wildcards separated by XML whitespace.",
+      "positive": "Whitespace around two patterns",
+      "negative": "Bare local name or an extra colon"
+    },
+    {
+      "key": "MCE-018",
+      "ref": "7.3",
+      "from": [18, 7],
+      "to": [18, 10],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Resolve each pattern locally to a non-compatibility namespace declared ignorable here or higher up.",
+      "positive": "A different prefix for an inherited ignorable URI",
+      "negative": "Rebinding the prefix to an undeclared URI"
+    },
+    {
+      "key": "MCE-019",
+      "ref": "7.3",
+      "from": [18, 11],
+      "to": [18, 16],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Match the namespace exactly and then match the local name exactly or use a wildcard.",
+      "positive": "One wildcard applied across two names in the same vocabulary",
+      "negative": "Different URI or different letter case"
+    },
+    {
+      "key": "MCE-020",
+      "ref": "7.4",
+      "from": [18, 37],
+      "to": [19, 5],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "MustUnderstand allows zero or more scoped prefixes with surrounding XML whitespace.",
+      "positive": "An empty value or two bound prefixes",
+      "negative": "An unresolved prefix"
+    },
+    {
+      "key": "MCE-021",
+      "ref": "7.4",
+      "from": [19, 3],
+      "to": [19, 5],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Exclude the compatibility vocabulary from required namespaces.",
+      "positive": "An understood spreadsheet namespace",
+      "negative": "A second alias for the compatibility URI"
+    },
+    {
+      "key": "MCE-022",
+      "ref": "7.5",
+      "from": [19, 15],
+      "to": [19, 19],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "AlternateContent permits only qualified attributes from the compatibility or an in-scope ignorable vocabulary.",
+      "positive": "Same-element ignorable attribute namespace",
+      "negative": "An unqualified attribute"
+    },
+    {
+      "key": "MCE-023",
+      "ref": "7.5",
+      "from": [19, 20],
+      "to": [19, 22],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "An alternative needs one or more Choice children and allows one final Fallback as its only other compatibility element.",
+      "positive": "Two choices then one fallback",
+      "negative": "No choice, a late choice, nested direct alternative or repeated fallback"
+    },
+    {
+      "key": "MCE-024",
+      "ref": "7.5",
+      "from": [19, 22],
+      "to": [19, 23],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "Other child elements may appear anywhere if their namespace is declared ignorable.",
+      "positive": "Extra elements before, between and after branches",
+      "negative": "A foreign child outside ignorable scope"
+    },
+    {
+      "key": "MCE-025",
+      "ref": "7.6",
+      "from": [20, 11],
+      "to": [20, 12],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "A Choice belongs directly to AlternateContent.",
+      "positive": "A direct branch",
+      "negative": "A detached choice"
+    },
+    {
+      "key": "MCE-026",
+      "ref": "7.6",
+      "from": [20, 12],
+      "to": [20, 15],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "The only unqualified attribute of Choice is the required, nonempty Requires list of prefixes.",
+      "positive": "Two prefixes with surrounding whitespace",
+      "negative": "Empty, missing or qualified Requires or another plain attribute"
+    },
+    {
+      "key": "MCE-027",
+      "ref": "7.6",
+      "from": [20, 18],
+      "to": [20, 19],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "Qualified Choice attributes use the compatibility or an ignorable namespace.",
+      "positive": "An inherited ignorable attribute",
+      "negative": "A qualified foreign attribute outside scope"
+    },
+    {
+      "key": "MCE-028",
+      "ref": "7.7",
+      "from": [20, 32],
+      "to": [20, 33],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "A Fallback belongs directly to AlternateContent.",
+      "positive": "A trailing branch",
+      "negative": "A detached fallback"
+    },
+    {
+      "key": "MCE-029",
+      "ref": "7.7",
+      "from": [20, 34],
+      "to": [20, 36],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "Fallback accepts only qualified compatibility or ignorable attributes.",
+      "positive": "An attribute declared ignorable here",
+      "negative": "A Requires attribute"
+    },
+    {
+      "key": "MCE-030",
+      "ref": "8",
+      "from": [22, 4],
+      "to": [22, 7],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Take extension-point designations from the host specification and leave that subtree intact.",
+      "positive": "SpreadsheetML extLst at an allowed location",
+      "negative": "A foreign extLst or an unapproved location"
+    },
+    {
+      "key": "MCE-031",
+      "ref": "8",
+      "from": [22, 7],
+      "to": [22, 8],
+      "kind": "syntax",
+      "role": "profile",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "A markup profile cannot nominate a compatibility element as an extension point.",
+      "positive": "A spreadsheet extension list",
+      "negative": "Designating Choice as opaque"
+    },
+    {
+      "key": "MCE-032",
+      "ref": "9.1",
+      "from": [24, 6],
+      "to": [24, 10],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Combine the input, understood namespace set and separate extension designation set.",
+      "positive": "Changing only capabilities changes the selected branch",
+      "negative": "Deriving capabilities from incoming declarations"
+    },
+    {
+      "key": "MCE-033",
+      "ref": "9.1",
+      "from": [24, 11],
+      "to": [24, 14],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Report mismatches to the host even when the processor can continue.",
+      "positive": "Host receives a capability diagnostic",
+      "negative": "Silent substitution after a mismatch"
+    },
+    {
+      "key": "MCE-034",
+      "ref": "9.1",
+      "from": [24, 19],
+      "to": [24, 25],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Derive ignored and promoted nodes independently of alternative selection and required vocabularies.",
+      "positive": "A dropped wrapper with a nested choice",
+      "negative": "Processing a required namespace before determining the wrapper disposition"
+    },
+    {
+      "key": "MCE-035",
+      "ref": "9.1",
+      "from": [24, 26],
+      "to": [24, 29],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "Select alternatives independently of Ignorable, ProcessContent and MustUnderstand outside opaque extensions.",
+      "positive": "A preferred branch with an unmet additional requirement",
+      "negative": "Switching to fallback to avoid that mismatch"
+    },
+    {
+      "key": "MCE-036",
+      "ref": "9.1",
+      "from": [24, 32],
+      "to": [24, 34],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "A streaming implementation must match both the transformed document and its mismatch signals.",
+      "positive": "Compare against independently flattened input and expected diagnostics",
+      "negative": "Right cell values with a missing mismatch"
+    },
+    {
+      "key": "MCE-037",
+      "ref": "9.1",
+      "from": [25, 6],
+      "to": [25, 6],
+      "kind": "advice",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Report detected nonconformance to the caller.",
+      "positive": "A distinct invalid markup diagnostic",
+      "negative": "An indistinguishable blank worksheet"
+    },
+    {
+      "key": "MCE-038",
+      "ref": "9.2",
+      "from": [25, 8],
+      "to": [25, 14],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Ignore an element in an unknown, in-scope ignorable vocabulary unless promoted or inside an extension, including the extension itself.",
+      "positive": "Drop an unsupported wrapper and its subtree",
+      "negative": "Dropping an understood element"
+    },
+    {
+      "key": "MCE-039",
+      "ref": "9.2",
+      "from": [25, 15],
+      "to": [25, 20],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Suppress unsupported ignorable attributes on ordinary nodes outside extension boundaries.",
+      "positive": "An ignored namespaced attribute",
+      "negative": "Removing an unqualified attribute on the same element"
+    },
+    {
+      "key": "MCE-040",
+      "ref": "9.2",
+      "from": [25, 21],
+      "to": [25, 26],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Promote content only for unsupported ignorable elements matching a scoped pattern outside extension boundaries.",
+      "positive": "Self-declared match",
+      "negative": "A match inside an opaque extension"
+    },
+    {
+      "key": "MCE-041",
+      "ref": "9.2",
+      "from": [25, 27],
+      "to": [25, 27],
+      "kind": "syntax",
+      "role": "producer",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "An unwrapped element cannot carry xml:base, xml:lang or xml:space.",
+      "positive": "A promoted wrapper with a disposable vendor attribute",
+      "negative": "Any of the three inherited XML properties on that wrapper"
+    },
+    {
+      "key": "MCE-042",
+      "ref": "9.3",
+      "from": [26, 16],
+      "to": [26, 20],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "Choose the first branch whose entire Requires set is understood, excluding opaque subtrees.",
+      "positive": "The second branch qualifies after the first misses one capability",
+      "negative": "Selecting a later match, partial match or nested opaque branch"
+    },
+    {
+      "key": "MCE-043",
+      "ref": "9.3",
+      "from": [26, 21],
+      "to": [26, 23],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "Select a fallback only outside extensions and only when no choice qualified.",
+      "positive": "Two ineligible choices followed by fallback",
+      "negative": "Falling back after a qualifying empty choice"
+    },
+    {
+      "key": "MCE-044",
+      "ref": "9.4",
+      "from": [27, 19],
+      "to": [27, 21],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Begin the effective document transformation at the actual root.",
+      "positive": "An alternative produces a single worksheet root",
+      "negative": "No root or two effective roots"
+    },
+    {
+      "key": "MCE-045",
+      "ref": "9.4",
+      "from": [27, 22],
+      "to": [27, 23],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Remove an ignored node with its properties and its complete subtree.",
+      "positive": "Required names under a dropped node are inactive",
+      "negative": "A cell inside a dropped ancestor becomes visible"
+    },
+    {
+      "key": "MCE-046",
+      "ref": "9.4",
+      "from": [27, 24],
+      "to": [27, 26],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Check requirements on a promoted wrapper before exposing its children.",
+      "positive": "All required vocabularies accepted",
+      "negative": "A missing capability on the wrapper"
+    },
+    {
+      "key": "MCE-047",
+      "ref": "9.4",
+      "from": [27, 27],
+      "to": [27, 29],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Expose the promoted content in order, lose the wrapper attributes and process descendant elements recursively.",
+      "positive": "A text run around a nested branch",
+      "negative": "Copying discarded attributes into the effective parent"
+    },
+    {
+      "key": "MCE-048",
+      "ref": "9.4",
+      "from": [27, 30],
+      "to": [27, 32],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "Report any extra direct child of an active alternative that is neither a branch nor ignored.",
+      "positive": "A dropped ignorable extra child",
+      "negative": "An understood or promoted extra child"
+    },
+    {
+      "key": "MCE-049",
+      "ref": "9.4",
+      "from": [27, 33],
+      "to": [27, 36],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "Replace an alternative by the selected contents or remove it when nothing qualifies.",
+      "positive": "No eligible choice and no fallback",
+      "negative": "Retaining the branch wrapper or the unselected text"
+    },
+    {
+      "key": "MCE-050",
+      "ref": "9.4",
+      "from": [28, 3],
+      "to": [28, 5],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "Check MustUnderstand on the active alternative even without a selection and on its selected branch only.",
+      "positive": "An unmet demand on an unselected branch stays inactive",
+      "negative": "An unmet demand on an active alternative or selected branch"
+    },
+    {
+      "key": "MCE-051",
+      "ref": "9.4",
+      "from": [28, 6],
+      "to": [28, 7],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2c",
+      "summary": "Recurse into the children of the selected branch.",
+      "positive": "An inner alternative in the selected subtree",
+      "negative": "An inner alternative in a discarded subtree wins"
+    },
+    {
+      "key": "MCE-052",
+      "ref": "9.4",
+      "from": [28, 8],
+      "to": [28, 9],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2a",
+      "summary": "Retain an application extension with its attributes and descendants unchanged in the effective output.",
+      "positive": "An extension contains nested compatibility markup",
+      "negative": "Consuming a directive inside that extension"
+    },
+    {
+      "key": "MCE-053",
+      "ref": "9.4",
+      "from": [28, 10],
+      "to": [28, 12],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "On an ordinary element strip compatibility directives and any ignored attributes.",
+      "positive": "An ordinary property remains alongside a removed directive",
+      "negative": "An ignored attribute reaches the data reader"
+    },
+    {
+      "key": "MCE-054",
+      "ref": "9.4",
+      "from": [28, 13],
+      "to": [28, 13],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Recursively transform children of retained ordinary elements.",
+      "positive": "Nested ignorable markup and alternatives",
+      "negative": "Ignoring a nested active choice"
+    },
+    {
+      "key": "MCE-055",
+      "ref": "9.1",
+      "from": [24, 30],
+      "to": [24, 31],
+      "kind": "processing",
+      "role": "reader",
+      "status": "deferred",
+      "stage": "B2b",
+      "summary": "Review MustUnderstand on active ordinary elements. The overview includes them while the ordinary case in 9.4 describes removal. Check the conservative refusal separately.",
+      "positive": "An ordinary root with a supported vocabulary",
+      "negative": "An unsupported required namespace on an ordinary worksheet root"
+    }
+  ]
+}

@@ -38,6 +38,16 @@
     }
   ],
   "strict": {
+    "extensions": {
+      "count": 68,
+      "worksheet": {
+        "part": 1,
+        "declaration": "{http://purl.oclc.org/ooxml/spreadsheetml/main}extLst",
+        "owner": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_Worksheet",
+        "id": "ed4c0fb3376b928e13348be3746d0db627d15d5caa8057ee7c20c2af952d315b",
+        "path": "/schema[1]/complexType[174]/sequence[1]/element[37]"
+      }
+    },
     "namespace": "http://purl.oclc.org/ooxml/spreadsheetml/main",
     "file": "sml.xsd",
     "part": 1,
@@ -348,6 +358,16 @@
     "only": []
   },
   "transitional": {
+    "extensions": {
+      "count": 68,
+      "worksheet": {
+        "part": 4,
+        "declaration": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}extLst",
+        "owner": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_Worksheet",
+        "id": "4186c0cd97c36d8d57909e0c9c737d95ee6ac0e36445136ddda9a2fb82ec74af",
+        "path": "/schema[1]/complexType[174]/sequence[1]/element[39]"
+      }
+    },
     "namespace": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
     "file": "sml.xsd",
     "part": 4,

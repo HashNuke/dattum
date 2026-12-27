@@ -1,3 +1,4 @@
+import { SourceReview } from "./SourceReview";
 import { useState } from "react";
 import { matchesEvidence, xmlCheck } from "./compatibility";
 import {
@@ -111,9 +112,11 @@ export function FixtureEvidence() {
               </p>
             ))}
             <p>
-              Both profiles use Part 2 for packaging. Part 3 review is pending.
+              Both profiles use Part 2 for packaging and Part 3 for markup
+              compatibility.
             </p>
           </details>
+          <SourceReview strict={strict} />
         </div>
       )}
     </details>

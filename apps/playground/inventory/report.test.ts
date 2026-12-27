@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
 import { readSchema } from "./schema.js";
-import { collectReport, checkSummary, summary, sources } from "./report.js";
+import {
+  extensionDeclarations,
+  collectReport,
+  checkSummary,
+  summary,
+  sources,
+} from "./report.js";
 
 const mockSchema = (part: number) =>
   readSchema(
@@ -67,6 +73,15 @@ it.skipIf(!folder)(
       collectReport((file) => readFileSync(folder + "/" + file));
     const first = build();
     expect(first.schemas.length).toBe(51);
+    expect(first.extensions).toHaveLength(136);
+    for (const part of [1, 4]) {
+      const entries = first.extensions.filter((s) => s.part === part);
+      expect(entries).toHaveLength(68);
+      expect(new Set(entries.map((s) => s.id)).size).toBe(68);
+      expect(
+        entries.filter((s) => s.owner.endsWith("}CT_Worksheet")),
+      ).toHaveLength(1);
+    }
     expect(first.schemas.reduce((n, f) => n + f.nodes.length, 0)).toBe(27895);
     expect(JSON.stringify(build())).toEqual(JSON.stringify(first));
     const sample = summary(first.schemas);
@@ -123,4 +138,35 @@ it("retains a referenced attribute's own type and each enclosing constraint", ()
   expect(
     summary([mockSchema(1), a]).transitional.examples[0].fields[0].type,
   ).toBeUndefined();
+});
+
+it("joins only qualified extension-list declarations to their owning schema and path", () => {
+  const local = (part: number) =>
+    readSchema(
+      { part, sha256: String(part).repeat(64), file: "sml.xsd" },
+      `<s:schema xmlns:s="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:${part}" xmlns="urn:${part}" elementFormDefault="qualified" xmlns:f="urn:other">
+    <s:complexType name="CT_Worksheet"><s:sequence>
+      <s:element name="extLst" type="CT_ExtensionList"/>
+      <s:element name="extLst" type="CT_ExtensionList" form="unqualified"/>
+      <s:element name="extLst" type="f:CT_ExtensionList"/>
+      <s:element name="ext" type="CT_ExtensionList"/>
+    </s:sequence></s:complexType>
+    </s:schema>`,
+    );
+  const first = local(1),
+    other = local(4);
+  const links = extensionDeclarations([first, other]);
+  expect(links).toHaveLength(2);
+  expect(links[0]).toEqual({
+    part: 1,
+    declaration: "{urn:1}extLst",
+    owner: "{urn:1}CT_Worksheet",
+    id: first.nodes[3].id,
+    path: first.nodes[3].path,
+  });
+  expect(links[1].id).not.toEqual(links[0].id);
+  expect(summary([first, other]).strict.extensions).toEqual({
+    count: 1,
+    worksheet: links[0],
+  });
 });
