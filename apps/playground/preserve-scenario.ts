@@ -12,7 +12,11 @@ const book = "xl/workbook.xml",
 
 /** Establish the expected uncompressed package directly from the synthetic
  * XML, independently of the Dattum importer and writer. */
-export function checkArchive(original: Buffer, edited: Buffer, typed: boolean) {
+export function checkArchive(
+  original: Buffer,
+  edited: Buffer,
+  typed: boolean | "inline",
+) {
   const expected = unzipSync(new Uint8Array(original));
   expected[book] = strToU8(
     strFromU8(expected[book]).replace(
@@ -21,9 +25,22 @@ export function checkArchive(original: Buffer, edited: Buffer, typed: boolean) {
     ),
   );
   let xml = strFromU8(expected[sheet]).replace("</f><v>10</v>", "</f>");
-  xml = typed
-    ? xml.replace("<v>1</v>", "<v>0</v>").replace("<v>0.125</v>", "<v>0.25</v>")
-    : xml.replace("<v>5</v>", "<v>8</v>");
+  if (typed === "inline") {
+    xml = xml
+      .replace(
+        "<t>http://purl.oclc.org/ooxml/spreadsheetml/main</t>",
+        "<t>Café &amp; &lt;Tea&gt; 🫖</t>",
+      )
+      .replace(
+        "<t>http://schemas.openxmlformats.org/spreadsheetml/2006/main</t>",
+        "<t>=1+1&#10;_x005F_x0041_</t>",
+      );
+  } else
+    xml = typed
+      ? xml
+          .replace("<v>1</v>", "<v>0</v>")
+          .replace("<v>0.125</v>", "<v>0.25</v>")
+      : xml.replace("<v>5</v>", "<v>8</v>");
   expected[sheet] = strToU8(xml);
   assert.deepEqual(unzipSync(new Uint8Array(edited)), expected);
 }
@@ -109,7 +126,7 @@ export async function exercisePreservation(browser: Browser, base: string) {
           await activate(button("Open metadata sample"));
           await page
             .locator(".file-bar")
-            .getByText(/Check edited copy/)
+            .getByText(/Change A2 to Tea and B1 to 8.*Check edited copy/)
             .waitFor();
         } else
           await page
@@ -126,10 +143,44 @@ export async function exercisePreservation(browser: Browser, base: string) {
         assert.equal(await confirm.count(), 0);
         await close();
         await activate(button("Redo"));
+        await edit("A2", " Tea");
+        await activate(cell("B1"));
+        await review();
+        await activate(check);
+        await status.getByText(/A2 starts or ends with whitespace/).waitFor();
+        assert.equal(await confirm.count(), 0);
+        const locate = button("Go to A2");
+        if (touch) await locate.tap();
+        else await locate.press("Enter");
+        await dialog.waitFor({ state: "detached" });
+        const landing = await cell("A2").evaluate((el) => {
+          const { left, top, right, bottom } = el.getBoundingClientRect();
+          return {
+            focused: el === document.activeElement,
+            visible:
+              top >= 0 &&
+              left >= 0 &&
+              right <= innerWidth &&
+              bottom <= innerHeight,
+            interactive: el.contains(
+              document.elementFromPoint((left + right) / 2, (top + bottom) / 2),
+            ),
+          };
+        });
+        assert.deepEqual(
+          landing,
+          { focused: true, visible: true, interactive: true },
+          "Return to A2 on " +
+            (main ? "spreadsheet" : "workbook demo") +
+            " (" +
+            (touch ? "touch" : "keyboard") +
+            ")",
+        );
+        await activate(button("Undo"));
         await edit("A1", "Tea");
         await review();
         await activate(check);
-        await status.getByText(/existing numbers or booleans/).waitFor();
+        await status.getByText(/plain inline text/).waitFor();
         assert.equal(await confirm.count(), 0);
         assert.deepEqual(downloads, []);
         assert.deepEqual(await download(button("Download original")), input);
@@ -235,7 +286,49 @@ export async function exercisePreservation(browser: Browser, base: string) {
               result,
             );
         }
+        await close();
+        await edit("D1", "TRUE");
+        await edit("E1", "0.125");
+        // A2 can be outside the mounted columns after changing E1 on a phone.
+        const jump = page.getByRole("textbox", {
+          name: main ? "Name box" : "Go to cell",
+          exact: true,
+        });
+        await activate(jump);
+        await jump.fill("A2");
+        await jump.press("Enter");
+        await edit("A2", "Café & <Tea> 🫖");
+        await edit("B2", "=1+1\n_x0041_");
+        await review();
+        await activate(check);
+        await confirm.waitFor();
+        assert.match(await status.innerText(), /2 cells changed on 1 sheet/);
+        const inline = await download(confirm);
+        checkArchive(input, inline, "inline");
+        const saved = "inline-" + name;
+        if (process.env.DATTUM_OUTPUT)
+          await writeFile(join(process.env.DATTUM_OUTPUT, saved), inline);
         assert.deepEqual(await download(button("Download original")), input);
+        await close();
+        const [picker] = await Promise.all([
+          page.waitForEvent("filechooser"),
+          main ? fileAction(page, "Open XLSX") : activate(button("Open XLSX")),
+        ]);
+        await picker.setFiles({ ...payload, name: saved, buffer: inline });
+        if (main)
+          await page.getByRole("main", { name: saved, exact: true }).waitFor();
+        else await page.getByText(saved, { exact: true }).first().waitFor();
+        assert.equal(await cell("A1").innerText(), "Coffee");
+        assert.equal(await cell("A2").textContent(), "Café & <Tea> 🫖");
+        assert.equal(await cell("B2").textContent(), "=1+1 ↵ _x0041_");
+        await cell("B2").dblclick();
+        const text = cell("B2").locator("textarea");
+        assert.equal(await text.inputValue(), "=1+1\n_x0041_");
+        await text.press("Escape");
+        await activate(jump);
+        await jump.fill("E1");
+        await jump.press("Enter");
+        assert.equal(await cell("E1").innerText(), "12.50%");
         assert.deepEqual(errors, []);
         assert.deepEqual(requests, []);
       } finally {

@@ -34,6 +34,7 @@ const approved: XlsxPreservationResult = {
 async function fixture(
   worker: typeof preparePreservedXlsx,
   blocked: string[] = [],
+  multiple = false,
 ) {
   const file = {
     name: "Orders.xlsx",
@@ -57,6 +58,15 @@ async function fixture(
         decodeMs: 1,
         workbook: createWorkbook([
           { id: "s", name: "Orders", cells: [{ row: 0, column: 1, value: 8 }] },
+          ...(multiple
+            ? [
+                {
+                  id: "t",
+                  name: "Private",
+                  cells: [{ row: 1, column: 0, value: " Tea" }],
+                },
+              ]
+            : []),
         ]),
       }),
     },
@@ -150,7 +160,7 @@ it("keeps other export choices separate across drafts, refusal, cancellation and
     flushSync(() => first.presenter.cancel());
     ui.click("Check edited copy");
     await vi.waitFor(() =>
-      expect(ui.host.textContent).toContain("existing numbers or booleans"),
+      expect(ui.host.textContent).toContain("plain inline text"),
     );
     expect(ui.button("Download data-only copy")?.disabled).toBe(false);
     ui.click("Check edited copy");
@@ -171,5 +181,66 @@ it("keeps other export choices separate across drafts, refusal, cancellation and
     ui.close();
     first.presenter.dispose();
     second.presenter.dispose();
+  }
+});
+
+it("identifies a specific label that needs correcting and offers a keyboard action", async () => {
+  const worker = vi.fn<typeof preparePreservedXlsx>().mockResolvedValue({
+    status: "refused",
+    reason: "edit",
+    textIssue: { sheetIndex: 0, row: 1, column: 0, kind: "edgeSpace" },
+    deliveryMs: 1,
+  });
+  const session = await fixture(worker);
+  const ui = panel();
+  try {
+    ui.show(session);
+    ui.click("Check edited copy");
+    await vi.waitFor(() =>
+      expect(ui.host.textContent).toContain(
+        "A2 starts or ends with whitespace",
+      ),
+    );
+    expect(ui.button("Download edited copy")).toBeUndefined();
+    expect(document.activeElement).toBe(ui.button("Check edited copy"));
+    ui.click("Go to A2");
+    expect(session.presenter.getSnapshot().selection).toEqual({
+      row: 1,
+      column: 0,
+    });
+    expect(save).not.toHaveBeenCalled();
+  } finally {
+    ui.close();
+    session.presenter.dispose();
+  }
+});
+
+it("identifies which sheet owns the correction after the user switches sheets", async () => {
+  const worker = vi.fn<typeof preparePreservedXlsx>().mockResolvedValue({
+    status: "refused",
+    reason: "edit",
+    textIssue: { sheetIndex: 1, row: 1, column: 0, kind: "edgeSpace" },
+    deliveryMs: 1,
+  });
+  const session = await fixture(worker, [], true);
+  const ui = panel();
+  try {
+    ui.show(session);
+    ui.click("Check edited copy");
+    await vi.waitFor(() =>
+      expect(ui.host.textContent).toContain(
+        "Sheet 2, A2 starts or ends with whitespace",
+      ),
+    );
+    expect(ui.host.textContent).not.toContain("Private");
+    ui.click("Go to Sheet 2, A2");
+    expect(session.presenter.getSnapshot()).toMatchObject({
+      sheetId: "t",
+      selection: { row: 1, column: 0 },
+    });
+    expect(save).not.toHaveBeenCalled();
+  } finally {
+    ui.close();
+    session.presenter.dispose();
   }
 });

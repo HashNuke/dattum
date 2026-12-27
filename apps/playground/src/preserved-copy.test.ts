@@ -275,3 +275,92 @@ it("contains a broken subscriber without stranding a check or skipping later obs
   stop();
   p.dispose();
 });
+
+it("locates a refused text edit without changing it and lets the user retry", async () => {
+  const { p, review, save, stop, session } = await fixture();
+  const at = { row: 1, column: 0 };
+  p.select(at);
+  p.draft(" Tea");
+  expect(p.commit()).toBe(true);
+  p.select({ row: 0, column: 3 });
+  const snapshot = session.source.getWorkbook();
+  await review.prepare();
+  const problem = review.getSnapshot();
+  expect(problem).toMatchObject({
+    status: "refused",
+    reason: "edit",
+    textIssue: { ...at, sheetIndex: 0, kind: "edgeSpace" },
+  });
+  expect(review.goToIssue(problem)).toBe(true);
+  expect(p.getSnapshot().selection).toEqual(at);
+  expect(session.source.getWorkbook()).toBe(snapshot);
+  expect(save).not.toHaveBeenCalled();
+  p.draft("Café & Tea");
+  expect(p.commit()).toBe(true);
+  await review.prepare();
+  expect(review.getSnapshot()).toMatchObject({
+    status: "ready",
+    copy: { changedCells: 2, editedSheets: 1 },
+  });
+  expect(review.goToIssue(problem)).toBe(false);
+  review.download(review.getSnapshot(), save);
+  expect(save).toHaveBeenCalledOnce();
+  stop();
+  p.dispose();
+});
+it.each([
+  "draft",
+  "prepare",
+  "undo",
+  "close",
+  "cancel",
+  "dispose",
+  "replacement",
+])("ignores a stale text correction after %s", async (action) => {
+  const { p, review, stop, session } = await fixture();
+  p.select({ row: 1, column: 0 });
+  p.draft("");
+  expect(p.commit()).toBe(true);
+  p.select({ row: 0, column: 1 });
+  await review.prepare();
+  const issue = review.getSnapshot();
+  expect(issue).toMatchObject({
+    status: "refused",
+    textIssue: { kind: "empty" },
+  });
+  if (action === "draft") {
+    p.draft("9");
+    expect(p.getSnapshot().mode).not.toBe("navigate");
+  }
+  if (action === "prepare") await review.prepare();
+  if (action === "undo") p.undo();
+  if (action === "close") stop();
+  if (action === "cancel") review.cancel();
+  if (action === "dispose") p.dispose();
+  if (action === "replacement")
+    Object.assign(session, { original: session.original.slice(0) });
+  const before = p.getSnapshot();
+  expect(review.goToIssue(issue)).toBe(false);
+  expect(p.getSnapshot()).toBe(before);
+  stop();
+  p.dispose();
+});
+
+it("leaves focus with the listener that supersedes a correction", async () => {
+  const { p, review, stop } = await fixture();
+  p.select({ row: 1, column: 0 });
+  p.draft("Tea ");
+  expect(p.commit()).toBe(true);
+  p.select({ row: 0, column: 3 });
+  await review.prepare();
+  const issue = review.getSnapshot();
+  expect(issue.status).toBe("refused");
+  const redirect = p.subscribe(() => {
+    if (p.getSnapshot().selection.row === 1) p.select({ row: 0, column: 1 });
+  });
+  expect(review.goToIssue(issue)).toBe(false);
+  expect(p.getSnapshot().selection).toEqual({ row: 0, column: 1 });
+  redirect();
+  stop();
+  p.dispose();
+});

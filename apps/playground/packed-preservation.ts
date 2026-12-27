@@ -84,7 +84,12 @@ export async function checkPreservation(
         const editor = createWorkbookEditor(workbook);
         const cell = { row: 0, column: 1 };
         const target = { sheetId: workbook.sheets[0].id, ...cell };
-        editor.apply(0, [{ ...target, value: 8 }]);
+        const label = { row: 1, column: 0 };
+        const textCell = { ...label, sheetId: target.sheetId };
+        editor.apply(0, [
+          { ...target, value: 8 },
+          { ...textCell, value: "Café & <Tea> 🫖" },
+        ]);
         const snapshot = editor.getWorkbook();
         const tooLarge = prepare(new ArrayBuffer(inputLimit + 1), snapshot);
         const startsAfterLimit = starts;
@@ -109,13 +114,15 @@ export async function checkPreservation(
         const startsAfterReopen = starts;
         const unchanged = await prepare(bytes, workbook);
         editor.apply(editor.getChangeRevision(), [
-          { ...target, column: 0, value: "Tea" },
+          { ...textCell, value: " Tea" },
         ]);
         const refused = await prepare(bytes, editor.getWorkbook());
         return {
           dialect: copy.dialect,
           original: readStoredCell(workbook.sheets[0], cell),
           reopened: readStoredCell(copy.workbook.sheets[0], cell),
+          label: readStoredCell(copy.workbook.sheets[0], label),
+          issue: refused.status === "refused" ? refused.textIssue : undefined,
           formula: readStoredCell(copy.workbook.sheets[0], {
             row: 0,
             column: 2,
@@ -148,6 +155,8 @@ export async function checkPreservation(
       dialect: "strict",
       original: 5,
       reopened: 8,
+      label: "Café & <Tea> 🫖",
+      issue: { row: 1, column: 0, sheetIndex: 0, kind: "edgeSpace" },
       formula: { formula: "B1*2" },
       removedCaches: 1,
       sourceLocation: true,

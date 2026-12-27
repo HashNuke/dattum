@@ -166,7 +166,7 @@ export function WorkbookPanel({
               name: "metadata-transitional.xlsx",
               label: "Open metadata sample",
               loaded:
-                "Change B1 from 5 to 8. Choose Check edited copy to keep the formatting, then review what the file will include.",
+                "Change A2 to Tea and B1 to 8. Choose Check edited copy to review both changes and keep the formatting.",
             },
             {
               url: zip64Url,
@@ -459,6 +459,7 @@ export function WorkbookView({
         return;
       }
     }
+    const fromInspector = inspector && addressLanding.current === state;
     requested.current = null;
     addressLanding.current = null;
     if (target) {
@@ -473,6 +474,10 @@ export function WorkbookView({
       if (y < axes.rowHeight) node.scrollTop += y - axes.rowHeight;
       else if (y + r.height > node.clientHeight)
         node.scrollTop += y + r.height - node.clientHeight;
+      // On narrow screens the inspector sits below the grid. Scrolling the
+      // virtual window alone can leave a focused correction above the page.
+      if (fromInspector)
+        target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
   });
   function historyAction(change: () => void) {
@@ -770,7 +775,15 @@ export function WorkbookView({
           {"original" in session && (
             <>
               <h3>Workbook</h3>
-              <Downloads key={session.name} session={session} />
+              <Downloads
+                key={session.name}
+                session={session}
+                onLocate={() => {
+                  addressLanding.current = presenter.getSnapshot();
+                  requested.current = "jump";
+                  setFrame((current) => ({ ...current }));
+                }}
+              />
               <ExpressionInfo
                 info={inspectExpression(
                   readStoredCell(sheet, state.selection),
@@ -821,7 +834,13 @@ export function WorkbookView({
   );
 }
 
-export function Downloads({ session }: { session: Session }) {
+export function Downloads({
+  session,
+  onLocate,
+}: {
+  session: Session;
+  onLocate?: () => void;
+}) {
   const [exportMs, setExportMs] = useState<number>();
   const [dialect, setDialect] = useState<XlsxDialect>();
   const radioGroup = useId();
@@ -902,7 +921,7 @@ export function Downloads({ session }: { session: Session }) {
       <button onClick={() => save(session.original, "original.xlsx")}>
         Download original
       </button>
-      {session.preserve && <EditedCopy session={session} />}
+      {session.preserve && <EditedCopy session={session} onLocate={onLocate} />}
       <button
         ref={opener}
         disabled={busy || dirty || !!session.blocked.length}

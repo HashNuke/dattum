@@ -19,6 +19,8 @@ import { scan, attribute, type Parts } from "./xml.js";
 import { openPackage } from "./opc.js";
 import { strict, type Vocabulary } from "./vocabulary.js";
 import { InputIssue } from "./input-issue.js";
+import { decodeText } from "./text.js";
+import { expandedTextLimit } from "./limit.js";
 
 const phonetic = "Phonetic annotations are omitted.";
 const heights = "Stored row heights are omitted.";
@@ -28,11 +30,6 @@ const formulaWarning =
 const cellPath = "worksheet/sheetData/row/c";
 const limit = 1_000_000;
 
-function decodeText(text: string) {
-  return text.replace(/_x([0-9a-f]{4})_/gi, (_, code) =>
-    String.fromCharCode(parseInt(code, 16)),
-  );
-}
 function encoded(text: string) {
   if (text.length > 32767 * 7)
     throw new InputIssue("limit", "Encoded text exceeds limit");
@@ -262,7 +259,7 @@ function worksheet(
             ? undefined
             : literal(type, raw, shared);
         if (typeof scalar === "string") budget.text += scalar.length;
-        if (budget.text > 32 * 1024 * 1024)
+        if (budget.text > expandedTextLimit)
           throw new InputIssue(
             "limit",
             "Expanded cell text exceeds workbook limit",

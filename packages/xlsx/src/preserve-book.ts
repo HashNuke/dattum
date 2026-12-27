@@ -16,6 +16,7 @@ import {
   changeXml,
   requireProfile,
   type Edit,
+  type EditBudget,
   type OpenElement,
 } from "./preserve-xml.js";
 import type { Vocabulary } from "./vocabulary.js";
@@ -101,6 +102,7 @@ export function preserveBook(
   bytes: Uint8Array,
   profile: Vocabulary,
   recalculate: boolean,
+  budget?: EditBudget,
 ) {
   let selected: Set<string>,
     prefix = "",
@@ -116,6 +118,7 @@ export function preserveBook(
   let feature = 0;
   const ext = "workbook/extLst/ext";
   const output = changeXml(bytes, {
+    budget,
     open(node, edit, resolve) {
       const { tag, path } = node;
       const { attributes: attrs, local, uri } = tag;

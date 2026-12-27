@@ -101,3 +101,68 @@ it("refuses a replacement that would split a non-BMP character", () => {
     }),
   ).toThrow(PreservationIssue);
 });
+
+it("accounts for every edited and unchanged part in the same byte budget", () => {
+  const plain = strToU8("<root/>");
+  const original = strToU8("<t>A</t>");
+  const expected = strToU8("<t>🫖 &amp; B</t>");
+  const budget = { remaining: plain.length + expected.length };
+  expect(changeXml(plain, { budget })).toBe(plain);
+  expect(budget.remaining).toBe(expected.length);
+  const result = changeXml(original, {
+    budget,
+    close(node, edit) {
+      edit.replace(node.content, node.close, "🫖 &amp; B");
+    },
+  });
+  expect(result).toEqual(expected);
+  expect(budget.remaining).toBe(0);
+  expect(() => changeXml(plain, { budget })).toThrow(
+    expect.objectContaining({ code: "limit" }),
+  );
+});
+
+it.each(["part", "archive"])(
+  "rejects repeated text as soon as the written prefix exceeds the %s limit",
+  (kind) => {
+    const item = "<t>a</t>";
+    const source = strToU8("<r>" + item.repeat(40) + "</r>");
+    const text = "&amp;".repeat(1024);
+    const limit = strToU8("<r><t>" + text + "</t><t>" + text + "</t>").length;
+    const budget = {
+      remaining: kind === "part" ? limit * 2 : limit,
+      partLimit: kind === "part" ? limit : limit * 2,
+    };
+    let attempts = 0;
+    expect(() =>
+      changeXml(source, {
+        budget,
+        close(node, edit) {
+          if (node.path === "r/t") {
+            attempts++;
+            edit.replace(node.content, node.close, text);
+          }
+        },
+      }),
+    ).toThrow(expect.objectContaining({ code: "limit" }));
+    expect(attempts).toBe(3);
+  },
+);
+
+it("allows a later removal to offset earlier growth and charges the final unchanged tail", () => {
+  const input = strToU8("<r><t>A</t><v>9999</v></r>");
+  const expected = strToU8("<r><t>AAAA</t></r>");
+  function write(remaining: number) {
+    return changeXml(input, {
+      budget: { remaining },
+      close(node, edit) {
+        if (node.path === "r/t") edit.replace(node.content, node.close, "AAAA");
+        if (node.path === "r/v") edit.replace(node.start, node.end, "");
+      },
+    });
+  }
+  expect(write(expected.length)).toEqual(expected);
+  expect(() => write(expected.length - 1)).toThrow(
+    expect.objectContaining({ code: "limit" }),
+  );
+});

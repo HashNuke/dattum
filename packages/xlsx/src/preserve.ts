@@ -9,7 +9,7 @@ declare const __DATTUM_PRESERVE_WORKER__: string;
 /** A bounded reason to decline a copy. Use this key to choose localized
  * guidance. No source path, identifier, cell value or XML is included.
  *
- * - `edit` covers changes other than overwriting existing numbers or booleans in kind.
+ * - `edit` covers changes other than editing eligible existing literals in kind.
  * - `package` covers unreviewed parts, relationships, styles or shared strings.
  * - `workbook` covers unsupported workbook options, including manual calculation.
  * - `worksheet` covers ambiguous values or unsupported worksheet features.
@@ -26,6 +26,19 @@ export type XlsxPreservationReason =
   | "xml"
   | "verification";
 
+/** Where to offer a correction to a refused text edit in the submitted snapshot.
+ * Contains no file names, sheet names or cell contents. Discard on any new edit. */
+export type XlsxTextIssue = Readonly<{
+  /** Zero-based sheet ordinal in the submitted workbook. */
+  sheetIndex: number;
+  /** Zero-based worksheet row. */
+  row: number;
+  /** Zero-based worksheet column. */
+  column: number;
+  /** The first recognized problem. A caller must never silently trim the cell. */
+  kind: "edgeSpace" | "character" | "length" | "type" | "empty";
+}>;
+
 /** A reviewed candidate for explicit user approval. The edited bytes may
  * retain private metadata from the supplied original, including comments in
  * the XML. Disclose the source and retained metadata before sharing. */
@@ -35,7 +48,7 @@ export type XlsxPreservedCopy = Readonly<{
   bytes: ArrayBuffer;
   /** Vocabulary of the input and result. This does not establish an edition. */
   dialect: XlsxDialect;
-  /** Number of changed numeric or boolean literals. */
+  /** Number of changed numbers, booleans and plain text cells. */
   changedCells: number;
   /** Worksheets containing those changes. Other sheets can lose caches. */
   editedSheets: number;
@@ -67,14 +80,21 @@ export type XlsxPreservedCopy = Readonly<{
 export type XlsxPreservationResult = (
   | XlsxPreservedCopy
   | Readonly<{ status: "unchanged" }>
-  | Readonly<{ status: "refused"; reason: XlsxPreservationReason }>
+  | Readonly<{
+      status: "refused";
+      reason: XlsxPreservationReason;
+      /** Available for a known text problem. A different refusal can have no location. */
+      textIssue?: XlsxTextIssue;
+    }>
 ) &
   Readonly<{ deliveryMs: number }>;
 
 /**
  * Prepare an edited Strict or Transitional XLSX in an isolated browser worker.
  * Retains a narrow set of original workbook parts. Only changes to existing
- * finite numbers and booleans with the same storage type can be applied.
+ * finite numbers, booleans and plain inline text of the same type can be applied.
+ * Use nonempty text without edge whitespace or control characters, except
+ * for internal line feeds. Shared and rich text edits remain unavailable.
  * Any unsupported change refuses the whole request. No data-only fallback
  * or download occurs. The original buffer remains usable.
  *
@@ -100,7 +120,7 @@ export type XlsxPreservationResult = (
  *   // Offer a separate download action after review and a freshness check.
  *   showReview(result);
  * } else if (result.status === "refused") {
- *   showReason(result.reason);
+ *   showReason(result.reason, result.textIssue);
  * }
  * ```
  */

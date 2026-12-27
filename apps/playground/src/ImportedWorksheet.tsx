@@ -141,7 +141,16 @@ export function ImportedWorksheet({
         <footer>
           <SheetStrip presenter={presenter} options={strip} />
         </footer>
-        {details && <ImportReport doc={doc} close={() => showDetails(false)} />}
+        {details && (
+          <ImportReport
+            doc={doc}
+            close={() => showDetails(false)}
+            locate={() => {
+              showDetails(false);
+              setJump((value) => value + 1);
+            }}
+          />
+        )}
       </div>
       {tool &&
         (tool.kind === "changes" ? (
@@ -162,9 +171,11 @@ export function ImportedWorksheet({
 function ImportReport({
   doc,
   close,
+  locate,
 }: {
   doc: ImportedDocument;
   close: () => void;
+  locate: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => dialog.current!.showModal(), []);
@@ -196,7 +207,14 @@ function ImportReport({
           ))}
         </ul>
       )}
-      <Downloads session={session} />
+      <Downloads
+        session={session}
+        onLocate={() => {
+          // Release the modal focus trap before the virtual grid focuses the cell.
+          dialog.current?.close();
+          locate();
+        }}
+      />
       <form method="dialog">
         <button>Close</button>
       </form>
