@@ -124,6 +124,22 @@ Under **Developer details**, use **Filter inventory → Measure a worksheet list
 
 After building, run `node --import tsx apps/playground/check-filters.ts` and `node --import tsx apps/playground/check-pivots.ts` with the same Chromium configuration as other browser checks.
 
+### Compare name box navigation
+
+Open **Format percentages → Developer details → Measure name box navigation**.
+Run the 50,000-row baseline and the 100,000-row stress case. Download each
+`worksheet.addresses` report. The worker first warms both paths, then alternates
+which runs first across six pairs. Each sample has 200 jumps, 100 sheet
+switches and 50 reversed selections. It includes the last possible address.
+A missing publication, changed selection direction or document edit fails the run.
+
+Compare `directMs` for pre-resolved targets with `boxMs` for typing the same
+addresses programmatically and submitting them. These are medians for the
+entire sequence. Inspect `direct` and `box` for the six raw times in each mode.
+Both use the same presenter, sample and observers. Setup, assertion time and
+DOM work are excluded. Use a separate browser walkthrough for focus and
+scrolling. Sub-millisecond samples can be close to the browser clock resolution.
+
 ### Clear and restore a worksheet column
 
 Open **Format percentages → Developer details → Measure a worksheet clear**.

@@ -42,7 +42,9 @@ Jump directly to an address from **Go to → Go to cell**. Try `$Z$50000`,
 `XFD1048576` or `a1`. Letter case and optional dollar signs are accepted.
 Choose a single cell on the current sheet. A malformed address keeps the
 dialog open for correction. Escape returns without changing the selection.
-Imported workbooks offer the same address entry above the grid.
+For a rectangle or a different sheet, use the [name box](spreadsheet.md#jump-with-the-name-box)
+beside the formula bar. This also works in imported workbooks on the main
+Spreadsheet page. The standalone workbook demo keeps its local Go to cell form.
 
 Use [**Edit → Copy options**](ranges.md#copy-a-selection) on either view
 to preview TSV, CSV, HTML or JSON from the current selection.

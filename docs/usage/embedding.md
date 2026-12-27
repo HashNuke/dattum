@@ -66,6 +66,62 @@ function closeSheet() {
 }
 ```
 
+## Make the address editable
+
+Use the optional name box on a worksheet with a presenter. Include the
+stylesheet once. The binding takes over the address label while the
+worksheet continues to own the formula input.
+
+```js
+import { bindNameBox } from "@dattam/dom";
+import "@dattam/dom/name-box.css";
+
+function addressView(root, presenter) {
+  const label = root.querySelector(".dattam-value-bar strong");
+  const box = bindNameBox(label, presenter);
+  return () => box.dispose();
+}
+```
+
+Pass `view: addressView` to `mountWorksheet` in the previous example or
+`view={addressView}` to React's `WorksheetGrid`. Use a stable function in React.
+If the host already supplies a view callback, call both bindings there and
+run both cleanups. Unmount before disposing the presenter.
+
+For a virtual worksheet, pass a third argument to `bindNameBox` with
+`beforeSwitch(outgoingId)` to save the outgoing scroll position and
+`onNavigate(snapshot)` to mount and focus `snapshot.extent`. Recheck that
+the snapshot is current before deferring focus to a later render.
+`onCancel()` can restore keyboard focus without scrolling. If a background
+file open can replace the active document, supply `hold()`. Return a
+function that releases the hold on blur or disposal.
+
+### Navigate without a browser
+
+```js
+import { resolveDestination, selectionAddress } from "@dattam/core";
+
+function jump(presenter, text) {
+  const before = presenter.getSnapshot();
+  const destination = resolveDestination(before, text);
+  if (destination.kind === "unknown") return;
+  const landed = presenter.navigate(before, destination);
+  if (landed) return selectionAddress(landed);
+}
+```
+
+`resolveDestination` throws a `RangeError` on malformed or out-of-bounds
+addresses. A valid identifier without a binding returns `unknown`.
+`presenter.navigate` checks the sheet, both endpoints, the exact snapshot and
+the edit mode before publishing once. It throws on a stale or invalid request.
+If a subscriber has already moved elsewhere, it returns `undefined`.
+
+For a custom address field, `createNameBox(presenter)` from `@dattam/core`
+owns the text and validation errors separately from cell edits. Call
+`input(text)`, `submit()` or `cancel()` and then `read()`. Read again on
+presenter updates. Use the returned landing only while it is current.
+Call `dispose()` on removal. See [accepted addresses](spreadsheet.md#jump-with-the-name-box).
+
 ## Add sheet controls
 
 Give the grid and the strip the same presenter. In a new workbook, request
