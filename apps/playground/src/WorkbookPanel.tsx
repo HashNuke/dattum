@@ -870,7 +870,7 @@ export function WorkbookView({
               <ExpressionInfo
                 info={inspectExpression(
                   readStoredCell(sheet, state.selection),
-                  state.revision,
+                  book.contentRevision ?? state.revision,
                 )}
               />
             </>

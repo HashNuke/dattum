@@ -37,7 +37,14 @@ export type Worksheet = Readonly<{
 }>;
 /** Revisioned document without session state. Sheet IDs are local to the workbook. */
 export type Workbook = Readonly<{
+  /** Increases on every committed edit, including worksheet visibility changes. */
   revision: number;
+  /** Revision used to decide whether saved formula results may be stale.
+   * Defaults to revision and can be lower after a visibility-only edit.
+   * Zero means unverified. It never makes a stored value trusted.
+   * @example const changes = book.contentRevision ?? book.revision;
+   */
+  contentRevision?: number | undefined;
   sheets: readonly Worksheet[];
   dateSystem: 1900 | 1904;
   formats?: Formats;
@@ -207,6 +214,8 @@ export function sealWorkbook(book: Workbook) {
 }
 export function ownWorkbook(book: Workbook) {
   if (owned.has(book)) return book;
+  const { revision, contentRevision = revision } = book;
+  if (!validCount(contentRevision, revision)) throw Error("Invalid revision");
   const copy = createWorkbook(
     book.sheets.map((s) => ({
       id: s.id,
@@ -222,22 +231,18 @@ export function ownWorkbook(book: Workbook) {
       : patchLayout(copy, book.layout, true);
   return sealWorkbook({
     ...copy,
-    ...(book.tables === undefined
-      ? {}
-      : {
-          tables: restoreTables(
-            { ...copy, layout, revision: book.revision },
-            book.tables,
-          ),
-        }),
-    revision: book.revision,
-    ...(book.conditions === undefined
-      ? {}
-      : { conditions: checkConditions(copy, book.conditions) }),
-    ...(book.layout === undefined ? {} : { layout }),
-    ...(book.formats === undefined
-      ? {}
-      : { formats: patchFormats(copy, book.formats) }),
+    ...(book.tables !== undefined && {
+      tables: restoreTables({ ...copy, layout, revision }, book.tables),
+    }),
+    revision,
+    ...(contentRevision !== revision && { contentRevision }),
+    ...(book.conditions !== undefined && {
+      conditions: checkConditions(copy, book.conditions),
+    }),
+    ...(layout !== undefined && { layout }),
+    ...(book.formats !== undefined && {
+      formats: patchFormats(copy, book.formats),
+    }),
   });
 }
 

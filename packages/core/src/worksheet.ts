@@ -60,7 +60,10 @@ export function displayCell(
   const formula = typeof value === "object" && "formula" in value;
   const cached = formula && !calculated;
   const result = formula ? (calculated ? calculated(at) : value.cached) : value;
-  const stale = cached && book.revision > 0 && typeof result === "number";
+  const stale =
+    cached &&
+    (book.contentRevision ?? book.revision) > 0 &&
+    typeof result === "number";
   const raw = stale ? undefined : result;
   const fallback = stale
     ? "Stale"

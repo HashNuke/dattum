@@ -225,7 +225,7 @@ export function createWorkbookPresenter(
         ? !readOnly
         : value === undefined || typeof value === "string",
       cacheStatus: cached
-        ? book.revision
+        ? (book.contentRevision ?? book.revision)
           ? "stale"
           : "unverified"
         : undefined,

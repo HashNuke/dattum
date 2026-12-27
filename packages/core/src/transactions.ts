@@ -484,6 +484,9 @@ export function workbookEditor(
     const revision = current.revision + 1;
     current = sealWorkbook({
       ...current,
+      ...(current.contentRevision !== undefined && {
+        contentRevision: current.contentRevision + 1,
+      }),
       ...(extra?.formatting && { formats: extra.formatting.value }),
       ...(extra?.layout && { layout: extra.layout.value }),
       ...(extra?.conditions && { conditions: extra.conditions.value }),

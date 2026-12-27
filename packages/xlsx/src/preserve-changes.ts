@@ -35,6 +35,8 @@ export type ValueChanges = Map<string, Map<string, LiteralEdit>>;
 
 // A new field in core requires an explicit preservation decision. The runtime
 // check also covers workbooks from JavaScript and other package versions.
+// A distinct content revision records a visibility change. The narrow
+// literal-only writer cannot claim to preserve that edit, even after undo.
 const workbookFields = {
   revision: true,
   sheets: true,
@@ -43,7 +45,7 @@ const workbookFields = {
   layout: true,
   conditions: true,
   tables: true,
-} satisfies Record<keyof Workbook, true>;
+} satisfies Record<Exclude<keyof Workbook, "contentRevision">, true>;
 const sheetFields = {
   id: true,
   name: true,

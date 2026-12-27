@@ -213,3 +213,12 @@ it("does not blame a text cell for a new cell before it", () => {
   ).toBeUndefined();
   expect(issues).toEqual([]);
 });
+
+it("refuses a restored visibility history even if every worksheet is visible", () => {
+  const snapshot = createWorkbookEditor({
+    ...input,
+    revision: 2,
+    contentRevision: 0,
+  }).getWorkbook();
+  expect(preservedChanges(input, snapshot)).toBeUndefined();
+});
