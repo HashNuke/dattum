@@ -47,7 +47,7 @@ it.each([null, "", false, "Strict", "transitional ", "toString", {}])(
     ).toThrow(expect.objectContaining({ code: "invalid" }));
   },
 );
-it("refuses Strict formatted output and nested objects until their writers are proven", () => {
+it("refuses Strict nested objects until their writers are proven", () => {
   const model = salesTable(),
     book = model.editor.getWorkbook();
   const pivot = {
@@ -57,7 +57,6 @@ it("refuses Strict formatted output and nested objects until their writers are p
     definition: model.getSnapshot().pivot.definition,
   };
   for (const fn of [
-    () => encodeXlsx(writerSample(1900), "formatted", undefined, "strict"),
     () => encodeXlsx(book, "formatted", undefined, "strict"),
     () => encodeXlsx(book, "formatted", pivot, "strict"),
     () => encodeXlsx(writerSample(1900), "formatted", pivot, "strict"),
@@ -74,3 +73,47 @@ it.each(["formatted ", null, false, "", "dataOnly"])(
       ).toThrow(expect.objectContaining({ code: "invalid" }));
   },
 );
+for (const epoch of [1900, 1904] as const) {
+  it.each(["strict", "transitional"] as const)(
+    "keeps %s sheet formatting with " + epoch + " dates",
+    async (dialect) => {
+      const book = writerSample(epoch);
+      const bytes = encodeXlsx(book, "formatted", undefined, dialect);
+      checkWriterDialect(bytes, dialect);
+      const files = unzipSync(bytes);
+      const styles = strFromU8(files["xl/styles.xml"]);
+      const strict = dialect === "strict";
+      expect(styles).toContain(
+        strict ? "<border><start/><end/>" : "<border><left/><right/>",
+      );
+      expect(styles).not.toMatch(strict ? /<(left|right)\b/ : /<(start|end)\b/);
+      for (const side of strict
+        ? ["start", "end", "top", "bottom"]
+        : ["left", "right", "top", "bottom"])
+        expect(styles).toContain(
+          "<" + side + ' style="thin"><color rgb="FF2259AA"/></' + side + ">",
+        );
+      const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
+      expect(sheet).toContain('<mergeCell ref="A4:B4"/>');
+      expect(sheet).toMatch(/<c r="E2" s="\d+"\/>/);
+      expect(sheet).not.toContain('t="d"');
+      expect(sheet).toContain("<f>$B1*2</f></c>");
+      const opened = await decodeXlsx(bytes);
+      expect(opened.dialect).toBe(dialect);
+      expect(opened.workbook.dateSystem).toBe(epoch);
+      expect(opened.workbook.formats).toEqual([
+        { sheetId: "1", row: 0, column: 4, rows: 2, columns: 1, code: "0.0%" },
+        {
+          sheetId: "1",
+          row: 2,
+          column: 3,
+          rows: 1,
+          columns: 1,
+          code: "yyyy-mm-dd",
+        },
+      ]);
+      if (!strict)
+        expect(files).toEqual(unzipSync(encodeXlsx(book, "formatted")));
+    },
+  );
+}

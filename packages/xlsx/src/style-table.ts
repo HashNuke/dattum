@@ -75,7 +75,13 @@ function layoutXml(
 function rgb(color: string) {
   return 'rgb="FF' + color.slice(1).toUpperCase() + '"';
 }
-function components() {
+function components(dialect: Vocabulary["dialect"]) {
+  // Strict uses leading and trailing edges. Our one-color outline sets both
+  // symmetrically, so it remains identical in either text direction.
+  const sides =
+    dialect === "strict"
+      ? ["start", "end", "top", "bottom"]
+      : ["left", "right", "top", "bottom"];
   // The SDK validates a stricter sequence than the ECMA font choice.
   // Keep the size before color even when either is the only customization.
   // Family and point size have already passed the appearance allowlists.
@@ -99,7 +105,11 @@ function components() {
       '<fill><patternFill patternType="none"/></fill>',
       '<fill><patternFill patternType="gray125"/></fill>',
     ],
-    borders = ["<border><left/><right/><top/><bottom/><diagonal/></border>"];
+    borders = [
+      "<border>" +
+        sides.map((edge) => "<" + edge + "/>").join("") +
+        "<diagonal/></border>",
+    ];
   function intern(items: string[], xml: string) {
     const existing = items.indexOf(xml);
     if (existing !== -1) return existing;
@@ -128,7 +138,7 @@ function components() {
       ? intern(
           borders,
           "<border>" +
-            ["left", "right", "top", "bottom"]
+            sides
               .map(
                 (edge) =>
                   "<" +
@@ -188,7 +198,7 @@ function components() {
 
 // Encode both layers in one temporary integer per populated style position.
 // The low four bits identify one of the nine supported numeric codes.
-export function styleTable(book: Workbook, { sheetNS }: Vocabulary) {
+export function styleTable(book: Workbook, { sheetNS, dialect }: Vocabulary) {
   const checked = createSpreadsheet({ workbook: book }).getWorkbook();
   const codes = new Map<NumberFormatCode, number>(),
     appearances = new Map<CellAppearance, number>();
@@ -283,7 +293,7 @@ export function styleTable(book: Workbook, { sheetNS }: Vocabulary) {
         code.replaceAll('"', "&quot;") +
         '"/>',
     );
-  const styles = components(),
+  const styles = components(dialect),
     visual = [...appearances.keys()],
     ids = new Map<number, number>([[0, 0]]),
     xfs = [styles.xf(0)];
