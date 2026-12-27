@@ -180,3 +180,28 @@ it("refuses character data in the element-only media types stream", async () => 
   alter(manifest, "<Override ", "unexpected<Override ");
   await expect(decodeXlsx(save())).rejects.toMatchObject({ code: "corrupt" });
 });
+
+it("consumes only the selected relationship in both inventory and workbook loading", async () => {
+  const { alter, save, bytes } = control();
+  alter(
+    root,
+    /<Relationship [^>]+\/>/,
+    "<m:AlternateContent " +
+      extra +
+      'xmlns:s="' +
+      strict.sheetNS +
+      '"><m:Choice Requires="s"><Relationship Id="book" Target="absent.xml" Type="urn:future"/></m:Choice><m:Choice Requires="p">$&</m:Choice><m:Fallback>$&</m:Fallback></m:AlternateContent>',
+  );
+  const input = save();
+  const flat = await decodeXlsx(bytes);
+  const loaded = await decodeXlsx(input);
+  expect(loaded.observedParts).toEqual(flat.observedParts);
+  expect(loaded.workbook).toEqual(flat.workbook);
+  expect(loaded.blocked.join()).toMatch(/compatibility markup/i);
+  const before = readReport(await makeInventory(bytes));
+  const after = readReport(await makeInventory(input));
+  expect(after.status).toBe("indexed");
+  expect(after.connections("package", "outgoing")).toEqual(
+    before.connections("package", "outgoing"),
+  );
+});

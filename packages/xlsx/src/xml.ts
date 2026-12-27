@@ -3,7 +3,13 @@ import { InputIssue } from "./input-issue.js";
 import { SaxesParser, type SaxesTagNS } from "saxes";
 
 import { strict, transitional } from "./vocabulary.js";
-import { effects, markupCheck, type Action, type Effects } from "./markup.js";
+import {
+  effects,
+  finishAlternative,
+  markupCheck,
+  type Action,
+  type Effects,
+} from "./markup.js";
 export { sheetNS, relNS } from "./vocabulary.js";
 export const pkgNS =
   "http://schemas.openxmlformats.org/package/2006/relationships";
@@ -73,13 +79,15 @@ export function scan(
       attrs.some((a) => a.value.length > 32767)
     )
       throw new InputIssue("limit", "XML limits exceeded");
-    if (namespace === typesNS && tag.uri !== typesNS)
+    if (depth && namespace === typesNS && tag.uri !== typesNS)
       throw new InputIssue("unsupported", "Unsupported media types element");
     const parent = depth ? paths[depth - 1] : undefined;
+    const physical = raw[raw.length - 1];
     const action =
-      raw[raw.length - 1] === "drop"
+      physical === "drop"
         ? "drop"
-        : (project?.(tag, attrs, raw.length, parent?.path ?? "") ?? "keep");
+        : (project?.(tag, attrs, raw.length, parent?.path ?? "", physical) ??
+          "keep");
     raw.push(action);
     if (action !== "keep") return;
     if (parent && ["v", "f", "t"].includes(parent.name)) malformed();
@@ -100,7 +108,10 @@ export function scan(
   });
   const append = (value: string) => {
     const limit = 32767 * 7;
-    const drop = raw[raw.length - 1] === "drop";
+    // Only the selected branch contributes text. Discard separators
+    // belonging directly to the alternative as well as inactive contents.
+    const action = raw[raw.length - 1];
+    const drop = action === "drop" || typeof action === "object";
     run += value.length;
     if (run > limit || (!drop && text.length + value.length > limit))
       throw new InputIssue("limit", "XML text limit exceeded");
@@ -114,7 +125,9 @@ export function scan(
   parser.on("cdata", append);
   parser.on("closetag", () => {
     run = 0;
-    if (raw.pop() !== "keep") return;
+    const action = raw.pop();
+    if (typeof action === "object") finishAlternative(action);
+    if (action !== "keep") return;
     depth--;
     close?.(paths[depth].path, text);
     text = "";

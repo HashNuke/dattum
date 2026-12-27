@@ -29,10 +29,23 @@ export function effects() {
     promoted: 0,
     extensions: 0,
     alternatives: 0,
+    choices: 0,
+    fallbacks: 0,
+    skippedBranches: 0,
   };
 }
 export type Effects = ReturnType<typeof effects>;
-export type Action = "keep" | "drop" | "unwrap";
+// One active alternative lives on the physical stack. The first eligible
+// Choice wins even if empty. Later wrappers still require syntax checks.
+type Alternative = {
+  seenChoice: boolean;
+  seenFallback: boolean;
+  selected: boolean;
+};
+export type Action = "keep" | "drop" | "unwrap" | Alternative;
+export function finishAlternative(state: Alternative) {
+  if (!state.seenChoice) invalid();
+}
 
 // A namespace in the map is ignorable. Its set holds scoped ProcessContent
 // local names. Keep URI and name separate to avoid copying long URI strings.
@@ -58,7 +71,6 @@ export function markupCheck(
   resolve: (prefix: string) => string | undefined,
 ) {
   const other = profile && (profile === strict ? transitional : strict);
-  let choiceDepth = 0;
   const scopes: Scope[] = [];
   function prefix(name: string) {
     if (!NC_NAME_RE.test(name) || name === "xmlns") invalid();
@@ -99,17 +111,70 @@ export function markupCheck(
     }
     return { rules, count };
   }
+  function select(
+    tag: SaxesTagNS,
+    attrs: SaxesAttributeNS[],
+    scope: Scope,
+    container: Alternative | undefined,
+    unmet: boolean,
+  ): Action {
+    const choice = tag.local === "Choice";
+    for (const a of attrs) {
+      if (a.uri === mc || a.uri === xmlns) continue;
+      if (
+        a.uri
+          ? a.uri === xml || !scope.rules.has(a.uri)
+          : !choice || a.local !== "Requires"
+      )
+        invalid();
+    }
+    if (tag.local === "AlternateContent") {
+      if (container) invalid();
+      if (unmet) unsupported();
+      changes.alternatives++;
+      return { seenChoice: false, seenFallback: false, selected: false };
+    }
+    if (!container || container.seenFallback) invalid();
+    let eligible = true;
+    if (choice) {
+      const names = tokens(tag.attributes.Requires?.value ?? "");
+      if (!names.length) invalid();
+      // Resolve the entire list even after a missing capability or a win.
+      eligible = names.map(prefix).every(understands);
+      container.seenChoice = true;
+    } else {
+      if (tag.local !== "Fallback" || !container.seenChoice) invalid();
+      container.seenFallback = true;
+    }
+    if (container.selected || !eligible) {
+      changes.skippedBranches++;
+      return "drop";
+    }
+    // A selected branch with an unmet requirement is a mismatch. A
+    // different branch cannot take its place.
+    if (unmet) unsupported();
+    container.selected = true;
+    if (choice) changes.choices++;
+    else changes.fallbacks++;
+    return "unwrap";
+  }
   return (
     tag: SaxesTagNS,
     attrs: SaxesAttributeNS[],
     n: number,
     parent: string,
+    physical: Action | undefined,
   ): Action => {
-    if (choiceDepth && n < choiceDepth) choiceDepth = 0;
+    const container = typeof physical === "object" ? physical : undefined;
     // The extension starts at the extLst tag itself, including its
     // attributes. Saxes still checks well-formedness of the entire subtree.
-    if (profile && tag.uri === namespace && tag.local === "extLst") {
-      if (choiceDepth || !extensionOwners.has(parent)) unsupported();
+    if (
+      !container &&
+      profile &&
+      tag.uri === namespace &&
+      tag.local === "extLst"
+    ) {
+      if (!extensionOwners.has(parent)) unsupported();
       changes.extensions++;
       return "drop";
     }
@@ -125,6 +190,7 @@ export function markupCheck(
         if (a.local === "Ignorable") ignore = a.value;
         else if (a.local === "ProcessContent") process = a.value;
         else if (a.local === "MustUnderstand") must = a.value;
+        else if (a.local === "Requires") invalid();
         else unsupported();
       } else qualified = true;
     }
@@ -132,7 +198,11 @@ export function markupCheck(
     scopes[n] = scope;
     // Resolve every prefix before assessing capabilities. An ignored
     // element can contain a valid requirement that does not apply to us.
-    const required = must && !tokens(must).map(prefix).every(understands);
+    const required = !!must && !tokens(must).map(prefix).every(understands);
+    if (tag.uri === mc) return select(tag, attrs, scope, container, required);
+    // Part 3 §7.5 requires an extra child to be declared ignorable. If
+    // declared but understood or unwrapped, §9.4 still signals a mismatch.
+    if (container && !scope.rules.has(tag.uri)) invalid();
     if (!understands(tag.uri)) {
       const patterns = scope.rules.get(tag.uri);
       if (patterns) {
@@ -146,36 +216,14 @@ export function markupCheck(
           )
         )
           invalid();
-        if (required) unsupported();
+        if (container || required) unsupported();
         changes.promoted++;
         return "unwrap";
       }
     }
+    // An extra child of AlternateContent is legal only when dropped.
     // Apply the Part 3 overview conservatively to ordinary elements too.
-    if (required) unsupported();
-    if (choiceDepth) {
-      if (n === choiceDepth && tag.uri === mc && tag.local === "Choice") {
-        if (!tokens(tag.attributes.Requires?.value ?? "").map(prefix).length)
-          invalid();
-        return "unwrap";
-      }
-      if (n === choiceDepth && tag.uri === mc && tag.local === "Fallback")
-        return "unwrap";
-      if (
-        n === choiceDepth + 1 &&
-        tag.uri !== namespace &&
-        tag.local === "absPath"
-      )
-        return "drop";
-      unsupported();
-    }
-    if (tag.uri === mc) {
-      if (n !== 1 || parent !== "workbook" || tag.local !== "AlternateContent")
-        unsupported();
-      choiceDepth = n + 1;
-      changes.alternatives++;
-      return "unwrap";
-    }
+    if (container || required) unsupported();
     checkDialect(tag.uri);
     // XML attribute order is immaterial. Inspect every surviving name for
     // dialect conflicts before reporting an otherwise unsupported feature.

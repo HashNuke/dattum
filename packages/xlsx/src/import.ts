@@ -394,6 +394,8 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       targets.set(attribute(tag, "sheetId"), tables);
     }
   });
+  if (!sources.length)
+    throw new InputIssue("corrupt", "No visible worksheet definition");
   const book = createWorkbook(sources, dateSystem, styles.ranges);
   const workbook = targets.size
     ? readTables(book, parts, targets, blocked, content, profile)

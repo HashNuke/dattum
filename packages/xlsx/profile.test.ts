@@ -229,7 +229,7 @@ it.each([
     await expect(read()).rejects.toMatchObject({ code });
   },
 );
-it("cannot silently drop a row in an unsupported compatibility choice", async () => {
+it("discloses a dropped row in an alternative without an eligible choice", async () => {
   const { change, read } = example();
   change(
     worksheet,
@@ -238,7 +238,11 @@ it("cannot silently drop a row in an unsupported compatibility choice", async ()
       MC +
       '" xmlns:x="urn:extra"><m:Choice Requires="x">$&</m:Choice></m:AlternateContent>',
   );
-  await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+  const result = await read();
+  const flat = example();
+  flat.change(worksheet, /<row r="2">[\s\S]*?<\/row>/, "");
+  expect(result.workbook).toEqual((await flat.read()).workbook);
+  expect(result.blocked.join()).toMatch(/compatibility markup/i);
 });
 
 it("does not mistake a nested alias for the approved vocabulary", async () => {
@@ -256,7 +260,7 @@ it("will not discard a required workbook value hidden under a choice", async () 
       MC +
       '" xmlns:x="urn:other"><m:Choice Requires="x">$&</m:Choice></m:AlternateContent>',
   );
-  await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+  await expect(read()).rejects.toMatchObject({ code: "corrupt" });
 });
 it("will not interpret known cell content under an unrecognized namespace", async () => {
   const { change, read } = example("transitional");
@@ -366,7 +370,7 @@ it("does not mistake an extra child of an alternative for a workbook extension",
       MC +
       '" xmlns:x="urn:optional"><m:Choice Requires="x"/><extLst/></m:AlternateContent><sheets>',
   );
-  await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+  await expect(read()).rejects.toMatchObject({ code: "corrupt" });
 });
 
 it.each(["strict", "transitional"])(
