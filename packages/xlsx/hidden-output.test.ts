@@ -29,7 +29,7 @@ for (const mode of ["data-only", "formatted"] as const) {
           id,
           permission,
         );
-        checkHiddenOutput(bytes, dialect, index);
+        checkHiddenOutput(bytes, dialect, index, mode);
         await expect(decodeXlsx(bytes)).rejects.toMatchObject({
           code: "unsupported",
         });

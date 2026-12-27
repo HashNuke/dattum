@@ -9,9 +9,11 @@ export function checkHiddenOutput(
   bytes: Uint8Array,
   dialect: "strict" | "transitional",
   active: 1 | 3,
+  mode: "data-only" | "formatted",
 ) {
   checkWriterDialect(bytes, dialect);
   const files = unzipSync(bytes);
+  assert.equal("xl/styles.xml" in files, mode === "formatted");
   const xml = (name: string) => strFromU8(files["xl/" + name]);
   const book = xml("workbook.xml"),
     links = xml("_rels/workbook.xml.rels");
@@ -32,7 +34,7 @@ export function checkHiddenOutput(
   );
   assert.equal(paths.length, 4);
   for (const [i, [name, state, value]] of positions.entries()) {
-    const tag = tags[i],
+    const tag: string = tags[i],
       id = i + 1;
     const rel = "r" + id,
       path = "worksheets/sheet" + id + ".xml";

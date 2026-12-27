@@ -50,7 +50,7 @@ for (const mode of ["data-only", "formatted"] as const) {
           dialect,
           activeSheetId,
         });
-        checkHiddenOutput(new Uint8Array(out), dialect, index);
+        checkHiddenOutput(new Uint8Array(out), dialect, index, mode);
       },
     );
   }
