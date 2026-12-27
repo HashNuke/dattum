@@ -1,3 +1,4 @@
+import { rejectCompound } from "./compound.js";
 import { InputIssue } from "./input-issue.js";
 import { asciiLower } from "./part-name.js";
 const mib = 1024 * 1024;
@@ -62,6 +63,7 @@ async function readArchive(
 ) {
   if (bytes.length > inputLimit)
     throw new InputIssue("limit", "Workbook exceeds 32 MiB");
+  rejectCompound(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = (at: number) => view.getUint16(at, true);
   const u32 = (at: number) => view.getUint32(at, true);
