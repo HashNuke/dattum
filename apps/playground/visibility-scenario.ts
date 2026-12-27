@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import type { Browser, Locator } from "playwright";
 import { controls } from "./line-controls.js";
@@ -109,4 +110,195 @@ export async function exerciseVisibility(browser: Browser, base: string) {
   } finally {
     await page.close();
   }
+}
+
+/** Open a real local file. Showing a tab changes the live count and history
+ * without altering the source, lifting import limits or invalidating caches. */
+export async function exerciseFileVisibility(browser: Browser, base: string) {
+  for (const main of [false, true])
+    for (const phone of [false, true]) {
+      const page = await browser.newPage({
+        viewport: phone
+          ? { width: 320, height: 568 }
+          : { width: 1240, height: 800 },
+        hasTouch: phone,
+      });
+      const errors: Error[] = [];
+      const files: string[] = [];
+      page.on("pageerror", (error) => errors.push(error));
+      page.on("download", (file) => files.push(file.suggestedFilename()));
+      const button = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      const item = (name: string) =>
+        page.getByRole("menuitem", { name, exact: true });
+      const strip = page.getByRole("navigation", { name: "Worksheets" });
+      const active = (name: string) =>
+        strip
+          .getByRole("button", { name, exact: true, pressed: true })
+          .waitFor();
+      const tabs = () =>
+        strip.locator("button[aria-pressed]").allTextContents();
+      const activate = (target: Locator) =>
+        phone ? target.tap() : target.click();
+      const details = page.getByRole("dialog", { name: "Import details" });
+      const review = async () => {
+        if (main)
+          await activate(page.getByRole("button", { name: /^Review import/ }));
+        await page.getByRole("group", { name: "Source workbook" }).waitFor();
+      };
+      const dismiss = async () => {
+        if (!main) return;
+        await activate(
+          details.getByRole("button", { name: "Close", exact: true }),
+        );
+        await details.waitFor({ state: "detached" });
+      };
+      const picker = page.getByRole("dialog", { name: "Hidden sheets" });
+      const search = picker.getByRole("combobox", {
+        name: "Search hidden sheets",
+      });
+      const name = phone
+        ? "hidden-calc.xlsx"
+        : main
+          ? "hidden-links-strict.xlsx"
+          : "hidden-links-transitional.xlsx";
+      const original = await readFile("packages/xlsx/fixtures/" + name);
+      const count = phone ? 1 : 2;
+      const { cell } = controls(page);
+      try {
+        page.setDefaultTimeout(5000);
+        await page.goto(
+          new URL(main ? "spreadsheet/" : "demos/workbooks/", base).href,
+        );
+        if (main) await cell("A1").waitFor();
+        else await page.getByText("Ready for offline use").waitFor();
+        await page.context().setOffline(true);
+        const [file] = await Promise.all([
+          page.waitForEvent("filechooser"),
+          main ? fileAction(page, "Open XLSX") : activate(button("Open XLSX")),
+        ]);
+        await file.setFiles({
+          name,
+          buffer: original,
+          mimeType: "application/octet-stream",
+        });
+        await active("Catalog");
+        if (main) {
+          const header = page.locator(".import-menu");
+          if (phone)
+            assert(
+              (await header.locator(":scope > button svg").boundingBox())!
+                .width >= 18,
+              "Keep the review icon legible",
+            );
+          assert.equal(
+            await header.locator("strong").getAttribute("title"),
+            name,
+          );
+          assert(
+            await header.evaluate((el) => {
+              const file = el.querySelector("strong")!.getBoundingClientRect();
+              const review = el
+                .querySelector(":scope > button")!
+                .getBoundingClientRect();
+              return (
+                file.width >= 65 &&
+                review.right <= innerWidth &&
+                document.documentElement.scrollWidth <= innerWidth &&
+                window.scrollX === 0
+              );
+            }),
+            "Show the active filename and keep Review import inside the viewport",
+          );
+        }
+        assert.deepEqual(await tabs(), ["Orders", "Catalog"]);
+        await activate(button("All sheets"));
+        const all = page.getByRole("dialog", { name: "All sheets" });
+        await all.waitFor();
+        assert.doesNotMatch(
+          await all.ariaSnapshot(),
+          /Internal|Rates|Hide sheet/,
+        );
+        await activate(
+          all.getByRole("button", { name: "Hidden sheets", exact: true }),
+        );
+        await search.waitFor();
+        await search.fill("Internal");
+        await picker.getByText("No matching sheets").waitFor();
+        await search.press("Escape");
+        await picker.waitFor({ state: "detached" });
+        assert(await button("Undo").isDisabled());
+        await review();
+        await page
+          .getByText(count + " hidden in this session.", { exact: false })
+          .waitFor();
+        await activate(button("Hidden sheets"));
+        await search.waitFor();
+        assert.doesNotMatch(await picker.ariaSnapshot(), /Internal/);
+        await search.fill("rate");
+        assert.equal(await picker.getByRole("option").count(), 1);
+        await search.press("Enter");
+        await picker.waitFor({ state: "detached" });
+        await page
+          .getByText(count - 1 + " hidden in this session.", { exact: false })
+          .waitFor();
+        assert(await button("Hidden sheets").isDisabled());
+        assert(
+          await button("Hidden sheets").evaluate(
+            (node) => node === document.activeElement,
+          ),
+          "Keep focus after showing the last ordinary sheet",
+        );
+        assert(await button("Download data-only copy").isDisabled());
+        assert.equal(await button("Check edited copy").count(), 0);
+        await page
+          .getByText("The original contains " + count + " hidden worksheet", {
+            exact: false,
+          })
+          .waitFor();
+        assert.deepEqual(files, []);
+        const [download] = await Promise.all([
+          page.waitForEvent("download"),
+          activate(button("Download original")),
+        ]);
+        assert.deepEqual(await readFile(await download.path()), original);
+        await dismiss();
+        await active("Catalog");
+        assert.deepEqual(await tabs(), ["Rates", "Orders", "Catalog"]);
+        assert.equal(await cell("C2").innerText(), phone ? "22" : "21");
+        await activate(button("Rates"));
+        await active("Rates");
+        await activate(cell("C2"));
+        assert.equal(await cell("C2").innerText(), phone ? "6" : "10");
+        assert(
+          await page
+            .getByLabel("Cell value", { exact: true })
+            .evaluate((el) => (el as HTMLTextAreaElement).readOnly),
+        );
+        await activate(button("Undo"));
+        await active("Orders");
+        assert.deepEqual(await tabs(), ["Orders", "Catalog"]);
+        await activate(button("Redo"));
+        await active("Orders");
+        await activate(button("Rates"));
+        await active("Rates");
+        assert.equal(await cell("C2").getAttribute("aria-selected"), "true");
+        await activate(button("Undo"));
+        await active("Orders");
+        if (main) {
+          await activate(item("View"));
+          assert.equal(await item("Hide sheet").count(), 0);
+          await activate(item("Hidden sheets"));
+          await search.waitFor();
+          await search.press("Enter");
+          await button("Rates").waitFor();
+          await activate(button("Undo show sheet"));
+          assert.equal(await button("Rates").count(), 0);
+        }
+        assert.deepEqual(files, ["original.xlsx"]);
+        assert.deepEqual(errors, []);
+      } finally {
+        await page.close();
+      }
+    }
 }

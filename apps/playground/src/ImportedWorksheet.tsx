@@ -1,4 +1,8 @@
 import { ChangesPane, useChangeMarkers } from "./ChangesPane";
+import { FileSearch } from "lucide-react";
+import type { SheetVisibilityCommands } from "@dattum/core";
+import { WorksheetNotice, type Notice } from "./WorksheetNotice";
+import { useSheetVisibility } from "./visibility-controls";
 import { WorksheetCopy } from "./WorksheetCopy";
 import { bindWorksheetMenus, type SheetStripOptions } from "@dattum/dom";
 import { SheetStrip } from "@dattum/react";
@@ -38,13 +42,36 @@ export function ImportedWorksheet({
   }
   const [details, showDetails] = useState(false);
   const { session, presenter } = doc;
+  const [notice, setNotice] = useState<Notice>();
+  const [menuDocuments, setMenuDocuments] = useState(documents);
+  const { commands: visibility, choosing } = useSheetVisibility(
+    presenter,
+    session.visibility,
+    {
+      blocked: () =>
+        !host.current || !!tool || store.getSnapshot().active !== doc,
+      hold: () => store.holdActivation(doc),
+      notify(message) {
+        const { revision, sheetId } = presenter.getSnapshot();
+        setNotice({ message, revision, sheetId, occurrence: revision });
+      },
+    },
+  );
+  // A second local file may finish opening while the user is still choosing
+  // a tab here. Defer replacing the File menu and its command controller.
+  useLayoutEffect(() => {
+    if (!choosing) setMenuDocuments(documents);
+  }, [choosing, documents]);
+  const structure = visibility
+    ? "Show hidden sheets in this session."
+    : "Sheet structure is read-only.";
   useLayoutEffect(
     () =>
       details || tool?.kind === "copy" ? store.holdActivation(doc) : undefined,
     [details, tool, store, doc],
   );
   useLayoutEffect(() => {
-    const file = fileMenu(store, doc, documents, pick, {
+    const file = fileMenu(store, doc, menuDocuments, pick, {
       id: "sheet:report",
       label: "Import details and downloads",
       run: () => showDetails(true),
@@ -69,9 +96,16 @@ export function ImportedWorksheet({
       host.current!.querySelector("table")!,
       presenter,
       {
-        bar: [file.group, edit],
+        bar: [
+          file.group,
+          edit,
+          ...(visibility
+            ? [{ label: "View", items: [visibility.show.id] }]
+            : []),
+        ],
         commands: [
           ...file.commands,
+          ...(visibility ? [visibility.show] : []),
           {
             id: "sheet:copyOptions",
             label: "Copy options",
@@ -86,7 +120,7 @@ export function ImportedWorksheet({
         context: edit.items,
       },
     );
-  }, [store, doc, documents, pick, presenter]);
+  }, [store, doc, menuDocuments, pick, presenter, visibility]);
   useLayoutEffect(() => {
     // WorkbookView restores before this parent's menu is installed. A
     // temporarily taller viewport can clamp the final rows off screen.
@@ -97,7 +131,10 @@ export function ImportedWorksheet({
   }, [doc]);
   const strip = useMemo<SheetStripOptions>(
     () => ({
-      unavailable: "Sheet structure is read-only for imported files",
+      visibility: tool ? undefined : visibility,
+      unavailable: visibility
+        ? "New sheets cannot be added to imported files"
+        : "Sheet structure is read-only for imported files",
       hold: () => store.holdActivation(doc),
       beforeSwitch(id) {
         // A scroll event may arrive after the activation and name the wrong
@@ -112,17 +149,26 @@ export function ImportedWorksheet({
           ?.focus({ preventScroll: true });
       },
     }),
-    [session, store, doc],
+    [session, store, doc, visibility, tool],
   );
   const issues = session.blocked.length + session.warnings.length;
+  const reportLabel = issues ? `Review import (${issues})` : "Review import";
   return (
     <div className="workspace-body">
       <div ref={host} className="workspace-import dattum-sheet">
         <div className="import-menu">
           <div ref={menus} />
           <strong title={doc.name}>{doc.name}</strong>
-          <button onClick={() => showDetails(true)}>
-            Review import{issues > 0 && " (" + issues + ")"}
+          <button
+            aria-label={reportLabel}
+            title={reportLabel}
+            onClick={() => showDetails(true)}
+          >
+            <span>{reportLabel}</span>
+            <FileSearch aria-hidden="true" size={18} />
+            {issues > 0 && (
+              <small aria-hidden="true">{issues > 99 ? "99+" : issues}</small>
+            )}
           </button>
         </div>
         <WorkbookView
@@ -133,17 +179,30 @@ export function ImportedWorksheet({
           jump={jump}
           controls={
             <span className="import-info">
-              Sheet structure is read-only. Formulas are read-only. Saved
-              results can be out of date.
+              {structure} Formulas are read-only. Saved results can be out of
+              date.
             </span>
           }
         />
+        {notice && (
+          <WorksheetNotice
+            notice={notice}
+            presenter={presenter}
+            dismiss={(restore) => {
+              setNotice((current) =>
+                current === notice ? undefined : current,
+              );
+              if (restore) focusWorkbook(host.current!, doc);
+            }}
+          />
+        )}
         <footer>
           <SheetStrip presenter={presenter} options={strip} />
         </footer>
         {details && (
           <ImportReport
             doc={doc}
+            visibility={tool ? undefined : visibility}
             close={() => showDetails(false)}
             locate={() => {
               showDetails(false);
@@ -170,10 +229,12 @@ export function ImportedWorksheet({
 
 function ImportReport({
   doc,
+  visibility,
   close,
   locate,
 }: {
   doc: ImportedDocument;
+  visibility?: SheetVisibilityCommands;
   close: () => void;
   locate: () => void;
 }) {
@@ -194,8 +255,10 @@ function ImportReport({
         downloaded. Edits stay in this tab until you close it or reload.
       </p>
       <p>
-        Sheet structure is read-only. Formulas and errors are read-only, and
-        saved results can be out of date.
+        {visibility
+          ? "Use Hidden sheets to show a worksheet in this session."
+          : "Sheet structure is read-only."}{" "}
+        Formulas and errors are read-only, and saved results can be out of date.
       </p>
       {session.blocked.length > 0 && (
         <strong>Cannot make a data-only copy of this workbook.</strong>
@@ -209,6 +272,7 @@ function ImportReport({
       )}
       <Downloads
         session={session}
+        visibility={visibility}
         onLocate={() => {
           // Release the modal focus trap before the virtual grid focuses the cell.
           dialog.current?.close();
