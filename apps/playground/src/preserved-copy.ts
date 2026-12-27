@@ -4,7 +4,11 @@ import type {
   XlsxTextIssue,
   XlsxPreservationResult,
 } from "@dattum/xlsx/preserve";
-import { untilCancelled, type ImportedSession } from "./local-xlsx.js";
+import {
+  hiddenCopyRisk,
+  untilCancelled,
+  type ImportedSession,
+} from "./local-xlsx.js";
 
 type Details = Omit<
   Extract<XlsxPreservationResult, { status: "ready" }>,
@@ -65,7 +69,8 @@ export function createCopyReview(session: ImportedSession) {
       !presenter.isDisposed() &&
       session.original === original &&
       session.presenter === presenter &&
-      session.source === source
+      session.source === source &&
+      !hiddenCopyRisk(session, source.getWorkbook())
     );
   }
   function current() {

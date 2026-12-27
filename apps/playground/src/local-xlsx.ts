@@ -1,6 +1,8 @@
 import {
   createWorkbookEditor,
   createWorkbookPresenter,
+  visibleSheets,
+  type Workbook,
   type WorkbookPresenter,
   type WorksheetChangeSource,
 } from "@dattum/core";
@@ -21,8 +23,11 @@ export type SheetSession = {
   presenter: WorkbookPresenter;
   scroll: Map<string, [number, number]>;
 };
+let nextImportId = 0;
 export type ImportedSession = SheetSession &
   XlsxImport & {
+    /** Distinguish two successful opens, including the same name and bytes. */
+    readonly importId: number;
     original: ArrayBuffer;
     source: WorksheetChangeSource;
     write: Codec["exportXlsx"];
@@ -31,6 +36,20 @@ export type ImportedSession = SheetSession &
     /** Invalidate an approval even when a draft was immediately dismissed. */
     getDraftRevision: () => number;
   };
+
+/** Use the full roster for file operations, even when the host only shows
+ * visible tabs. A later visibility change cannot alter the original bytes. */
+export function hiddenCount(book: Workbook) {
+  return book.sheets.length - visibleSheets(book).length;
+}
+
+/** Recheck the live document independently of the import's warning list. */
+export function hiddenCopyRisk(session: ImportedSession, live: Workbook) {
+  return (
+    hiddenCount(session.workbook) > 0 ||
+    (live !== session.workbook && hiddenCount(live) > 0)
+  );
+}
 
 const messages = {
   load: "Could not load XLSX support. Reload to retry.",
@@ -142,13 +161,14 @@ export async function readLocalXlsx(
     codec.importXlsx(original, { signal }),
   );
   signal.throwIfAborted();
+  const editor = createWorkbookEditor(result.workbook);
+  const workbook = editor.getWorkbook();
   const openingId = result.activeSheetId;
   if (
     openingId !== undefined &&
-    !result.workbook.sheets.some((s) => s.id === openingId)
+    !visibleSheets(workbook).some((s) => s.id === openingId)
   )
     throw new LocalIssue("open");
-  const editor = createWorkbookEditor(result.workbook);
   // Imported cells have typed scalar editing only. Do not grant direct
   // formula entry, automatic calculation or a newly authored export.
   const presenter = createWorkbookPresenter(editor);
@@ -164,6 +184,8 @@ export async function readLocalXlsx(
   });
   return {
     ...result,
+    importId: ++nextImportId,
+    workbook,
     started,
     original,
     write: codec.exportXlsx,

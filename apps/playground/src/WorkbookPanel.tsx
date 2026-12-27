@@ -1,4 +1,4 @@
-import { sheetLabels } from "@dattum/core";
+import { sheetLabels, visibleSheets } from "@dattum/core";
 import type { XlsxDialect } from "@dattum/xlsx";
 import { EditedCopy } from "./EditedCopy";
 import { WorkbookSource } from "./WorkbookSource";
@@ -38,6 +38,7 @@ import { windowAt, jumpTo } from "./window";
 import {
   readLocalXlsx,
   fileProblem,
+  hiddenCopyRisk,
   untilCancelled,
   type Codec,
   type ImportedSession as Session,
@@ -223,7 +224,11 @@ export function WorkbookPanel({
             (model.ready ? "Ready for offline use" : "Loading XLSX…")}
         </span>
       </div>
-      {session ? <WorkbookView session={session} /> : children}
+      {session ? (
+        <WorkbookView key={session.importId} session={session} />
+      ) : (
+        children
+      )}
     </>
   );
 }
@@ -257,8 +262,9 @@ export function WorkbookView({
     presenter.getSnapshot,
   );
   const { book, sheetId, extent: selection } = state;
-  const labelSheet = sheetLabels(book.sheets);
-  const sheet = book.sheets.find((sheet) => sheet.id === sheetId)!;
+  const sheets = visibleSheets(book);
+  const labelSheet = sheetLabels(sheets);
+  const sheet = sheets.find((sheet) => sheet.id === sheetId)!;
   const viewport = useRef<HTMLDivElement>(null);
   useLayoutEffect(
     () => bindGridCopy(viewport.current!, presenter),
@@ -575,7 +581,7 @@ export function WorkbookView({
         {jumpError && <p role="alert">{jumpError}</p>}
         {!compact && (
           <div className="sheet-tabs">
-            {book.sheets.map((sheet) => (
+            {sheets.map((sheet) => (
               <button
                 key={sheet.id}
                 disabled={state.mode !== "navigate"}
@@ -800,7 +806,6 @@ export function WorkbookView({
             <>
               <h3>Workbook</h3>
               <Downloads
-                key={session.name}
                 session={session}
                 onLocate={() => {
                   addressLanding.current = presenter.getSnapshot();
@@ -896,8 +901,10 @@ export function Downloads({
   );
   const { book, sheetId } = frame;
   const dirty = frame.mode !== "navigate";
-  const tab = () =>
-    sheetLabels(book.sheets)(book.sheets.find((s) => s.id === sheetId)!);
+  const hidden = hiddenCopyRisk(session, book);
+  const blocked = hidden || !!session.blocked.length;
+  const sheets = visibleSheets(book);
+  const tab = () => sheetLabels(sheets)(sheets.find((s) => s.id === sheetId)!);
   useLayoutEffect(() => {
     setDialect(undefined);
     setExportMs(undefined);
@@ -913,7 +920,7 @@ export function Downloads({
       !dialect ||
       pending.current ||
       dirty ||
-      session.blocked.length ||
+      blocked ||
       presenter.isDisposed() ||
       presenter.getSnapshot() !== frame
     )
@@ -973,19 +980,19 @@ export function Downloads({
     }
   }
   return (
-    <div className="downloads" data-export-ms={exportMs}>
-      <WorkbookSource
-        key={session.name}
-        session={session}
-        onLocate={onLocate}
-      />
+    // A held Space activates a button on keyup. Never let a button pressed
+    // in the previous session download a different file on release.
+    <div key={session.importId} className="downloads" data-export-ms={exportMs}>
+      <WorkbookSource session={session} onLocate={onLocate} />
       <button onClick={() => save(session.original, "original.xlsx")}>
         Download original
       </button>
-      {session.preserve && <EditedCopy session={session} onLocate={onLocate} />}
+      {session.preserve && !hidden && (
+        <EditedCopy session={session} onLocate={onLocate} />
+      )}
       <button
         ref={opener}
-        disabled={busy || dirty || !!session.blocked.length}
+        disabled={busy || dirty || blocked}
         aria-expanded={dialect !== undefined}
         onClick={() => {
           setDialect(dialect ? undefined : "transitional");
@@ -998,7 +1005,7 @@ export function Downloads({
       {dirty && !session.preserve && (
         <span>Apply or discard the draft first.</span>
       )}
-      {dialect && !session.blocked.length && (
+      {dialect && !blocked && (
         <>
           <fieldset className="file-choice" disabled={busy}>
             <legend>Copy format</legend>
@@ -1041,7 +1048,7 @@ export function Downloads({
           </div>
           <button
             ref={submit}
-            disabled={!busy && (dirty || !!session.blocked.length)}
+            disabled={!busy && (dirty || blocked)}
             onClick={busy ? () => pending.current?.abort() : write}
           >
             {busy ? "Cancel export" : "Confirm download"}

@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { createInspector, labels, type Inspector } from "./inspection";
-import type { ImportedSession } from "./local-xlsx";
+import { hiddenCount, type ImportedSession } from "./local-xlsx";
 import type { inspectXlsx } from "@dattum/xlsx/inspect";
 import "./file-contents.css";
 
@@ -139,61 +139,68 @@ function FileContents({
           {report.hasSignature && (
             <p>Signature markers found. Save the original to keep them.</p>
           )}
-          <div className="parts-body">
-            <section aria-label="Browse parts">
-              <div className="parts-tools">
-                <label>
-                  <Search size={16} aria-hidden="true" />
-                  <input
-                    type="search"
-                    aria-label="Find a part"
-                    placeholder="Find a part"
-                    value={view.search}
-                    onChange={(event) => model.search(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        event.preventDefault();
-                        closeDialog();
+          {hiddenCount(session.workbook) > 0 ? (
+            <p>
+              Part names and connections are omitted because they can identify
+              hidden worksheets.
+            </p>
+          ) : (
+            <div className="parts-body">
+              <section aria-label="Browse parts">
+                <div className="parts-tools">
+                  <label>
+                    <Search size={16} aria-hidden="true" />
+                    <input
+                      type="search"
+                      aria-label="Find a part"
+                      placeholder="Find a part"
+                      value={view.search}
+                      onChange={(event) => model.search(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape") {
+                          event.preventDefault();
+                          closeDialog();
+                        }
+                      }}
+                    />
+                  </label>
+                  <label>
+                    <select
+                      aria-label="Show parts"
+                      value={view.filter}
+                      onChange={(event) =>
+                        model.filter(event.target.value as keyof typeof labels)
                       }
-                    }}
-                  />
-                </label>
-                <label>
-                  <select
-                    aria-label="Show parts"
-                    value={view.filter}
-                    onChange={(event) =>
-                      model.filter(event.target.value as keyof typeof labels)
-                    }
-                  >
-                    {Object.entries(labels)
-                      .filter(
-                        ([id]) =>
-                          id === "all" ||
-                          (report.status === "indexed"
-                            ? id !== "unknown"
-                            : id === "unknown"),
-                      )
-                      .map(([id, name]) => (
-                        <option key={id} value={id}>
-                          {name}
-                        </option>
-                      ))}
-                  </select>
-                  <ChevronDown size={16} aria-hidden="true" />
-                </label>
-              </div>
-              <PartList model={model} />
-              <Pages
-                title="parts"
-                page={view.items}
-                offset={view.offset}
-                total={view.total}
-                move={model.page}
-              />
-            </section>
-            {selected && <PartDetails model={model} />}
-          </div>
+                    >
+                      {Object.entries(labels)
+                        .filter(
+                          ([id]) =>
+                            id === "all" ||
+                            (report.status === "indexed"
+                              ? id !== "unknown"
+                              : id === "unknown"),
+                        )
+                        .map(([id, name]) => (
+                          <option key={id} value={id}>
+                            {name}
+                          </option>
+                        ))}
+                    </select>
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </label>
+                </div>
+                <PartList model={model} />
+                <Pages
+                  title="parts"
+                  page={view.items}
+                  offset={view.offset}
+                  total={view.total}
+                  move={model.page}
+                />
+              </section>
+              {selected && <PartDetails model={model} />}
+            </div>
+          )}
         </>
       )}
     </dialog>
