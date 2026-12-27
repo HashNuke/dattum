@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createSpreadsheet, createWorkbookPresenter } from "@dattum/core";
 import { WorkbookView, type SheetSession } from "../WorkbookPanel";
+import { PreserveBenchmark } from "./PreserveBenchmark";
 import { stock } from "./stock";
 import { browserEnvironment, downloadJson } from "./browser";
 import { metrics, type ViewReport } from "./compare";
@@ -16,6 +17,7 @@ export function LargeSheets() {
   const [report, setReport] = useState<ViewReport>();
   const [status, update] = useState("");
   const [busy, setBusy] = useState(false);
+  const [measuringFile, setMeasuringFile] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => session?.presenter.dispose(), [session]);
@@ -120,7 +122,7 @@ export function LargeSheets() {
           edit and a scroll back to A1. Each run replaces your sample.
         </p>
         <div className="report">
-          <fieldset disabled={busy}>
+          <fieldset disabled={busy || measuringFile}>
             <label>
               Rows
               <select
@@ -207,6 +209,11 @@ export function LargeSheets() {
             </table>
           </div>
         )}
+        <PreserveBenchmark
+          measuringFile={measuringFile}
+          busy={busy || measuringFile}
+          disableView={setMeasuringFile}
+        />
       </div>
       <div
         ref={host}

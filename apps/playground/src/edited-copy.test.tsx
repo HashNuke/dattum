@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { StrictMode } from "react";
+import { createWorkbook } from "@dattum/core";
+import { it, expect, vi } from "vitest";
+import type {
+  preparePreservedXlsx,
+  XlsxPreservationResult,
+} from "@dattum/xlsx/preserve";
+import { readLocalXlsx } from "./local-xlsx";
+import { Downloads } from "./WorkbookPanel";
+import { save } from "./save";
+
+vi.mock("./save", () => ({ save: vi.fn() }));
+const approved: XlsxPreservationResult = {
+  status: "ready",
+  dialect: "strict",
+  changedCells: 1,
+  editedSheets: 1,
+  changedParts: 2,
+  retainedParts: 5,
+  removedCaches: 1,
+  recalculation: true,
+  sourceLocation: true,
+  documentIds: true,
+  bytes: new ArrayBuffer(16),
+  decodeMs: 1,
+  compareMs: 2,
+  rewriteMs: 3,
+  verifyMs: 4,
+  deliveryMs: 1,
+};
+async function fixture(
+  worker: typeof preparePreservedXlsx,
+  blocked: string[] = [],
+) {
+  const file = {
+    name: "Orders.xlsx",
+    size: 4,
+    arrayBuffer: async () => new ArrayBuffer(4),
+  } as File;
+  return readLocalXlsx(
+    file,
+    {
+      inputLimit: 100,
+      exportXlsx: vi.fn(),
+      preparePreservedXlsx: worker,
+      importXlsx: async () => ({
+        dialect: "strict",
+        declaration: "strict",
+        edition: "unknown",
+        warnings: [],
+        observedParts: [],
+        blocked,
+        deliveryMs: 1,
+        decodeMs: 1,
+        workbook: createWorkbook([
+          { id: "s", name: "Orders", cells: [{ row: 0, column: 1, value: 8 }] },
+        ]),
+      }),
+    },
+    new AbortController().signal,
+    () => {},
+  );
+}
+function panel() {
+  vi.clearAllMocks();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const button = (label: string) =>
+    [...host.querySelectorAll("button")].find((b) => b.textContent === label);
+  function click(label: string) {
+    const b = button(label);
+    expect(b, label).toBeTruthy();
+    b!.focus();
+    flushSync(() => b!.click());
+  }
+  return {
+    host,
+    button,
+    click,
+    show: (session: Awaited<ReturnType<typeof fixture>>) =>
+      flushSync(() =>
+        root.render(
+          <StrictMode>
+            <Downloads session={session} />
+          </StrictMode>,
+        ),
+      ),
+    close: () => {
+      root.unmount();
+      host.remove();
+    },
+  };
+}
+it("announces quantities, cache loss and private metadata before a separate confirmation", async () => {
+  const worker = vi
+    .fn<typeof preparePreservedXlsx>()
+    .mockResolvedValue(approved);
+  const session = await fixture(worker),
+    ui = panel();
+  try {
+    ui.show(session);
+    ui.click("Check edited copy");
+    expect(document.activeElement).toBe(ui.button("Cancel check"));
+    await vi.waitFor(() =>
+      expect(ui.button("Download edited copy")).toBeTruthy(),
+    );
+    const status = ui.host.querySelector(
+      '[aria-label="Edited copy"] [role="status"]',
+    )!;
+    expect(status.textContent).toContain("1 cell changed on 1 sheet");
+    expect(status.textContent).toContain("2 parts updated");
+    expect(status.textContent).toContain("5 kept byte for byte");
+    expect(status.textContent).toContain("1 saved formula result removed");
+    expect(status.textContent).toContain("file location and document IDs");
+    expect(save).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(ui.button("Close review"));
+    ui.click("Download edited copy");
+    expect(save).toHaveBeenCalledWith(
+      approved.bytes,
+      "workbook-edited-strict.xlsx",
+    );
+    expect(ui.button("Download edited copy")).toBeUndefined();
+    expect(document.activeElement).toBe(ui.button("Check edited copy"));
+    expect(status.textContent).toContain("Download started");
+    ui.click("Download original");
+    expect(save).toHaveBeenLastCalledWith(session.original, "original.xlsx");
+  } finally {
+    ui.close();
+    session.presenter.dispose();
+  }
+});
+it("keeps other export choices separate across drafts, refusal, cancellation and replacement", async () => {
+  const worker = vi
+    .fn<typeof preparePreservedXlsx>()
+    .mockResolvedValueOnce({ status: "refused", reason: "edit", deliveryMs: 0 })
+    .mockResolvedValueOnce({ status: "unchanged", deliveryMs: 1 })
+    .mockImplementation(() => new Promise(() => {}));
+  const first = await fixture(worker),
+    second = await fixture(worker, ["Blocked"]),
+    ui = panel();
+  try {
+    ui.show(first);
+    flushSync(() => first.presenter.draft("new"));
+    expect(ui.button("Check edited copy")?.disabled).toBe(true);
+    flushSync(() => first.presenter.cancel());
+    ui.click("Check edited copy");
+    await vi.waitFor(() =>
+      expect(ui.host.textContent).toContain("existing numbers or booleans"),
+    );
+    expect(ui.button("Download data-only copy")?.disabled).toBe(false);
+    ui.click("Check edited copy");
+    await vi.waitFor(() =>
+      expect(ui.host.textContent).toContain("No changes to save"),
+    );
+    ui.click("Check edited copy");
+    ui.click("Cancel check");
+    expect(worker.mock.calls[2][2]?.signal?.aborted).toBe(true);
+    expect(document.activeElement).toBe(ui.button("Check edited copy"));
+    ui.click("Check edited copy");
+    ui.show(second);
+    expect(worker.mock.calls[3][2]?.signal?.aborted).toBe(true);
+    expect(ui.button("Download data-only copy")?.disabled).toBe(true);
+    expect(ui.button("Download original")?.disabled).toBe(false);
+    expect(save).not.toHaveBeenCalled();
+  } finally {
+    ui.close();
+    first.presenter.dispose();
+    second.presenter.dispose();
+  }
+});

@@ -111,6 +111,12 @@ Reference measurements use Node 26.8.1, TypeScript 6.0.3, Chromium 159.0.8154.6 
 
 Compare like-for-like builds. The harness enforces gzip ceilings of 32,000 bytes for plain JS, 83,000 and 109,000 for the respective React builds, 52,000 more for XLSX and 3,200 for CSS. Each page requests HTML, JS and CSS. The playground includes all demos and currently emits a Vite warning for an initial chunk above 500 kB. Its bundle is separate from the packed host measurements.
 
+### Check optional XLSX worker sizes
+
+Run `npm run test:packed` with Chromium available. In `xlsx.inspection`, check the gzip sizes for the import-only and combined import/export consumers (each up to 52,000 bytes above the existing core) and for the separate inspector (up to 23,000 bytes). In `xlsx.preservation`, check the optional preservation entry on its own (up to 54,000 bytes). The inspector measurement includes its small test harness. The preservation measurement excludes the browser exercise and the surrounding editor.
+
+The offline exercise uses the installed packages to open the [Strict metadata fixture](../../packages/xlsx/fixtures/metadata-strict.xlsx) from the repository. It handles an oversized buffer before worker startup and cancels a dispatched job. It checks that an edited copy reopens with B1 at 8 and the original stays at 5. All six workers must terminate. An unchanged request and a mixed text and number edit must both return without file bytes.
+
 ## Check XLSX with the Open XML SDK
 
 Run this optional check on the original synthetic downloads before

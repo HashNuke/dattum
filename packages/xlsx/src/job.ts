@@ -35,9 +35,14 @@ function spawn(source: string) {
   }
 }
 
+/** Preservation needs both an owned copy of the input and a synchronous
+ * structured clone of the committed document. */
+export type PreservationJob = { bytes: ArrayBuffer; snapshot: Workbook };
+
 /** Single structured-clone contract shared by caller and worker. */
 export type WorkbookJob =
   | { bytes: ArrayBuffer }
+  | PreservationJob
   | {
       workbook: Workbook;
       mode: "data-only" | "formatted";
@@ -119,7 +124,7 @@ export async function runJob<T>(
         throw new XlsxError("invalid", "Cannot read workbook buffer");
       }
       try {
-        worker.postMessage({ bytes: copy }, [copy]);
+        worker.postMessage({ ...job, bytes: copy }, [copy]);
       } catch {
         throw new XlsxError("worker", "Cannot transfer workbook to worker");
       }

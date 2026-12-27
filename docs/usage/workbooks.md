@@ -4,7 +4,7 @@
 
 1. On Sales, enter 4 in C2. The total in E10 becomes $99.00.
 2. Choose **File → Open XLSX**. For an example, use the synthetic [stock.xlsx](../../packages/xlsx/fixtures/stock.xlsx). Select Orders and double-click B2. Enter 17. Undo takes you back to 5 and Redo restores 17. C2 keeps its original formula and saved result. Imported formulas are read-only and the playground does not recalculate them.
-3. Choose **Review import** or **File → Import details and downloads**. Read the warnings. Download the original for an exact copy of the input. To include edits, choose the data-only option if available, review what will be omitted and confirm. Open the copy to check B2. Its formula results may be missing until a spreadsheet application recalculates them.
+3. Choose **Review import** or **File → Import details and downloads**. Read the warnings. Download the original for an exact copy of the input. For this example, choose the data-only option if available, review what will be omitted and confirm. Some files also offer an [edited copy that keeps formatting](#keep-formatting-when-editing-imported-values). Open the copy to check B2. Its formula results may be missing until a spreadsheet application recalculates them.
 4. Choose **File → Switch to Sales workbook**. E10 is still $99.00. Return to the import through **File**. Choose **Close workbook** to discard its local edits and release the document.
 
 The file stays on this device. The app loads its optional XLSX worker code over the network when needed. After it loads, opening and downloading files work offline in the current tab. The browser must allow blob workers. Cancel a slow open from the status message. A newer open, a workbook switch or closing the active document also cancels it. Closing the system picker without choosing a file leaves the previous request alone. If you start editing during a read, the new file waits in **File**. Leave an open tool to use **Switch workbook**.
@@ -31,6 +31,47 @@ Double-click a cell or press F2 to edit in place. The value bar shares the same 
 
 **Download original** returns the unchanged input bytes. **Download data-only copy** requires confirmation and writes a new file from the current revision. Preserve the original separately. The data-only file omits formatting, document metadata, drawings and formula caches. Unsupported features can block the copy. A cancelled or failed import leaves the existing workbook open.
 
+## Keep formatting when editing imported values
+
+Try the [Strict Orders sample](../../packages/xlsx/fixtures/metadata-strict.xlsx) through **File → Open XLSX**. You can also choose **Open metadata sample** in the workbook demo.
+
+1. Change B1 from 5 to 8. Press Enter. C1 still has the formula `=B1*2`. Its saved result is stale.
+2. In Spreadsheet open **Review import**. Choose **Check edited copy**. This step stays on your device. You can cancel it.
+3. Check the summary. In this example one cell changed, two parts were updated and five kept their exact uncompressed contents. The copy keeps the original file location and document IDs. Check for private information before sharing.
+4. Choose **Download edited copy**. Open it in a spreadsheet application that recalculates formulas. Expect 16 in C1 and 12.50% in E1 in an English locale. A viewer that relies on saved results can show blanks.
+5. In Spreadsheet choose **Close** to return to the grid. Change A1 to Tea, reopen **Review import** and choose **Check edited copy**. The text change prevents the whole copy, even with a valid numeric change. Close the dialog and undo the text edit to try again.
+
+The check accepts a limited set of Strict and Transitional files. Overwrite existing numbers with numbers or booleans with booleans. Adding a cell, clearing one, editing text, changing formulas or changing the layout can prevent this download. Settings such as manual calculation, unsupported parts, alternate cell values, tables or signatures can also prevent it. You can still download the original and review a data-only copy when offered.
+
+When the workbook includes supported formulas, the copy keeps the expressions, removes saved numeric results on all sheets and requests calculation on open. The ZIP is rebuilt in the source dialect. **Download original** is the option for an exact copy of the complete file.
+
+### Prepare a reviewed copy in a browser host
+
+Use a build from this checkout or a later release that exports `@dattum/xlsx/preserve`. The published 0.0.1 package predates this entry. Hosts that only read files or build data-only copies can keep their existing imports. Keep each original with its own document. Two files can produce the same cells and carry different private metadata.
+
+```ts
+import type { Workbook } from "@dattum/core";
+import { preparePreservedXlsx } from "@dattum/xlsx/preserve";
+
+async function checkEdits(
+  original: ArrayBuffer,
+  committed: Workbook,
+  signal: AbortSignal,
+) {
+  const result = await preparePreservedXlsx(original, committed, { signal });
+  if (result.status === "unchanged") return { status: result.status };
+  if (result.status === "refused") {
+    return { status: result.status, reason: result.reason };
+  }
+  const { bytes, ...summary } = result;
+  return { status: result.status, summary, bytes };
+}
+```
+
+Show the ready summary, including `sourceLocation`, `documentIds`, `recalculation` and `removedCaches`. Keep the bytes private until the user confirms. Other retained content can also be sensitive. Start a check only after the current edit is committed. Abort the job and discard any prepared bytes if a draft starts, the revision changes, the user closes the review or the document changes. Recheck the session, job, snapshot and draft immediately before delivery. Release the object URL after the download. See the [review controller](../../apps/playground/src/preserved-copy.ts) for one implementation.
+
+A refusal returns a short reason and no file. An unchanged document also returns no file. Cancellation, the default 60-second timeout, an unreadable workbook or size limits can reject the promise with `XlsxError`. Keep the current edits available for recovery. A successful data-only export and a successful edited-copy check answer different questions. Run the check for the specific download the user chooses.
+
 ## Check why two apps show different values
 
 A worksheet can provide several versions of a cell for readers with different capabilities. To see the effect, open the **Open an XLSX file** demo and choose **Open compatibility sample**. You can also load [the Strict sample](../../packages/xlsx/fixtures/alternate-strict.xlsx) in Spreadsheet.
@@ -40,7 +81,7 @@ A worksheet can provide several versions of a cell for readers with different ca
 3. In Spreadsheet, choose **Review import**. In the file demo, the details are already on screen. Expand **Compatibility details** in **Source workbook**. This worksheet used one supported version and one fallback across two groups. It skipped three alternatives.
 4. A data-only download is unavailable because a new file could lose values intended for another reader. **Download original** keeps all the versions and excludes your edits.
 
-Compatibility details can also show skipped attributes and sections, content read through optional wrappers and extensions kept only in the original file. An extension list in the workbook settings alone allows a confirmed data-only copy with a warning. Try [typed-calc.xlsx](../../packages/xlsx/fixtures/typed-calc.xlsx), change Items C2 to 15 and confirm the download. The copy omits the extension list. Other restrictions, such as a package signature marker, can still prevent an edited copy.
+Compatibility details can also show skipped attributes and sections, content read through optional wrappers and extensions omitted from data-only copies. An extension list in the workbook settings alone allows a confirmed data-only copy with a warning. Try [typed-calc.xlsx](../../packages/xlsx/fixtures/typed-calc.xlsx), change Items C2 to 15 and confirm the download. The copy omits the extension list. Other restrictions, such as a package signature marker, can still prevent an edited copy.
 
 ### Keep an edit when Office metadata is omitted
 
@@ -50,7 +91,7 @@ In the **Open an XLSX file** demo, choose **Return to sample** if a file is alre
 2. In Spreadsheet, choose **Review import**. Expand **Compatibility details** in either view. The three entries describe workbook settings, formatting and the worksheet. **Download original** keeps the original B1 value and file metadata.
 3. Choose **Download data-only copy**. Check the losses, select a dialect and choose **Confirm download**. Opening the new copy gives you 8 in B1 and the formula `=B1*2` in C1 without a saved result. LibreOffice Calc 26.2.7.3 recalculated it to 16 in both sample copies. E1 keeps 0.125 and loses its percentage format.
 
-A data-only copy can omit known row and font metrics, worksheet and view IDs, a workbook revision pointer, an optional file location and the default slicer and timeline style names. Row heights may change. The original is the only download that keeps those details. Extra content in these structures, unknown worksheet attributes, cell metadata, iterative calculation or calculation at displayed precision can prevent a copy. Existing restrictions on signatures, names and formulas still apply.
+A data-only copy can omit known row and font metrics, worksheet and view IDs, a workbook revision pointer, an optional file location and the default slicer and timeline style names. Row heights may change. The original keeps those details. For the supported edits in the [Orders example](#keep-formatting-when-editing-imported-values), the reviewed edited copy also retains the approved annotations and style extensions. Extra content in these structures, unknown worksheet attributes, cell metadata, iterative calculation or calculation at displayed precision can prevent a copy. Existing restrictions on signatures, names and formulas still apply.
 
 ### Show these decisions in a host
 
@@ -78,19 +119,19 @@ function reviewImport(result: XlsxImport) {
 }
 ```
 
-Check the complete `blocked` list even when the visible entries all have `blocksCopy: false`. A later part or an independent restriction can prevent the download.
+For a data-only copy, check the complete `blocked` list even when the visible entries all have `blocksCopy: false`. A later part or an independent restriction can prevent the download.
 
 ## Choose an XLSX download
 
 On **Sales**, enter 4 in C2. Check that the total in E10 changes to $99.00. Use **File → Download XLSX** for Transitional or **File → Download Strict XLSX** for Strict. Both actions work on **File → New blank workbook** too. They write a new file from the current revision. Reopen the result and choose **Review import** to see its dialect.
 
-| Source                           | Available downloads                                                                                                                                                                                                                                                                                      |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sales or a new workbook          | A formatted file in either dialect for supported cells, number formats, direct appearance, merges and approximate column widths. Both support [named tables](tables.md#workbook-download). For a file containing a native report, use the [PivotTable example](tables.md#export-an-editable-pivottable). |
-| An imported workbook             | The original input, plus a data-only copy when permitted. Open **Review import**, choose **Download data-only copy**, select **Transitional** or **Strict** and review the conversion before confirming.                                                                                                 |
-| An import with a blocking reason | Only the original input. Changing dialect cannot restore omitted features.                                                                                                                                                                                                                               |
+| Source                                  | Available downloads                                                                                                                                                                                                                                                                                      |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sales or a new workbook                 | A formatted file in either dialect for supported cells, number formats, direct appearance, merges and approximate column widths. Both support [named tables](tables.md#workbook-download). For a file containing a native report, use the [PivotTable example](tables.md#export-an-editable-pivottable). |
+| An imported workbook                    | The original input, a reviewed edited copy for [eligible changes](#keep-formatting-when-editing-imported-values) in the source dialect, or a separately confirmed data-only copy in a choice of dialects.                                                                                                |
+| An import with a blocked data-only copy | Keep the original. **Check edited copy** evaluates its own rules. Changing dialect cannot restore omitted features.                                                                                                                                                                                      |
 
-Dates remain numbers in the original date system. In a data-only copy they lose their display format. For example, 1 March 2024 appears as 45352 in the 1900 system or 43890 in the 1904 system. Formulas retain supported source expressions. Both writers omit cached results and request recalculation on open.
+Dates remain numbers in the original date system. In a data-only copy they lose their display format. For example, 1 March 2024 appears as 45352 in the 1900 system or 43890 in the 1904 system. Formulas retain supported source expressions. Both new-file writers omit cached results and request recalculation on open.
 
 ### Choose a target in a host
 

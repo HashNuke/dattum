@@ -66,3 +66,50 @@
 .workbook-source bdi {
   white-space: break-spaces;
 }
+
+.edited-copy {
+  display: grid;
+  min-inline-size: 0;
+}
+/* Let the dialog own scrolling. The general worksheet status cap would
+ * hide the privacy disclosure on narrow screens. */
+.downloads .edited-copy [role="status"]:not(:empty) {
+  max-height: none;
+  overflow: visible;
+  padding: 8px 2px;
+  color: #435168;
+  font:
+    13px/1.5 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.edited-copy strong {
+  color: #1b2638;
+  font-size: 14px;
+}
+.edited-copy p {
+  margin: 4px 0 0;
+  font: inherit;
+  color: inherit;
+}
+.edited-copy .edited-download {
+  margin-block-end: 4px;
+  color: white;
+  background: #2456bf;
+  border-color: #2456bf;
+}
+.edited-copy .edited-download:hover {
+  background: #1e4599;
+  border-color: #1e4599;
+}
+.edited-copy button:focus-visible {
+  outline: 2px solid #204fb5;
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .downloads > button,
+  .edited-copy button {
+    min-block-size: 44px;
+  }
+}

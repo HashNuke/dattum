@@ -1,0 +1,245 @@
+import assert from "node:assert/strict";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { strFromU8, strToU8, unzipSync } from "fflate";
+import type { Browser, Locator } from "playwright";
+import { holdDelivery } from "./recovery-scenario.js";
+import { controls } from "./line-controls.js";
+import { fileAction } from "./starter-scenario.js";
+
+const book = "xl/workbook.xml",
+  sheet = "xl/worksheets/sheet1.xml";
+
+/** Establish the expected uncompressed package directly from the synthetic
+ * XML, independently of the Dattum importer and writer. */
+function checkArchive(original: Buffer, edited: Buffer, typed: boolean) {
+  const expected = unzipSync(new Uint8Array(original));
+  expected[book] = strToU8(
+    strFromU8(expected[book]).replace(
+      "</sheets>",
+      '</sheets><calcPr fullCalcOnLoad="1"/>',
+    ),
+  );
+  let xml = strFromU8(expected[sheet]).replace("</f><v>10</v>", "</f>");
+  xml = typed
+    ? xml.replace("<v>1</v>", "<v>0</v>").replace("<v>0.125</v>", "<v>0.25</v>")
+    : xml.replace("<v>5</v>", "<v>8</v>");
+  expected[sheet] = strToU8(xml);
+  assert.deepEqual(unzipSync(new Uint8Array(edited)), expected);
+}
+
+/** Work offline through File and the focused example. A phone and a desktop
+ * cover the two source vocabularies with and without Office annotations. */
+export async function exercisePreservation(browser: Browser, base: string) {
+  for (const touch of [true, false])
+    for (const main of [true, false]) {
+      const page = await browser.newPage({
+        viewport: { width: touch ? 375 : 1240, height: 800 },
+        hasTouch: touch,
+      });
+      page.setDefaultTimeout(6000);
+      const errors: Error[] = [],
+        requests: string[] = [],
+        downloads: string[] = [];
+      const { cell } = controls(page);
+      const button = (name: string) =>
+        page.getByRole("button", { name, exact: true });
+      const activate = (l: Locator) => (touch ? l.tap() : l.click());
+      const group = page.getByRole("group", { name: "Edited copy" });
+      const status = group.getByRole("status");
+      const check = button("Check edited copy"),
+        confirm = button("Download edited copy");
+      const dialog = page.getByRole("dialog", { name: "Import details" });
+      const review = async () => {
+        if (main)
+          await activate(page.getByRole("button", { name: /^Review import/ }));
+        await check.waitFor();
+      };
+      const close = async () => {
+        if (main) {
+          await activate(
+            dialog.getByRole("button", { name: "Close", exact: true }),
+          );
+          await dialog.waitFor({ state: "detached" });
+        }
+      };
+      const edit = async (at: string, text: string) => {
+        const target = cell(at);
+        await target.dblclick();
+        const inline = target.locator("textarea");
+        await inline.fill(text);
+        await inline.press("Enter");
+      };
+      const download = async (target: Locator) => {
+        const [file] = await Promise.all([
+          page.waitForEvent("download"),
+          activate(target),
+        ]);
+        return readFile(await file.path());
+      };
+      const dialect = main ? "strict" : "transitional";
+      const metadata = touch === main;
+      const name = (metadata ? "metadata-" : "dialect-") + dialect + ".xlsx";
+      const input = await readFile("packages/xlsx/fixtures/" + name);
+      try {
+        page.on("pageerror", (error) => errors.push(error));
+        page.on("download", (file) => downloads.push(file.suggestedFilename()));
+        await page.goto(
+          new URL(main ? "spreadsheet/" : "demos/workbooks/", base).href,
+        );
+        if (main) await cell("A1").waitFor();
+        else await page.getByText("Ready for offline use").waitFor();
+        page.on("request", (r) => {
+          if (/^https?:/.test(r.url())) requests.push(r.url());
+        });
+        await page.context().setOffline(true);
+        const payload = {
+          name,
+          buffer: input,
+          mimeType: "application/octet-stream",
+        };
+        if (main) {
+          const [picker] = await Promise.all([
+            page.waitForEvent("filechooser"),
+            fileAction(page, "Open XLSX"),
+          ]);
+          await picker.setFiles(payload);
+          await page.getByRole("main", { name, exact: true }).waitFor();
+        } else if (metadata) {
+          await activate(button("Open metadata sample"));
+          await page
+            .locator(".file-bar")
+            .getByText(/Check edited copy/)
+            .waitFor();
+        } else
+          await page
+            .locator('input[type="file"]')
+            .first()
+            .setInputFiles(payload);
+        await button("Orders").waitFor();
+        await edit("B1", "8");
+        assert.equal(await cell("C1").innerText(), "Stale");
+        await activate(button("Undo"));
+        await review();
+        await activate(check);
+        await status.getByText(/No changes to save/).waitFor();
+        assert.equal(await confirm.count(), 0);
+        await close();
+        await activate(button("Redo"));
+        await edit("A1", "Tea");
+        await review();
+        await activate(check);
+        await status.getByText(/existing numbers or booleans/).waitFor();
+        assert.equal(await confirm.count(), 0);
+        assert.deepEqual(downloads, []);
+        assert.deepEqual(await download(button("Download original")), input);
+        await close();
+        await activate(button("Undo"));
+        assert.equal(await cell("B1").innerText(), "8");
+        await review();
+        if (main) {
+          // A delayed answer grows the dialog after focus has moved on.
+          const delivery = await holdDelivery(page);
+          await check.press("Enter");
+          await page.waitForFunction((job) => job.ready, delivery);
+          await page.keyboard.press("Tab");
+          const next = button("Download data-only copy");
+          assert(await next.evaluate((el) => el === document.activeElement));
+          await delivery.evaluate((job) => job.replay());
+          await delivery.dispose();
+          await confirm.waitFor();
+          assert(
+            await next.evaluate((el) => {
+              const { left, top, width, height } = el.getBoundingClientRect();
+              return (
+                el === document.activeElement &&
+                document.elementFromPoint(
+                  left + width / 2,
+                  top + height / 2,
+                ) === el
+              );
+            }),
+            "A delayed reply must leave the focused download option visible",
+          );
+        } else {
+          await activate(check);
+          await confirm.waitFor();
+        }
+        if (main) {
+          await close();
+          await review();
+          assert.equal(await confirm.count(), 0);
+        } else {
+          await cell("B1").dblclick();
+          const input = cell("B1").locator("textarea");
+          await input.fill("9");
+          assert.equal(await confirm.count(), 0);
+          await input.press("Escape");
+          await status.getByText(/review expired/).waitFor();
+        }
+        for (const typed of [false, true]) {
+          if (typed) {
+            await close();
+            await edit("B1", "5");
+            await edit("D1", "FALSE");
+            await edit("E1", "0.25");
+            await review();
+          }
+          if (touch) await activate(check);
+          else await check.press("Enter");
+          await confirm.waitFor();
+          assert.equal(downloads.length, typed ? 2 : 1);
+          const copy = await status.innerText();
+          assert.match(
+            copy,
+            typed ? /2 cells changed on 1 sheet/ : /1 cell changed on 1 sheet/,
+          );
+          assert.match(copy, /1 saved formula result removed/);
+          assert.equal(
+            copy.includes("file location and document IDs"),
+            metadata,
+          );
+          assert(
+            await status.evaluate(
+              (el) =>
+                el.scrollHeight <= el.clientHeight + 1 &&
+                el.scrollWidth <= el.clientWidth + 1,
+            ),
+            "The full review must fit without its own scroll area",
+          );
+          assert(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth + 1,
+            ),
+          );
+          if (!touch) {
+            await page.keyboard.press("Tab");
+            assert(
+              await confirm.evaluate((el) => el === document.activeElement),
+            );
+          }
+          const result = await download(confirm);
+          checkArchive(input, result, typed);
+          assert.equal(
+            downloads.at(-1),
+            main ? "workbook-edited-strict.xlsx" : "workbook-edited.xlsx",
+          );
+          await status.getByText(/Download started/).waitFor();
+          assert.equal(await confirm.count(), 0);
+          if (process.env.DATTUM_OUTPUT)
+            await writeFile(
+              join(
+                process.env.DATTUM_OUTPUT,
+                (typed ? "typed-" : "number-") + name,
+              ),
+              result,
+            );
+        }
+        assert.deepEqual(await download(button("Download original")), input);
+        assert.deepEqual(errors, []);
+        assert.deepEqual(requests, []);
+      } finally {
+        await page.close();
+      }
+    }
+}

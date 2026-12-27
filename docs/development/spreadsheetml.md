@@ -71,7 +71,7 @@ The first command runs just the linked examples for both dialects. The second in
 | Review only             |       2 | MCE-011 concerns editorial guidance. MCE-031 concerns the host profile.                |
 | Deferred                |       1 | MCE-002 still needs the exact editions of the referenced XML standards reviewed.       |
 
-The examples exercise how a reader reacts to input, including some producer rules. They do not measure producer conformance. The trace compares worksheet element names, retained properties, leaf text and typed diagnostics for the tested cases. The extension tests check that opaque content stays outside the application callbacks. Only the original download retains those bytes. See the [independent comparison](release-checks.md) for a file where readers select different values.
+The examples exercise how a reader reacts to input, including some producer rules. They do not measure producer conformance. The trace compares worksheet element names, retained properties, leaf text and typed diagnostics for the tested cases. The extension tests check that opaque content stays outside the application callbacks. Data-only copies omit extension content. Original downloads retain it. [Reviewed edited copies](#verify-edited-copies-against-the-original-parts) preserve the specific accepted extensions and refuse unknown layouts. See the [independent comparison](release-checks.md) for a file where readers select different values.
 
 To add a case, keep its permanent key and give the control and the variation independent expected outcomes in [reader.test.ts](../../apps/playground/inventory/prose/reader.test.ts). Change one relevant condition at a time. Review both source indexes before updating their digests. The release checks require every catalog key to have a disposition and every example link to have executable cases. A change to the review text or its locations requires a fresh review.
 
@@ -108,6 +108,26 @@ To verify these cases independently, inspect the raw XML before opening a file i
 5. Open the converted file in Calc. B1 should be 14 and C1 should calculate 28. After changing B1 to 18, C1 should calculate 36. E1 is 0.125 with its percent style removed. Check A2 and B2 against the literal text in the source files. Repeat in Excel before claiming Excel results.
 
 These steps describe the synthetic pair. Other packages can include many additional parts with their own schemas, relationship rules and extension processing.
+
+## Verify edited copies against the original parts
+
+Start with the [Orders example](../usage/workbooks.md#keep-formatting-when-editing-imported-values). Reproduce the worker and browser checks from the repository root.
+
+```sh
+npm run build:packages
+npm test -- packages/xlsx/preserve-output.test.ts packages/xlsx/preserve-worker.test.ts apps/playground/src/preserved-copy.test.ts apps/playground/src/edited-copy.test.tsx
+export DATTUM_OUTPUT="$(mktemp -d)"
+npm run test:contents
+ls "$DATTUM_OUTPUT"/{number,typed}-{dialect,metadata}-{strict,transitional}.xlsx
+```
+
+The [browser scenario](../../apps/playground/preserve-scenario.ts) compares uncompressed entries using the original XML and independently specified changes. The "number" copies change B1 to 8. The "typed" copies change D1 to false and E1 to 0.25, leaving B1 at 5. All eight keep C1's formula text, remove its saved result and add a full-calculation request after the sheet list. Compare the other five parts byte for byte after expansion. ZIP metadata and compression can change. Also verify the unchanged download against the entire original.
+
+1. For the plain samples, validate the seven base XML parts in each file as described above. Keep the two dialects separate. For the Office variants, raw base schemas alone will reject annotations. For these fixtures only, a base reader skips the unselected location choice and ignorable revision pointer. Remove the corresponding compatibility declarations and ignored attributes on the view, worksheet, row, format and font records in a separate validation copy. Keep extension lists. Record which parts required processing.
+2. Run the [Open XML SDK checks](release-checks.md#check-xlsx-with-the-open-xml-sdk) on the actual downloads. Verify the Strict relationship indicators, the formula and the absence of the old numeric result. A separate [SDK-generated fixture](../../packages/xlsx/fixtures/sdk-orders.xlsx) covers a Transitional producer with a default XML content type. See the [fixture recipe](../../packages/xlsx/fixtures/README.md).
+3. Open each original download in an isolated spreadsheet application. Check the initial display before forcing recalculation. In Calc 26.2.7.3 the number copies displayed 16 in C1 and 12.50% in E1. The typed copies showed 10 and 25.00% in an English locale. A negative control changing B1 alone in the original XML left 10 until full calculation. Record application version, prompts and both observations. Independent Excel verification remains open.
+
+The worker first reimports the original and compares the committed snapshot. A separate check on the original package relationships, storage and physical XML must succeed before a rewrite. A new accepted element or relationship needs a placement rule, a positive control and an independent refusal case. Check unedited owners, count and index consistency, formula dependencies, possible stale results and retained private content. Reopen the result and compare it with the edited snapshot. An unknown dependency, unsupported edit or failed verification must yield no bytes. The base reader, inspector, data-only writer and preservation worker have separate acceptance criteria.
 
 ## Check ordinary worksheet exports
 
@@ -228,4 +248,4 @@ npm run test:contents
 | Metadata              | 12 Mi UTF-16 code units for names, type declarations, IDs, relationship types and targets, base media type label up to 255 characters |
 | Browser               | Worker deadline defaults to 60 seconds. The demo mounts up to 20 items and 5 connections per direction per page.                      |
 
-These are implementation budgets. A larger valid package can exceed them. XML input supports UTF-8 and BOM-marked UTF-16 in both byte orders. If the XML declaration includes an encoding, it must agree with the bytes and name UTF-8 or UTF-16. Interleaved package streams, split archives and ZIP64 are outside this reader. The inspector does not validate every ZIP field or extension. Original downloads preserve the entire source. Edited copies rebuild a fresh package and can discard parts.
+These are implementation budgets. A larger valid package can exceed them. XML input supports UTF-8 and BOM-marked UTF-16 in both byte orders. If the XML declaration includes an encoding, it must agree with the bytes and name UTF-8 or UTF-16. Interleaved package streams, split archives and ZIP64 are outside this reader. The inspector does not validate every ZIP field or extension. Original downloads preserve the entire source. A data-only copy builds a fresh package and can discard parts. The [edited-copy check](#verify-edited-copies-against-the-original-parts) requires a narrower UTF-8 profile and preserves the entries of accepted files.

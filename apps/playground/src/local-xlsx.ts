@@ -10,7 +10,10 @@ import type { XlsxError, XlsxImport } from "@dattum/xlsx";
 export type Codec = Pick<
   typeof import("@dattum/xlsx"),
   "inputLimit" | "importXlsx" | "exportXlsx"
-> & { inspectXlsx?: typeof import("@dattum/xlsx/inspect").inspectXlsx };
+> & {
+  inspectXlsx?: typeof import("@dattum/xlsx/inspect").inspectXlsx;
+  preparePreservedXlsx?: typeof import("@dattum/xlsx/preserve").preparePreservedXlsx;
+};
 export type SheetSession = {
   started: number;
   firstGridMs?: number;
@@ -24,6 +27,9 @@ export type ImportedSession = SheetSession &
     source: WorksheetChangeSource;
     write: Codec["exportXlsx"];
     inspect?: Codec["inspectXlsx"];
+    preserve?: Codec["preparePreservedXlsx"];
+    /** Invalidate an approval even when a draft was immediately dismissed. */
+    getDraftRevision: () => number;
   };
 
 const messages = {
@@ -137,16 +143,26 @@ export async function readLocalXlsx(
   );
   signal.throwIfAborted();
   const editor = createWorkbookEditor(result.workbook);
+  // Imported cells have typed scalar editing only. Do not grant direct
+  // formula entry, automatic calculation or a newly authored export.
+  const presenter = createWorkbookPresenter(editor);
+  // Register before publishing the session. A later listener can cancel a
+  // draft synchronously, before other subscribers see its initial snapshot.
+  // Presenter disposal clears this session's observation with the others.
+  let drafts = 0;
+  presenter.subscribe(() => {
+    if (presenter.getSnapshot().mode !== "navigate") drafts++;
+  });
   return {
     ...result,
     started,
     original,
     write: codec.exportXlsx,
     inspect: codec.inspectXlsx,
+    preserve: codec.preparePreservedXlsx,
     name: file.name,
-    // Imported cells have typed scalar editing only. Do not grant direct
-    // formula entry, automatic calculation or a newly authored export.
-    presenter: createWorkbookPresenter(editor),
+    presenter,
+    getDraftRevision: () => drafts,
     source: Object.freeze({
       getWorkbook: editor.getWorkbook,
       getChangeRevision: editor.getChangeRevision,

@@ -289,13 +289,23 @@ const unsupportedFormula =
 const preservePivot = "Pivot data cannot be saved safely.";
 /** Never resolve external resources. Pivot verification recalculates local arithmetic in a temporary workbook. */
 export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
-  const parts: Parts = await unpack(bytes);
+  return decodeParts(await unpack(bytes)).document;
+}
+
+/** Keep the resolved package graph alongside its projection for operations
+ * that need to bind cells to the exact source entries. Only the ordinary
+ * document crosses the import worker boundary. */
+export function decodeParts(parts: Parts) {
   parts.compatibility = new Map();
+  const pkg = openPackage(parts);
+  return { pkg, document: readWorkbook(parts, pkg) };
+}
+
+function readWorkbook(parts: Parts, pkg: ReturnType<typeof openPackage>) {
   const warnings = new Set<string>();
   const blocked = new Set<string>();
   const preserveTable =
     "Imported tables require the original package for preservation.";
-  const pkg = openPackage(parts);
   const { profile, workbook: main } = pkg;
   if (pkg.signatureParts.size)
     blocked.add(
@@ -450,7 +460,8 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       );
     }
   }
-  const partCount = parts.compatibility.size;
+  const compatibility = parts.compatibility!;
+  const partCount = compatibility.size;
   const details: XlsxCompatibilityPart[] = [];
   if (partCount) {
     // Use the physical archive order shared by the separate inspector.
@@ -458,7 +469,7 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
     let index = -1;
     for (const file of parts.keys()) {
       index++;
-      const item = parts.compatibility.get(file);
+      const item = compatibility.get(file);
       if (!item) continue;
       const { alternatives, office, ...change } = item;
       if (file === main.path && change.extensions)

@@ -36,6 +36,28 @@ export async function makeCopy(file) {
 
 Handle rejections in your UI and allow the user to keep the original. Pass an `AbortSignal` as `signal` or set `timeoutMs` in the options to control a job. Import `inspectXlsx` from `@dattum/xlsx/inspect` to examine the package inventory separately. A readable inventory does not guarantee a successful import.
 
+## Prepare a copy that keeps workbook parts
+
+Use a build from this checkout or a release that exports `@dattum/xlsx/preserve`. The published 0.0.1 package predates this entry.
+
+Keep the exact original buffer with its imported document. Call this optional entry after committing edits to existing numbers or booleans. Both inputs are copied for the local worker. Only the `ready` outcome has file bytes.
+
+```js
+import { preparePreservedXlsx } from "@dattum/xlsx/preserve";
+
+export async function reviewCopy(original, workbook, signal) {
+  const copy = await preparePreservedXlsx(original, workbook, { signal });
+  if (copy.status === "unchanged") return "No edits to save";
+  if (copy.status === "refused")
+    return "Cannot preserve these edits (" + copy.reason + ")";
+  return copy;
+}
+```
+
+Show the changed cell count, removed formula results and retained metadata before offering a separate download. The copy may contain private text, source locations and identifiers from the original file. A different file could yield the same imported cells. The host must keep the original and the edited document together. Abort and discard pending or ready results whenever the document, revision or draft changes.
+
+The worker checks a narrow set of parts, relationships and XML shapes. It keeps unedited part contents and creates a new ZIP. When supported formulas are present, the worker keeps the source expressions, removes saved numeric results across all worksheets and requests calculation on open. Viewers that skip calculation may show blanks. A refusal leaves the original and other export choices intact.
+
 ## File boundaries
 
 Support covers a subset of Strict and Transitional SpreadsheetML. Data-only export omits formatting and cached formula results. Newly authored workbooks can export selected styles, merges, tables and one local sum PivotTable in formatted mode. Formula evaluation and file export have different supported subsets.

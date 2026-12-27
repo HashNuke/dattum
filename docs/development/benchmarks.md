@@ -51,6 +51,25 @@ The deterministic Stock worksheet spans 52 columns. A, B, C and AZ hold text, a 
 
 The worker decode and reply delivery fields are components of the time to the first interactive grid. Delivery includes structured cloning and scheduling. First grid measures file selection through the first grid layout effect, before paint. Edit measures Apply to the first animation frame with the expected new value. Scroll measures a diagonal jump to the first frame with the expected top-left cell. Export measures the worker request through receipt of new bytes. Peak process memory is unavailable. Each report is a single observation. Run repeated trials under matching conditions before drawing regression conclusions.
 
+### Measure an edited copy that keeps workbook parts
+
+In **Benchmarks → Large sheets**, expand **Measure edited XLSX copies**. Choose the row count and either numbers or formulas with saved results. Run the file benchmark and download the JSON report. Production builds load the diagnostic worker when you open this section. After the readiness message you can run offline. Development builds need Vite. Try **Cancel file benchmark** during a large run, then repeat with 200 rows.
+
+```sh
+npm run --silent bench:preserve -- --rows 200 --kind formulas --cancel-check
+npm run --silent bench:preserve -- --rows 50000 --kind values --out /tmp/values.json
+npm run --silent bench:preserve -- --rows 50000 --kind formulas --out /tmp/formulas.json
+npm run --silent bench:preserve -- --rows 100000 --kind formulas --out /tmp/stress.json
+```
+
+Each production run builds a Transitional workbook from the small Orders fixture with four populated cells per row across 52 columns. A contains shared text, B the row number, C a Boolean and AZ either a number or a local formula with a stored result. Two independent edits set B1 and the last populated B cell to −7. Each edit starts from the original. The check compares all seven uncompressed parts with independently generated expectations. A formula run must remove one saved result per row. The optional cancellation check interrupts an additional 50,000-row formula job before the requested run.
+
+- `setupMs` and `openMs` cover sample generation and the initial import. `editMs` measures applying the value to the workbook.
+- `prepareMs` covers the public call, including a fresh worker, input transfer, reading, comparison, rewrite, compression, verification and reply. The inner stage timings omit some overhead. `checkMs` measures the separate byte comparison afterwards.
+- `retainedArchiveBytes` counts the original plus one output buffer. Workbook objects and worker allocations are excluded. Peak memory is unavailable. Each report includes environment and revision information.
+
+Repeat matching scenarios on the same machine and compare the two cell positions separately. Use 50,000 rows as the normal target and 100,000 as a stress case. Keep the 60-second default worker deadline for both. Time to prepare a copy and time to redraw the edited cell measure different operations.
+
 ### Compatibility checks on large worksheets
 
 For the paired workload, keep the same data and declare an optional vocabulary on Stock. Each row has one extra attribute from that vocabulary.

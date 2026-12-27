@@ -39,6 +39,7 @@
     "check-filters.ts",
     "check-contents.ts",
     "bench-xlsx.ts",
+    "bench-preserve.ts",
     "revision.ts"
   ]
 }

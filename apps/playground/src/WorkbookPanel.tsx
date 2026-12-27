@@ -1,5 +1,6 @@
 import { sheetLabels } from "@dattum/core";
 import type { XlsxDialect } from "@dattum/xlsx";
+import { EditedCopy } from "./EditedCopy";
 import { WorkbookSource } from "./WorkbookSource";
 import { parseDestination } from "./go-to";
 import { DeveloperDetails } from "./DeveloperDetails";
@@ -164,7 +165,7 @@ export function WorkbookPanel({
               name: "metadata-transitional.xlsx",
               label: "Open metadata sample",
               loaded:
-                "Change B1 from 5 to 8. Download a data-only copy to keep your edit. The original keeps the layout and revision details.",
+                "Change B1 from 5 to 8. Choose Check edited copy to keep the formatting, then review what the file will include.",
             },
           ].map(({ url, name, label, loaded }) => (
             <button
@@ -893,6 +894,7 @@ export function Downloads({ session }: { session: Session }) {
       <button onClick={() => save(session.original, "original.xlsx")}>
         Download original
       </button>
+      {session.preserve && <EditedCopy session={session} />}
       <button
         ref={opener}
         disabled={busy || dirty || !!session.blocked.length}
@@ -905,7 +907,9 @@ export function Downloads({ session }: { session: Session }) {
       >
         Download data-only copy
       </button>
-      {dirty && <span>Apply or discard the draft first.</span>}
+      {dirty && !session.preserve && (
+        <span>Apply or discard the draft first.</span>
+      )}
       {dialect && !session.blocked.length && (
         <>
           <fieldset className="file-choice" disabled={busy}>

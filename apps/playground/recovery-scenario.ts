@@ -8,7 +8,7 @@ import { fileAction } from "./starter-scenario.js";
 
 /** Delay one successful native worker reply so a cancellation or timeout
  * always wins. Capture the old delivery function to replay a queued event. */
-function holdDelivery(page: Page) {
+export function holdDelivery(page: Page) {
   return page.evaluateHandle(() => {
     const Native = window.Worker;
     const job = {
