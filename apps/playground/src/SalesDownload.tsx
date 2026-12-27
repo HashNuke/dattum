@@ -1,11 +1,7 @@
 import type { XlsxDialect } from "@dattum/xlsx";
-import { useLayoutEffect, useState, useId } from "react";
-import {
-  createSpreadsheet,
-  createTableSource,
-  type Workbook,
-  type PivotReport,
-} from "@dattum/core";
+import { useLayoutEffect, useState, useId, type ReactNode } from "react";
+import { type Workbook, type PivotReport } from "@dattum/core";
+import { verifySales } from "./verify-sales";
 import { save } from "./save";
 import { money } from "./sales-table";
 /** Reopen the exact bytes in a fresh worker and check the table, layout
@@ -26,7 +22,7 @@ export function SalesDownload({
       controller: AbortController;
       withReport: boolean;
     }>(),
-    [status, report] = useState("");
+    [status, report] = useState<ReactNode>("");
   useLayoutEffect(() => () => job?.controller.abort(), [job]);
   const d = pivot.definition;
   const supported =
@@ -75,41 +71,35 @@ export function SalesDownload({
         dialect: observed,
       } = await importXlsx(bytes, { signal });
       if (signal.aborted) return;
-      if (
-        observed !== dialect ||
-        !!reopened !== withReport ||
-        workbook.tables?.[0]?.product?.field !== "Amount"
-      )
+      if (observed !== dialect || !!reopened !== withReport)
         throw Error("Could not verify the downloaded workbook");
       const suffix = dialect === "strict" ? "-strict.xlsx" : ".xlsx";
-      const source = createTableSource(
-        createSpreadsheet({ workbook }),
-        "SalesData",
-      );
-      try {
-        const rows = source.binding().rows,
-          total = source.sum("SalesData[Amount]");
-        if (withReport) {
-          if (
-            !reopened ||
-            reopened.definition.row !== d.row ||
-            reopened.definition.column !== d.column ||
-            reopened.definition.value !== d.value ||
-            reopened.definition.aggregate !== d.aggregate ||
-            reopened.sourceSheetId !== workbook.sheets[0].id ||
-            reopened.sheetId !== workbook.sheets[1].id ||
-            total !== pivot.total.value
-          )
-            throw Error("Could not verify PivotTable");
-          save(bytes, "sales-pivot" + suffix);
-          report("Reopened PivotTable · " + money(total));
-          return;
-        }
-        save(bytes, "sales-table" + suffix);
-        report("Reopened SalesData · " + rows + " records · " + money(total));
-      } finally {
-        source.dispose();
+      const { rows, total } = verifySales(book, workbook);
+      if (withReport) {
+        if (
+          !reopened ||
+          reopened.definition.row !== d.row ||
+          reopened.definition.column !== d.column ||
+          reopened.definition.value !== d.value ||
+          reopened.definition.aggregate !== d.aggregate ||
+          reopened.sourceSheetId !== workbook.sheets[0].id ||
+          reopened.sheetId !== workbook.sheets[1].id ||
+          total !== pivot.total.value
+        )
+          throw Error("Could not verify PivotTable");
       }
+      save(bytes, (withReport ? "sales-pivot" : "sales-table") + suffix);
+      report(
+        <>
+          <span>
+            {withReport
+              ? "Reopened PivotTable"
+              : "Reopened SalesData · " + rows + " records"}{" "}
+            · {money(total)}
+          </span>{" "}
+          <span>Checked all {rows} sales in worksheet order.</span>
+        </>,
+      );
     } catch (e) {
       if (!signal.aborted)
         report(e instanceof Error ? e.message : "Download failed");

@@ -228,7 +228,7 @@ are single runs, excluding setup, rendering and verification.
 
 1. Open **Summarize sales with a pivot table**. The four initial orders total $40.50.
 2. Choose **Strict** or **Transitional** under **Download format**. The choice applies to both downloads. **Download Sales table** writes the source table. **Download PivotTable** also includes a native report, its cached source records and a separate Summary sheet.
-3. Choose **Download PivotTable**. The demo checks the exported file by reopening it locally. During the check the same button cancels the download.
+3. Choose **Download PivotTable**. The demo reopens the file locally and compares every sales row with the original, including sales hidden by view filters. Check for **Checked all 4 sales in worksheet order** and a total of **$40.50**. The report download also checks the grouping and total. During the check the same button cancels the download.
 4. Open the download in the main spreadsheet. In **Review import**, expand **1 PivotTable**. The original range is Sales!A1:E5. The report sums Amount by Region and Product. Expand the source parts to see both references to the same cache.
 5. To try the Calc input, return to the sales demo and choose **Open Calc example**. This replaces the sample with an editable copy of four sales. The demo turns the literal Amount values into calculated products. Change Units, refresh the report and swap Region and Product before downloading a new file.
 
