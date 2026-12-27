@@ -45,6 +45,7 @@ export function Formatting() {
         </div>
         <Measure />
         <DataMeasurements kind="clear" />
+        <DataMeasurements kind="merge" />
         <DataMeasurements kind="changes" />
       </DeveloperDetails>
     </>

@@ -30,7 +30,9 @@ export async function exerciseSalesCells(p: Page) {
   const { cell, action, menu, select } = controls(p);
   await select("B2", "A2");
   await action("Merge cells").click();
-  await p.getByText("Merge would discard data", { exact: true }).waitFor();
+  const dialog = p.getByRole("dialog", { name: "Merge A2:B2?" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "detached" });
   assert.equal(await cell("A2").innerText(), "East");
   assert.equal(await cell("B2").innerText(), "Tea");
   await select("C2", "E2");

@@ -1,3 +1,4 @@
+import { exerciseMerges } from "./merge-scenario.js";
 import { exerciseFormulaBar } from "./formula-bar-scenario.js";
 import { exerciseWorkbooks } from "./journey-scenario.js";
 import { exerciseDeveloperRoutes } from "./developer-scenario.js";
@@ -38,6 +39,7 @@ try {
     await exerciseTouchRows(browser, base);
     await exerciseToolbar(browser, base);
     await exerciseFormulaBar(browser, base);
+    await exerciseMerges(browser, base);
     await exerciseViews(browser, base);
     await p.goto(base);
     const links = p.locator("main a");

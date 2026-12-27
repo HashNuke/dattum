@@ -6,10 +6,15 @@ import { focusWorkbook } from "./worksheet-files";
 import { ImportedWorksheet } from "./ImportedWorksheet";
 import "./worksheet-files.css";
 import {
-  confirmDeletion,
-  DeletionDialog,
-  type DeletionRequest,
-} from "./DeletionDialog";
+  createFeedback,
+  type ConfirmationRequest,
+  type DeletionSummary,
+  type MergeSummary,
+  type Feedback,
+} from "@dattam/core";
+import { ConfirmationDialog } from "./ConfirmationDialog";
+import { WorksheetNotice, type Notice, MergeEffects } from "./WorksheetNotice";
+import { DeletionEffects } from "./DeletionEffects";
 import { PivotPane } from "./PivotPane";
 import { TablePane } from "./TablePane";
 import {
@@ -187,7 +192,10 @@ function AuthoredWorksheet({
   const [jumping, setJumping] = useState(false);
   const [exercise, setExercise] = useState<{ index: number; visit: number }>();
   const [guiding, setGuiding] = useState(false);
-  const [deletion, setDeletion] = useState<DeletionRequest>();
+  const [decision, setDecision] =
+    useState<ConfirmationRequest<DeletionSummary | MergeSummary>>();
+  const [notice, setNotice] = useState<Notice>();
+  const [menuDocuments, setMenuDocuments] = useState(documents);
   const [menus, setMenus] = useState<ReturnType<typeof sheetMenus>>();
   const { presenter } = doc;
   const [list, setList] = useState<ListSession>();
@@ -199,7 +207,7 @@ function AuthoredWorksheet({
   const held = !!(
     (tool && tool.kind !== "changes") ||
     list ||
-    deletion ||
+    decision ||
     guiding ||
     jumping
   );
@@ -207,28 +215,59 @@ function AuthoredWorksheet({
     () => (held ? store.holdActivation(doc) : undefined),
     [store, doc, held],
   );
-  // New files can change the menu while a deletion is awaiting approval.
-  // Keep the active command signal alive for this entire mounted document.
-  const lifetime = useRef<AbortController | null>(null);
+  // Keep the command owner alive for this whole document view. Opening a
+  // second file can change the menu while a decision is still outstanding.
+  const lifetime = useRef<{
+    signal: AbortSignal;
+    feedback: Feedback<DeletionSummary | MergeSummary>;
+  } | null>(null);
   useLayoutEffect(() => {
     const controller = new AbortController();
-    lifetime.current = controller;
+    const { signal } = controller;
+    const feedback = createFeedback<DeletionSummary | MergeSummary>({
+      signal,
+      notify(message) {
+        const snapshot = doc.presenter.getSnapshot();
+        const { revision, sheetId } = snapshot;
+        setNotice({
+          message,
+          revision,
+          sheetId,
+          failedAt: message.severity === "error" ? snapshot : undefined,
+        });
+      },
+      present(request) {
+        setNotice(undefined);
+        setDecision(request);
+      },
+      dismiss: (request) => {
+        // Consume the reply before releasing deferred File menu changes.
+        // Never let an old request dismiss a new question.
+        setTimeout(() => {
+          if (!signal.aborted)
+            setDecision((current) =>
+              current === request ? undefined : current,
+            );
+        }, 0);
+      },
+    });
+    lifetime.current = { signal, feedback };
     return () => controller.abort();
   }, [doc]);
   useLayoutEffect(() => {
-    // A changed File menu disposes the model that owns an in-flight
-    // deletion. Publish newly registered documents after it settles.
-    if (deletion) return;
-    const controller = lifetime.current!;
+    if (!decision) setMenuDocuments(documents);
+  }, [documents, decision]);
+  useLayoutEffect(() => {
+    const { signal, feedback } = lifetime.current!;
     setMenus(
       sheetMenus(
-        controller.signal,
+        signal,
         toolbar,
         store,
         doc,
-        documents,
+        menuDocuments,
         pick,
-        confirmDeletion(controller.signal, setDeletion),
+        feedback,
         () => {
           setGuiding(true);
           guide.current?.showModal();
@@ -241,7 +280,7 @@ function AuthoredWorksheet({
           })),
       ),
     );
-  }, [store, doc, documents, toolbar, pick, deletion]);
+  }, [store, doc, menuDocuments, toolbar, pick]);
   const mounted = !!menus;
   // File navigation mounts a new surface after the previous menu closes.
   // Resume the shared draft or active coordinate instead of losing keyboard focus.
@@ -313,6 +352,18 @@ function AuthoredWorksheet({
             columns={26}
           />
         )}
+        {notice && (
+          <WorksheetNotice
+            notice={notice}
+            presenter={presenter}
+            dismiss={(restore) => {
+              setNotice((current) =>
+                current === notice ? undefined : current,
+              );
+              if (restore) focusSelection();
+            }}
+          />
+        )}
         <SheetStatus document={doc} />
         {jumping && (
           <GoToCell
@@ -323,7 +374,25 @@ function AuthoredWorksheet({
             }}
           />
         )}
-        {deletion && <DeletionDialog {...deletion} />}
+        {decision && (
+          <ConfirmationDialog
+            request={decision}
+            region={
+              "axis" in decision.detail
+                ? "Effects of deletion"
+                : "Effects of merge"
+            }
+          >
+            {"axis" in decision.detail ? (
+              <DeletionEffects summary={decision.detail} />
+            ) : (
+              <MergeEffects
+                summary={decision.detail}
+                message={decision.message}
+              />
+            )}
+          </ConfirmationDialog>
+        )}
         <dialog
           ref={guide}
           onClose={() => setGuiding(false)}
