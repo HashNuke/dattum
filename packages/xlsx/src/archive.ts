@@ -68,6 +68,16 @@ async function readArchive(
   const u16 = (at: number) => view.getUint16(at, true);
   const u32 = (at: number) => view.getUint32(at, true);
   const wide = (at: number) => view.getBigUint64(at, true);
+  // Every permitted size and file position fits in 32 bits. Check the
+  // entire unsigned value before conversion, including on 32-bit hosts.
+  function narrow(at: number, offset = false) {
+    const value = wide(at);
+    if (value > 0xffffffffn) {
+      if (offset) throw Error("Invalid ZIP offset");
+      throw new InputIssue("limit", "Workbook exceeds expansion limits");
+    }
+    return Number(value);
+  }
   // Only marker-bearing headers depend on this field. Ordinary producers
   // sometimes leave padding behind after a seekable writer learns the size.
   function extension(at: number, end: number, expected: number) {
@@ -76,7 +86,14 @@ async function readArchive(
       if (at + 4 > end) throw Error("Truncated ZIP extra field");
       const size = u16(at + 2);
       if (u16(at) === 1) {
-        if (found !== -1 || size !== expected)
+        // Apache Commons Compress Always appends disk zero after the two
+        // sizes and offset, even with an ordinary zero disk field.
+        const diskZero =
+          expected === 24 &&
+          size === 28 &&
+          at + 32 <= end &&
+          u32(at + 28) === 0;
+        if (found !== -1 || (size !== expected && !diskZero))
           throw Error("Invalid ZIP64 extra field");
         found = at + 4;
       }
@@ -150,25 +167,52 @@ async function readArchive(
     const flags = u16(p + 8),
       method = u16(p + 10),
       crc = u32(p + 16),
-      length = u32(p + 20),
-      size = u32(p + 24),
+      centralVersion = u16(p + 6),
       nameLength = u16(p + 28),
-      headerSize = 46 + nameLength + u16(p + 30) + u16(p + 32),
-      local = u32(p + 42);
-    if (u16(p + 34))
-      throw new InputIssue(
-        "unsupported",
-        "Split ZIP workbooks are unsupported",
-      );
-    if ([length, size, local].includes(0xffffffff))
-      throw new InputIssue("unsupported", "Unsupported ZIP64 layout");
-    if (method !== 0 && method !== 8 && method !== 99)
-      throw new InputIssue("unsupported", "Unsupported ZIP compression method");
+      extraLength = u16(p + 30),
+      headerSize = 46 + nameLength + extraLength + u16(p + 32);
     // OPC §7.3.6 constrains the whole central file header, including comments.
     if (headerSize > 65535 || p + headerSize > end)
       throw Error("Invalid ZIP file header size");
     if (nameLength > 1024)
       throw new InputIssue("limit", "ZIP name exceeds 1024 bytes");
+    if (method !== 0 && method !== 8 && method !== 99)
+      throw new InputIssue("unsupported", "Unsupported ZIP compression method");
+    let length = u32(p + 20),
+      size = u32(p + 24),
+      local = u32(p + 42),
+      disk = u16(p + 34);
+    // Central ZIP64 values occur in sentinel order. A central extension
+    // alone does not affect a local streaming descriptor's width.
+    const extraBytes =
+      (size === 0xffffffff ? 8 : 0) +
+      (length === 0xffffffff ? 8 : 0) +
+      (local === 0xffffffff ? 8 : 0) +
+      (disk === 65535 ? 4 : 0);
+    if (extraBytes) {
+      if (centralVersion !== 45)
+        throw new InputIssue("unsupported", "Unsupported ZIP64 layout");
+      const extra = p + 46 + nameLength;
+      let at = extension(extra, extra + extraLength, extraBytes);
+      if (size === 0xffffffff) {
+        size = narrow(at);
+        at += 8;
+      }
+      if (length === 0xffffffff) {
+        length = narrow(at);
+        at += 8;
+      }
+      if (local === 0xffffffff) {
+        local = narrow(at, true);
+        at += 8;
+      }
+      if (disk === 65535) disk = u32(at);
+    }
+    if (disk)
+      throw new InputIssue(
+        "unsupported",
+        "Split ZIP workbooks are unsupported",
+      );
     const name = text(p + 46, nameLength);
     if (
       !name ||
@@ -218,8 +262,7 @@ async function readArchive(
       localLength = u32(local + 18),
       localSize = u32(local + 22);
     const extended = localLength === 0xffffffff || localSize === 0xffffffff;
-    const localVersion = u16(local + 4),
-      centralVersion = u16(p + 6);
+    const localVersion = u16(local + 4);
     let matches = localLength === length && localSize === size,
       zero = localLength === 0 && localSize === 0;
     if (extended) {
@@ -240,7 +283,8 @@ async function readArchive(
       !(
         extended &&
         (centralVersion === 20 || (centralVersion === 10 && !method))
-      )
+      ) &&
+      !(extraBytes && (localVersion === 20 || (localVersion === 10 && !method)))
     )
       throw Error("ZIP versions disagree");
     const descriptor = flags & 8 ? (extended ? 20 : 12) : 0;

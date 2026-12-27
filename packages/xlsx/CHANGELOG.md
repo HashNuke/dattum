@@ -5,7 +5,7 @@
 ### Added
 
 - Use `preparePreservedXlsx` from `@dattum/xlsx/preserve` to check and prepare edits to existing numeric or boolean cells in a supported Strict or Transitional workbook. Review retained metadata and removed formula results before offering a download. Existing import, inspection and data-only export calls stay unchanged.
-- Open small XLSX files with ZIP64 local sizes, including streaming files produced by Python zipfile. Existing file-size limits still apply.
+- Open small XLSX files with ZIP64 entry sizes or offsets, including streaming files produced by Python zipfile. Existing file-size limits still apply.
 
 ## 0.0.1 - 2026-12-27
 
