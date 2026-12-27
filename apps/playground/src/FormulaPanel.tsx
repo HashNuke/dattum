@@ -174,7 +174,9 @@ function Bench() {
                 ? "Insertion measures preview and commit separately on fresh sheets for three positions."
                 : mode === "lookup"
                   ? "Index timing excludes the first calculation. Refresh includes the first lookup after the observed address changes."
-                  : "Run a separate worksheet in a worker. Build includes the first calculation. Edit includes invalidation and recalculation."}
+                  : mode === "unary"
+                    ? "Change the text 01 to 02. Every formula passes it to the next cell. The final result should still read 02."
+                    : "Run a separate worksheet in a worker. Build includes the first calculation. Edit includes invalidation and recalculation."}
       </p>
       <div className="agent-actions">
         <label>
@@ -205,6 +207,7 @@ function Bench() {
             <option value="trace">Trace and replace</option>
             <option value="lookup">Dependency lookup</option>
             <option value="chain">Chain</option>
+            <option value="unary">Unary plus chain</option>
             <option value="fanout">Fan-out</option>
             <option value="independent">Independent</option>
           </select>
