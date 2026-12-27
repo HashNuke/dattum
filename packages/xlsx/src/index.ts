@@ -1,3 +1,4 @@
+import { exportDialect } from "./export-policy.js";
 import type { XlsxObservedPart } from "./part-types.js";
 export type { XlsxObservedPart } from "./part-types.js";
 import type { ImportedPivot, PivotExport } from "./pivot-types.js";
@@ -92,6 +93,10 @@ export async function importXlsx(
 
 /** Pass importXlsx blocked reasons for data-only copies. Formatted export requires an explicit declaration of a newly authored source. */
 export type ExportOptions = XlsxOptions & {
+  /** Target vocabulary. Defaults to Transitional. Strict currently excludes
+   * native tables and pivot reports and never falls back to Transitional. */
+  dialect?: XlsxDialect;
+  /** Supply all reasons returned by the importer. Any entry blocks the copy. */
   blocked: readonly string[];
 } & (
     | { mode: "data-only" }
@@ -105,11 +110,12 @@ export type ExportOptions = XlsxOptions & {
 /**
  * Write a fresh XLSX package with literal values, supported arithmetic and local single-range SUM formulas.
  * Formatted mode includes supported numeric and visual styles, merges, approximate column widths and fresh local tables with optional product columns. Data-only drops styles. Both omit other metadata and caches. Use original bytes for an unchanged download.
+ * Dates stay numeric with their original epoch. Data-only removes their display formats.
  * @throws XlsxError for blocked, unsupported or cancelled jobs. Invalid timeouts throw RangeError.
  * @example
  * ```ts
  * const bytes = await exportXlsx(editor.getWorkbook(), {
- *   mode: "data-only", blocked: imported.blocked
+ *   mode: "data-only", dialect: "strict", blocked: imported.blocked
  * });
  * ```
  */
@@ -126,9 +132,21 @@ export async function exportXlsx(
     blocked.length
   )
     throw new XlsxError("invalid", "Export must be explicitly permitted");
+  const pivot = "pivot" in options ? options.pivot : undefined;
+  if (
+    pivot !== undefined &&
+    (mode !== "formatted" || !pivot || typeof pivot !== "object")
+  )
+    throw new XlsxError("invalid", "A pivot requires formatted export");
+  const dialect = exportDialect(
+    options.dialect,
+    workbook,
+    mode,
+    pivot !== undefined,
+  );
   return runJob<ArrayBuffer>(
     codecSource,
-    { workbook, mode, pivot: mode === "formatted" ? options.pivot : undefined },
+    { workbook, mode, pivot, dialect },
     options,
   );
 }

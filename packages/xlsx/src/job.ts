@@ -1,3 +1,4 @@
+import type { XlsxDialect } from "./index.js";
 import type { PivotExport } from "./pivot-types.js";
 import type { Workbook } from "@dattam/core";
 import { inputLimit } from "./limit.js";
@@ -34,15 +35,19 @@ function spawn(source: string) {
   }
 }
 
+/** Single structured-clone contract shared by caller and worker. */
+export type WorkbookJob =
+  | { bytes: ArrayBuffer }
+  | {
+      workbook: Workbook;
+      mode: "data-only" | "formatted";
+      dialect: XlsxDialect;
+      pivot?: PivotExport;
+    };
+
 export async function runJob<T>(
   workerSource: () => string,
-  job:
-    | { bytes: ArrayBuffer }
-    | {
-        workbook: Workbook;
-        mode: "data-only" | "formatted";
-        pivot?: PivotExport;
-      },
+  job: WorkbookJob,
   { signal, timeoutMs = 60000 }: XlsxOptions,
 ): Promise<T> {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647)

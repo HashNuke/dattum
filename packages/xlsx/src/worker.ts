@@ -1,23 +1,17 @@
 import { inputFailure } from "./input-issue.js";
-import type { PivotExport } from "./pivot-types.js";
-import type { Workbook } from "@dattam/core";
+import { XlsxError, type WorkbookJob } from "./job.js";
 import { decodeXlsx } from "./import.js";
 import { encodeXlsx } from "./export.js";
 
-self.onmessage = async ({
-  data,
-}: {
-  data:
-    | { bytes: ArrayBuffer }
-    | {
-        workbook: Workbook;
-        mode: "data-only" | "formatted";
-        pivot?: PivotExport;
-      };
-}) => {
+self.onmessage = async ({ data }: { data: WorkbookJob }) => {
   try {
     if ("workbook" in data) {
-      const bytes = encodeXlsx(data.workbook, data.mode, data.pivot);
+      const bytes = encodeXlsx(
+        data.workbook,
+        data.mode,
+        data.pivot,
+        data.dialect,
+      );
       self.postMessage({ result: bytes.buffer }, { transfer: [bytes.buffer] });
     } else {
       const start = performance.now();
@@ -32,7 +26,7 @@ self.onmessage = async ({
       "bytes" in data
         ? inputFailure(error)
         : {
-            code: "invalid",
+            code: error instanceof XlsxError ? error.code : "invalid",
             error: error instanceof Error ? error.message : "Invalid XLSX",
           },
     );
