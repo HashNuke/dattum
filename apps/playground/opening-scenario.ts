@@ -143,6 +143,41 @@ export async function exerciseOpening(browser: Browser, base: string) {
         await copy.saveAs(
           process.env.DATTUM_OUTPUT + "/opening-data-" + dialect + ".xlsx",
         );
+      await activate(button("Check edited copy"));
+      const notice = page
+        .getByRole("group", { name: "Edited copy" })
+        .getByRole("status");
+      await notice.getByText(/The edited copy opens on Catalog/).waitFor();
+      assert.match(await notice.innerText(), /5 saved formula results removed/);
+      const [edited] = await Promise.all([
+        page.waitForEvent("download"),
+        activate(button("Download edited copy")),
+      ]);
+      const kept = unzipSync(await readFile(await edited.path()));
+      assert.match(
+        strFromU8(kept["xl/workbook.xml"]),
+        /firstSheet="0" activeTab="1"/,
+      );
+      assert.doesNotMatch(
+        strFromU8(kept["xl/worksheets/sheet1.xml"]),
+        /tabSelected/,
+      );
+      assert.match(
+        strFromU8(kept["xl/worksheets/sheet2.xml"]),
+        /tabSelected="1"/,
+      );
+      if (process.env.DATTUM_OUTPUT)
+        await edited.saveAs(
+          process.env.DATTUM_OUTPUT + "/opening-reviewed-" + dialect + ".xlsx",
+        );
+      const [original] = await Promise.all([
+        page.waitForEvent("download"),
+        activate(button("Download original")),
+      ]);
+      assert.deepEqual(
+        await readFile(await original.path()),
+        await readFile("packages/xlsx/fixtures/opening-" + dialect + ".xlsx"),
+      );
       if (main) {
         await page.keyboard.press("Escape");
         await dialog.waitFor({ state: "detached" });

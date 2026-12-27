@@ -35,6 +35,7 @@ async function fixture(
   worker: typeof preparePreservedXlsx,
   blocked: string[] = [],
   multiple = false,
+  activeSheetId?: string,
 ) {
   const file = {
     name: "Orders.xlsx",
@@ -48,6 +49,7 @@ async function fixture(
       exportXlsx: vi.fn(),
       preparePreservedXlsx: worker,
       importXlsx: async () => ({
+        activeSheetId,
         dialect: "strict",
         declaration: "strict",
         edition: "unknown",
@@ -105,6 +107,39 @@ function panel() {
     },
   };
 }
+it.each([
+  { original: "t", active: "s", source: "Private", copy: "Orders" },
+  { original: undefined, active: "t", source: "Orders", copy: "Private" },
+])(
+  "distinguishes the original opening sheet $source from data-only target $copy",
+  async ({ original, active, source, copy }) => {
+    const session = await fixture(async () => approved, [], true, original);
+    const ui = panel();
+    try {
+      session.presenter.activate(active);
+      ui.show(session);
+      ui.click("Check edited copy");
+      await vi.waitFor(() =>
+        expect(ui.button("Download edited copy")).toBeTruthy(),
+      );
+      ui.click("Download data-only copy");
+      const review = ui.host.querySelector(
+        '[aria-label="Edited copy"] [role="status"]',
+      )!;
+      expect(review.textContent).toContain(
+        "The edited copy opens on " + source + ".",
+      );
+      expect(ui.host.querySelector(".copy-loss")?.textContent).toContain(
+        "The copy opens on " + copy + ".",
+      );
+      expect(save).not.toHaveBeenCalled();
+    } finally {
+      ui.close();
+      session.presenter.dispose();
+    }
+  },
+);
+
 it("announces quantities, cache loss and private metadata before a separate confirmation", async () => {
   const worker = vi
     .fn<typeof preparePreservedXlsx>()
