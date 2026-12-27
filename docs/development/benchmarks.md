@@ -1,5 +1,7 @@
 # Measuring the editor core
 
+Run the relevant benchmarks together once at the end of each numbered milestone. During implementation, use focused tests and small deterministic fixtures to check behavior. Choose the scenarios below that exercise the work delivered in the milestone.
+
 From a clean checkout run `npm ci`, then use the benchmark CLI. It builds the core once and writes an array of versioned JSON reports, one per editor mode. Use `--out` to save a report outside the worktree.
 
 ```sh
@@ -15,7 +17,7 @@ Durations in milliseconds cover a complete batch. Creation times one fresh edito
 
 Check status, input digest, result digest, scenario versions, seed, sample sizes and environment before comparing runs. Keep the two modes separate. The median covers measured batches. A null p95 indicates fewer than 30 samples. Heap delta is unavailable. Failed checks and timeouts make the CLI exit nonzero. These are headless timings. They exclude rendering and interaction latency.
 
-In the playground choose **Benchmarks**, configure a mode and scenario, and select **Run benchmark**. Cancel between batches, rerun with the same seed or download the JSON. The panel runs core methods on the browser main thread. Large presets show the matching CLI command and skip browser execution. Use the production build when comparing output with the CLI.
+In the playground choose **Benchmarks**, configure a mode and scenario, and select **Run benchmark**. Cancel between batches or download the JSON after completion. The panel runs core methods on the browser main thread. Large presets show the matching CLI command and skip browser execution. Use the production build when comparing output with the CLI.
 
 ## Comparing presentation paths
 
@@ -49,11 +51,11 @@ The input is identical for both targets. The optional `--dialect` selects `trans
 
 The deterministic Stock worksheet spans 52 columns. A, B, C and AZ hold text, a row number, a Boolean and three times the row number. Orders adds three populated cells. The script opens the file offline, jumps to the last AZ value, applies -7, scrolls to the top left, returns to the edited cell, downloads a data-only copy and reopens it. At both large presets it cancels another export and another import and checks the previous edit.
 
-The worker decode and reply delivery fields are components of the time to the first interactive grid. Delivery includes structured cloning and scheduling. First grid measures file selection through the first grid layout effect, before paint. Edit measures Apply to the first animation frame with the expected new value. Scroll measures a diagonal jump to the first frame with the expected top-left cell. Export measures the worker request through receipt of new bytes. Peak process memory is unavailable. Each report is a single observation. Run repeated trials under matching conditions before drawing regression conclusions.
+The worker decode and reply delivery fields are components of the time to the first interactive grid. Delivery includes structured cloning and scheduling. First grid measures file selection through the first grid layout effect, before paint. Edit measures Apply to the first animation frame with the expected new value. Scroll measures a diagonal jump to the first frame with the expected top-left cell. Export measures the worker request through receipt of new bytes. Peak process memory is unavailable. Each report is a single observation. Compare with prior milestone reports under matching conditions. A single observation is insufficient to establish a regression.
 
 ### Compare ZIP32 and ZIP64 input
 
-Run matched trials with the optional `--archive` flag. Keep the row count, browser, output dialect and row annotations the same within each pair. Alternate the order across repeats.
+Use the optional `--archive` flag for matched inputs. Keep the row count, browser, output dialect and row annotations the same within each pair.
 
 ```sh
 npm run bench:xlsx -- --rows 50000 --archive zip32 --out ../zip32-50k.json
@@ -68,7 +70,7 @@ Both variants open **Inspect file** after the timed edit and scroll, require a c
 
 ### Measure an edited copy that keeps workbook parts
 
-In **Benchmarks → Large sheets**, expand **Measure edited XLSX copies**. Choose the row count and either numbers or formulas with saved results. Run the file benchmark and download the JSON report. Production builds load the diagnostic worker when you open this section. After the readiness message you can run offline. Development builds need Vite. Try **Cancel file benchmark** during a large run, then repeat with 200 rows.
+In **Benchmarks → Large sheets**, expand **Measure edited XLSX copies**. Choose the row count and either numbers or formulas with saved results. Run the file benchmark and download the JSON report. Production builds load the diagnostic worker when you open this section. After the readiness message you can run offline. Development builds need Vite. Use a small fixture for the **Cancel file benchmark** recovery check.
 
 ```sh
 npm run --silent bench:preserve -- --rows 200 --kind formulas --cancel-check
@@ -83,7 +85,7 @@ Each production run builds a Transitional workbook from the small Orders fixture
 - `prepareMs` covers the public call, including a fresh worker, input transfer, reading, comparison, rewrite, compression, verification and reply. The inner stage timings omit some overhead. `checkMs` measures the separate byte comparison afterwards.
 - `retainedArchiveBytes` counts the original plus one output buffer. Workbook objects and worker allocations are excluded. Peak memory is unavailable. Each report includes environment and revision information.
 
-Repeat matching scenarios on the same machine and compare the two cell positions separately. Use 50,000 rows as the normal target and 100,000 as a stress case. Keep the 60-second default worker deadline for both. Time to prepare a copy and time to redraw the edited cell measure different operations.
+Use prior results from the same machine and compare the two cell positions separately. Use 50,000 rows as the normal target and 100,000 as a stress case. Keep the 60-second default worker deadline for both. Time to prepare a copy and time to redraw the edited cell measure different operations.
 
 ### Compatibility checks on large worksheets
 
@@ -94,7 +96,7 @@ npm run bench:xlsx -- --rows 50000 --row-hints --out ../hints-50k.json
 npm run bench:xlsx -- --rows 100000 --row-hints --out ../hints-100k.json
 ```
 
-Compare `decodeMs` and `firstGridMs` for repeated runs of the same size and workload across revisions. The `xlsx.compatibility` case verifies the skipped attribute count under **Source workbook → Compatibility details**, the distant edit, scrolling, import cancellation at large sizes and a byte-for-byte download of the original. The extra attributes block an edited copy, so this workload omits export timing and rejects `--dialect`. For a small interactive example, choose **Open compatibility sample** in the **Open an XLSX file** demo (`/demos/workbooks/`) and expand the same details.
+Compare `decodeMs` and `firstGridMs` against previous reports for the same size and workload. The `xlsx.compatibility` case verifies the skipped attribute count under **Source workbook → Compatibility details**, the distant edit, scrolling, import cancellation at large sizes and a byte-for-byte download of the original. The extra attributes block an edited copy, so this workload omits export timing and rejects `--dialect`. For a small interactive example, choose **Open compatibility sample** in the **Open an XLSX file** demo (`/demos/workbooks/`) and expand the same details.
 
 The `xlsx.office-layout` case uses the same cells with an Office descent metric on each row. This metric contributes to row layout. Dattum skips it, reports that loss and allows a confirmed data-only copy. The check verifies the original bytes, exports the selected dialect and reopens the distant edit. Use **Open metadata sample** for the small interactive example.
 
@@ -115,12 +117,12 @@ Download JSON to keep a report. A cancelled or failed run has no valid timing
 comparison.
 
 ```sh
-npm run bench:browser -- --scenario view.scroll --rows 50000 --inspector on --preset standard --out before.json
-# Repeat on the candidate build with identical options and --out after.json
+# Use the prior milestone’s matching report as before.json
+npm run bench:browser -- --scenario view.scroll --rows 50000 --inspector on --preset standard --out after.json
 npm run bench:compare -- before.json after.json
 ```
 
-Repeat separately for 100000 rows and for `--inspector off`. The standard
+Keep separate reports for 100000 rows and for `--inspector off`. The standard
 preset runs five warmups then 30 samples. Smoke takes one sample. Both time a
 single fresh editor allocation through the first grid animation callback.
 The stock-wide-v1 fixture populates A, B, C and AZ. Generating the fixture and
@@ -143,9 +145,8 @@ Positive median changes warrant investigation. Zero baselines omit percentages.
 The CLI exits unsuccessfully on invalid input, workload mismatches and failed
 correctness checks. Keep viewport, device scale, runtime, operating system,
 locale, fixture, inspector, preset and execution source matched. Review
-hardware and lockfile warnings before drawing conclusions. Repeat with
-interleaved builds on the same host. Presentation and XLSX reports use
-different protocols and are rejected.
+hardware and lockfile warnings before drawing conclusions. Presentation and
+XLSX reports use different protocols and are rejected.
 
 ## Trace and replace references
 
@@ -166,11 +167,11 @@ measures the index query separately.
 
 ## Sort lists and calculate table columns
 
-Under **Developer details**, use **Filter inventory → Measure a worksheet list** or **Summarize sales with a pivot table → Measure a worksheet table**. Choose 50,000 rows as the usual workload. Repeat at 100,000 rows to check the upper boundary. Each click creates an isolated worker and a fresh workbook. Download the JSON before the next run. Compare the same scenario, row count and browser environment across builds. These are individual timings in milliseconds and exclude rendering.
+Under **Developer details**, use **Filter inventory → Measure a worksheet list** or **Summarize sales with a pivot table → Measure a worksheet table**. Use 50,000 rows for the usual workload and 100,000 as a stress case. Each click creates an isolated worker and a fresh workbook. Download the JSON before the next run. Compare the same scenario, row count and browser environment across builds. These are individual timings in milliseconds and exclude rendering.
 
 - `worksheet.list` sorts a reverse numeric rank, combines two filters, copies a 25-by-3 block, edits a visible record so it drops out, undoes the edit and writes outside the range. The checks verify physical source identity, clipboard text, result counts and disposal.
 - `worksheet.table` reviews a range, creates a named table with a same-row multiplication in each record, reads all calculated values and checks their total, undoes and redoes creation, edits one operand, then checks append. The history count measures retained cells. Heap usage is unmeasured. Creation includes calculation. The 100k case verifies refusal at the table limit. Compare successful appends only with other successful appends. A batch that fills 100k formulas uses the full cell history budget. The benchmark checks undo immediately.
-- `xlsx.table` runs when you select **Transitional XLSX** or **Strict XLSX** under **Measure a worksheet table**. It builds Orders with three columns, changes the final quantity and writes a formatted package. The report times preparation, writing, package inspection, import and verification separately. It checks the dialect, linked table, retained column rule and source restrictions. The last amount must equal 12 and the total must equal 300,006 at 50k or 600,006 at 100k. Compare runs with matching dialects. Cancel a run and start a fresh one to check recovery.
+- `xlsx.table` runs when you select **Transitional XLSX** or **Strict XLSX** under **Measure a worksheet table**. It builds Orders with three columns, changes the final quantity and writes a formatted package. The report times preparation, writing, package inspection, import and verification separately. It checks the dialect, linked table, retained column rule and source restrictions. The last amount must equal 12 and the total must equal 300,006 at 50k or 600,006 at 100k. Compare runs with matching dialects. The cancel control remains available while a job is running.
 - `worksheet.pivot` uses **Measure a worksheet pivot** in the same pivot demo. The five-column source has 32 regions, two products, a formula per order and 1,024 separate numeric formats outside the data. The worker checks the source size, grand total, first page, Tea total, last source edit, stale refusal, refreshed total and a jump through the last page. Setup includes creating the worksheet and calculation. Binding reads all rows. Grouping uses that snapshot. Refresh reads the new revision and aggregates it with the same filter. The freshness time covers 10,000 checks together. Page times exclude DOM updates. The reference count totals contributing IDs across cells, both margins and the overall total. Heap bytes are unavailable in this worker.
 
 - `xlsx.pivot` uses **Measure a worksheet pivot → Transitional XLSX** or **Strict XLSX**. Choose 10,000 rows to reach 50,000 data cells. Editing the final quantity makes the last Amount 12. The worker writes and reopens the report, verifies its 32 groups and 60,006 total and checks the incoming links for the table, report, definition and indexed records against the observed relationships. The workbook and report must reference the same definition.
