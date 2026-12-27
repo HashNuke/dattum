@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { strToU8, unzipSync, zipSync } from "fflate";
 
 /** Substitute only Stock in the independently authored package. Columns A, B, C and AZ. */
-export function largeFixture(rows: number, rowHints = false) {
+export function largeFixture(
+  rows: number,
+  annotation: "plain" | "unknown" | "office" = "plain",
+) {
   if (!Number.isSafeInteger(rows) || rows < 1 || rows > 100000)
     throw RangeError("Expected 1 to 100000 rows");
   const parts = unzipSync(
@@ -16,12 +19,19 @@ export function largeFixture(rows: number, rowHints = false) {
       ),
     ),
   );
-  // Only the second workload has an ignorable vocabulary. Resolve its
-  // prefix on the root once, then discard a qualified attribute per row.
-  const scope = rowHints
-    ? ' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:q="urn:dattam:synthetic:row" mc:Ignorable="q"'
-    : "";
-  const hint = rowHints ? ' q:hint="1"' : "";
+  // Every annotated run has the same four populated columns and one
+  // ignorable attribute per row. Only the Office descent permits a copy.
+  const metrics = annotation === "office";
+  const uri = metrics
+    ? "http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac"
+    : "urn:dattam:synthetic:row";
+  const scope =
+    annotation === "plain"
+      ? ""
+      : ' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:q="' +
+        uri +
+        '" mc:Ignorable="q"';
+  const hint = metrics ? ' q:dyDescent="0.25"' : scope ? ' q:hint="1"' : "";
   const xml = [
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"' +
       scope +

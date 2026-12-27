@@ -13,9 +13,13 @@ const { values } = parseArgs({
     out: { type: "string" },
     dialect: { type: "string" },
     "row-hints": { type: "boolean" },
+    "office-row-heights": { type: "boolean" },
   },
 });
 const rowHints = !!values["row-hints"];
+const office = !!values["office-row-heights"];
+if (office && rowHints)
+  throw RangeError("Choose either --row-hints or --office-row-heights");
 if (rowHints && values.dialect !== undefined)
   throw RangeError("Row hints block data-only copies. Omit --dialect.");
 const dialect = values.dialect ?? "transitional";
@@ -23,7 +27,9 @@ if (dialect !== "transitional" && dialect !== "strict")
   throw RangeError("Choose transitional or strict");
 const label = dialect === "strict" ? "Strict" : "Transitional";
 const rows = Number(values.rows ?? 50000);
-const buffer = Buffer.from(largeFixture(rows, rowHints));
+const buffer = Buffer.from(
+  largeFixture(rows, office ? "office" : rowHints ? "unknown" : "plain"),
+);
 const server = await preview({
   root: "apps/playground",
   preview: { host: "127.0.0.1", port: 43127 },
@@ -96,7 +102,7 @@ try {
     await jump();
     assert.equal(await active.innerText(), "-7");
     let exportMs: number | undefined;
-    if (rowHints) {
+    if (rowHints || office) {
       const source = page.getByRole("group", { name: "Source workbook" });
       await source
         .getByText("Compatibility details · 1 part", { exact: true })
@@ -107,13 +113,19 @@ try {
           { exact: true },
         )
         .waitFor();
-      assert(await button("Download data-only copy").isDisabled());
+      assert.equal(
+        await button("Download data-only copy").isDisabled(),
+        rowHints,
+      );
+      if (office)
+        await page.getByText(/Data-only copies omit Office metadata/).waitFor();
       const [original] = await Promise.all([
         page.waitForEvent("download"),
         button("Download original").click(),
       ]);
       assert.deepEqual(await readFile(await original.path()), buffer);
-    } else {
+    }
+    if (!rowHints) {
       async function prepareExport() {
         await button("Download data-only copy").click();
         const requested = page.getByRole("radio", { name: label, exact: true });
@@ -172,7 +184,14 @@ try {
                 ignoredRowAttributes: rows,
                 exportBlocked: true,
               }
-            : { scenario: "xlsx.roundtrip", outputDialect: dialect }),
+            : office
+              ? {
+                  scenario: "xlsx.office-layout",
+                  ignoredRowAttributes: rows,
+                  exportBlocked: false,
+                  outputDialect: dialect,
+                }
+              : { scenario: "xlsx.roundtrip", outputDialect: dialect }),
           version: 1,
           environment: {
             ...revision(),
