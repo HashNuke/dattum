@@ -109,6 +109,37 @@ async function openWithHiddenSheets(file: File) {
 - The current writers refuse a workbook if it has hidden sheets or carries those original counts. Showing every sheet does not make an imported file safe to share as a new copy. Removing sheets can break references and discard data. Keep the original instead.
 - An all-hidden workbook, unknown visibility token or hidden row or column prevents import. For files with hidden sheets, active or unrecognized workbook locks and worksheet protection flags also stop import. These checks cover a subset of protection settings.
 
+### Show an ordinarily hidden worksheet
+
+Use matching checkout builds of core and XLSX. The published 0.0.1 packages predate this feature. Begin with the exact result from `importXlsx`. Use `createRestorableXlsx` if you want to offer Show and the file contains at least one ordinarily hidden sheet. For files with hidden sheets, the importer checks the workbook locks and worksheet protection flags described above. If you only need the visible tabs, the example above works without creating this capability.
+
+```ts
+import { createWorkbookPresenter } from "@dattum/core";
+import { createRestorableXlsx, importXlsx } from "@dattum/xlsx";
+
+const result = await importXlsx(bytes, { includeHiddenSheets: true });
+if (result.workbook.sourceHiddenSheets?.hidden) {
+  const { editor, visibility } = createRestorableXlsx(result);
+  const view = createWorkbookPresenter(editor);
+  try {
+    if (result.activeSheetId !== undefined) view.activate(result.activeSheetId);
+    // When the user requests the list, keep the revision with the choices.
+    const { revision } = visibility.getSnapshot();
+    const [choice] = visibility.listHidden("Rates");
+    if (choice && window.confirm("Show " + choice.label + "?")) {
+      visibility.show(revision, choice.id);
+      // The restored tab is available. The current view stays on its sheet.
+    }
+  } finally {
+    view.dispose();
+  }
+}
+```
+
+Show restores a tab in its original position. An Undo can hide it again. The session offers no direct Hide action and leaves `veryHidden` sheets out of the list. A visible formula can still contain a reference to one of them.
+
+Keep the exact result in the module instance that opened it. Copies, deserialized snapshots and already used results cannot start another session with Show. Reopen the original bytes for another independent session. Original hidden counts survive Show, and the edited download rules above still apply.
+
 ### Recover from an interrupted open
 
 Choose **Cancel import** to keep working in the current workbook. **Dismiss** returns focus to the cell or its editor. If a valid file finishes while you are typing, **Switch workbook** opens it and keeps the previous draft available under **File**. A file that fails to open never joins that menu.

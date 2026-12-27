@@ -4,6 +4,7 @@
 
 ### Added
 
+- Use `createRestorableXlsx(result)` once per original opt-in import to start an editor that can show ordinarily hidden tabs. Reopen the file to start another independent editing session.
 - Use `importXlsx(bytes, { includeHiddenSheets: true })` to keep hidden and very hidden worksheets. Build navigation from `visibleSheets` in `@dattum/core`. Read `workbook.sourceHiddenSheets` for the two original counts. The default import still refuses these files. Current writers decline a marked snapshot even after all worksheets are visible. Warn before sharing the original, which contains all hidden data.
 - Open the worksheet saved in the first workbook window using `importXlsx` and the optional `activeSheetId`. Use `openingIssue` and the accompanying warning to explain invalid positions, hidden targets, additional windows or grouped selections. A hidden target has `openingIssue: "hidden"` and falls back to the first visible worksheet. A hidden first workbook window now stops the import. To choose the opening sheet of a new data-only or formatted file, pass `activeSheetId` to `exportXlsx`. Omitting it keeps the existing output. Eligible edited copies retain the original opening tab and leftmost tab.
 - Use `preparePreservedXlsx` from `@dattum/xlsx/preserve` to check and prepare edits to existing numbers, booleans or plain inline or shared text in a supported Strict or Transitional workbook. Edit repeated labels independently. The optional `sharedStrings` summary distinguishes changes in the shared table from worksheet index changes. For some refused text edits, the optional `textIssue` tells you which cell to correct and why. Review retained metadata and removed formula results before offering a download. Existing import, inspection and data-only export calls stay unchanged.
@@ -15,6 +16,7 @@
 
 ### Fixed
 
+- Cancelling an import immediately after worker delivery now stops the result from opening.
 - A row or column with a hidden flag surrounded by XML whitespace now stops import as unsupported. Earlier readers could display those cells. Unknown spellings also stop the import.
 
 ## 0.0.1 - 2026-12-27

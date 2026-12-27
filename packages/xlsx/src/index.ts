@@ -1,3 +1,5 @@
+import { restorable } from "./restore.js";
+export { createRestorableXlsx } from "./restore.js";
 import { exportDialect, exportPivot, exportTab } from "./export-policy.js";
 import type { XlsxCompatibility, XlsxObservedPart } from "./part-types.js";
 export type {
@@ -109,8 +111,10 @@ export async function importXlsx(
   );
   // Structured clone removes property descriptors. Reestablish immutable snapshots
   // before sharing the document with subscribers.
+  if (signal?.aborted)
+    throw new XlsxError("cancelled", "Workbook operation cancelled");
   const { workbook, compatibility } = result;
-  return Object.freeze({
+  const opened: XlsxImport = Object.freeze({
     ...result,
     observedParts: Object.freeze(
       result.observedParts.map((part) => Object.freeze(part)),
@@ -135,6 +139,8 @@ export async function importXlsx(
     // ownership boundary for tables, source counts and ordinary snapshots.
     workbook: createWorkbookEditor(workbook).getWorkbook(),
   });
+  if (includeHiddenSheets) restorable.add(opened);
+  return opened;
 }
 
 /** Pass importXlsx blocked reasons for data-only copies. Formatted export requires an explicit declaration of a newly authored source. */
