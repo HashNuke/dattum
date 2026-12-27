@@ -3,6 +3,8 @@ export type FeedbackMessage = Readonly<{
   severity: "info" | "warning" | "error";
   summary: string;
   detail?: string;
+  /** Offer Undo only at this exact revision of the originating document. */
+  undoRevision?: number;
 }>;
 
 /** A host-rendered decision. Supply presentation data without write authority. */
