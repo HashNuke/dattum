@@ -1,3 +1,4 @@
+import { checkWriterDialect } from "./writer-contract.js";
 import { it, expect } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { createWorkbook, readStoredCell } from "@dattam/core";
@@ -16,6 +17,7 @@ const pivot = {
 it("writes a separate editable report with fresh formula results and leaves the original untouched", async () => {
   const bytes = encodeXlsx(book, "formatted", pivot);
   const parts = unzipSync(bytes);
+  checkWriterDialect(bytes, "transitional");
   expect(strFromU8(parts["xl/pivotCache/pivotCacheRecords1.xml"])).toContain(
     'count="4"',
   );

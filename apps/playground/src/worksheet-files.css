@@ -86,7 +86,11 @@
   color: #1848ab;
   background: white;
 }
-.import-report {
+.workspace-guide.import-report {
+  box-sizing: border-box;
+  width: min(486px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: clamp(14px, 3vw, 22px);
   overflow-wrap: anywhere;
 }
 .import-report .downloads {

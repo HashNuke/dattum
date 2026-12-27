@@ -8,8 +8,16 @@ import { largeFixture } from "./src/bench/large-fixture.ts";
 import { revision } from "./revision.ts";
 
 const { values } = parseArgs({
-  options: { rows: { type: "string" }, out: { type: "string" } },
+  options: {
+    rows: { type: "string" },
+    out: { type: "string" },
+    dialect: { type: "string", default: "transitional" },
+  },
 });
+const dialect = values.dialect;
+if (dialect !== "transitional" && dialect !== "strict")
+  throw RangeError("Choose transitional or strict");
+const label = dialect === "strict" ? "Strict" : "Transitional";
 const rows = Number(values.rows ?? 50000);
 const buffer = Buffer.from(largeFixture(rows));
 const server = await preview({
@@ -83,7 +91,13 @@ try {
       });
     await jump();
     assert.equal(await active.innerText(), "-7");
-    await button("Download data-only copy").click();
+    async function prepareExport() {
+      await button("Download data-only copy").click();
+      const requested = page.getByRole("radio", { name: label, exact: true });
+      if (dialect === "strict") await requested.check();
+      assert(await requested.isChecked());
+    }
+    await prepareExport();
     const [file] = await Promise.all([
       page.waitForEvent("download"),
       button("Confirm download").click(),
@@ -92,7 +106,7 @@ try {
       .locator("[data-export-ms]")
       .evaluate((el) => Number(el.getAttribute("data-export-ms")));
     if (rows >= 50000) {
-      await button("Download data-only copy").click();
+      await prepareExport();
       await button("Confirm download").click();
       await button("Cancel export").click();
       await page.getByText("Export cancelled").waitFor();
@@ -102,6 +116,10 @@ try {
     await page
       .getByRole("heading", { name: fixture.name })
       .waitFor({ state: "detached" });
+    await page
+      .getByRole("group", { name: "Source workbook" })
+      .getByText("XLSX " + label, { exact: true })
+      .waitFor();
     await jump();
     assert.equal(await active.innerText(), "-7");
     if (rows >= 50000) {
@@ -126,6 +144,7 @@ try {
         {
           scenario: "xlsx.roundtrip",
           version: 1,
+          outputDialect: dialect,
           environment: {
             ...revision(),
             browser: browser.version(),

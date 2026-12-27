@@ -1,3 +1,4 @@
+import { checkWriterDialect } from "./writer-contract.js";
 import { it, expect } from "vitest";
 import { unzipSync, strFromU8, strToU8, zipSync } from "fflate";
 import {
@@ -39,6 +40,7 @@ it("links the grown table and calculated column and recovers a usable source", a
   expect(() => encodeXlsx(e.getWorkbook())).toThrow(/table/i);
   const bytes = encodeXlsx(e.getWorkbook(), "formatted"),
     parts = unzipSync(bytes);
+  checkWriterDialect(bytes, "transitional");
   expect(strFromU8(parts["xl/worksheets/_rels/sheet1.xml.rels"])).toContain(
     "../tables/table1.xml",
   );

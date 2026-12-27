@@ -8,9 +8,10 @@ import {
   type Workbook,
 } from "@dattam/core";
 import { strToU8 } from "fflate";
-import { sheetNS, pkgNS, relNS } from "./xml.js";
+import { pkgNS } from "./xml.js";
+import type { transitional } from "./vocabulary.js";
 
-function link(type: string, target: string) {
+function link(relNS: string, type: string, target: string) {
   return (
     '<Relationship Id="pivot" Type="' +
     relNS +
@@ -34,6 +35,7 @@ export function pivotParts(
   book: Workbook,
   spec: PivotExport,
   escape: (s: string) => string,
+  { sheetNS, relNS }: typeof transitional,
 ) {
   if (spec.revision !== book.revision) throw Error("Stale pivot revision");
   const d = spec.definition;
@@ -165,7 +167,7 @@ export function pivotParts(
       '<Relationships xmlns="' +
         pkgNS +
         '">' +
-        link(type, target) +
+        link(relNS, type, target) +
         "</Relationships>",
     );
   }
@@ -268,7 +270,11 @@ export function pivotParts(
     book: { ...book, sheets },
     files,
     types,
-    link: link("pivotCacheDefinition", "pivotCache/pivotCacheDefinition1.xml"),
+    link: link(
+      relNS,
+      "pivotCacheDefinition",
+      "pivotCache/pivotCacheDefinition1.xml",
+    ),
     cache: '<pivotCaches><pivotCache cacheId="1" r:id="pivot"/></pivotCaches>',
   };
 }

@@ -8,8 +8,8 @@ import {
   type WorkbookTable,
 } from "@dattam/core";
 import { strToU8 } from "fflate";
-import { attribute, pkgNS, relNS, scan, sheetNS, type Parts } from "./xml.js";
-const type = relNS + "/table";
+import { attribute, pkgNS, scan, sheetNS, type Parts } from "./xml.js";
+import type { transitional } from "./vocabulary.js";
 export const tableMime =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml";
 function product(name: string, left: string, right: string) {
@@ -28,6 +28,7 @@ export function tableParts(
   tables: readonly WorkbookTable[],
   sheetId: string,
   escape: (s: string) => string,
+  profile: typeof transitional,
 ) {
   const links: string[] = [],
     refs: string[] = [],
@@ -64,7 +65,7 @@ export function tableParts(
     });
     const xml =
       '<table xmlns="' +
-      sheetNS +
+      profile.sheetNS +
       '" id="' +
       n +
       '" name="' +
@@ -86,7 +87,8 @@ export function tableParts(
       '<Relationship Id="' +
         id +
         '" Type="' +
-        type +
+        profile.relNS +
+        "/table" +
         '" Target="../' +
         path +
         '"/>',

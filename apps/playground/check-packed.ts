@@ -165,7 +165,13 @@ function install(dir: string, major: number, tarballs: string[]) {
   );
   writeFileSync(
     join(dir, "consumer.ts"),
-    `import {importXlsx} from "@dattam/xlsx";
+    `import {importXlsx,exportXlsx,type ExportOptions,type XlsxDialect} from "@dattam/xlsx";
+    export const target:XlsxDialect="strict";
+    export const copy:ExportOptions={mode:"data-only",blocked:[],dialect:target};
+    export const fresh:ExportOptions={mode:"formatted",source:"new",blocked:[],dialect:"transitional"};
+    // @ts-expect-error Only the two supported target vocabularies are accepted.
+    export const invalid:ExportOptions={mode:"data-only",blocked:[],dialect:"default"};
+    export const write=exportXlsx;
     import {inspectXlsx,type XlsxConnection} from "@dattam/xlsx/inspect";
     export async function root(bytes:ArrayBuffer):Promise<readonly XlsxConnection[]>{
       const data=await inspectXlsx(bytes);
@@ -246,9 +252,12 @@ async function browserFixture(
    full
      ? `import {exportXlsx,importXlsx} from "@dattam/xlsx";
  document.getElementById("file").onclick=async()=>{
- const bytes=await exportXlsx(editor.getWorkbook(),{mode:"formatted",source:"new",blocked:[]});
- const result=await importXlsx(bytes);
- if(result.workbook.sheets[0].name==="Inventory")document.getElementById("file").textContent="Reopened"
+ for(const dialect of ["strict",undefined]){
+  const bytes=await exportXlsx(editor.getWorkbook(),{mode:"formatted",source:"new",blocked:[],dialect});
+  const result=await importXlsx(bytes);
+  if(result.workbook.sheets[0].name!=="Inventory"||result.dialect!==(dialect??"transitional"))throw Error("Wrong workbook or dialect")
+ }
+ document.getElementById("file").textContent="Reopened"
  }`
      : ""
  }

@@ -1,3 +1,4 @@
+import { checkWriterDialect } from "../../packages/xlsx/writer-contract.js";
 import {
   inspectSource,
   cancelInspection,
@@ -326,7 +327,52 @@ try {
     );
     await button("Download data-only copy").click();
     await page.getByText(/Converts Strict to Transitional/).waitFor();
+    const strictTarget = page.getByRole("radio", {
+      name: "Strict",
+      exact: true,
+    });
+    await strictTarget.check();
+    await page.getByText(/Creates a Strict file/).waitFor();
+    await page.getByText(/Dates appear as serial numbers/).waitFor();
+    await page.evaluate(() => {
+      const previous = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function () {
+        Worker.prototype.postMessage = previous;
+      };
+    });
+    const ownsFocus = (name: string) =>
+      button(name).evaluate((el) => el === document.activeElement);
+    await button("Confirm download").press("Enter");
+    await button("Cancel export").waitFor();
+    assert(await ownsFocus("Cancel export"));
+    await page.keyboard.press("Enter");
+    await page.getByText("Export cancelled", { exact: true }).waitFor();
+    assert(await ownsFocus("Confirm download"));
+    assert(await strictTarget.isChecked());
+    const retained = await download("Confirm download");
+    assert(await ownsFocus("Download data-only copy"));
+    checkWriterDialect(await readFile(retained), "strict");
+    if (process.env.DATTAM_OUTPUT)
+      await import("node:fs/promises").then((fs) =>
+        fs.copyFile(
+          retained,
+          join(process.env.DATTAM_OUTPUT!, "strict-retained.xlsx"),
+        ),
+      );
+    assert.deepEqual(
+      await readFile(await download("Download original")),
+      await readFile(strictSource),
+    );
+    await open(retained);
+    // The source is Strict too. Wait for the new package to replace it.
+    await identity.getByText("2 source parts", { exact: true }).waitFor();
+    await identity.getByText("XLSX Strict", { exact: true }).waitFor();
+    await inspect("14", "B1", "number");
+    await inspect("=B1*2", "C1", "formula");
+    await button("Download data-only copy").click();
+    await page.getByText(/Converts Strict to Transitional/).waitFor();
     const converted = await download("Confirm download");
+    checkWriterDialect(await readFile(converted), "transitional");
     if (process.env.DATTAM_OUTPUT)
       await import("node:fs/promises").then((fs) =>
         fs.copyFile(

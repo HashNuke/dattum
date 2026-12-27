@@ -1,3 +1,4 @@
+import type { XlsxDialect } from "@dattam/xlsx";
 import type { WorksheetMenuOptions, createWorksheetToolbar } from "@dattam/dom";
 import { fileMenu } from "./worksheet-files";
 import type {
@@ -15,6 +16,7 @@ import {
   numberTools,
   viewTools,
   worksheetMenus,
+  type MenuCommand,
   type TraceDirection,
 } from "@dattam/core";
 import { save } from "./save";
@@ -49,20 +51,35 @@ export function sheetMenus(
     numbers = numberTools(),
     view = viewTools(doc.presenter),
     formulas = formulaTools();
-  const files = fileMenu(store, doc, documents, pick, {
-    id: "sheet:download",
-    label: "Download XLSX",
-    async run({ snapshot }) {
-      const { exportXlsx } = await import("./workbook-codec.js");
-      const bytes = await exportXlsx(snapshot.book, {
-        mode: "formatted",
-        source: "new",
-        blocked: [],
-        signal,
-      });
-      if (!signal.aborted) save(bytes, "Spreadsheet.xlsx");
-    },
-  });
+  // Let the codec check the captured revision, including native object support.
+  // Both actions share the same errors and never retry with a different dialect.
+  function download(dialect: XlsxDialect): MenuCommand {
+    const strict = dialect === "strict";
+    return {
+      id: strict ? "sheet:downloadStrict" : "sheet:download",
+      label: strict ? "Download Strict XLSX" : "Download XLSX",
+      async run({ snapshot }) {
+        const { exportXlsx } = await import("./workbook-codec.js");
+        const bytes = await exportXlsx(snapshot.book, {
+          mode: "formatted",
+          source: "new",
+          blocked: [],
+          dialect,
+          signal,
+        });
+        if (!signal.aborted)
+          save(bytes, strict ? "Spreadsheet-strict.xlsx" : "Spreadsheet.xlsx");
+      },
+    };
+  }
+  const files = fileMenu(
+    store,
+    doc,
+    documents,
+    pick,
+    download("transitional"),
+    download("strict"),
+  );
   return {
     toolbar,
     ribbon: [

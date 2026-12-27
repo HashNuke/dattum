@@ -10,7 +10,9 @@ import {
 } from "@dattam/core";
 import { strToU8, zipSync } from "fflate";
 import { inputLimit } from "./archive.js";
-import { sheetNS, pkgNS, typesNS, relNS } from "./xml.js";
+import { pkgNS, typesNS } from "./xml.js";
+import { exportDialect } from "./export-policy.js";
+import { strict, transitional, type Vocabulary } from "./vocabulary.js";
 import { safeFormula } from "./formula.js";
 
 function escape(text: string) {
@@ -74,6 +76,7 @@ function record(
   );
 }
 function worksheet(
+  { sheetNS, relNS }: Vocabulary,
   sheet: Worksheet,
   budget: { cells: number; text: number },
   styles?: Map<number, number>,
@@ -137,12 +140,25 @@ function worksheet(
   return strToU8(xml.join(""));
 }
 
+// A nested writer must explicitly widen its vocabulary before opting into Strict.
+function nativeProfile(profile: Vocabulary) {
+  if (profile.dialect !== "transitional")
+    throw Error("Unexpected native object dialect");
+  return profile;
+}
+
 /** Serialize a fresh package. Deliberately omit cached formula values. */
 export function encodeXlsx(
   book: Workbook,
   mode: "data-only" | "formatted" = "data-only",
   pivot?: PivotExport,
+  dialect?: Vocabulary["dialect"],
 ) {
+  const profile =
+    exportDialect(dialect, book, mode, !!pivot) === "strict"
+      ? strict
+      : transitional;
+  const { sheetNS, relNS } = profile;
   if (book.tables?.length && mode !== "formatted")
     throw Error("Use formatted export for tables");
   if (book.conditions?.length) throw Error("Cannot export conditional rules");
@@ -163,10 +179,11 @@ export function encodeXlsx(
     sheetNS +
     '" xmlns:r="' +
     relNS +
+    (profile.dialect === "strict" ? '" conformance="strict' : "") +
     '"><workbookPr date1904="' +
     Number(book.dateSystem === 1904) +
     '"/><sheets>';
-  const table = mode === "formatted" ? styleTable(book) : undefined;
+  const table = mode === "formatted" ? styleTable(book, profile) : undefined;
   if (table) {
     files["xl/styles.xml"] = strToU8(table.xml);
     types +=
@@ -182,7 +199,7 @@ export function encodeXlsx(
   let cache = "";
   if (pivot) {
     if (mode !== "formatted") throw Error("Use formatted export for pivots");
-    const p = pivotParts(book, pivot, escape);
+    const p = pivotParts(book, pivot, escape, nativeProfile(profile));
     book = p.book;
     cache = p.cache;
     types += p.types;
@@ -193,8 +210,10 @@ export function encodeXlsx(
   for (const [index, sheet] of book.sheets.entries()) {
     const id = index + 1;
     const path = "worksheets/sheet" + id + ".xml";
-    const native = tableParts(table?.tables ?? [], sheet.id, escape);
-    if (native.refs) {
+    const native = table?.tables?.length
+      ? tableParts(table.tables, sheet.id, escape, nativeProfile(profile))
+      : undefined;
+    if (native?.refs) {
       Object.assign(files, native.files);
       for (const part of Object.values(native.files)) total += part.length;
       total += strToU8(native.rels).length;
@@ -204,13 +223,14 @@ export function encodeXlsx(
       types += native.types;
     }
     const bytes = worksheet(
+      profile,
       sheet,
       budget,
       table?.sheets.get(sheet.id),
       table?.columns.get(sheet.id),
       table?.rows.get(sheet.id),
       table?.layouts.get(sheet.id),
-      native.refs,
+      native?.refs,
     );
     total += bytes.length;
     if (bytes.length > 96 * 1024 * 1024 || total > 127 * 1024 * 1024)
@@ -251,7 +271,9 @@ export function encodeXlsx(
   files["xl/workbook.xml"] = strToU8(
     workbook + '</sheets><calcPr fullCalcOnLoad="1"/>' + cache + "</workbook>",
   );
-  const bytes = zipSync(files, { level: 3 });
+  // fflate otherwise reads the clock separately for local and central headers.
+  // Crossing a two-second DOS time boundary would produce inconsistent entries.
+  const bytes = zipSync(files, { level: 3, mtime: Date.now() });
   if (bytes.length > inputLimit)
     throw Error("Compressed workbook exceeds limit");
   return bytes;
