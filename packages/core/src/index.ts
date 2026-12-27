@@ -586,6 +586,11 @@ export { createRestorableWorkbook } from "./restore-sheets.js";
 export type { SheetVisibilityActions } from "./sheet-visibility.js";
 export { SheetVisibilityError } from "./visibility-policy.js";
 export type { SheetCreation } from "./sheet-creation.js";
+export {
+  sheetVisibilityCommands,
+  type SheetVisibilityCommands,
+  type HiddenSheetSearch,
+} from "./visibility-commands.js";
 export { sheetCommand } from "./sheet-command.js";
 export { numberTools } from "./number-tools.js";
 export {

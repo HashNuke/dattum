@@ -4,6 +4,7 @@
 
 ### Added
 
+- Share `sheetVisibilityCommands` between a View menu and an independent tab control. Search ordinary hidden sheets with up to 50 results per page and cancel a stale choice when the selection or workbook changes.
 - Use `createRestorableWorkbook` in a custom file reader after verifying that the user may show hidden sheets. The separate editor allows reversing Show through history.
 - Opt into `visibility: true` on a new workbook to hide and show ordinary sheets. Each view retains its own cursor. Pending inputs in any view prevent changes to visibility. Handle `SheetVisibilityError` for recovery.
 - Handle `sheet.action === "visibility"` separately from `"add"` and `"remove"` in change subscribers. Compare `previous` and `value` by stable ID. A dirty tracker reports `visibility` independently of `sheets` and counts every changed cell, including those on hidden tabs.

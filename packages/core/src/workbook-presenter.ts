@@ -301,15 +301,6 @@ export function createWorkbookPresenter(
     }
   }
   const stop = editor.subscribe(() => refresh(false));
-  // Check the published mode even if history is about to discard a draft.
-  const unwatch = watchSheets?.(
-    editor,
-    state.book,
-    leave,
-    update,
-    () =>
-      state.mode !== "navigate" || !!addressDrafts.get(guardSelection)?.size,
-  );
   function history(direction: "undo" | "redo") {
     active();
     if (proposal) return;
@@ -750,6 +741,16 @@ export function createWorkbookPresenter(
       listeners.clear();
     },
   };
+  // Check the published mode even if history is about to discard a draft.
+  const unwatch = watchSheets?.(
+    presenter,
+    editor,
+    state.book,
+    leave,
+    update,
+    () =>
+      state.mode !== "navigate" || !!addressDrafts.get(guardSelection)?.size,
+  );
   session?.bind(
     presenter,
     {

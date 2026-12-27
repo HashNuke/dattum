@@ -52,7 +52,11 @@ function session(editor: WorkbookEditor, book: Workbook) {
   return match;
 }
 
+// Keep owner identity off the public presenter. Spreading a view or sharing
+// its immutable snapshot must never associate a different view with a grant.
+export const sheetViewOwners = new WeakMap<object, WorkbookEditor>();
 function watch(
+  presenter: object,
   editor: WorkbookEditor,
   book: Workbook,
   leave: (id: string, fallback?: string) => (() => void) | undefined,
@@ -68,7 +72,11 @@ function watch(
   }
   reconcile.pending = pending;
   views.add(reconcile);
-  return () => views.delete(reconcile);
+  sheetViewOwners.set(presenter, editor);
+  return () => {
+    sheetViewOwners.delete(presenter);
+    views.delete(reconcile);
+  };
 }
 // This hook only exists once a host opts into roster actions. A private
 // registration never installs a grant on another editor or view.
