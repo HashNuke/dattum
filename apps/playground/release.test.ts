@@ -88,3 +88,28 @@ it.each(packages)(
     });
   },
 );
+
+// Future releases can add Unreleased entries independently. All five
+// histories share the dated versions and publish on the same day.
+const releases = (dir: string) =>
+  read(dir + "/CHANGELOG.md").match(
+    /^## [0-9]+\.[0-9]+\.[0-9]+ - \d{4}-\d{2}-\d{2}$/gm,
+  ) ?? [];
+it.each(packages)(
+  "includes a standalone guide and release history for %s",
+  (name) => {
+    const dir = "packages/" + name;
+    const guide = read(dir + "/README.md");
+    expect(guide).toContain("# " + scope(name));
+    expect(guide).toMatch(/npm install [^\n]*@dattum\//);
+    expect(guide).toContain('from "' + scope(name) + '"');
+    expect(guide).toContain("Apache-2.0");
+    expect(guide).toContain(author);
+    const dates = releases(dir);
+    expect(dates).toEqual(releases("packages/core"));
+    expect(dates[0]?.split(" ")[1]).toBe(version);
+    expect(JSON.parse(read(dir + "/package.json")).files).toContain(
+      "CHANGELOG.md",
+    );
+  },
+);
