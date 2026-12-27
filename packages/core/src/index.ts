@@ -685,3 +685,9 @@ export {
 export { reviewMerge, type MergeSummary, type MergeReview } from "./merge.js";
 export { reviewedMerge, type MergeOptions } from "./merge-action.js";
 export { sheetLabels, worksheetTabs } from "./sheet-labels.js";
+
+export {
+  parseCellDestination,
+  resolveDestination,
+  type WorksheetDestination,
+} from "./destination.js";
