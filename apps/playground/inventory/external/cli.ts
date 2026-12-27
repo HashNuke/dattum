@@ -1,6 +1,8 @@
 import { readFileSync, statSync } from "node:fs";
 import { cpus, totalmem } from "node:os";
 import { isDeepStrictEqual, parseArgs } from "node:util";
+import { inspectSources } from "./sources.js";
+import { sourceReport } from "./source-summary.js";
 import { paths } from "./originals.js";
 import { inventory } from "./grid.js";
 import { inventoryReport, replayReport } from "./summary.js";
@@ -10,7 +12,7 @@ import { caseSet, comparison, record, save } from "./compare.js";
 import { revision } from "../../revision.js";
 
 const usage =
-  "Use inventory [suite ...], paths <suite> or replay [suite ...] [--save-cases path] [--compare path]";
+  "Use inventory [suite ...], paths <suite>, sources [suite ...] or replay [suite ...] [--save-cases path] [--compare path]";
 function options() {
   try {
     const {
@@ -24,7 +26,10 @@ function options() {
       },
     });
     if (
-      (action !== "inventory" && action !== "replay" && action !== "paths") ||
+      (action !== "inventory" &&
+        action !== "replay" &&
+        action !== "paths" &&
+        action !== "sources") ||
       (action === "paths" && selection.length !== 1) ||
       (action !== "replay" && Object.keys(values).length) ||
       Object.values(values).some((v) => !v?.trim())
@@ -67,6 +72,16 @@ async function run() {
     )
       .map((path) => "/" + path)
       .join("\n");
+  }
+  if (action === "sources") {
+    const rows = [];
+    for (const suite of suites)
+      rows.push(
+        await inspectSources(process.env.DATTAM_SOURCES_DIR ?? "", suite),
+      );
+    if (!isDeepStrictEqual(build, revision()))
+      throw Error("Build changed during source checks");
+    return sourceReport(rows, build);
   }
   if (action === "inventory")
     return inventoryReport(
