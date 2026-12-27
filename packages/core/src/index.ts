@@ -414,6 +414,7 @@ function sheetCommands({
 export * from "./presenter.js";
 export {
   createWorkbook,
+  ownWorkbook as restoreWorkbook,
   visibleSheets,
   readStoredCell,
   storedCells,
@@ -557,9 +558,14 @@ export {
   type LayoutEdit,
 } from "./layout.js";
 export { conditionalStyle, type ConditionalRule } from "./conditions.js";
-export type { TableDefinition, WorkbookTable } from "./tables.js";
+export {
+  withImportedTable,
+  type TableDefinition,
+  type WorkbookTable,
+} from "./tables.js";
 export {
   createTableSource,
+  readTableSnapshot,
   type TableSnapshot,
   type SourceRecord,
   type TableView,

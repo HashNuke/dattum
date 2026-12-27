@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync } from "fflate";
 import { expect, it, vi, afterEach } from "vitest";
 import { exportXlsx, type ExportOptions } from "./src/index.js";
+import { installWriterWorker } from "./writer-harness.js";
 import { writerSample } from "./writer-sample.js";
 import { checkWriterDialect } from "./writer-contract.js";
 import { salesTable } from "../../apps/playground/src/sales-table.js";
@@ -10,31 +11,10 @@ const dataOnly = { mode: "data-only", blocked: [] } as const;
 const formatted = { mode: "formatted", source: "new", blocked: [] } as const;
 afterEach(() => vi.unstubAllGlobals());
 it("honors the dialect in both export paths across structured clone", async () => {
-  const stub = {
-    postMessage: vi.fn(),
-    onmessage: undefined as
-      undefined | ((event: { data: unknown }) => Promise<void>),
-  };
-  vi.stubGlobal("self", stub);
-  vi.stubGlobal("__DATTUM_WORKER__", "");
-  const dispose = vi.fn();
   let tamper = false;
-  vi.stubGlobal(
-    "Worker",
-    class {
-      terminate = dispose;
-      onmessage!: (e: { data: unknown }) => void;
-      postMessage(job: object) {
-        stub.postMessage.mockImplementationOnce((result: unknown) =>
-          this.onmessage({ data: structuredClone(result) }),
-        );
-        void stub.onmessage!({
-          data: structuredClone(tamper ? { ...job, pivot: {} } : job),
-        });
-      }
-    },
+  const dispose = await installWriterWorker((job) =>
+    tamper ? { ...job, pivot: {} } : job,
   );
-  await import("./src/worker.js");
   for (const options of [dataOnly, formatted]) {
     for (const dialect of ["strict", "transitional", undefined] as const) {
       const out = await exportXlsx(book, {

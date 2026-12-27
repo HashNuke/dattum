@@ -1,6 +1,6 @@
 import {
   address,
-  createWorkbookEditor,
+  restoreWorkbook,
   storedCells,
   type Workbook,
   type Worksheet,
@@ -199,7 +199,7 @@ function components(dialect: Vocabulary["dialect"]) {
 // Encode both layers in one temporary integer per populated style position.
 // The low four bits identify one of the nine supported numeric codes.
 export function styleTable(book: Workbook, { sheetNS, dialect }: Vocabulary) {
-  const checked = createWorkbookEditor(book).getWorkbook();
+  const checked = restoreWorkbook(book);
   const codes = new Map<NumberFormatCode, number>(),
     appearances = new Map<CellAppearance, number>();
   const sheets = new Map<string, Map<number, number>>();

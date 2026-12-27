@@ -1,5 +1,6 @@
 import { createFormulaReader } from "@dattum/formulas";
-import { calculationSource } from "./calculation.js";
+import { ownWorkbook, type Workbook } from "./workbook.js";
+import { calculationSource, formulaSnapshot } from "./calculation.js";
 import type { WorkbookEditor } from "./transactions.js";
 import { tableByName, type WorkbookTable } from "./tables.js";
 import type { AgentTable } from "./agent-reader.js";
@@ -26,6 +27,74 @@ function index(t: WorkbookTable, field: string) {
   if (i === -1) throw Error("Unknown field");
   return i;
 }
+// Both sources resolve the same stable record IDs and calculated values.
+// Filtering and sorting belong to the live view only.
+function projectTable(
+  t: WorkbookTable,
+  revision: number,
+  calc: ReturnType<typeof createFormulaReader>,
+  sort?: TableView["sort"],
+  filter?: TableView["filter"],
+): TableSnapshot {
+  const records: SourceRecord[] = [];
+  const by = sort ? index(t, sort.field) : -1,
+    where = filter ? index(t, filter.field) : -1;
+  for (const [i, id] of t.ids.entries()) {
+    const row = t.row + 1 + i;
+    const values = t.fields.map((_, j) => {
+      const v = calc.read({ sheetId: t.sheetId, row, column: t.column + j });
+      if (typeof v === "object") throw Error("Errored table cell");
+      return v;
+    });
+    if (filter && values[where] !== filter.equals) continue;
+    records.push(Object.freeze({ id, row, values: Object.freeze(values) }));
+  }
+  if (sort)
+    records.sort((a, b) => {
+      const x = a.values[by],
+        y = b.values[by];
+      if (x === y) return a.row - b.row;
+      if (x === undefined) return 1;
+      if (y === undefined) return -1;
+      if (typeof x !== typeof y) throw Error("Mixed sort values");
+      return (x < y ? -1 : 1) * (sort.descending ? -1 : 1);
+    });
+  return Object.freeze({
+    revision,
+    table: t,
+    records: Object.freeze(records),
+  });
+}
+
+/**
+ * Calculate one named table in worksheet order from a trusted workbook.
+ * The name is case-insensitive. The returned records are immutable and
+ * retain the document revision and stable IDs at the time of the read.
+ * Evaluates formulas, including references to hidden worksheets. Never
+ * substitutes saved results. Throws on unknown tables and cell errors.
+ *
+ * Authorize access to the entire workbook before calling this function.
+ * Use createTableSource for repeated reads on a live editor.
+ * @example
+ * ```ts
+ * const sales = readTableSnapshot(workbook, "SalesData");
+ * const rows = sales.records.map(record => record.values);
+ * ```
+ */
+export function readTableSnapshot(
+  snapshot: Workbook,
+  name: string,
+): TableSnapshot {
+  const book = ownWorkbook(snapshot);
+  const table = tableByName(book, name);
+  const calc = createFormulaReader(formulaSnapshot(book));
+  try {
+    return projectTable(table, book.revision, calc);
+  } finally {
+    calc.dispose();
+  }
+}
+
 /**
  * Open a trusted named source. Reads use current calculated values, never
  * imported caches. Recreate agent bindings after table shape changes. Dispose
@@ -41,37 +110,11 @@ export function createTableSource(editor: WorkbookEditor, name: string) {
   const calc = createFormulaReader(calculationSource(editor));
   function read({ sort, filter }: TableView = {}): TableSnapshot {
     const t = table(),
-      revision = editor.getChangeRevision(),
-      records: SourceRecord[] = [];
-    const by = sort ? index(t, sort.field) : -1,
-      where = filter ? index(t, filter.field) : -1;
-    for (const [i, id] of t.ids.entries()) {
-      const row = t.row + 1 + i;
-      const values = t.fields.map((_, j) => {
-        const v = calc.read({ sheetId: t.sheetId, row, column: t.column + j });
-        if (typeof v === "object") throw Error("Errored table cell");
-        return v;
-      });
-      if (filter && values[where] !== filter.equals) continue;
-      records.push(Object.freeze({ id, row, values: Object.freeze(values) }));
-    }
-    if (sort)
-      records.sort((a, b) => {
-        const x = a.values[by],
-          y = b.values[by];
-        if (x === y) return a.row - b.row;
-        if (x === undefined) return 1;
-        if (y === undefined) return -1;
-        if (typeof x !== typeof y) throw Error("Mixed sort values");
-        return (x < y ? -1 : 1) * (sort.descending ? -1 : 1);
-      });
+      revision = editor.getChangeRevision();
+    const result = projectTable(t, revision, calc, sort, filter);
     if (revision !== editor.getChangeRevision())
       throw Error("Stale table read");
-    return Object.freeze({
-      revision,
-      table: t,
-      records: Object.freeze(records),
-    });
+    return result;
   }
   return {
     /** Read current calculated records with optional view-only sort and filter. */

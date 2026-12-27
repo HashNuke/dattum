@@ -151,6 +151,49 @@ are blocked. Up to 32 non-overlapping tables, 100,000 data rows, 256 columns
 and one million cells per table are supported. Header names must be distinct
 ignoring case and cannot contain structured-reference delimiters.
 
+### Read a table once without an editor
+
+Use a checkout build or a release containing the three snapshot helpers below. They are unavailable in 0.0.1. In the **Summarize sales with a pivot table** demo, choose **Download Sales table**. The download checks every record against the source in worksheet order. Filtering to Tea still leaves four sales in the initial workbook.
+
+Use `readTableSnapshot` only when authorized to calculate the entire workbook. Formulas can read hidden sheets and other cells outside the table. The following example creates its own trusted input. An application receiving a workbook from a worker can apply the same restoration step to its structured clone.
+
+```js
+import {
+  createWorkbook,
+  restoreWorkbook,
+  withImportedTable,
+  readTableSnapshot,
+} from "@dattum/core";
+
+const original = createWorkbook([
+  {
+    id: "s",
+    name: "Sales",
+    cells: [
+      { row: 0, column: 0, value: "Units" },
+      { row: 0, column: 1, value: "Double" },
+      { row: 1, column: 0, value: 3 },
+      { row: 1, column: 1, value: { formula: "A2*2", cached: 42 } },
+    ],
+  },
+]);
+const copy = restoreWorkbook(structuredClone(original));
+const bound = withImportedTable(copy, {
+  name: "SalesData",
+  sheetId: "s",
+  row: 0,
+  column: 0,
+  rows: 2,
+  columns: 2,
+});
+const sales = readTableSnapshot(bound, "SalesData");
+console.log(sales.records[0].values); // [3, 6]
+```
+
+- `restoreWorkbook` validates the snapshot under the editor's restoration rules. It keeps both revisions and reconstructs dimensions from stored cells. It does not evaluate formulas or grant file permissions.
+- Use `withImportedTable` while importing a revision-zero document that lacks this binding. It validates existing cells, including any declared product formulas. If one definition fails, keep the previous snapshot. For a table already bound by `importXlsx`, skip this step. For a live edit use `editor.defineTable`.
+- `readTableSnapshot` returns the document revision, table and immutable records. It calculates from stored inputs, even when a formula has a different saved result. Unknown tables and errored cells throw. For repeated reads and edits use `createTableSource` and dispose it when finished.
+
 ## Workbook download
 
 Choose **Download Sales table** after the append. The playground writes
@@ -228,7 +271,7 @@ are single runs, excluding setup, rendering and verification.
 
 1. Open **Summarize sales with a pivot table**. The four initial orders total $40.50.
 2. Choose **Strict** or **Transitional** under **Download format**. The choice applies to both downloads. **Download Sales table** writes the source table. **Download PivotTable** also includes a native report, its cached source records and a separate Summary sheet.
-3. Choose **Download PivotTable**. The demo checks the exported file by reopening it locally. During the check the same button cancels the download.
+3. Choose **Download PivotTable**. The demo reopens the file locally and compares every sales row with the original, including sales hidden by view filters. Check for **Checked all 4 sales in worksheet order** and a total of **$40.50**. The report download also checks the grouping and total. During the check the same button cancels the download.
 4. Open the download in the main spreadsheet. In **Review import**, expand **1 PivotTable**. The original range is Sales!A1:E5. The report sums Amount by Region and Product. Expand the source parts to see both references to the same cache.
 5. To try the Calc input, return to the sales demo and choose **Open Calc example**. This replaces the sample with an editable copy of four sales. The demo turns the literal Amount values into calculated products. Change Units, refresh the report and swap Region and Product before downloading a new file.
 

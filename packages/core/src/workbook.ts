@@ -218,7 +218,23 @@ export function sealWorkbook(book: Workbook) {
   owned.add(book);
   return freeze(book);
 }
-export function ownWorkbook(book: Workbook) {
+
+/**
+ * Validate a workbook after structured cloning and return an immutable
+ * snapshot. Uses the same restoration rules as createWorkbookEditor.
+ * Already owned snapshots can be shared by identity. No editor, history
+ * or change subscriptions are created. Restoring a clone recomputes
+ * dimensions from its stored cells and throws if editor validation fails.
+ *
+ * The snapshot includes all worksheets and saved formula results.
+ * Restoration grants no file permissions and does not evaluate formulas.
+ * @example
+ * ```ts
+ * const copy = restoreWorkbook(structuredClone(editor.getWorkbook()));
+ * const tabs = visibleSheets(copy);
+ * ```
+ */
+export function ownWorkbook(book: Workbook): Workbook {
   if (owned.has(book)) return book;
   const { revision, contentRevision = revision, sourceHiddenSheets } = book;
   if (!validCount(contentRevision, revision)) throw Error("Invalid revision");

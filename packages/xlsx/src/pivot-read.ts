@@ -1,7 +1,8 @@
 import { pivotSourceCellLimit } from "./limit.js";
 import type { ImportedPivot } from "./pivot-types.js";
 import {
-  createWorkbookEditor,
+  restoreWorkbook,
+  withImportedTable,
   createWorkbook,
   parseAddress,
   storedCells,
@@ -166,12 +167,14 @@ export function readPivot(
   );
   const sheets = book.sheets.slice();
   sheets[target] = createWorkbook([{ id: dest.id, name: dest.name }]).sheets[0];
-  const editor = createWorkbookEditor({
+  // Verify a fresh result without changing the imported report or its
+  // revision. A synthetic source belongs only to this verification copy.
+  let checked = restoreWorkbook({
     ...book,
     sheets,
     formats: book.formats?.filter((f) => f.sheetId !== dest.id),
   });
-  const matches = book.tables?.filter(
+  const match = checked.tables?.find(
     (t) =>
       t.sheetId === src.id &&
       t.row === a.row &&
@@ -179,16 +182,16 @@ export function readPivot(
       t.rows === rows &&
       t.columns === columns,
   );
-  if (!matches?.length)
-    editor.defineTable(editor.getChangeRevision(), {
+  if (!match)
+    checked = withImportedTable(checked, {
       ...a,
       name: "PivotSource",
       sheetId: src.id,
       rows,
       columns,
     });
-  const checked = editor.getWorkbook();
-  const table = matches?.[0] ?? checked.tables!.at(-1)!;
+
+  const table = match ?? checked.tables!.at(-1)!;
   let row = "",
     column = "",
     value = "";

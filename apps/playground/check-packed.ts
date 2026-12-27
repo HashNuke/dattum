@@ -202,6 +202,18 @@ function install(dir: string, major: number, tarballs: string[]) {
  import {preparePreservedXlsx,XlsxError as PreserveError} from "@dattum/xlsx/preserve";
  assert(preparePreservedXlsx && PreserveError===XlsxError);
  assert(mountWorksheet && WorkbookSheet && exportXlsx && inspectXlsx && InspectError===XlsxError);
+ import {createWorkbook,restoreWorkbook,withImportedTable,readTableSnapshot} from "@dattum/core";
+ const incoming=structuredClone(createWorkbook([{id:"s",name:"Sales",cells:[
+   {row:0,column:0,value:"Units"},{row:0,column:1,value:"Double"},
+   {row:1,column:0,value:3},{row:1,column:1,value:{formula:"A2*2",cached:42}}
+ ]}]));
+ const copy=restoreWorkbook(incoming);
+ const bound=withImportedTable(copy,{name:"SalesData",sheetId:"s",row:0,column:0,rows:2,columns:2});
+ assert.equal(bound.sheets,copy.sheets);
+ const sale=readTableSnapshot(bound,"SalesData");
+ assert.deepEqual(sale.records,[{id:"SalesData:0:1",row:1,values:[3,6]}]);
+ assert.equal(sale.revision,0);
+ assert(Object.isFrozen(sale.records[0].values));
  const e=createSpreadsheet();const at={row:0,column:0};
  assert(e.dispatchCommand(SET_CELL_COMMAND,{...at,value:"Tea"}));
  assert.equal(readCell(e.getState(),at),"Tea");
@@ -217,6 +229,14 @@ function install(dir: string, major: number, tarballs: string[]) {
     join(dir, "consumer.ts"),
     `import {importXlsx,exportXlsx,type ExportOptions,type ImportOptions,type XlsxDialect} from "@dattum/xlsx";
     import {createWorkbook,storedCells,visibleSheets,fontTools,type SheetVisibility,type Workbook,type Worksheet} from "@dattum/core";
+    import {restoreWorkbook,withImportedTable,readTableSnapshot,type TableDefinition,type TableSnapshot} from "@dattum/core";
+    export function readImported(book:Workbook,definition:TableDefinition):TableSnapshot{
+      const checked:Workbook=restoreWorkbook(book);
+      const table=readTableSnapshot(withImportedTable(checked,definition),definition.name);
+      // @ts-expect-error Snapshot data cannot be mutated to edit the workbook.
+      table.records[0].values[0]=42;
+      return table;
+    }
     export const restore=(book:Workbook) => createWorkbook(book.sheets.map(s=>({
       id:s.id,name:s.name,visibility:s.visibility,cells:storedCells(s)
     })),book.dateSystem,book.formats);

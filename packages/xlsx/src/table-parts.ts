@@ -1,7 +1,8 @@
 import { InputIssue } from "./input-issue.js";
 import {
   address,
-  createWorkbookEditor,
+  restoreWorkbook,
+  withImportedTable,
   parseAddress,
   readStoredCell,
   type Workbook,
@@ -131,7 +132,10 @@ export function readTables(
   content: Set<string>,
   { sheetNS }: Vocabulary,
 ) {
-  const editor = createWorkbookEditor(book);
+  // Only an individual binding can be omitted. An invalid document must
+  // fail before that recovery path, even when there are no table parts.
+  let checked = restoreWorkbook(book);
+  if (checked.revision !== 0) throw Error("Invalid import revision");
   const seen = new Set<string>(),
     ids = new Set<string>();
   for (const [sheetId, paths] of targets)
@@ -222,7 +226,7 @@ export function readTables(
         const [start, end] = ref.split(":").map(parseAddress);
         const rows = end.row - start.row + 1,
           columns = end.column - start.column + 1;
-        const sheet = book.sheets.find((s) => s.id === sheetId)!;
+        const sheet = checked.sheets.find((s) => s.id === sheetId)!;
         if (
           (count !== null && count !== columns) ||
           fields.length !== columns ||
@@ -249,13 +253,10 @@ export function readTables(
             left: match[1],
             right: match[2],
           };
-          // Never backfill missing formula cells on import.
-          for (let row = start.row + 1; row <= end.row; row++) {
-            const cell = readStoredCell(sheet, { row, column: end.column });
-            if (typeof cell !== "object" || !("formula" in cell)) throw Error();
-          }
         }
-        editor.defineTable(editor.getChangeRevision(), {
+        // The core import mode requires every formula to be present and
+        // exact. It shares the cells so subsequent tables need no rescan.
+        checked = withImportedTable(checked, {
           ...start,
           sheetId,
           columns,
@@ -267,13 +268,5 @@ export function readTables(
         blocked.add("Unsupported table definition. Table binding omitted.");
       }
     }
-  // Validation used temporary commands. Reopen the original cells at revision zero
-  // so imported caches retain their initial status until the first local edit.
-  const tables = editor.getWorkbook().tables?.map((t) => ({
-    ...t,
-    ids: t.ids.map((_, i) => t.name + ":0:" + (t.row + 1 + i)),
-  }));
-  return tables?.length
-    ? createWorkbookEditor({ ...book, tables }).getWorkbook()
-    : book;
+  return checked;
 }

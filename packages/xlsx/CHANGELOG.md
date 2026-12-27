@@ -12,6 +12,7 @@
 
 ### Changed
 
+- Open tables, write formatted workbooks and verify supported pivot reports without starting a temporary editor. Pivot verification recalculates trusted source cells and leaves the imported workbook unchanged. Imported table records keep their revision-zero IDs, existing formulas and saved results. No changes are needed in host applications.
 - Fresh and edited copies refuse workbooks that contain hidden worksheets. Clearing the blocked list cannot override this check. Keep the original file available for download.
 
 ### Fixed

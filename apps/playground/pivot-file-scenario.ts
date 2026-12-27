@@ -55,6 +55,9 @@ export async function exercisePivotFiles(p: Page) {
     ]);
     await action.waitFor();
     assert(await action.evaluate((el) => el === document.activeElement));
+    await p
+      .getByText("Checked all 4 sales in worksheet order.", { exact: true })
+      .waitFor({ timeout: 3000 });
     const name = report ? "sales-pivot-strict.xlsx" : "sales-table-strict.xlsx";
     assert.equal(download.suggestedFilename(), name);
     const bytes = new Uint8Array(await readFile(await download.path()));
