@@ -3,7 +3,7 @@ import { preview } from "vite";
 import assert from "node:assert/strict";
 import { parseArgs } from "node:util";
 import { cpus, totalmem, platform } from "node:os";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { largeFixture } from "./src/bench/large-fixture.ts";
 import { revision } from "./revision.ts";
 
@@ -11,15 +11,19 @@ const { values } = parseArgs({
   options: {
     rows: { type: "string" },
     out: { type: "string" },
-    dialect: { type: "string", default: "transitional" },
+    dialect: { type: "string" },
+    "row-hints": { type: "boolean" },
   },
 });
-const dialect = values.dialect;
+const rowHints = !!values["row-hints"];
+if (rowHints && values.dialect !== undefined)
+  throw RangeError("Row hints block data-only copies. Omit --dialect.");
+const dialect = values.dialect ?? "transitional";
 if (dialect !== "transitional" && dialect !== "strict")
   throw RangeError("Choose transitional or strict");
 const label = dialect === "strict" ? "Strict" : "Transitional";
 const rows = Number(values.rows ?? 50000);
-const buffer = Buffer.from(largeFixture(rows));
+const buffer = Buffer.from(largeFixture(rows, rowHints));
 const server = await preview({
   root: "apps/playground",
   preview: { host: "127.0.0.1", port: 43127 },
@@ -91,37 +95,57 @@ try {
       });
     await jump();
     assert.equal(await active.innerText(), "-7");
-    async function prepareExport() {
-      await button("Download data-only copy").click();
-      const requested = page.getByRole("radio", { name: label, exact: true });
-      if (dialect === "strict") await requested.check();
-      assert(await requested.isChecked());
-    }
-    await prepareExport();
-    const [file] = await Promise.all([
-      page.waitForEvent("download"),
-      button("Confirm download").click(),
-    ]);
-    const exportMs = await page
-      .locator("[data-export-ms]")
-      .evaluate((el) => Number(el.getAttribute("data-export-ms")));
-    if (rows >= 50000) {
+    let exportMs: number | undefined;
+    if (rowHints) {
+      const source = page.getByRole("group", { name: "Source workbook" });
+      await source
+        .getByText("Compatibility details · 1 part", { exact: true })
+        .click();
+      await source
+        .getByText(
+          "Skipped " + rows + (rows === 1 ? " attribute" : " attributes"),
+          { exact: true },
+        )
+        .waitFor();
+      assert(await button("Download data-only copy").isDisabled());
+      const [original] = await Promise.all([
+        page.waitForEvent("download"),
+        button("Download original").click(),
+      ]);
+      assert.deepEqual(await readFile(await original.path()), buffer);
+    } else {
+      async function prepareExport() {
+        await button("Download data-only copy").click();
+        const requested = page.getByRole("radio", { name: label, exact: true });
+        if (dialect === "strict") await requested.check();
+        assert(await requested.isChecked());
+      }
       await prepareExport();
-      await button("Confirm download").click();
-      await button("Cancel export").click();
-      await page.getByText("Export cancelled").waitFor();
-      assert.equal(await page.locator("[data-export-ms]").count(), 0);
+      const [file] = await Promise.all([
+        page.waitForEvent("download"),
+        button("Confirm download").click(),
+      ]);
+      exportMs = await page
+        .locator("[data-export-ms]")
+        .evaluate((el) => Number(el.getAttribute("data-export-ms")));
+      if (rows >= 50000) {
+        await prepareExport();
+        await button("Confirm download").click();
+        await button("Cancel export").click();
+        await page.getByText("Export cancelled").waitFor();
+        assert.equal(await page.locator("[data-export-ms]").count(), 0);
+      }
+      await input.setInputFiles(await file.path());
+      await page
+        .getByRole("heading", { name: fixture.name })
+        .waitFor({ state: "detached" });
+      await page
+        .getByRole("group", { name: "Source workbook" })
+        .getByText("XLSX " + label, { exact: true })
+        .waitFor();
+      await jump();
+      assert.equal(await active.innerText(), "-7");
     }
-    await input.setInputFiles(await file.path());
-    await page
-      .getByRole("heading", { name: fixture.name })
-      .waitFor({ state: "detached" });
-    await page
-      .getByRole("group", { name: "Source workbook" })
-      .getByText("XLSX " + label, { exact: true })
-      .waitFor();
-    await jump();
-    assert.equal(await active.innerText(), "-7");
     if (rows >= 50000) {
       await input.setInputFiles(fixture);
       await button("Cancel import").click();
@@ -135,16 +159,21 @@ try {
       firstGridMs: Number(timings.firstGridMs),
       editFrameMs,
       scrollFrameMs,
-      exportMs,
+      ...(exportMs === undefined ? {} : { exportMs }),
     };
     for (const value of Object.values(measurements))
       assert.ok(Number.isFinite(value) && value >= 0);
     const json =
       JSON.stringify(
         {
-          scenario: "xlsx.roundtrip",
+          ...(rowHints
+            ? {
+                scenario: "xlsx.compatibility",
+                ignoredRowAttributes: rows,
+                exportBlocked: true,
+              }
+            : { scenario: "xlsx.roundtrip", outputDialect: dialect }),
           version: 1,
-          outputDialect: dialect,
           environment: {
             ...revision(),
             browser: browser.version(),

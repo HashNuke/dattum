@@ -3,13 +3,22 @@ import { InputIssue } from "./input-issue.js";
 import { SaxesParser, type SaxesTagNS } from "saxes";
 
 import { strict, transitional } from "./vocabulary.js";
-import { markupCheck } from "./markup.js";
+import {
+  effects,
+  finishAlternative,
+  markupCheck,
+  type Action,
+  type Effects,
+} from "./markup.js";
 export { sheetNS, relNS } from "./vocabulary.js";
 export const pkgNS =
   "http://schemas.openxmlformats.org/package/2006/relationships";
 export const typesNS =
   "http://schemas.openxmlformats.org/package/2006/content-types";
-export type Parts = Map<string, Uint8Array>;
+export type Parts = Map<string, Uint8Array> & {
+  /** Populated for imports only. Part names and count are bounded by the ZIP reader. */
+  compatibility?: Map<string, Effects & { root: string }>;
+};
 export function attribute(tag: SaxesTagNS, key: string) {
   const value = tag.attributes[key]?.value;
   if (!value) throw Error("Missing " + key + " on " + tag.local);
@@ -28,59 +37,99 @@ export function scan(
   const bytes = parts.get(file);
   if (!bytes) throw Error("Missing workbook part " + file);
   const parser = new SaxesParser({ xmlns: true });
+  // Optional features may fall back on an unsupported layout. Broken XML
+  // anywhere in a consumed part must still fail the entire import.
+  function malformed(): never {
+    throw new InputIssue("corrupt", "Invalid package XML");
+  }
+  parser.on("error", malformed);
   const vocabulary =
     namespace === strict.sheetNS
       ? strict
       : namespace === transitional.sheetNS
         ? transitional
         : undefined;
-  const check =
-    vocabulary && markupCheck(vocabulary, (prefix) => parser.resolve(prefix));
-  const stack: string[] = [];
-  // Keep only the last path per depth. Sibling cells and rows reuse it.
-  // The parent and local name must both match, including ignored namespaces.
+  const changes = effects();
+  // Part 2 §6.5.3 gives Relationships only its own namespace. The media
+  // types stream (§7.2.3.2.2) disallows compatibility processing entirely.
+  const project =
+    vocabulary || namespace === pkgNS
+      ? markupCheck(namespace, vocabulary, changes, (prefix) =>
+          parser.resolve(prefix),
+        )
+      : undefined;
+  // Physical depth enforces input limits even for content never emitted.
+  // Effective paths and value text advance only on retained tags.
+  const raw: Action[] = [];
+  let depth = 0,
+    roots = 0,
+    run = 0;
+  // Keep only the last effective path per depth. Siblings reuse it.
   const paths: { parent: string; name: string; path: string }[] = [];
   let text = "";
   parser.on("doctype", () => {
     throw new InputIssue("unsupported", "DOCTYPE is unsupported");
   });
   parser.on("opentag", (tag) => {
-    if (["v", "f", "t"].includes(stack.at(-1) ?? ""))
-      throw Error("Nested XML inside a cell value");
+    run = 0;
     const attrs = Object.values(tag.attributes);
     if (
-      stack.length >= 48 ||
+      raw.length >= 48 ||
       tag.local.length > 256 ||
       attrs.some((a) => a.value.length > 32767)
     )
       throw new InputIssue("limit", "XML limits exceeded");
-    check?.(tag, attrs, stack);
-    if (!stack.length && (tag.uri !== namespace || tag.local !== root))
-      throw Error("Unexpected XML root in " + file);
-    const depth = stack.length;
+    if (depth && namespace === typesNS && tag.uri !== typesNS)
+      throw new InputIssue("unsupported", "Unsupported media types element");
+    const parent = depth ? paths[depth - 1] : undefined;
+    const physical = raw[raw.length - 1];
+    const action =
+      physical === "drop"
+        ? "drop"
+        : (project?.(tag, attrs, raw.length, parent?.path ?? "", physical) ??
+          "keep");
+    raw.push(action);
+    if (action !== "keep") return;
+    if (parent && ["v", "f", "t"].includes(parent.name)) malformed();
+    if (!depth && (roots++ || tag.uri !== namespace || tag.local !== root))
+      malformed();
     const name = tag.uri === namespace ? tag.local : "?";
-    const parent = depth ? paths[depth - 1].path : "";
+    const prefix = parent?.path ?? "";
     let entry = paths[depth];
     if (!entry) entry = paths[depth] = { parent: "", name: "", path: "" };
-    if (entry.name !== name || entry.parent !== parent) {
+    if (entry.name !== name || entry.parent !== prefix) {
       entry.name = name;
-      entry.parent = parent;
-      entry.path = depth ? parent + "/" + name : name;
+      entry.parent = prefix;
+      entry.path = depth ? prefix + "/" + name : name;
     }
-    stack.push(name);
+    depth++;
     text = "";
     open(entry.path, tag);
   });
   const append = (value: string) => {
-    text += value;
-    if (text.length > 32767 * 7)
+    const limit = 32767 * 7;
+    // Only the selected branch contributes text. Discard separators
+    // belonging directly to the alternative as well as inactive contents.
+    const action = raw[raw.length - 1];
+    const drop = action === "drop" || typeof action === "object";
+    run += value.length;
+    if (run > limit || (!drop && text.length + value.length > limit))
       throw new InputIssue("limit", "XML text limit exceeded");
+    if (drop) return;
+    // Both OPC streams have element-only content. Check each surviving
+    // chunk before an adjacent link or type declaration can reset it.
+    if (depth && namespace !== pkgNS && namespace !== typesNS) text += value;
+    else if (/[^ \t\n\r]/.test(value)) malformed();
   };
   parser.on("text", append);
   parser.on("cdata", append);
   parser.on("closetag", () => {
-    close?.(paths[stack.length - 1].path, text);
-    stack.pop();
+    run = 0;
+    const action = raw.pop();
+    if (typeof action === "object") finishAlternative(action);
+    if (action !== "keep") return;
+    depth--;
+    close?.(paths[depth].path, text);
     text = "";
   });
   // ECMA-376 Part 2 §6 allows UTF-8 or UTF-16. The UTF-16 BOM fixes
@@ -92,6 +141,13 @@ export function scan(
         ? "utf-16be"
         : "utf-8";
   const decoder = new TextDecoder(encoding, { fatal: true });
+  function decode(chunk?: Uint8Array) {
+    try {
+      return decoder.decode(chunk, { stream: !!chunk });
+    } catch {
+      return malformed();
+    }
+  }
   parser.on("xmldecl", (declaration) => {
     if (!declaration.encoding) return;
     const label = declaration.encoding.toLowerCase();
@@ -108,9 +164,7 @@ export function scan(
   const prologEnd = encoding === "utf-8" ? bytes.indexOf(62) + 1 : 0;
   let offset = 0;
   const feed = (until: number) => {
-    parser.write(
-      decoder.decode(bytes.subarray(offset, until), { stream: true }),
-    );
+    parser.write(decode(bytes.subarray(offset, until)));
     offset = until;
   };
   for (let i = 0; i < bytes.length; i += 65536) {
@@ -118,12 +172,18 @@ export function scan(
     if (prologEnd > i && prologEnd < until) feed(prologEnd);
     feed(until);
   }
-  parser.write(decoder.decode()).close();
+  parser.write(decode()).close();
+  if (roots !== 1) malformed();
+  if (
+    parts.compatibility &&
+    !parts.compatibility.has(file) &&
+    Object.values(changes).some(Boolean)
+  )
+    parts.compatibility.set(file, { root, ...changes });
 }
 
-/** These package streams do not share the spreadsheet extension rules.
- * The manifest has no compatibility processing. Be conservative about
- * relationship extensions until the package processor can select them. */
+/** Check the original manifest or the effective Relationships attributes.
+ * Neither allows xml:base to change the resolution of package targets. */
 export function packageAttributes(tag: SaxesTagNS, ...allowed: string[]) {
   for (const a of Object.values(tag.attributes)) {
     if (

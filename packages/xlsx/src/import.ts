@@ -1,4 +1,7 @@
-import type { XlsxObservedPart as PartLink } from "./part-types.js";
+import type {
+  XlsxCompatibilityPart,
+  XlsxObservedPart as PartLink,
+} from "./part-types.js";
 import { readPivot } from "./pivot-read.js";
 import type { ImportedPivot } from "./pivot-types.js";
 import { declaredCount, readTables, tableMime } from "./table-parts.js";
@@ -267,7 +270,8 @@ const unsupportedFormula =
 const preservePivot = "Pivot data cannot be saved safely.";
 /** Never resolve external resources. Pivot verification recalculates local arithmetic in a temporary workbook. */
 export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
-  const parts = await unpack(bytes);
+  const parts: Parts = await unpack(bytes);
+  parts.compatibility = new Map();
   const warnings = new Set<string>();
   const blocked = new Set<string>();
   const preserveTable =
@@ -393,6 +397,8 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       targets.set(attribute(tag, "sheetId"), tables);
     }
   });
+  if (!sources.length)
+    throw new InputIssue("corrupt", "No visible worksheet definition");
   const book = createWorkbook(sources, dateSystem, styles.ranges);
   const workbook = targets.size
     ? readTables(book, parts, targets, blocked, content, profile)
@@ -415,6 +421,41 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       );
     }
   }
+  const partCount = parts.compatibility.size;
+  const details: XlsxCompatibilityPart[] = [];
+  if (partCount) {
+    // Use the physical archive order shared by the separate inspector.
+    // Worksheet callbacks may have finished before their parent workbook.
+    let index = -1;
+    for (const file of parts.keys()) {
+      index++;
+      const item = parts.compatibility.get(file);
+      if (!item) continue;
+      const { alternatives, ...change } = item;
+      if (file === main.path && change.extensions)
+        warnings.add("Workbook extensions are omitted from data-only copies.");
+      const blocksCopy =
+        file !== main.path ||
+        !!(
+          change.ignoredElements ||
+          change.ignoredAttributes ||
+          change.promoted ||
+          alternatives
+        );
+      if (blocksCopy)
+        blocked.add(
+          "Compatibility markup may affect data. Keep the original file.",
+        );
+      // Bound the details only. Part 129 can still block a copy.
+      if (details.length < 128)
+        details.push({
+          index,
+          ...change,
+          noSelection: alternatives - change.choices - change.fallbacks,
+          blocksCopy,
+        });
+    }
+  }
   return {
     workbook,
     pivot,
@@ -422,6 +463,15 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
     declaration,
     edition: "unknown" as const,
     observedParts,
+    ...(partCount
+      ? {
+          compatibility: {
+            partCount,
+            parts: details,
+            truncated: partCount > details.length,
+          },
+        }
+      : {}),
     warnings: [...warnings],
     blocked: [...blocked],
   };

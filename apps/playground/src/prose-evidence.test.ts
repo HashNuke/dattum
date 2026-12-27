@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import sources from "../inventory/prose/pdf.json";
 import catalog from "../inventory/prose/review.json";
-import { reviewFor, sections, volumeFor } from "./prose-evidence";
+import { exampleFor, reviewFor, sections, volumeFor } from "./prose-evidence";
 
 it("requires the matching document and archive, without borrowing Part 3 review", () => {
   expect(volumeFor(2)?.pages).toBe(95);
@@ -48,4 +48,45 @@ it("retains printed order and separates a deferred case from a passed validation
     kind: "informative",
     cases: [],
   });
+});
+
+it("keeps the original review separate from current Part 3 reader examples", () => {
+  const cases = sections.flatMap((s) => s.cases);
+  expect(cases).toHaveLength(55);
+  expect(cases.every((c) => c.status === "deferred")).toBe(true);
+  for (const [key, status] of [
+    ["MCE-002", "deferred"],
+    ["MCE-011", "review"],
+    ["MCE-026", "limited"],
+    ["MCE-044", "paired"],
+    ["MCE-050", "paired"],
+    ["MCE-052", "limited"],
+    ["MCE-055", "policy"],
+  ])
+    expect(cases.find((c) => c.key === key)?.example?.status, key).toBe(status);
+  expect(cases.every((c) => c.example)).toBe(true);
+});
+
+it("withholds reader examples when PDF or extraction identity changes", () => {
+  for (const field of ["pdfSha256", "textSha256"] as const) {
+    expect(
+      exampleFor("MCE-050", { ...catalog, [field]: "e".repeat(64) }),
+    ).toBeUndefined();
+  }
+  expect(exampleFor("MCE-056", catalog)).toBeUndefined();
+});
+
+it("links each executable example by key and separates reader tests from reference review", () => {
+  const cases = sections.flatMap((s) => s.cases);
+  const links = cases.filter((c) => c.example?.command);
+  expect(links).toHaveLength(52);
+  for (const { key, example } of links)
+    expect(example?.command).toEqual(
+      "npm test -- apps/playground/inventory/prose/reader.test.ts -t " + key,
+    );
+  expect(exampleFor("MCE-002")?.command).toBeUndefined();
+  expect(exampleFor("MCE-011")?.command).toBeUndefined();
+  expect(exampleFor("MCE-031")?.command).toBeUndefined();
+  expect(exampleFor("MCE-052")?.note).toContain("original download");
+  expect(exampleFor("MCE-055")?.label).toBe("Dattam policy");
 });

@@ -1,7 +1,7 @@
 import { InputIssue } from "./input-issue.js";
 import {
   address,
-  createSpreadsheet,
+  createWorkbookEditor,
   parseAddress,
   readStoredCell,
   type Workbook,
@@ -131,7 +131,7 @@ export function readTables(
   content: Set<string>,
   { sheetNS }: Vocabulary,
 ) {
-  const editor = createSpreadsheet({ workbook: book });
+  const editor = createWorkbookEditor(book);
   const seen = new Set<string>(),
     ids = new Set<string>();
   for (const [sheetId, paths] of targets)
@@ -274,6 +274,6 @@ export function readTables(
     ids: t.ids.map((_, i) => t.name + ":0:" + (t.row + 1 + i)),
   }));
   return tables?.length
-    ? createSpreadsheet({ workbook: { ...book, tables } }).getWorkbook()
+    ? createWorkbookEditor({ ...book, tables }).getWorkbook()
     : book;
 }

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { strToU8, unzipSync, zipSync } from "fflate";
 
 /** Substitute only Stock in the independently authored package. Columns A, B, C and AZ. */
-export function largeFixture(rows: number) {
+export function largeFixture(rows: number, rowHints = false) {
   if (!Number.isSafeInteger(rows) || rows < 1 || rows > 100000)
     throw RangeError("Expected 1 to 100000 rows");
   const parts = unzipSync(
@@ -16,13 +16,21 @@ export function largeFixture(rows: number) {
       ),
     ),
   );
+  // Only the second workload has an ignorable vocabulary. Resolve its
+  // prefix on the root once, then discard a qualified attribute per row.
+  const scope = rowHints
+    ? ' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:q="urn:dattam:synthetic:row" mc:Ignorable="q"'
+    : "";
+  const hint = rowHints ? ' q:hint="1"' : "";
   const xml = [
-    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>',
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"' +
+      scope +
+      "><sheetData>",
   ];
   for (let n = 1; n <= rows; n++) {
     const [label, number, flag, total] = stockRow(n);
     xml.push(
-      `<row r="${n}"><c r="A${n}" t="inlineStr"><is><t>${label}</t></is></c><c r="B${n}"><v>${number}</v></c><c r="C${n}" t="b"><v>${Number(flag)}</v></c><c r="AZ${n}"><v>${total}</v></c></row>`,
+      `<row r="${n}"${hint}><c r="A${n}" t="inlineStr"><is><t>${label}</t></is></c><c r="B${n}"><v>${number}</v></c><c r="C${n}" t="b"><v>${Number(flag)}</v></c><c r="AZ${n}"><v>${total}</v></c></row>`,
     );
   }
   xml.push("</sheetData></worksheet>");

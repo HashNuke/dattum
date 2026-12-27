@@ -285,7 +285,7 @@ function PartDetails({ model }: { model: Inspector }) {
         <bdi>{part.name}</bdi>
       </h3>
       <p>
-        {labels[part.disposition]} · {part.role}
+        {labels[part.disposition]} · {part.role} · part {part.index + 1}
       </p>
       <dl>
         <dt>Size</dt>

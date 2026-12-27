@@ -51,6 +51,17 @@ The deterministic Stock worksheet spans 52 columns. A, B, C and AZ hold text, a 
 
 The worker decode and reply delivery fields are components of the time to the first interactive grid. Delivery includes structured cloning and scheduling. First grid measures file selection through the first grid layout effect, before paint. Edit measures Apply to the first animation frame with the expected new value. Scroll measures a diagonal jump to the first frame with the expected top-left cell. Export measures the worker request through receipt of new bytes. Peak process memory is unavailable. Each report is a single observation. Run repeated trials under matching conditions before drawing regression conclusions.
 
+### Compatibility checks on large worksheets
+
+For the paired workload, keep the same data and declare an optional vocabulary on Stock. Each row has one extra attribute from that vocabulary.
+
+```sh
+npm run bench:xlsx -- --rows 50000 --row-hints --out ../hints-50k.json
+npm run bench:xlsx -- --rows 100000 --row-hints --out ../hints-100k.json
+```
+
+Compare `decodeMs` and `firstGridMs` for repeated runs of the same size and workload across revisions. The `xlsx.compatibility` case verifies the skipped attribute count under **Source workbook → Compatibility details**, the distant edit, scrolling, import cancellation at large sizes and a byte-for-byte download of the original. The extra attributes block an edited copy, so this workload omits export timing and rejects `--dialect`. For a small interactive example, choose **Open compatibility sample** in the **Open an XLSX file** demo (`/demos/workbooks/`) and expand the same details.
+
 ## Large worksheet replays
 
 In Benchmarks → Large sheets, load a fresh 50,000-row sample. Go to AZ49999,

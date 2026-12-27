@@ -1,3 +1,4 @@
+import { CompatibilityReview } from "./CompatibilityReview";
 import { sheetLabels } from "@dattam/core";
 import { columnLabels } from "./column-labels";
 import { address, type Workbook } from "@dattam/core";
@@ -27,6 +28,9 @@ export function WorkbookSource({ session }: { session: ImportedSession }) {
           : "Declared by workbook"}{" "}
         · Edition unknown
       </div>
+      {session.compatibility && (
+        <CompatibilityReview report={session.compatibility} />
+      )}
       <details>
         <summary>
           {count} source {count === 1 ? "part" : "parts"}

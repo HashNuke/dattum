@@ -10,7 +10,7 @@ const source = () =>
 function mutate(before: string, after: string, key = "xl/workbook.xml") {
   const files = unzipSync(source());
   files[key] = strToU8(strFromU8(files[key]).replace(before, after));
-  return zipSync(files);
+  return zipSync(files, { mtime: new Date(2000, 0, 1) });
 }
 
 it("preserves observed package identity and stable import failures across structured clone", async () => {
@@ -46,6 +46,7 @@ it("preserves observed package identity and stable import failures across struct
       edition: "unknown",
       declaration: "strict",
     });
+    expect("compatibility" in result).toBe(false);
     expect(result.observedParts).toHaveLength(4);
     expect(Object.isFrozen(result.observedParts)).toBe(true);
     expect(result.observedParts.every(Object.isFrozen)).toBe(true);
@@ -87,7 +88,17 @@ it("preserves observed package identity and stable import failures across struct
     await expect(
       importXlsx(mutate('sheetId="1"', 'state="hidden" sheetId="1"').buffer),
     ).rejects.toMatchObject({ code: "unsupported" });
-    expect(dispose).toHaveBeenCalledTimes(10);
+    const projected = mutate("</workbook>", "<extLst/></workbook>");
+    const before = projected.slice();
+    const imported = await importXlsx(projected.buffer);
+    expect(projected).toEqual(before);
+    const report = imported.compatibility;
+    expect(report?.partCount).toBe(1);
+    expect(Object.isFrozen(report)).toBe(true);
+    expect(Object.isFrozen(report!.parts)).toBe(true);
+    expect(Object.isFrozen(report!.parts[0])).toBe(true);
+    expect(report!.parts[0]).toMatchObject({ root: "workbook", extensions: 1 });
+    expect(dispose).toHaveBeenCalledTimes(11);
   } finally {
     vi.unstubAllGlobals();
   }

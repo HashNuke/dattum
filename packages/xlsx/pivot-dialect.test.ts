@@ -27,7 +27,7 @@ function alter(bytes: Uint8Array, changes: string[][]) {
     expect(xml).toContain(from);
     files[name] = strToU8(xml.replace(from, to));
   }
-  return zipSync(files);
+  return zipSync(files, { mtime: new Date(2000, 0, 1) });
 }
 
 it("reads the synthetic Strict report with an independent cache and arbitrary sheet IDs", async () => {
@@ -145,7 +145,7 @@ it("requires the report and workbook to own the same cache definition", async ()
   const parts = unzipSync(sample);
   const duplicate = "xl/pivotCache/second.xml";
   parts[duplicate] = parts[cache];
-  const updated = alter(zipSync(parts), [
+  const updated = alter(zipSync(parts, { mtime: new Date(2000, 0, 1) }), [
     [
       "[Content_Types].xml",
       "</Types>",
@@ -194,3 +194,28 @@ it("keeps unknown links out of the list of observed sources", async () => {
   expect(result.pivot).toBeUndefined();
   expect(result.observedParts.map((x) => x.type)).not.toContain(unknown);
 });
+
+it.each([cache, records, report])(
+  "distinguishes malformed XML in %s from a well-formed unsupported pivot",
+  async (part) => {
+    const bytes = unzipSync(sample)[part];
+    const xml = strFromU8(bytes);
+    for (const damaged of [
+      // End-of-stream error, mismatched close, and a wrong part root.
+      bytes.slice(0, -1),
+      strToU8(xml.replace(/<\/\w+>$/, "</other>")),
+      strToU8('<other xmlns="' + strictNS + '"/>'),
+      // The decoder can fail in a streaming chunk or only on flush.
+      new Uint8Array([...bytes, 0xff]),
+      new Uint8Array([...bytes, 0xe2]),
+    ]) {
+      const files = unzipSync(sample);
+      files[part] = damaged;
+      await expect(
+        decodeXlsx(zipSync(files, { mtime: new Date(2000, 0, 1) })),
+      ).rejects.toMatchObject({
+        code: "corrupt",
+      });
+    }
+  },
+);

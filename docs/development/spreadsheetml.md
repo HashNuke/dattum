@@ -52,7 +52,28 @@ Part 3 has no PDF bookmarks. `part_three.py` checks both extractions against the
 
 `requirements.py` checks the [review catalog](../../apps/playground/inventory/prose/review.json) against that same source. Each entry has the start page, clause and a permanent key. Its line range is inclusive. Local spans use one-based PDFium lines and zero-based, half-open character offsets. Within a page, follow the spans in order. A shared `block` connects an example, note or other explanation across lines and pages. An empty `rules` list leaves the text locatable for review. The checker rejects missing reviewed occurrences, a rule starting in a heading, boundaries that move between clauses, unassigned normative body text and changed extraction output. Keep the full reports in your local source directory.
 
-For example, find `MCE-050` in the decisions file. Part 3 §9.4 starts on physical page 27. The entry points to page 28, lines 3–5. It distinguishes a requirement on an active alternative from one in a branch the processor discarded. Compare the proposed positive and negative inputs with the actual behavior of the consumer. Each entry is an interpretation with a role, a scope and a planned pair of cases. A deferred entry still needs executable evidence. Editorial conventions, definitions, advice and processing requirements have distinct classifications.
+### Reproduce a reader example
+
+In the **Open an XLSX file** demo, open [stock.xlsx](../../packages/xlsx/fixtures/stock.xlsx). Expand **Developer details → Fixture verification → Standard clauses**. Select Part 3, clause 9.4 and entry `MCE-050`. The start of §9.4 is on physical page 27. This occurrence refers to page 28, lines 3–5. An unmet requirement on a discarded branch stays inactive. The same requirement on a selected branch or active alternative stops the import, even when that alternative has no eligible choice.
+
+```sh
+npm test -- apps/playground/inventory/prose/reader.test.ts -t MCE-050
+npm test -- apps/playground/inventory/prose/reader.test.ts apps/playground/src/prose-evidence.test.ts packages/xlsx/markup
+```
+
+The first command runs just the linked examples for both dialects. The second includes source identity, case roster, package and worksheet tests. The original review records the questions known at review time. It keeps its historical `deferred` field. [Reader examples](../../apps/playground/inventory/prose/reader.ts) track the current disposition of each key. The panel links to tests in this checkout. It cannot tell whether a test ran or whether the workbook you opened satisfies a requirement.
+
+| Disposition             | Entries | What to check                                                                          |
+| ----------------------- | ------: | -------------------------------------------------------------------------------------- |
+| Paired reader examples  |      39 | Compare each control and variation with explicit events or an error code.              |
+| Limited reader examples |      12 | Check the scope note for missing contexts and interpretations.                         |
+| Dattam policy           |       1 | MCE-055 refuses unmet requirements on ordinary active elements. Compare §§9.1 and 9.4. |
+| Review only             |       2 | MCE-011 concerns editorial guidance. MCE-031 concerns the host profile.                |
+| Deferred                |       1 | MCE-002 still needs the exact editions of the referenced XML standards reviewed.       |
+
+The examples exercise how a reader reacts to input, including some producer rules. They do not measure producer conformance. The trace compares worksheet element names, retained properties, leaf text and typed diagnostics for the tested cases. The extension tests check that opaque content stays outside the application callbacks. Only the original download retains those bytes. See the [independent comparison](release-checks.md) for a file where readers select different values.
+
+To add a case, keep its permanent key and give the control and the variation independent expected outcomes in [reader.test.ts](../../apps/playground/inventory/prose/reader.test.ts). Change one relevant condition at a time. Review both source indexes before updating their digests. The release checks require every catalog key to have a disposition and every example link to have executable cases. A change to the review text or its locations requires a fresh review.
 
 Part 1 §10 designates `extLst` as an extension point. The schema report's `extensions` field links 68 local declarations in each dialect of SpreadsheetML to an owner, a path and a node ID. The join uses the qualified element name and qualified extension-list type. Inspect the permitted parent and child sequence separately. The Part 3 §8 example in the browser shows the worksheet declaration. These links establish where to look for extension content. They do not prove that editing preserves it.
 

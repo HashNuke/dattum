@@ -53,6 +53,14 @@ export async function checkInspection(browser: Browser, dir: string) {
     importGzip <= 52000 && codecGzip <= 52000,
     JSON.stringify({ importGzip, codecGzip }),
   );
+  // Workbook import and export use the revisioned workbook editor. The
+  // standalone initialData grid and its commands belong to other hosts.
+  for (const entry of [normal, both])
+    assert.doesNotMatch(
+      entry.text,
+      /Grid dimensions must be positive integers|initialData:|createSpreadsheet/,
+      "Standalone string grid bundled in the workbook codec",
+    );
   // The reader and writer must share one worker program.
   assert(both.contents.length - normal.contents.length < 2048);
   const requests: string[] = [];

@@ -1,10 +1,14 @@
 import { exportDialect, exportPivot } from "./export-policy.js";
-import type { XlsxObservedPart } from "./part-types.js";
-export type { XlsxObservedPart } from "./part-types.js";
+import type { XlsxCompatibility, XlsxObservedPart } from "./part-types.js";
+export type {
+  XlsxCompatibility,
+  XlsxCompatibilityPart,
+  XlsxObservedPart,
+} from "./part-types.js";
 import type { ImportedPivot, PivotExport } from "./pivot-types.js";
 export type { ImportedPivot, PivotExport } from "./pivot-types.js";
 import {
-  createSpreadsheet,
+  createWorkbookEditor,
   createWorkbook,
   storedCells,
   type Workbook,
@@ -34,6 +38,10 @@ export type XlsxImport = Readonly<{
    * For example, the workbook and report reference the same cache.
    * Identify each relationship by owner and id. */
   observedParts: readonly XlsxObservedPart[];
+  /** A bounded summary when the reader chose or omitted compatibility
+   * content. Other consumers with different capabilities can show different
+   * values. Keep the original file to retain all representations. */
+  compatibility?: XlsxCompatibility;
   workbook: Workbook;
   /** Verified local sum report, if available. */
   pivot?: ImportedPivot;
@@ -67,12 +75,20 @@ export async function importXlsx(
   );
   // Structured clone removes property descriptors. Reestablish immutable snapshots
   // before sharing the document with subscribers.
-  const { workbook } = result;
+  const { workbook, compatibility } = result;
   return Object.freeze({
     ...result,
     observedParts: Object.freeze(
       result.observedParts.map((part) => Object.freeze(part)),
     ),
+    ...(compatibility && {
+      compatibility: Object.freeze({
+        ...compatibility,
+        parts: Object.freeze(
+          compatibility.parts.map((part) => Object.freeze(part)),
+        ),
+      }),
+    }),
     pivot:
       result.pivot &&
       Object.freeze({
@@ -82,7 +98,7 @@ export async function importXlsx(
     warnings: Object.freeze(result.warnings),
     blocked: Object.freeze(result.blocked),
     workbook: workbook.tables?.length
-      ? createSpreadsheet({ workbook }).getWorkbook()
+      ? createWorkbookEditor(workbook).getWorkbook()
       : createWorkbook(
           workbook.sheets.map((sheet) => ({
             ...sheet,
