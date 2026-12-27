@@ -64,13 +64,19 @@ function safe(root: string, name: string) {
 
 /** Commit to every relative path, including any extra file, in UTF-8 byte order.
  * Hash the exact bytes before interpreting any externally supplied data. */
-export function checkFiles(root: string, paths: string[]) {
+export function checkFiles(
+  root: string,
+  paths: string[],
+  verified?: Map<string, string>,
+) {
   const checksum = createHash("sha256");
   for (const name of paths
     .slice()
     .sort((x, y) => Buffer.compare(Buffer.from(x), Buffer.from(y)))) {
     const bytes = readFileSync(safe(root, name));
-    checksum.update(name + "\0" + digest(bytes) + "\n");
+    const hash = digest(bytes);
+    verified?.set(name, hash);
+    checksum.update(name + "\0" + hash + "\n");
   }
   return checksum.digest("hex");
 }
@@ -181,8 +187,9 @@ function readSuite(
   const manifest = base + "/manifest.json";
   const records = report + "/" + name + ".jsonl.bz2";
   const paths = files(root, base + "/excel");
+  const verified = new Map<string, string>();
   invariant(
-    checkFiles(root, [manifest, records, ...paths]) === pin.checksum,
+    checkFiles(root, [manifest, records, ...paths], verified) === pin.checksum,
     "GRID " + name + " checksum mismatch",
   );
   const expected = json(root, report + "/manifest.json").suites[name];
@@ -213,7 +220,13 @@ function readSuite(
     .trimEnd()
     .split("\n")
     .map((line) => JSON.parse(line) as ReferenceRow);
-  const workbooks = groupCases(name, names, cases, excluded);
+  const workbooks = groupCases(name, names, cases, excluded).map((book) => {
+    const file = base + "/excel/" + book.name;
+    return {
+      ...book,
+      source: { path: safe(root, file), digest: verified.get(file)! },
+    };
+  });
   const skips: Record<string, number> = {};
   let eligible = 0,
     spills = 0;
