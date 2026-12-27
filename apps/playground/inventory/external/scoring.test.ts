@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
 import type { StoredValue } from "@dattam/core";
-import { assess, compare, workbook, type Projection } from "./scoring.js";
+import {
+  observe,
+  assess,
+  compare,
+  workbook,
+  type Projection,
+} from "./scoring.js";
 import type { Scenario } from "./grid.js";
 
 function view(...cells: StoredValue[]): Projection {
@@ -203,4 +209,65 @@ it("does not award fallback errors from non-scalar references or their downstrea
     "unsupported",
     "unsupported",
   ]);
+});
+
+it("measures calculations without a required cache or a guessed result for a missing formula", () => {
+  const source = view(
+    { formula: "1+2" },
+    { formula: "A1*2", cached: 123 },
+    { formula: '""', cached: "x" },
+    { formula: "1/0" },
+    { formula: "TODAY()" },
+    { formula: "A5+1" },
+    { formula: "IF(FALSE,A5,7)" },
+    { formula: '"#N/A"' },
+    { formula: "A10" },
+    { error: "#N/A" },
+  );
+  const cases = Array.from({ length: 11 }, (_, i) => row(i + 1, 0));
+  const expected = [
+    { state: "value", value: 3 },
+    { state: "value", value: 6 },
+    { state: "value", value: "" },
+    { state: "value", value: { error: "#DIV/0!" } },
+    { state: "unverified", reason: "unsupported" },
+    { state: "unverified", reason: "dependency" },
+    { state: "value", value: 7 },
+    { state: "value", value: "#N/A" },
+    { state: "value", value: { error: "#N/A" } },
+    { state: "unverified", reason: "missing" },
+    { state: "unverified", reason: "missing" },
+  ];
+  expect(observe(source, cases)).toEqual(expected);
+  source.sheets[0].cells[1][1] = { formula: "A1*2", cached: false };
+  expect(observe(source, cases)).toEqual(expected);
+});
+
+it("blocks both array shapes including a newly introduced spill child and every actual read", () => {
+  const data = view(
+    { formula: "1" },
+    { formula: "2" },
+    { formula: "A2+1" },
+    { formula: 'INDIRECT("A2")' },
+    { formula: "SUM(A1:A2)" },
+    { formula: "IF(TRUE,A2,5)" },
+    { formula: "IF(FALSE,A2,5)" },
+    { formula: "-A2" },
+    { formula: "A2=2" },
+    { formula: 'A2&"x"' },
+  );
+  const other = structuredClone(data);
+  other.sheets[0].arrays = ["A1:A2"];
+  other.sheets[0].followers = ["A2"];
+  const rows = data.sheets[0].cells.map((_, i) => row(i + 1, null));
+  expect(observe(data, rows)[2]).toEqual({ state: "value", value: 3 });
+  for (const [a, b] of [
+    [data, other],
+    [other, data],
+  ]) {
+    const outcomes = observe(a, rows, b);
+    expect(outcomes[6]).toEqual({ state: "value", value: 5 });
+    for (const [i, outcome] of outcomes.entries())
+      if (i !== 6) expect(outcome).toMatchObject({ state: "unverified" });
+  }
 });
