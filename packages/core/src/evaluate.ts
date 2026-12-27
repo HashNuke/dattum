@@ -101,6 +101,10 @@ export function binary(op: string, a: Value, b: Value): Scalar {
   if (typeof x !== "number") return x;
   if (typeof y !== "number") return y;
   if (op === "/" && y === 0) return error("#DIV/0!");
+  // Excel distinguishes an indeterminate zero power from a reciprocal
+  // of zero. Test the coerced operands before JavaScript can yield 1 or infinity.
+  if (op === "^" && x === 0 && y <= 0)
+    return error(y === 0 ? "#NUM!" : "#DIV/0!");
   return finite(
     op === "+"
       ? x + y
@@ -137,14 +141,12 @@ export function* evaluate(
     return yield { sheetId: area.sheetId, row: area.top, column: area.left };
   }
   if (node.kind === "unary") {
-    const n = numeric(yield* sub(node.operand));
-    return typeof n !== "number"
-      ? n
-      : node.op === "-"
-        ? -n
-        : node.op === "%"
-          ? n / 100
-          : n;
+    const value = yield* sub(node.operand);
+    // Unary plus preserves the scalar type. Leave blanks for the consuming
+    // operator or the calculation scheduler to interpret at the cell boundary.
+    if (node.op === "+") return value;
+    const n = numeric(value);
+    return typeof n !== "number" ? n : node.op === "-" ? -n : n / 100;
   }
   if (node.kind === "binary") {
     const left = yield* sub(node.left);
