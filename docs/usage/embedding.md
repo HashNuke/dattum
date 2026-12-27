@@ -189,6 +189,27 @@ failed validation or a 129th sheet throws. Use the ID for navigation.
 Undo and redo preserve it, while a new addition after undo can reuse the
 display name with a different ID. Each presenter remembers its own selection.
 
+### Keep hidden sheets in the workbook
+
+Use `visibleSheets` to choose which tabs to offer. Keep the complete ordered workbook when storing or restoring a document.
+
+```ts
+import { createWorkbook, visibleSheets } from "@dattum/core";
+
+const book = createWorkbook([
+  { id: "rates", name: "Rates", visibility: "hidden" },
+  { id: "orders", name: "Orders" },
+  { id: "internal", name: "Internal", visibility: "veryHidden" },
+]);
+
+const tabs = visibleSheets(book); // Orders
+const snapshot = structuredClone(book); // All three sheets
+```
+
+Omitting `visibility` and setting it to `"visible"` have the same effect. Core omits the default in snapshots. A workbook needs at least one visible sheet. Retain the exact hidden states in storage, including `veryHidden`, which excludes a sheet from ordinary unhide controls. Use compatible readers for every saved snapshot. Older readers could discard the state.
+
+Hidden worksheets are readable by the host. A visible formula can reveal a hidden sheet's name and values. Apply separate access controls before sharing a workbook. Version 1 collaboration and XLSX downloads of rewritten documents require every sheet to be visible.
+
 ## Moving from the basic grid
 
 Existing `Spreadsheet`, `DataGrid` and `Grid` imports still work. Keep record editors when stable IDs and field keys identify writes. For a coordinate-based workbook, convert initial values to zero-based stored cells and call `createWorkbook`. Replace basic string commands with revisioned workbook edits. Replace `mountGrid` with `mountWorksheet` or use the React components above. Register validators and observe changes on the workbook editor. A fresh editor starts a new history.

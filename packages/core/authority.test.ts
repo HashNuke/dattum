@@ -34,6 +34,29 @@ function setup() {
     b = createReplica(room, peer, host.snapshot());
   return { host, a, b };
 }
+it.each(["hidden", "veryHidden"] as const)(
+  "refuses %s worksheets at room creation, join and recovery without losing a proposal",
+  (visibility) => {
+    const { host, a } = setup();
+    const initial = a.snapshot();
+    const pending = a.propose(cell, 2);
+    const withHidden = createWorkbook([
+      { id: "s", name: "Sales" },
+      { id: "other", name: "Other", visibility },
+    ]);
+    for (const workbook of [withHidden, structuredClone(withHidden)]) {
+      expect(() =>
+        createWorkbookAuthority(room, workbook, () => true),
+      ).toThrow();
+      expect(() => createReplica(room, me, { room, workbook })).toThrow();
+      expect(() => a.sync({ room, workbook })).toThrow();
+      expect(a.snapshot()).toBe(initial);
+      expect(a.pending()).toBe(pending);
+    }
+    a.receive(host.submit(me, pending));
+    expect(readStoredCell(a.snapshot().sheets[0], cell)).toBe(2);
+  },
+);
 it("keeps local drafts separate, never reapplies duplicates and resyncs after missed delivery", () => {
   const { host, a, b } = setup();
   const op = a.propose(cell, 2);
@@ -130,3 +153,28 @@ it("guards proposal construction against host reentrancy", () => {
   };
   expect(a.propose(source, 2).sequence).toBe(1);
 });
+it.each(["hidden", "veryHidden"] as const)(
+  "never derives a proposal or advances sequence from a %s base",
+  (visibility) => {
+    const { a, host } = setup();
+    const base = createWorkbook([
+      {
+        id: "s",
+        name: "Sales",
+        visibility,
+        cells: [{ row: 0, column: 0, value: 1 }],
+      },
+      { id: "other", name: "Other" },
+    ]);
+    const before = a.save();
+    for (const snapshot of [base, structuredClone(base)]) {
+      expect(() => a.propose(cell, 2, snapshot)).toThrow();
+      expect(a.pending()).toBeUndefined();
+      expect(a.save()).toEqual(before);
+    }
+    const op = a.propose(cell, 2);
+    expect(op.sequence).toBe(1);
+    a.receive(host.submit(me, op));
+    expect(a.snapshot()).toEqual(host.snapshot().workbook);
+  },
+);

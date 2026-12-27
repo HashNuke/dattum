@@ -55,6 +55,7 @@ export async function runJob<T>(
   workerSource: () => string,
   job: WorkbookJob,
   { signal, timeoutMs = 60000 }: XlsxOptions,
+  beforeClone?: () => T | undefined,
 ): Promise<T> {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2147483647)
     throw new RangeError("Invalid timeout");
@@ -76,6 +77,8 @@ export async function runJob<T>(
     if (length > inputLimit)
       throw new XlsxError("limit", "Workbook exceeds 32 MiB");
   }
+  const refused = beforeClone?.();
+  if (refused !== undefined) return refused;
   let worker: Worker;
   try {
     worker = spawn(workerSource());

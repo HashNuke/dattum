@@ -148,6 +148,7 @@ export type ExportOptions = XlsxOptions & {
 /**
  * Write a fresh XLSX package with literal values, supported arithmetic and local single-range SUM formulas.
  * Formatted mode includes supported numeric and visual styles, merges, approximate column widths and fresh local tables with optional product columns. A formatted export can rebuild one local PivotTable and its cache. Data-only drops styles. Both omit cached worksheet formula results. Use original bytes for an unchanged download.
+ * Workbooks with hidden sheets are refused even when the blocked list is empty.
  * Dates stay numeric with their original epoch. Data-only removes their display formats.
  * @throws XlsxError for blocked, unsupported or cancelled jobs. Invalid timeouts throw RangeError.
  * @example

@@ -8,6 +8,10 @@
 - Use `preparePreservedXlsx` from `@dattum/xlsx/preserve` to check and prepare edits to existing numbers, booleans or plain inline or shared text in a supported Strict or Transitional workbook. Edit repeated labels independently. The optional `sharedStrings` summary distinguishes changes in the shared table from worksheet index changes. For some refused text edits, the optional `textIssue` tells you which cell to correct and why. Review retained metadata and removed formula results before offering a download. Existing import, inspection and data-only export calls stay unchanged.
 - Open small XLSX files using ZIP64 entry sizes, offsets or single-disk version 1 directory records. Tested inputs include streaming workbooks packaged by Python zipfile and Apache Commons Compress. The optional inspector reports ZIP64 directory use and the number of entries using extended fields. Existing file-size limits still apply.
 
+### Changed
+
+- Fresh and edited copies refuse workbooks that contain hidden worksheets. Clearing the blocked list cannot override this check. Keep the original file available for download.
+
 ## 0.0.1 - 2026-12-27
 
 ### Added

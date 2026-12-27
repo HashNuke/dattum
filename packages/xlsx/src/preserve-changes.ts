@@ -1,3 +1,4 @@
+import { allVisible } from "./visibility.js";
 import {
   address,
   readStoredCell,
@@ -46,6 +47,7 @@ const workbookFields = {
 const sheetFields = {
   id: true,
   name: true,
+  visibility: true,
   rows: true,
   columns: true,
   blocks: true,
@@ -115,6 +117,8 @@ export function preservedChanges(
     current.revision < 0 ||
     !Array.isArray(current.sheets) ||
     current.sheets.length !== original.sheets.length ||
+    !allVisible(original) ||
+    !allVisible(current) ||
     current.dateSystem !== original.dateSystem ||
     !same(populated(original.formats), populated(current.formats)) ||
     populated(original.tables) !== undefined ||

@@ -216,6 +216,14 @@ function install(dir: string, major: number, tarballs: string[]) {
   writeFileSync(
     join(dir, "consumer.ts"),
     `import {importXlsx,exportXlsx,type ExportOptions,type XlsxDialect} from "@dattum/xlsx";
+    import {createWorkbook,storedCells,visibleSheets,fontTools,type SheetVisibility,type Workbook,type Worksheet} from "@dattum/core";
+    export const restore=(book:Workbook) => createWorkbook(book.sheets.map(s=>({
+      id:s.id,name:s.name,visibility:s.visibility,cells:storedCells(s)
+    })),book.dateSystem,book.formats);
+    export const visible=(sheet:Worksheet):Worksheet=>({...sheet,visibility:undefined});
+    export const list=(book:Workbook):readonly Worksheet[]=>visibleSheets(book);
+    // @ts-expect-error The exact worksheet state is veryHidden.
+    export const state:SheetVisibility="veryhidden";
     export const target:XlsxDialect="strict";
     export const copy:ExportOptions={mode:"data-only",blocked:[],dialect:target};
     export const opening=(data: Awaited<ReturnType<typeof importXlsx>>)=>
@@ -234,7 +242,6 @@ function install(dir: string, major: number, tarballs: string[]) {
       return data.connections("package","outgoing");
     }
     import {preparePreservedXlsx,type XlsxPreservationReason,type XlsxPreservationResult} from "@dattum/xlsx/preserve";
-    import {type Workbook,fontTools} from "@dattum/core";
     export async function preserve(bytes:ArrayBuffer, book:Workbook):Promise<ArrayBuffer | XlsxPreservationReason | undefined>{
       const result:XlsxPreservationResult = await preparePreservedXlsx(bytes,book);
       if(result.status==="ready") return result.bytes;

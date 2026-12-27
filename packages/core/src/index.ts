@@ -423,6 +423,7 @@ function sheetCommands({
 export * from "./presenter.js";
 export {
   createWorkbook,
+  visibleSheets,
   readStoredCell,
   storedCells,
   parseAddress,
@@ -430,6 +431,7 @@ export {
   type StoredValue,
   type StoredCell,
   type Worksheet,
+  type SheetVisibility,
   type Workbook,
   type SheetSource,
 } from "./workbook.js";

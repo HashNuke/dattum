@@ -2,7 +2,7 @@ import { createDirtyTracker } from "./dirty.js";
 import type { WorkbookEditor } from "./transactions.js";
 import { createSpreadsheet, type Cell } from "./index.js";
 import type { Participant } from "./presence.js";
-import { readStoredCell, type Workbook } from "./workbook.js";
+import { ownWorkbook, readStoredCell, type Workbook } from "./workbook.js";
 
 /** One ordered workbook stream. Change epoch after a host restart without receipts. */
 export type WorkbookRoom = Readonly<{
@@ -127,8 +127,17 @@ function apply(editor: WorkbookEditor, edit: SharedEdit) {
     { ...edit.cell, value: edit.value ?? undefined },
   ]);
 }
+// A version 1 peer could silently discard visibility. Check the owned
+// snapshot so a structured clone and an in-realm workbook follow one rule.
+function roomBook(workbook: Workbook) {
+  const snapshot = ownWorkbook(workbook);
+  check(snapshot.sheets.every((sheet) => sheet.visibility === undefined));
+  return snapshot;
+}
+
 /** Create an in-memory authority for one authorized workbook. Authenticate the
  * sender separately from the message and gate full-document reads in the host.
+ * Version 1 accepts only workbooks with all sheets visible.
  * Keep one authority per epoch. Submit synchronously, broadcast after return.
  */
 export function createWorkbookAuthority(
@@ -137,7 +146,7 @@ export function createWorkbookAuthority(
   allow: (sender: Participant, edit: SharedEdit) => boolean,
 ) {
   const room = channel(scope),
-    editor = createSpreadsheet({ workbook: initial });
+    editor = createSpreadsheet({ workbook: roomBook(initial) });
   const dirty = createDirtyTracker(editor);
   const receipts = new Map<string, EditReceipt>(),
     high = new Map<string, number>();
@@ -235,7 +244,7 @@ export type ReplicaState = Readonly<{
   last?: SharedEdit;
 }>;
 /** Receive trusted authority messages. A draft stays separate from the local
- * accepted workbook until acknowledged. Only one proposal can be in flight.
+ * accepted workbook until acknowledged. Join and recovery require all sheets visible. Only one proposal can be in flight.
  */
 export function createReplica(
   scope: WorkbookRoom,
@@ -246,7 +255,7 @@ export function createReplica(
   const room = channel(scope),
     actor = identity(owner);
   match(room, initial.room);
-  let editor = createSpreadsheet({ workbook: initial.workbook }),
+  let editor = createSpreadsheet({ workbook: roomBook(initial.workbook) }),
     sequence = 0,
     pending: SharedEdit | undefined,
     rejected = false;
@@ -290,7 +299,7 @@ export function createReplica(
     proposing = true;
     try {
       cell = { sheetId: cell.sheetId, row: cell.row, column: cell.column };
-      const book = base,
+      const book = roomBook(base),
         expected = previous(book, cell);
       check(expected !== value);
       pending = normalize(room, {
@@ -341,13 +350,14 @@ export function createReplica(
     snapshot: () => editor.getWorkbook(),
     /** Read the unacknowledged or rejected intent. */
     pending: () => pending,
-    /** Build against the snapshot from draft start, defaulting to current state. */
+    /** Build against an all-visible snapshot from draft start, defaulting to current state. */
     propose,
     /** Replace a missed prefix without discarding the local proposal. */
     sync(checkpoint: RoomSnapshot) {
       match(room, checkpoint.room);
-      check(checkpoint.workbook.revision >= editor.getChangeRevision());
-      editor = createSpreadsheet({ workbook: checkpoint.workbook });
+      const workbook = roomBook(checkpoint.workbook);
+      check(workbook.revision >= editor.getChangeRevision());
+      editor = createSpreadsheet({ workbook });
     },
     /** Return gap on a missed broadcast. Sync then redeliver the receipt. */
     receive(receipt: EditReceipt) {

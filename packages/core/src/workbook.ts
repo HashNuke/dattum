@@ -10,10 +10,17 @@ import type { Scalar, StoredValue, StoredCell } from "@dattum/formulas";
 export type { Scalar, StoredValue, StoredCell };
 type Row = Readonly<Record<number, StoredValue>>;
 type Block = Readonly<Record<number, Row>>;
+/** Worksheet visibility controls navigation only. Hidden worksheets can still
+ * contain readable data and participate in calculations. The veryHidden
+ * state also excludes a sheet from ordinary unhide controls. */
+export type SheetVisibility = "visible" | "hidden" | "veryHidden";
+
 /** Sparse immutable worksheet. Dimensions cover populated cells only. Use readStoredCell and storedCells to access values. */
 export type Worksheet = Readonly<{
   id: string;
   name: string;
+  /** Omission means visible. Snapshots must retain both hidden states. */
+  visibility?: SheetVisibility | undefined;
   rows: number;
   columns: number;
   blocks: Readonly<Record<number, Block>>;
@@ -33,10 +40,30 @@ export function sheetById(book: Workbook, id: string) {
   return book.sheets.find((sheet) => sheet.id === id);
 }
 
+/** Return the worksheets available for navigation in workbook order.
+ * Keep using the complete workbook for storage, calculations and references.
+ * Visibility does not protect data from readers of the workbook.
+ * @example
+ * ```ts
+ * const book = createWorkbook([
+ *   { id: "rates", name: "Rates", visibility: "hidden" },
+ *   { id: "orders", name: "Orders" }
+ * ]);
+ * const [first] = visibleSheets(book); // Orders
+ * ```
+ */
+export function visibleSheets(book: Workbook): readonly Worksheet[] {
+  return book.sheets.filter(
+    ({ visibility }) => visibility === undefined || visibility === "visible",
+  );
+}
+
 /** Input for one worksheet. Omit cells for an empty sheet. */
 export type SheetSource = Readonly<{
   id: string;
   name: string;
+  /** Defaults to visible. At least one worksheet must be visible. */
+  visibility?: SheetVisibility | undefined;
   cells?: Iterable<StoredCell>;
 }>;
 
@@ -80,7 +107,9 @@ export function* storedCells(sheet: Worksheet): Generator<StoredCell> {
 /**
  * Construct a detached, immutable document at revision zero.
  * Optional display format ranges are validated and copied along with the sheet data.
- * @throws Error if identities, coordinates or stored values are invalid or duplicated.
+ * Explicit visible and omitted visibility produce the same document shape.
+ * @throws Error if identities, coordinates or stored values are invalid or duplicated,
+ * a worksheet state is unknown, or the workbook has no visible worksheet.
  * @example
  * ```ts
  * const book = createWorkbook([{ id: "s1", name: "Stock", cells: [
@@ -97,25 +126,35 @@ export function createWorkbook(
     throw Error("Invalid workbook");
   const ids = new Set<string>(),
     names = new Set<string>();
-  const sheets = Array.from(sources, ({ id, name, cells = [] }) => {
-    const key = name.toUpperCase();
-    if (
-      !id.trim() ||
-      !name.trim() ||
-      name.length > 31 ||
-      /[\\/?*:[\]]|^'|'$/.test(name) ||
-      names.has(key) ||
-      ids.has(id)
-    )
-      throw Error("Invalid or duplicate sheet");
-    ids.add(id);
-    names.add(key);
-    return writeSheet(
-      { id, name, rows: 0, columns: 0, blocks: {} },
-      cells,
-      true,
-    );
-  });
+  const sheets = Array.from(
+    sources,
+    ({ id, name, visibility = "visible", cells = [] }) => {
+      const key = name.toUpperCase();
+      if (
+        !id.trim() ||
+        !name.trim() ||
+        name.length > 31 ||
+        /[\\/?*:[\]]|^'|'$/.test(name) ||
+        names.has(key) ||
+        ids.has(id)
+      )
+        throw Error("Invalid or duplicate sheet");
+      ids.add(id);
+      names.add(key);
+      return writeSheet(
+        {
+          id,
+          name,
+          ...(visibility === "visible" ? {} : { visibility }),
+          rows: 0,
+          columns: 0,
+          blocks: {},
+        },
+        cells,
+        true,
+      );
+    },
+  );
   const base: Workbook = {
     revision: 0,
     dateSystem,
@@ -131,13 +170,27 @@ const owned = new WeakSet<Workbook>();
 export function sealWorkbook(book: Workbook) {
   if (!Number.isSafeInteger(book.revision) || book.revision < 0)
     throw Error("Invalid revision");
+  // Enforce the roster invariant at the shared boundary for creation,
+  // restoration, edits and history. Core always omits the visible default.
+  let visible = false;
+  for (const { visibility } of book.sheets) {
+    if (visibility === undefined) visible = true;
+    else if (visibility !== "hidden" && visibility !== "veryHidden")
+      throw Error("Invalid worksheet visibility");
+  }
+  if (!visible) throw Error("A workbook requires a visible worksheet");
   owned.add(book);
   return Object.freeze(book);
 }
 export function ownWorkbook(book: Workbook) {
   if (owned.has(book)) return book;
   const copy = createWorkbook(
-    book.sheets.map((s) => ({ id: s.id, name: s.name, cells: storedCells(s) })),
+    book.sheets.map((s) => ({
+      id: s.id,
+      name: s.name,
+      visibility: s.visibility,
+      cells: storedCells(s),
+    })),
     book.dateSystem,
   );
   const layout =
