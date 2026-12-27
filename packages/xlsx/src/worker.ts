@@ -11,6 +11,7 @@ self.onmessage = async ({ data }: { data: WorkbookJob }) => {
         data.mode,
         data.pivot,
         data.dialect,
+        data.activeSheetId,
       );
       self.postMessage({ result: bytes.buffer }, { transfer: [bytes.buffer] });
     } else {

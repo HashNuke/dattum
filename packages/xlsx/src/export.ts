@@ -11,7 +11,7 @@ import {
 import { strToU8, zipSync } from "fflate";
 import { inputLimit } from "./archive.js";
 import { pkgNS, typesNS } from "./xml.js";
-import { exportDialect, exportPivot } from "./export-policy.js";
+import { exportDialect, exportPivot, exportTab } from "./export-policy.js";
 import { strict, transitional, type Vocabulary } from "./vocabulary.js";
 import { safeFormula } from "./formula.js";
 import { escapeXml, encodeText } from "./text.js";
@@ -69,6 +69,7 @@ function worksheet(
   rows?: Map<number, number>,
   layout?: { cols: string; merges: string },
   refs = "",
+  selected = false,
 ) {
   const { cols = "", merges = "" } = layout ?? {};
   const xml = [
@@ -76,6 +77,9 @@ function worksheet(
       sheetNS +
       (refs ? '" xmlns:r="' + relNS : "") +
       '">' +
+      (selected
+        ? '<sheetViews><sheetView workbookViewId="0" tabSelected="1"/></sheetViews>'
+        : "") +
       cols +
       "<sheetData>",
   ];
@@ -131,6 +135,7 @@ export function encodeXlsx(
   mode: "data-only" | "formatted" = "data-only",
   requestedPivot?: PivotExport,
   dialect?: Vocabulary["dialect"],
+  activeSheetId?: string,
 ) {
   const pivot = exportPivot(book, mode, requestedPivot);
   const profile =
@@ -159,7 +164,7 @@ export function encodeXlsx(
     (profile.dialect === "strict" ? '" conformance="strict' : "") +
     '"><workbookPr date1904="' +
     Number(book.dateSystem === 1904) +
-    '"/><sheets>';
+    '"/>';
   const table = mode === "formatted" ? styleTable(book, profile) : undefined;
   if (table) {
     files["xl/styles.xml"] = strToU8(table.xml);
@@ -183,6 +188,13 @@ export function encodeXlsx(
     Object.assign(files, p.files);
     for (const b of Object.values(p.files)) total += b.length;
   }
+  // Select exactly one sheet in a fresh file. The workbook position is
+  // zero based even though worksheet part names and sheetIds start at one.
+  const active = exportTab(book, activeSheetId);
+  if (active !== undefined)
+    workbook +=
+      '<bookViews><workbookView activeTab="' + active + '"/></bookViews>';
+  workbook += "<sheets>";
   for (const [index, sheet] of book.sheets.entries()) {
     const id = index + 1;
     const path = "worksheets/sheet" + id + ".xml";
@@ -207,6 +219,7 @@ export function encodeXlsx(
       table?.rows.get(sheet.id),
       table?.layouts.get(sheet.id),
       native?.refs,
+      index === active,
     );
     total += bytes.length;
     if (bytes.length > 96 * 1024 * 1024 || total > 127 * 1024 * 1024)

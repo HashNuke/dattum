@@ -47,6 +47,7 @@ export type WorkbookJob =
       workbook: Workbook;
       mode: "data-only" | "formatted";
       dialect: XlsxDialect;
+      activeSheetId?: string | undefined;
       pivot?: PivotExport;
     };
 

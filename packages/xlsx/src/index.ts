@@ -1,4 +1,4 @@
-import { exportDialect, exportPivot } from "./export-policy.js";
+import { exportDialect, exportPivot, exportTab } from "./export-policy.js";
 import type { XlsxCompatibility, XlsxObservedPart } from "./part-types.js";
 export type {
   XlsxCompatibility,
@@ -127,6 +127,10 @@ export async function importXlsx(
 
 /** Pass importXlsx blocked reasons for data-only copies. Formatted export requires an explicit declaration of a newly authored source. */
 export type ExportOptions = XlsxOptions & {
+  /** Worksheet to select when the new file opens. Capture the ID and
+   * workbook from the same presenter snapshot. Omit for a default view.
+   * An ID that does not identify exactly one sheet rejects with "invalid". */
+  activeSheetId?: string | undefined;
   /** Target vocabulary. Defaults to Transitional. Both targets support
    * the local table and pivot subset. A failed request never changes dialect. */
   dialect?: XlsxDialect;
@@ -149,7 +153,8 @@ export type ExportOptions = XlsxOptions & {
  * @example
  * ```ts
  * const bytes = await exportXlsx(editor.getWorkbook(), {
- *   mode: "data-only", dialect: "strict", blocked: imported.blocked
+ *   mode: "data-only", dialect: "strict", blocked: imported.blocked,
+ *   activeSheetId: imported.activeSheetId
  * });
  * ```
  */
@@ -172,9 +177,11 @@ export async function exportXlsx(
     "pivot" in options ? options.pivot : undefined,
   );
   const dialect = exportDialect(options.dialect, workbook, mode);
+  const activeSheetId = options.activeSheetId;
+  exportTab(workbook, activeSheetId);
   return runJob<ArrayBuffer>(
     codecSource,
-    { workbook, mode, pivot, dialect },
+    { workbook, mode, pivot, dialect, activeSheetId },
     options,
   );
 }

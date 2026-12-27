@@ -38,6 +38,27 @@ async function openFile(file: File) {
 
 Show `result.warnings` and call `presenter.dispose()` when releasing the view. Without an explicit tab the first sheet opens. Check `openingIssue` for `invalid` when an unusable position or container causes a fallback, `multiple` for extra windows, or `selection` when the selected tabs conflict with the opening tab. Editing applies to one worksheet at a time. Hidden worksheets and a hidden first workbook window currently prevent import.
 
+To choose the opening tab of a new file, pass `activeSheetId` with the workbook captured at the same time. This works for data-only copies and formatted exports from newly authored workbooks. Use these options in a build from this checkout or a release containing the new API. Version 0.0.1 predates them.
+
+```ts
+import { exportXlsx } from "@dattum/xlsx";
+
+const { presenter, result } = await openFile(file);
+try {
+  const { book, sheetId } = presenter.getSnapshot();
+  const bytes = await exportXlsx(book, {
+    mode: "data-only",
+    blocked: result.blocked,
+    activeSheetId: sheetId,
+  });
+  // Offer bytes only if this document and revision are still current.
+} finally {
+  presenter.dispose();
+}
+```
+
+Omit the option for the default first sheet. An empty, unknown or ambiguous ID fails with `XlsxError` code `invalid`. The ID refers to the current workbook. Its position and file-local number can change on export.
+
 ### Recover from an interrupted open
 
 Choose **Cancel import** to keep working in the current workbook. **Dismiss** returns focus to the cell or its editor. If a valid file finishes while you are typing, **Switch workbook** opens it and keeps the previous draft available under **File**. A file that fails to open never joins that menu.
