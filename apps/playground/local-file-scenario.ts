@@ -1,3 +1,4 @@
+import { changeSize } from "./formula-bar-scenario.js";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 import { checkWriterDialect } from "../../packages/xlsx/writer-contract.js";
 import { inspectSource } from "./inspect-scenario.js";
@@ -75,6 +76,7 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
       await button("Orders").click();
       await page.getByRole("grid", { name: "Orders", exact: true }).waitFor();
       await checkImportDensity(page, touch);
+      await checkExpandedSelection(page);
       assert(!(await page.getByRole("toolbar").count()));
       await menu("File").click();
       assert(!(await menu("Download XLSX").count()));
@@ -90,6 +92,7 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
       await cell("C2").dblclick();
       assert((await field.isEditable()) === false);
       assert.equal(await field.inputValue(), "=B2*2");
+      await changeSize(page);
       assert.equal(await page.locator("td textarea").count(), 0);
       await cell("B2").dblclick();
       const inline = page.locator("td textarea");
@@ -349,13 +352,13 @@ async function additionalImports(page: Page, authored: string) {
   assert.equal(await cell("A1").innerText(), "Café");
   assert.equal(await cell("C2").innerText(), "12");
   await button("Spare").click();
-  const address = page.getByLabel("Go to cell", { exact: true });
+  const address = page.getByLabel("Name box", { exact: true });
   for (const at of ["Z50000", "XFD1048576"]) {
     await address.fill(at);
     await address.press("Enter");
     const td = page.locator("td[tabindex='0']");
     await td.waitFor();
-    assert.equal(await page.locator(".formula-bar strong").innerText(), at);
+    assert.equal(await address.inputValue(), at);
     assert((await page.locator("tbody td").count()) < 650);
     assert.equal(
       (await page.locator("thead th").first().boundingBox())!.width,
@@ -407,25 +410,7 @@ async function pendingImport(
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const defer = async () => {
-    await page.locator("input[type=file]").evaluate((element) => {
-      const input = element as HTMLInputElement;
-      input.addEventListener(
-        "change",
-        () => {
-          const file = input.files![0];
-          const gate = new Promise<void>((resolve) => {
-            document.addEventListener("resume-read", () => resolve(), {
-              once: true,
-            });
-          });
-          file.arrayBuffer = async () => {
-            await gate;
-            return Blob.prototype.arrayBuffer.call(file);
-          };
-        },
-        { capture: true, once: true },
-      );
-    });
+    await deferFileRead(page);
     await open("packages/xlsx/fixtures/typed-calc.xlsx");
     await button("Cancel import").waitFor();
   };
@@ -518,4 +503,89 @@ function spacedPivot(original: Buffer) {
       );
   }
   return Buffer.from(zipSync(parts));
+}
+
+/** Expanding must not push a focused imported cell below its viewport. */
+async function checkExpandedSelection(page: Page) {
+  const viewport = page.locator(".sheet-window");
+  const row = await viewport.evaluate((el) => {
+    const limit = el.getBoundingClientRect().top + el.clientHeight;
+    return Array.from(el.querySelectorAll<HTMLElement>('td[data-column="1"]'))
+      .filter((c) => c.getBoundingClientRect().bottom <= limit)
+      .at(-1)?.dataset.row;
+  });
+  assert(row);
+  const target = viewport.locator(
+    'td[data-column="1"][data-row="' + row + '"]',
+  );
+  const expand = page.getByRole("button", { name: "Expand formula bar" });
+  const collapse = page.getByRole("button", { name: "Collapse formula bar" });
+  const settle = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => r())),
+        ),
+    );
+  for (const edit of [false, true]) {
+    if (edit) await target.dblclick();
+    else await target.click();
+    await expand.click();
+    await settle();
+    const focused = edit ? target.locator("textarea") : target;
+    assert(await focused.evaluate((el) => document.activeElement === el));
+    assert(
+      await target.evaluate((el) => {
+        const view = el.closest(".sheet-window")!;
+        return (
+          el.getBoundingClientRect().bottom <=
+          view.getBoundingClientRect().top + view.clientHeight + 1
+        );
+      }),
+      "The active cell should remain visible after expansion",
+    );
+    if (edit) await focused.press("Escape");
+    await collapse.click();
+    await viewport.evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await settle();
+  }
+  await controls(page).cell("B2").click();
+  await viewport.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await settle();
+  const prior = await viewport.evaluate((el) => el.scrollTop);
+  await expand.click();
+  await settle();
+  assert((await viewport.evaluate((el) => el.scrollTop)) >= prior - 1);
+  await collapse.click();
+  await viewport.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await settle();
+}
+
+/** Hold the next real file read until the browser test dispatches resume-read. */
+export async function deferFileRead(page: Page) {
+  await page.locator("input[type=file]").evaluate((element) => {
+    const input = element as HTMLInputElement;
+    input.addEventListener(
+      "change",
+      () => {
+        const file = input.files![0];
+        const gate = new Promise<void>((resolve) => {
+          document.addEventListener("resume-read", () => resolve(), {
+            once: true,
+          });
+        });
+        file.arrayBuffer = async () => {
+          await gate;
+          return Blob.prototype.arrayBuffer.call(file);
+        };
+      },
+      { capture: true, once: true },
+    );
+  });
 }

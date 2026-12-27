@@ -1,3 +1,6 @@
+import type { addressWorkload } from "./bench/worksheet-addresses";
+import type { sheetWorkload } from "./bench/worksheet-sheets";
+import type { mergeWorkload } from "./bench/worksheet-merge";
 import type { pivotFileWorkload } from "./bench/pivot-files";
 import type { XlsxDialect } from "@dattam/xlsx";
 import type { tableFileWorkload } from "./bench/table-files";
@@ -12,6 +15,9 @@ import type { tableWorkload } from "./bench/named-tables";
 type Report = Awaited<
   ReturnType<
     | typeof reviewWorkload
+    | typeof addressWorkload
+    | typeof sheetWorkload
+    | typeof mergeWorkload
     | typeof clearWorkload
     | typeof listWorkload
     | typeof tableWorkload
@@ -27,7 +33,15 @@ type Report = Awaited<
 export function DataMeasurements({
   kind,
 }: {
-  kind: "list" | "table" | "pivot" | "clear" | "changes";
+  kind:
+    | "list"
+    | "table"
+    | "pivot"
+    | "clear"
+    | "sheets"
+    | "addresses"
+    | "merge"
+    | "changes";
 }) {
   const worker = useRef<Worker | null>(null);
   const [report, setReport] = useState<Report>();
@@ -80,15 +94,40 @@ export function DataMeasurements({
   return (
     <div aria-label={"Worksheet " + kind + " measurements"} role="region">
       <h2>
-        {kind === "changes"
-          ? "Measure change tracking"
-          : "Measure a worksheet " + kind}
+        {kind === "addresses"
+          ? "Measure name box navigation"
+          : kind === "changes"
+            ? "Measure change tracking"
+            : kind === "sheets"
+              ? "Measure sheet creation and navigation"
+              : "Measure a worksheet " + kind}
       </h2>
-      {kind === "changes" ? (
+      {kind === "addresses" ? (
+        <p>
+          Compare 200 jumps through the name box with the same destinations
+          already resolved. Each run includes 100 sheet switches, 50 reversed
+          ranges and visits to XFD1048576. Six paired runs alternate order in a
+          worker. The medians exclude setup, warmup, result checks and
+          rendering.
+        </p>
+      ) : kind === "changes" ? (
         <p>
           Change every row and apply 20 formats with and without tracking in a
           worker. Read 100 changes at a time, jump to a second sheet, then check
           undo and redo across a new baseline. Times exclude rendering.
+        </p>
+      ) : kind === "sheets" ? (
+        <p>
+          Switch between Sales and Summary 100 times before and after adding a
+          sheet. Check a formula that refers to the new sheet through undo and
+          redo. Times include calculation and change tracking in a worker and
+          exclude rendering.
+        </p>
+      ) : kind === "merge" ? (
+        <p>
+          Review and merge the last 256 rows across 256 populated columns.
+          Verify every value after undo and redo. Worker times exclude rendering
+          and the wait for confirmation.
         </p>
       ) : kind === "clear" ? (
         <p>
@@ -203,6 +242,42 @@ function summary(report: Report) {
         report.found +
         " · undo and redo verified"
       );
+    case "worksheet.addresses":
+      return (
+        report.jumps +
+        " jumps per run · " +
+        report.rounds +
+        " pairs · " +
+        report.last +
+        " reached · " +
+        report.selected +
+        " selected · " +
+        report.changes +
+        " edits"
+      );
+    case "worksheet.sheets":
+      return (
+        report.switches +
+        " switches per run · " +
+        report.added +
+        " · " +
+        report.steps +
+        " undo step · " +
+        report.selected +
+        " restored · " +
+        report.formulaResults.join(" → ")
+      );
+    case "worksheet.merge":
+      return (
+        report.range +
+        " · " +
+        report.removed +
+        " values removed · " +
+        report.steps +
+        " undo step · " +
+        report.restored +
+        " restored"
+      );
     case "worksheet.clear":
       return (
         report.cleared +
@@ -295,6 +370,30 @@ function timings(report: Report): [string, number][] {
         ["20 reads", report.readMs],
         ["Jump", report.jumpMs],
         ["New baseline", report.acceptMs],
+      ];
+    case "worksheet.addresses":
+      return [
+        ["Setup", report.setupMs],
+        ["Resolved destinations", report.directMs],
+        ["Name box", report.boxMs],
+      ];
+    case "worksheet.sheets":
+      return [
+        ["Setup", report.setupMs],
+        ["Switch before", report.beforeMs],
+        ["Add sheet", report.addMs],
+        ["Undo", report.undoMs],
+        ["Redo", report.redoMs],
+        ["Switch after", report.afterMs],
+      ];
+    case "worksheet.merge":
+      return [
+        ["Setup", report.setupMs],
+        ["Review", report.reviewMs],
+        ["Commit", report.commitMs],
+        ["Undo", report.undoMs],
+        ["Redo", report.redoMs],
+        ["Check", report.checkMs],
       ];
     case "worksheet.clear":
       return [

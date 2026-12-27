@@ -36,3 +36,11 @@ it("requires a draft to be resolved before formula commands", () => {
   expect(p.view.getSnapshot().draft).toBe("33");
   p.dispose();
 });
+it("preserves numeric-looking text through a chain of unary plus formulas", () => {
+  const r = calculateWorkload(200, "unary");
+  expect(r).toMatchObject({
+    scenario: "formula.unary",
+    evaluated: 200,
+    result: "02",
+  });
+});

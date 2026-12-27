@@ -1,0 +1,79 @@
+{
+  "revision": "7b6278e39e38453a0420d5c0b3786ca860f3064d",
+  "oracle": "Microsoft Excel 16.0 (20527)",
+  "checksum": "850ed3bc03c30683dbe74450519dac6df53a758b23781255d5a6dab87bdb49db",
+  "suites": {
+    "fast-formula-parser": {
+      "upstream": "ed38a50f759c1ed918444e94e8b5876e6d1e873b",
+      "files": 10,
+      "withoutCases": 0,
+      "rows": 1470,
+      "eligible": 1465,
+      "checksum": "0967a50d5d83e77b9832c98f76c4ad0a233265b914b77d7dcda18cb5b4ab3eb6",
+      "withoutEligible": 0
+    },
+    "gnumeric": {
+      "upstream": "09a37c89f701712d8c71a71058c751650778a9c1",
+      "files": 14,
+      "withoutCases": 0,
+      "rows": 1969,
+      "eligible": 1960,
+      "checksum": "33138fb67656e0f789d29ddbb6b7d27be30ad86d07ffab8703451fa4bc4530ad",
+      "withoutEligible": 0
+    },
+    "hyperformula": {
+      "upstream": "d30eeab3fadbb88d7bdede4ee12478baf5d0a24f",
+      "files": 360,
+      "withoutCases": 3,
+      "rows": 4743,
+      "eligible": 4491,
+      "checksum": "6ed238dac16e5429a03b969d86afcd6e2899a9bd8418aaae6f9078a5a9103698",
+      "withoutEligible": 25
+    },
+    "ironcalc": {
+      "upstream": "2128db12ab30b77fdebde9cba994273a26438ae3",
+      "files": 224,
+      "withoutCases": 1,
+      "rows": 72689,
+      "eligible": 72678,
+      "checksum": "af7edd8dd7cc9d799b30e02b350aa8d89c66fd3ddc98516b7f140ec50a0bb556",
+      "withoutEligible": 2
+    },
+    "ironcalc-unit": {
+      "upstream": "2128db12ab30b77fdebde9cba994273a26438ae3",
+      "files": 171,
+      "withoutCases": 5,
+      "rows": 1789,
+      "eligible": 1767,
+      "checksum": "c1d1196ceb6b7e24ccf5fc47d12601fc68843c9e81e66f36ccfa98fd320f3a06",
+      "withoutEligible": 8
+    },
+    "libreoffice": {
+      "upstream": "195620c27479b88b5e4a5a90a59777298d8b6282",
+      "files": 514,
+      "withoutCases": 4,
+      "rows": 12060,
+      "eligible": 11454,
+      "checksum": "f20e7394f78c0b06fdf364020f1c10d8b4618d84eb842945288f76e2f2d1c402",
+      "withoutEligible": 33
+    },
+    "poi": {
+      "upstream": "6327f056ba3cfdae326a0261a236460592b80f5c",
+      "files": 29,
+      "withoutCases": 0,
+      "rows": 3182,
+      "eligible": 3178,
+      "checksum": "852852a886bebb303fc896d8e37d9624058606a9bf394218a58785fea785ccfe",
+      "withoutEligible": 0
+    },
+    "univer": {
+      "upstream": "4e6a56e45c8647d9741139af7ebf2f725945d7f3",
+      "files": 474,
+      "withoutCases": 0,
+      "rows": 5856,
+      "eligible": 5523,
+      "checksum": "96cec32752322bef6ade5400675d7aa434a33208166f95090986d7e0622a4574",
+      "withoutEligible": 25
+    }
+  }
+}

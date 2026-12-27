@@ -1,3 +1,4 @@
+import type { Cell } from "./index.js";
 import type { WorksheetWindow } from "./worksheet.js";
 
 // Only validate captured coordinates here. Callers still enforce sheet
@@ -39,4 +40,8 @@ export function coversArea(a: WorksheetWindow, b: WorksheetWindow) {
     a.row + a.rows >= b.row + b.rows &&
     a.column + a.columns >= b.column + b.columns
   );
+}
+
+export function sameCell(a: Cell, b: Cell) {
+  return a.row === b.row && a.column === b.column;
 }

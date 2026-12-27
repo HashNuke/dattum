@@ -143,12 +143,15 @@ export function createCalculation(editor: WorkbookEditor) {
       }
     }
   }
-  function rebuild() {
-    owners.clear();
+  function clearEdges() {
     cache.clear();
     points.clear();
     ranges.clear();
     search = undefined;
+  }
+  function rebuild() {
+    owners.clear();
+    clearEdges();
     for (const sheet of book.sheets)
       for (const { row, column, value } of storedCells(sheet)) {
         if (typeof value === "object" && "formula" in value)
@@ -169,6 +172,18 @@ export function createCalculation(editor: WorkbookEditor) {
       return;
     }
     book = next;
+    if (batch.sheet) {
+      // A previously unresolved name has no incoming edge to mark dirty.
+      // Only a blank sheet can enter or leave, so reuse all parsed owners
+      // and reconnect against the new names without scanning scalar cells.
+      clearEdges();
+      for (const owner of owners.values()) {
+        owner.runtime = [];
+        connect(owner, true);
+      }
+      run(owners.keys());
+      return;
+    }
     const queue: FormulaCell[] = [];
     const dirty = new Set<string>();
     function mark(at: FormulaCell) {

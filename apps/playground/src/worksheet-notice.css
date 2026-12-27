@@ -1,0 +1,52 @@
+.workspace-sheet .worksheet-notice {
+  scroll-margin-block: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 16px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #183e81;
+  background: #ebf3ff;
+  border-top: 1px solid #c6daf9;
+}
+.workspace-sheet .worksheet-notice[data-severity="error"] {
+  color: #8c241a;
+  background: #fff1ee;
+  border-color: #efcec7;
+}
+.workspace-sheet .worksheet-notice[data-severity="warning"] {
+  color: #774416;
+  background: #fff7e2;
+  border-color: #f0d7a2;
+}
+.worksheet-notice > svg {
+  flex: none;
+}
+.worksheet-notice > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.worksheet-notice button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0 6px;
+  font-weight: 600;
+}
+.worksheet-notice button:hover {
+  background: rgb(24 43 75 / 8%);
+}
+.worksheet-notice button:focus-visible {
+  outline: 2px solid currentColor;
+}
+@media (pointer: coarse), (max-width: 540px) {
+  .worksheet-notice button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

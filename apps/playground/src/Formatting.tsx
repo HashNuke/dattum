@@ -45,7 +45,10 @@ export function Formatting() {
         </div>
         <Measure />
         <DataMeasurements kind="clear" />
+        <DataMeasurements kind="merge" />
         <DataMeasurements kind="changes" />
+        <DataMeasurements kind="sheets" />
+        <DataMeasurements kind="addresses" />
       </DeveloperDetails>
     </>
   );

@@ -1,7 +1,7 @@
 import { actionButton } from "./button.js";
 import { focusTarget, reveal } from "./grid-focus.js";
 import { arrowDelta } from "./keys.js";
-import { bindCellEditing, bindDraft } from "./cell-edit.js";
+import { bindCellEditing, bindDraft, syncDraft } from "./cell-edit.js";
 import { bindWorksheetMenus, type WorksheetMenuOptions } from "./menus.js";
 import { bindCopy } from "./copy.js";
 import { sizeTable } from "./resize.js";
@@ -98,7 +98,7 @@ export function mountWorksheet(
     origin = view.origin;
     label.textContent = view.label;
     field.readOnly = !view.actions.edit;
-    if (field.value !== state.draft) field.value = state.draft;
+    syncDraft(field, state.draft);
     undo.disabled = !view.actions.undo;
     redo.disabled = !view.actions.redo;
     apply.disabled = !view.actions.apply;

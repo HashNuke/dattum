@@ -129,8 +129,9 @@ function layout(
  * in full, so a drag from C2 to a merged B1:C1 clears the displayed B1:C2
  * rectangle, including B2. An empty clear preserves redo.
  *
- * Merge cells combines a rectangle up to 256 rows by 256 columns. Only the
- * top-left cell may contain data. Unmerge cells separates every fully selected
+ * Merge cells combines a rectangle up to 256 rows by 256 columns. By default
+ * only the top-left cell may contain data. Pass a {@link reviewedMerge} action
+ * to confirm loss instead. Unmerge cells separates every fully selected
  * merge in one transaction. Both preserve stored styles and column widths.
  * @example
  * ```ts
@@ -138,7 +139,12 @@ function layout(
  * const menus = { bar: [tools.group], context: tools.group.items, commands: tools.commands };
  * ```
  */
-export function cellTools(): {
+export function cellTools({
+  merge,
+}: {
+  /** Optional replacement for the strict merge action on every configured surface. */
+  merge?: MenuCommand["run"];
+} = {}): {
   group: MenuGroup;
   commands: readonly MenuCommand[];
 } {
@@ -154,7 +160,7 @@ export function cellTools(): {
       id: "mergeCells",
       label: "Merge cells",
       enabled,
-      run: (ctx) => layout(ctx, true),
+      run: merge ?? ((ctx) => layout(ctx, true)),
     },
     {
       id: "unmergeCells",

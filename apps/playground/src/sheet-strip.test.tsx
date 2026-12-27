@@ -1,0 +1,210 @@
+// @vitest-environment jsdom
+import { bindSheetStrip } from "@dattam/dom";
+import { SheetStrip } from "@dattam/react";
+import {
+  createAuthoredWorkbook,
+  createWorkbook,
+  createWorkbookPresenter,
+  sheetCommand,
+} from "@dattam/core";
+import { expect, it, vi, afterEach } from "vitest";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+function setup() {
+  const { editor, sheets, entry } = createAuthoredWorkbook({
+    source: "new",
+    sheets: true,
+    workbook: createWorkbook([
+      { id: "a", name: "Tea  house" },
+      { id: "b", name: "Tea house" },
+    ]),
+  });
+  const p = createWorkbookPresenter(editor, { entry });
+  const host = document.body.appendChild(document.createElement("div"));
+  const actions = () => host.querySelectorAll<HTMLButtonElement>("nav button");
+  const add = sheetCommand(sheets, p);
+  const release = vi.fn(),
+    hold = vi.fn(() => release),
+    onActivate = vi.fn(),
+    onError = vi.fn();
+  const options = { hold, add, onActivate, onError };
+  const open = () => {
+    actions()[1].click();
+    const dialog = host.querySelector("dialog")!;
+    expect(dialog.open).toBe(true);
+    return dialog;
+  };
+  Object.defineProperties(window.HTMLDialogElement.prototype, {
+    showModal: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = true;
+        this.querySelector("input")?.focus();
+      },
+    },
+    close: {
+      configurable: true,
+      value(this: HTMLDialogElement) {
+        this.open = false;
+        this.dispatchEvent(new Event("close"));
+      },
+    },
+  });
+  return { host, actions, editor, add, options, release, open, p };
+}
+it.each(["dom", "react"])(
+  "releases a modal, ignores stale clicks and retains the current draft with %s",
+  (mode) => {
+    const { host, actions, editor, p, options, release, open } = setup();
+    const mount = () => {
+      if (mode === "dom") return bindSheetStrip(host, p, options).dispose;
+      const root = createRoot(host);
+      flushSync(() =>
+        root.render(<SheetStrip presenter={p} options={options} />),
+      );
+      return () => root.unmount();
+    };
+    const dispose = mount();
+    expect([...actions()].map((x) => x.textContent).slice(2)).toEqual([
+      "1 · Tea  house",
+      "2 · Tea house",
+    ]);
+    actions()[0].click();
+    expect(editor.getWorkbook().sheets).toHaveLength(3);
+    const added = p.getSnapshot().sheetId;
+    expect(options.onActivate).toHaveBeenCalledWith(added);
+    actions()[2].click();
+    const first = open();
+    const stale = first.querySelectorAll<HTMLElement>('[role="option"]')[2];
+    expect(stale.textContent).toBe("3 · Sheet 1");
+    editor.undo();
+    expect(first.open).toBe(false);
+    expect(release).toHaveBeenCalledTimes(1);
+    stale.click();
+    expect(p.getSnapshot().sheetId).toBe("a");
+    const second = open();
+    const next = second.querySelectorAll<HTMLElement>('[role="option"]')[1];
+    p.draft("pending");
+    expect(second.open).toBe(false);
+    expect(release).toHaveBeenCalledTimes(2);
+    next.click();
+    expect([...actions()].every((el) => el.disabled)).toBe(true);
+    expect(p.getSnapshot()).toMatchObject({ sheetId: "a", draft: "pending" });
+    p.cancel();
+    const current = open();
+    const detached = actions()[0];
+    dispose();
+    expect(current.open).toBe(false);
+    expect(release).toHaveBeenCalledTimes(3);
+    detached.click();
+    expect(editor.getWorkbook().sheets).toHaveLength(2);
+    expect(host.textContent).toBe("");
+    p.dispose();
+  },
+);
+it("blocks stale view changes, reports denied edits and never creates implicitly", () => {
+  const { host, actions, editor, p, options } = setup();
+  const strip = bindSheetStrip(host, p, {
+    ...options,
+    beforeSwitch() {
+      p.draft("keep");
+    },
+  });
+  actions()[3].click();
+  expect(p.getSnapshot()).toMatchObject({ sheetId: "a", draft: "keep" });
+  p.cancel();
+  const stop = editor.registerValidator(() => {
+    throw Error("Writer busy");
+  });
+  actions()[0].click();
+  expect(options.onError).toHaveBeenCalledWith(
+    expect.objectContaining({ message: "Writer busy" }),
+  );
+  expect(options.onActivate).not.toHaveBeenCalled();
+  stop();
+  strip.dispose();
+  const read = bindSheetStrip(host, p);
+  expect(actions()[0].disabled).toBe(true);
+  expect(actions()[1].disabled).toBe(false);
+  actions()[0].click();
+  expect(editor.getWorkbook().sheets).toHaveLength(2);
+  read.dispose();
+  p.dispose();
+});
+
+it("can be unmounted from the picker focus event without leaking a window listener", () => {
+  const { p, host, options, actions, release } = setup();
+  const added = vi.spyOn(window, "addEventListener");
+  const removed = vi.spyOn(window, "removeEventListener");
+  const strip = bindSheetStrip(host, p, options);
+  host.addEventListener("focusin", () => strip.dispose(), { once: true });
+  actions()[1].click();
+  expect(release).toHaveBeenCalledOnce();
+  const resize = added.mock.calls.filter(([name]) => name === "resize");
+  for (const [, fn] of resize)
+    expect(
+      removed.mock.invocationCallOrder[
+        removed.mock.calls.findIndex(
+          ([name, cb]) => name === "resize" && cb === fn,
+        )
+      ],
+    ).toBeGreaterThan(
+      added.mock.invocationCallOrder[
+        added.mock.calls.findIndex(
+          ([name, cb]) => name === "resize" && cb === fn,
+        )
+      ],
+    );
+  expect(host.children).toHaveLength(0);
+  p.dispose();
+});
+
+it("respects a new draft started synchronously by another listener on activation", () => {
+  const { p, host, options, actions } = setup();
+  const strip = bindSheetStrip(host, p, options);
+  const stop = p.subscribe(() => {
+    stop();
+    p.draft("new");
+  });
+  actions()[3].click();
+  expect(p.getSnapshot()).toMatchObject({ sheetId: "b", draft: "new" });
+  expect(options.onActivate).not.toHaveBeenCalled();
+  strip.dispose();
+  p.dispose();
+});
+
+it("finishes teardown even if a host cannot release an activation hold", () => {
+  const { p, host, options, release, open } = setup();
+  release.mockImplementation(() => {
+    throw Error("Host disconnected");
+  });
+  const strip = bindSheetStrip(host, p, options);
+  open();
+  strip.dispose();
+  expect(host.children).toHaveLength(0);
+  expect(release).toHaveBeenCalledOnce();
+  p.dispose();
+});
+
+it("only exposes an alert while a command error needs attention", () => {
+  const { p, host, actions, editor, add } = setup();
+  const strip = bindSheetStrip(host, p, { add });
+  const alert = () => host.querySelector("[role=alert]:not([hidden])");
+  expect(alert()).toBeNull();
+  const stop = editor.registerValidator(() => {
+    throw Error("Writer busy");
+  });
+  actions()[0].click();
+  expect(alert()?.textContent).toBe("Writer busy");
+  stop();
+  actions()[0].click();
+  expect(alert()).toBeNull();
+  strip.dispose();
+  p.dispose();
+});

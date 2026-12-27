@@ -47,7 +47,7 @@ export class Rejection extends Error {
     super(diagnostic.message);
   }
 }
-function fail(
+export function fail(
   code: string,
   field: string,
   message: string,

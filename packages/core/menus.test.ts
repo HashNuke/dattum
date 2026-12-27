@@ -269,3 +269,16 @@ it("opts only named bar navigation into retained draft and paste review sessions
   model.dispose();
   p.dispose();
 });
+
+it("offers the concrete keyboard shortcut and explains the fallback format after a blocked copy", async () => {
+  const p = setup();
+  const menu = createWorksheetMenus(p, {});
+  for (const command of ["copy", "copyCsv"]) {
+    await expect(menu.run(command, "bar")).rejects.toThrow(
+      /Ctrl\+C.*⌘C.*plain text/,
+    );
+  }
+  expect(p.getSnapshot().revision).toBe(0);
+  menu.dispose();
+  p.dispose();
+});

@@ -1,3 +1,4 @@
+import { checkFormulaIcons } from "./packed-icons.js";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
 import type { Browser } from "playwright";
@@ -8,7 +9,7 @@ export async function checkToolbar(browser: Browser, dir: string) {
     stdin: {
       resolveDir: dir,
       contents: `
- import {createWorkbookEditor,createWorkbook,createWorkbookPresenter,fontTools} from "@dattam/core";
+ import {createWorkbookEditor,createWorkbook,createWorkbookPresenter,fontTools,formulaTools} from "@dattam/core";
  import {mountWorksheet,createWorksheetToolbar} from "@dattam/dom";
  import "@dattam/dom/style.css";
  import "@dattam/dom/toolbar.css";
@@ -22,6 +23,12 @@ export async function checkToolbar(browser: Browser, dir: string) {
  }});
  window.relayout=()=>toolbar.setLayout("compact");
  window.release=()=>{stop();presenter.dispose()};
+ window.bare=()=>{
+ const view=createWorkbookPresenter(createWorkbookEditor(createWorkbook([{name:"Sheet",id:"s"}])));
+ const {group,commands}=formulaTools();
+ const remove=mountWorksheet(document.querySelector("main"),{presenter:view,rows:4,columns:3,menus:{ribbon:[group],commands}});
+ window.release=()=>{remove();view.dispose()};
+ };
  `,
     },
     bundle: true,
@@ -86,6 +93,9 @@ export async function checkToolbar(browser: Browser, dir: string) {
     );
     await page.evaluate("window.release()");
     assert.equal(await toolbar.count(), 0);
+    await page.evaluate("window.bare()");
+    await checkFormulaIcons(page);
+    await page.evaluate("window.release()");
   } finally {
     await page.close();
   }

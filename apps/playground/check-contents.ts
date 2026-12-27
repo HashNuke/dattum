@@ -1,3 +1,8 @@
+import { exerciseNameBox, exerciseAddressImport } from "./name-scenario.js";
+import { exerciseAutoSumWarnings } from "./sum-scenario.js";
+import { exerciseMerges } from "./merge-scenario.js";
+import { exerciseSheets } from "./sheet-scenario.js";
+import { exerciseFormulaBar } from "./formula-bar-scenario.js";
 import { exerciseWorkbooks } from "./journey-scenario.js";
 import { exerciseDeveloperRoutes } from "./developer-scenario.js";
 import { exerciseConditionalFormatting } from "./conditional-scenario.js";
@@ -36,6 +41,12 @@ try {
     await exerciseWorkbooks(browser, base);
     await exerciseTouchRows(browser, base);
     await exerciseToolbar(browser, base);
+    await exerciseFormulaBar(browser, base);
+    await exerciseMerges(browser, base);
+    await exerciseAutoSumWarnings(browser, base);
+    await exerciseSheets(browser, base);
+    await exerciseNameBox(browser, base);
+    await exerciseAddressImport(browser, base);
     await exerciseViews(browser, base);
     await p.goto(base);
     const links = p.locator("main a");

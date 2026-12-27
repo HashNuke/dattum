@@ -1,8 +1,10 @@
+import { sameCell } from "./geometry.js";
 import { writable } from "./formatters.js";
 import { changeFeed, type ChangeSource, type ValueChange } from "./changes.js";
 export type {
   ChangeSource,
   ChangeSet,
+  SheetDelta,
   ValueChange,
   ChangeTarget,
 } from "./changes.js";
@@ -315,7 +317,7 @@ function createEditor(
   };
   editor.registerCommand(SELECT_CELL_COMMAND, ({ row, column }) => {
     if (!contains({ row, column })) return false;
-    if (state.selection.row !== row || state.selection.column !== column)
+    if (!sameCell(state.selection, { row, column }))
       publish({ selection: Object.freeze({ row, column }) });
     return true;
   });
@@ -454,6 +456,7 @@ export {
 } from "./worksheet.js";
 export {
   createWorkbookPresenter,
+  selectionAddress,
   type WorkbookPresenter,
   type WorkbookPresenterOptions,
 } from "./workbook-presenter.js";
@@ -602,6 +605,8 @@ export {
   type WorkbookEntry,
   type FormulaEntry,
 } from "./authored.js";
+export type { SheetCreation } from "./sheet-creation.js";
+export { sheetCommand } from "./sheet-command.js";
 export { numberTools } from "./number-tools.js";
 export {
   viewTools,
@@ -665,3 +670,27 @@ export {
   type ConditionalDraft,
   type ReviewedCondition,
 } from "./conditional-review.js";
+export {
+  createDeadlines,
+  type DeadlineClock,
+  type Deadlines,
+} from "./deadlines.js";
+export {
+  createFeedback,
+  type Confirmation,
+  type ConfirmationRequest,
+  type ConfirmationAnswer,
+  type FeedbackMessage,
+  type Feedback,
+  type FeedbackOptions,
+} from "./feedback.js";
+export { reviewMerge, type MergeSummary, type MergeReview } from "./merge.js";
+export { reviewedMerge, type MergeOptions } from "./merge-action.js";
+export { sheetLabels, worksheetTabs } from "./sheet-labels.js";
+
+export {
+  parseCellDestination,
+  resolveDestination,
+  type WorksheetDestination,
+} from "./destination.js";
+export { createNameBox, type NameBoxState } from "./name-box.js";

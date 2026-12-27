@@ -119,37 +119,52 @@ main.workspace-main,
 .workspace-sheet > div > div:has(> .dattam-sheet),
 .workspace-sheet .dattam-sheet {
   flex: 1;
-  min-height: 215px;
   display: flex;
   flex-direction: column;
+}
+main.workspace-main,
+.workspace-sheet {
+  min-height: 0;
+}
+/* Let the toolbar, formula editor and grid contribute their actual minimum
+   heights once, so a short viewport scrolls before controls can overlap. */
+.workspace-sheet > div:has(> div > .dattam-sheet),
+.workspace-sheet > div > div:has(> .dattam-sheet),
+.workspace-sheet .dattam-sheet {
+  min-height: auto;
 }
 .workspace-sheet .dattam-viewport {
   flex: 1;
   height: auto;
-  min-height: 215px;
+  /* Reserve the sticky header and one row even at 200% worksheet zoom.
+     Exclude the full height of the table from the flex size calculation. */
+  contain: size;
+  min-height: 120px;
 }
-.workspace-sheet footer {
+.workspace-sheet footer,
+.workspace-import footer {
   margin: 0;
-  padding: 0 16px;
   border-top: 1px solid #d6deea;
   background: #f6f8fb;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 16px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  gap: 16px;
+  container-type: inline-size;
 }
-.workspace-sheet footer nav {
-  gap: 0;
+.workspace-sheet footer > span {
+  font-size: 12px;
+  white-space: nowrap;
+  margin-right: 12px;
 }
-.workspace-sheet nav button {
-  padding: 9px 16px;
-  font-weight: 600;
-  color: #48566f;
-  border-bottom: 3px solid transparent;
+@container (max-width: 920px) {
+  .workspace-sheet footer > span:first-of-type {
+    display: none;
+  }
 }
-.workspace-sheet nav button[aria-pressed="true"] {
-  background: white;
-  color: #1848ab;
-  border-color: #285ed5;
+@container (max-width: 620px) {
+  .workspace-sheet footer > span {
+    display: none;
+  }
 }
 .workspace-guide {
   width: min(440px, calc(100vw - 32px));
@@ -172,14 +187,6 @@ main.workspace-main,
   padding: 7px 14px;
   border: 0;
   border-radius: 4px;
-}
-@media (max-width: 700px) {
-  .workspace-sheet footer {
-    padding: 0 10px 4px;
-  }
-  .workspace-sheet footer span:first-of-type {
-    display: none;
-  }
 }
 @media (max-width: 700px) {
   .example-links {
@@ -356,4 +363,32 @@ header:has(.steps-toggle) {
   color: #344963;
   border-color: #bdc9dc;
   margin-right: 8px;
+}
+.workspace-sheet .dattam-value-bar textarea[data-dattam-expanded],
+.workspace-import .formula-bar textarea[data-dattam-expanded] {
+  resize: none;
+  padding: 4px 7px;
+  line-height: 20px;
+  min-height: 30px;
+  border-radius: 0;
+}
+.workspace-sheet .dattam-value-bar,
+.workspace-import .formula-bar {
+  padding: 4px 6px;
+  gap: 6px;
+}
+/* Keep both draft actions below the field on phones. Wrapping individual
+   buttons can otherwise leave only a few characters visible for editing. */
+@media (max-width: 540px) {
+  .workspace-sheet .dattam-sheet:not([data-hidden-bar]) .dattam-value-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .workspace-sheet .dattam-value-bar > button:not(.dattam-bar-toggle) {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .workspace-sheet .dattam-value-bar > button:last-child {
+    grid-column: 3;
+  }
 }

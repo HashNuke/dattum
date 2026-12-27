@@ -7,6 +7,18 @@ the relative row and preserves the fixed axes. The new F3 source is
 `=$C3*D$2`. Enter a formula beginning with an equals sign in the formula
 input. Use the grid's value input for literal edits.
 
+## Preserve text in a formula
+
+1. Open **Spreadsheet** with the starter sales data. Type `=+B2` in A12. The cell displays **Tea**. Double-click A12 or select it and read the formula bar to see the expression.
+2. Select B2 and choose **Formulas → Trace Dependents**. A12 appears in the list. Close the trace and change B2. A12 follows the edit.
+3. Enter `=0^0` in B12. The result is `#NUM!`. Select B12, replace its expression in the formula bar with `=0^-2` and press Enter. The result changes to `#DIV/0!`. Undo to restore the previous expression and error.
+
+Prefix `+` retains a scalar's type. For example, `=+"02"` returns the text `02`. A further arithmetic operation such as `=+"02"+1` converts that text to a number and returns 3. A blank is interpreted by the enclosing operation. A top-level blank reference gives 0. Existing errors propagate through the prefix.
+
+When upgrading, check any custom formatters that expect a numeric result from prefix `+`. The calculation observer now returns the original text or Boolean. To request numeric conversion use a numeric operation. A zero base and zero exponent give a numeric error. A negative exponent with a zero base gives a division error. These two power outcomes follow the observed Excel behavior. LibreOffice Calc 26.2.7.3 produced 1 and a numeric error respectively in an independent check.
+
+These examples exercise local calculation. XLSX export currently accepts only [a restricted set of formula sources](workbooks.md#compatibility-evidence). The prefix and power examples are outside that set.
+
 ## Attach a calculation observer
 
 ```js
@@ -43,7 +55,9 @@ populated range entries. A limit failure produces #LIMIT!.
 
 The observer evaluates synchronously on the calling thread. Changes to
 one input can affect every result. Run **Developer details → Calculation benchmark** for
-independent, chained and fan-out fixtures in a separate worker. Reports
+independent, chained and fan-out fixtures in a separate worker.
+Choose **Unary plus chain** to carry the text `02` through 50,000 or
+100,000 formulas and verify the type at the last cell. Reports
 include initial calculation, edit time and number of evaluations. For
 large workloads consider owning the entire editor in a worker.
 
@@ -377,6 +391,44 @@ Use the active sheet name to match qualified and local references.
 An empty array means render the original text as-is. This includes
 literal input and drafts over 8,192 source units or 2,048 tokens.
 
+## Expand the formula bar
+
+In the [spreadsheet playground](/spreadsheet/), select G2. Use the chevron
+at the right edge to expand the formula bar. Tab from the field to the
+button and press Space or Enter to change its size with the keyboard.
+Double-click a cell or press F2 to keep editing in the grid.
+
+In a text cell, press Ctrl+Enter or Cmd+Enter to insert a line break.
+The collapsed field scrolls horizontally and shows a count when the
+value has multiple lines. Expand it to wrap long lines and see more of
+the draft. Enter applies the edit. Escape cancels it. Changing the height
+does neither. A read-only formula can also be expanded for inspection.
+
+Use `bindFormulaBar` to opt in on a mounted worksheet. Import the base
+stylesheet and `@dattam/dom/formula.css` as shown above. Install the
+binding after any syntax highlighting so the line indicator sits outside
+the highlighted field.
+
+```ts
+import { bindFormulaBar } from "@dattam/dom";
+
+const field = host.querySelector<HTMLTextAreaElement>(
+  ".dattam-value-bar textarea",
+)!;
+const bar = bindFormulaBar(field);
+const unsubscribe = presenter.subscribe(bar.refresh);
+
+// Run during cleanup, before unmounting the worksheet.
+unsubscribe();
+bar.dispose();
+```
+
+The binding keeps the original textarea, selection and native input events.
+It listens for input and leaves command handling to the host. Call
+`bar.refresh()` after changing the value programmatically. If your view
+renders asynchronously, call it after the new value reaches the field.
+Dispose the binding once per mount to restore the previous attributes.
+
 ## Add a total or inspect formulas
 
 In the starter Sales sheet, select empty C10. Choose **AutoSum** on
@@ -391,6 +443,11 @@ For a new sheet, enter 2 and 3 in A1 and A2. Select both cells and choose
 immediately to its right. A selection of one empty cell checks the adjacent
 numbers above and to its left. If both directions contain numbers, select
 the ones you want to add.
+
+On a fresh Sales sheet, try **AutoSum** on C2. A warning above the sheet
+tabs identifies the occupied cell. Dismiss it or move to C10 and try
+again. A warning leaves your data and undo history intact. If a validator
+rejects the edit, the same area shows an error.
 
 AutoSum accepts up to 10,000 consecutive numbers, including live formula
 results. It requires a blank output outside a table and an unmerged range.
@@ -412,6 +469,12 @@ const menus = {
   commands,
 };
 ```
+
+When calling `autoSum` through the menu model, handle a rejected command.
+Selection guidance carries a read-only `severity` property set to
+`"warning"` on the error. Other failures propagate unchanged. Check the
+property when routing the message to your own UI and use the message as
+display text.
 
 The command IDs are `autoSum` and `showFormulas`. Commands require a live
 formula-enabled presenter. The latter is a per-view toggle, available as

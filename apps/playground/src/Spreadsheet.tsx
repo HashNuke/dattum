@@ -5,14 +5,24 @@ import { GoToCell } from "./GoToCell";
 import { focusWorkbook } from "./worksheet-files";
 import { ImportedWorksheet } from "./ImportedWorksheet";
 import "./worksheet-files.css";
+import "@dattam/dom/sheets.css";
 import {
-  confirmDeletion,
-  DeletionDialog,
-  type DeletionRequest,
-} from "./DeletionDialog";
+  createFeedback,
+  sheetCommand,
+  type ConfirmationRequest,
+  type DeletionSummary,
+  type MergeSummary,
+  type Feedback,
+} from "@dattam/core";
+import { ConfirmationDialog } from "./ConfirmationDialog";
+import { WorksheetNotice, type Notice, MergeEffects } from "./WorksheetNotice";
+import { DeletionEffects } from "./DeletionEffects";
 import { PivotPane } from "./PivotPane";
 import { TablePane } from "./TablePane";
 import {
+  type SheetStripOptions,
+  bindFormulaBar,
+  bindNameBox,
   bindFormulaHighlights,
   bindWorksheetView,
   createWorksheetToolbar,
@@ -25,11 +35,12 @@ import { blankSteps, examplesByRoute } from "./routes";
 import {
   useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { WorksheetGrid } from "@dattam/react";
+import { WorksheetGrid, SheetStrip } from "@dattam/react";
 import { sheetMenus, type WorksheetTool } from "./sheet-menus";
 import {
   createWorkspace,
@@ -38,6 +49,30 @@ import {
   type Workspace,
   type WorkspaceDocument,
 } from "./workspace";
+
+// Install the optional controls after the native field and highlight layer.
+// The document and draft survive toggles and changes to the menu.
+function workspaceView(hold: () => () => void): typeof bindWorksheetView {
+  return (root, presenter) => {
+    const release = bindWorksheetView(root, presenter);
+    const field = root.querySelector<HTMLTextAreaElement>(
+      ".dattam-value-bar textarea",
+    )!;
+    const bar = bindFormulaBar(field);
+    const nameBox = bindNameBox(
+      root.querySelector<HTMLElement>(".dattam-value-bar strong")!,
+      presenter,
+      { hold },
+    );
+    const stop = presenter.subscribe(bar.refresh);
+    return () => {
+      stop();
+      nameBox.dispose();
+      bar.dispose();
+      release();
+    };
+  };
+}
 
 /** The app owns the documents, so visiting another playground only unmounts the renderer. */
 export function useWorkspace(visible: boolean) {
@@ -165,12 +200,19 @@ function AuthoredWorksheet({
   documents: readonly WorkspaceDocument[];
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const bindView = useMemo(
+    () => workspaceView(() => store.holdActivation(doc)),
+    [store, doc],
+  );
   const lastField = useRef<HTMLTextAreaElement | null>(null);
   const guide = useRef<HTMLDialogElement>(null);
   const [jumping, setJumping] = useState(false);
   const [exercise, setExercise] = useState<{ index: number; visit: number }>();
   const [guiding, setGuiding] = useState(false);
-  const [deletion, setDeletion] = useState<DeletionRequest>();
+  const [decision, setDecision] =
+    useState<ConfirmationRequest<DeletionSummary | MergeSummary>>();
+  const [notice, setNotice] = useState<Notice>();
+  const [menuDocuments, setMenuDocuments] = useState(documents);
   const [menus, setMenus] = useState<ReturnType<typeof sheetMenus>>();
   const { presenter } = doc;
   const [list, setList] = useState<ListSession>();
@@ -182,7 +224,7 @@ function AuthoredWorksheet({
   const held = !!(
     (tool && tool.kind !== "changes") ||
     list ||
-    deletion ||
+    decision ||
     guiding ||
     jumping
   );
@@ -190,28 +232,85 @@ function AuthoredWorksheet({
     () => (held ? store.holdActivation(doc) : undefined),
     [store, doc, held],
   );
-  // New files can change the menu while a deletion is awaiting approval.
-  // Keep the active command signal alive for this entire mounted document.
-  const lifetime = useRef<AbortController | null>(null);
+  // Keep menu closures stable. Commands must check current tool ownership
+  // even when a host invokes a previously captured menu action.
+  const blocked = held || !!tool;
+  const guard = useRef(false);
+  useLayoutEffect(() => {
+    if (!blocked) return;
+    guard.current = true;
+    // Release during cleanup, before the next strip reads availability in
+    // its child layout effect. A subsequent cell selection is unnecessary.
+    return () => {
+      guard.current = false;
+    };
+  }, [blocked]);
+  const addSheet = useMemo(
+    () =>
+      sheetCommand(
+        doc.sheets,
+        presenter,
+        () =>
+          !host.current || guard.current || store.getSnapshot().active !== doc,
+      ),
+    [doc, presenter, store],
+  );
+  // Keep the command owner alive for this whole document view. Opening a
+  // second file can change the menu while a decision is still outstanding.
+  const lifetime = useRef<{
+    signal: AbortSignal;
+    feedback: Feedback<DeletionSummary | MergeSummary>;
+  } | null>(null);
   useLayoutEffect(() => {
     const controller = new AbortController();
-    lifetime.current = controller;
+    const { signal } = controller;
+    let occurrence = 0;
+    const feedback = createFeedback<DeletionSummary | MergeSummary>({
+      signal,
+      notify(message) {
+        const snapshot = doc.presenter.getSnapshot();
+        const { revision, sheetId } = snapshot;
+        setNotice({
+          occurrence: ++occurrence,
+          message,
+          revision,
+          sheetId,
+          failedAt: message.severity === "info" ? undefined : snapshot,
+        });
+      },
+      present(request) {
+        setNotice(undefined);
+        setDecision(request);
+      },
+      dismiss: (request) => {
+        // Consume the reply before releasing deferred File menu changes.
+        // Never let an old request dismiss a new question.
+        setTimeout(() => {
+          if (!signal.aborted)
+            setDecision((current) =>
+              current === request ? undefined : current,
+            );
+        }, 0);
+      },
+    });
+    lifetime.current = { signal, feedback };
     return () => controller.abort();
   }, [doc]);
   useLayoutEffect(() => {
-    // A changed File menu disposes the model that owns an in-flight
-    // deletion. Publish newly registered documents after it settles.
-    if (deletion) return;
-    const controller = lifetime.current!;
+    if (!decision) setMenuDocuments(documents);
+  }, [documents, decision]);
+  useLayoutEffect(() => {
+    const { signal, feedback } = lifetime.current!;
     setMenus(
       sheetMenus(
-        controller.signal,
+        signal,
         toolbar,
         store,
         doc,
-        documents,
+        menuDocuments,
         pick,
-        confirmDeletion(controller.signal, setDeletion),
+        feedback,
+        addSheet,
         () => {
           setGuiding(true);
           guide.current?.showModal();
@@ -224,7 +323,7 @@ function AuthoredWorksheet({
           })),
       ),
     );
-  }, [store, doc, documents, toolbar, pick, deletion]);
+  }, [store, doc, menuDocuments, toolbar, pick, addSheet]);
   const mounted = !!menus;
   // File navigation mounts a new surface after the previous menu closes.
   // Resume the shared draft or active coordinate instead of losing keyboard focus.
@@ -238,7 +337,7 @@ function AuthoredWorksheet({
     if (field instanceof HTMLTextAreaElement)
       field.setSelectionRange(field.value.length, field.value.length);
   }, [mounted, presenter]);
-  function focusSelection() {
+  const focusSelection = useCallback(() => {
     const hostNode = host.current;
     if (!hostNode) return;
     const field =
@@ -247,7 +346,22 @@ function AuthoredWorksheet({
         : hostNode.querySelector<HTMLElement>('td[tabindex="0"]');
     field?.focus({ preventScroll: true });
     field?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
+  }, [presenter]);
+  const strip = useMemo<SheetStripOptions>(
+    () => ({
+      add: blocked ? undefined : addSheet,
+      hold: () => store.holdActivation(doc),
+      onActivate: focusSelection,
+      onError(error) {
+        lifetime.current?.feedback.notify({
+          severity: "error",
+          summary:
+            error instanceof Error ? error.message : "Sheet operation failed.",
+        });
+      },
+    }),
+    [blocked, addSheet, doc, store, focusSelection],
+  );
   useLayoutEffect(() => {
     // Narrowing the viewport to make room for a tool can hide the selection.
     // If the whole workspace needs scrolling, keep the newly focused pane
@@ -291,12 +405,24 @@ function AuthoredWorksheet({
             presenter={presenter}
             menus={menus}
             highlight={bindFormulaHighlights}
-            view={bindWorksheetView}
+            view={bindView}
             rows={80}
             columns={26}
           />
         )}
-        <SheetStatus document={doc} />
+        {notice && (
+          <WorksheetNotice
+            notice={notice}
+            presenter={presenter}
+            dismiss={(restore) => {
+              setNotice((current) =>
+                current === notice ? undefined : current,
+              );
+              if (restore) focusSelection();
+            }}
+          />
+        )}
+        <SheetStatus document={doc} options={strip} />
         {jumping && (
           <GoToCell
             presenter={presenter}
@@ -306,7 +432,25 @@ function AuthoredWorksheet({
             }}
           />
         )}
-        {deletion && <DeletionDialog {...deletion} />}
+        {decision && (
+          <ConfirmationDialog
+            request={decision}
+            region={
+              "axis" in decision.detail
+                ? "Effects of deletion"
+                : "Effects of merge"
+            }
+          >
+            {"axis" in decision.detail ? (
+              <DeletionEffects summary={decision.detail} />
+            ) : (
+              <MergeEffects
+                summary={decision.detail}
+                message={decision.message}
+              />
+            )}
+          </ConfirmationDialog>
+        )}
         <dialog
           ref={guide}
           onClose={() => setGuiding(false)}
@@ -415,7 +559,13 @@ function AuthoredWorksheet({
   );
 }
 
-function SheetStatus({ document: doc }: { document: AuthoredDocument }) {
+function SheetStatus({
+  document: doc,
+  options,
+}: {
+  document: AuthoredDocument;
+  options: SheetStripOptions;
+}) {
   const { presenter } = doc;
   const state = useSyncExternalStore(
     presenter.subscribe,
@@ -423,19 +573,7 @@ function SheetStatus({ document: doc }: { document: AuthoredDocument }) {
   );
   return (
     <footer>
-      <nav aria-label="Worksheets">
-        {state.book.sheets.map((sheet) => (
-          <button
-            type="button"
-            key={sheet.id}
-            aria-pressed={state.sheetId === sheet.id}
-            disabled={state.mode !== "navigate"}
-            onClick={() => presenter.activate(sheet.id)}
-          >
-            {sheet.name}
-          </button>
-        ))}
-      </nav>
+      <SheetStrip presenter={presenter} options={options} />
       <span>
         {state.mode === "edit"
           ? "Enter to save · Escape to cancel"

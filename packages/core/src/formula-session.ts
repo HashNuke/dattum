@@ -10,6 +10,7 @@ type Session = {
   current: () => State;
   closed: () => boolean;
   visit: () => number;
+  intent: () => number;
   toggle: () => void;
   protect: <T>(fn: () => T) => T | undefined;
 };

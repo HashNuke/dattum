@@ -10,7 +10,7 @@ async function colors(layer: Locator, text: string) {
     .evaluateAll((parts) => parts.map((span) => getComputedStyle(span).color));
 }
 
-async function alignment(layer: Locator) {
+export async function alignment(layer: Locator) {
   const metrics = await layer.evaluate((el) => {
     const field = el.nextElementSibling as HTMLTextAreaElement;
     return [el, field].map((node) => {

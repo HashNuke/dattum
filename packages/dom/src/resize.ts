@@ -150,15 +150,19 @@ export function bindGridResize(grid: HTMLTableElement) {
     },
     { signal },
   );
-  for (const name of ["pointercancel", "lostpointercapture"] as const)
-    grid.addEventListener(
+  // Cancellation can land outside the table before capture. Observe lost
+  // capture on the grid itself so a shadow host cannot retarget the event.
+  for (const name of ["pointercancel", "lostpointercapture"] as const) {
+    const target = name === "pointercancel" ? doc : grid;
+    target.addEventListener(
       name,
       (e) => {
         if (name === "lostpointercapture" && e.target !== grid) return;
-        if (drag?.id === e.pointerId) stop();
+        if (drag?.id === (e as PointerEvent).pointerId) stop();
       },
       { signal },
     );
+  }
   grid.addEventListener("dattamview", stop, { signal });
   win.addEventListener("blur", stop, { signal });
   doc.addEventListener(

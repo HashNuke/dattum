@@ -6,8 +6,10 @@
     "dist",
     "style.css",
     "formula.css",
+    "name-box.css",
     "toolbar.css",
     "compact.css",
+    "sheets.css",
     "view.css",
     "THIRD_PARTY_NOTICES"
   ],
@@ -18,8 +20,10 @@
     },
     "./style.css": "./style.css",
     "./formula.css": "./formula.css",
+    "./name-box.css": "./name-box.css",
     "./toolbar.css": "./toolbar.css",
     "./view.css": "./view.css",
+    "./sheets.css": "./sheets.css",
     "./compact.css": "./compact.css"
   },
   "scripts": {

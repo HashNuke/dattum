@@ -48,6 +48,18 @@ export async function exerciseSalesDelete(p: Page) {
   await cell("C2").click();
   await menu("Edit").click();
   await menu("Delete rows").click();
+  for (const native of [true, false]) {
+    const { dialog } = await ask(p, "row 2");
+    assert.equal(await dialog.getByRole("checkbox").count(), 0);
+    if (native) await dialog.evaluate((el: HTMLDialogElement) => el.close());
+    else
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    assert.equal(await cell("B2").innerText(), "Tea");
+    assert(await cell("C2").evaluate((el) => document.activeElement === el));
+    await menu("Edit").click();
+    await menu("Delete rows").click();
+  }
   const first = await ask(p, "row 2");
   const text = await first.dialog.innerText();
   assert.match(text, /7 populated cells/);

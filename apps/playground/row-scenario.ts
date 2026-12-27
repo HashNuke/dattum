@@ -9,7 +9,7 @@ function controls(p: Page) {
     p.getByRole("rowheader", { name: String(n), exact: true });
   const cell = (n: number, x: number) =>
     p.locator('td[data-row="' + (n - 1) + '"][data-column="' + x + '"]');
-  const label = p.locator(".dattam-value-bar strong");
+  const label = p.getByRole("textbox", { name: "Name box", exact: true });
   const scroll = p.locator(".dattam-viewport");
   const action = (name: string) =>
     p
@@ -55,15 +55,15 @@ export async function exerciseSalesRows(p: Page) {
   const { row, cell, label, scroll, action } = controls(p);
   await cell(2, 2).click();
   await p.keyboard.press("Shift+Space");
-  assert.equal(await label.innerText(), "2:2");
+  assert.equal(await label.inputValue(), "2:2");
   await p.keyboard.press("Shift+ArrowDown");
-  assert.equal(await label.innerText(), "2:3");
+  assert.equal(await label.inputValue(), "2:3");
   assert.equal(await p.locator('tbody th[aria-selected="true"]').count(), 2);
   assert.equal(await p.locator('td[aria-selected="true"]').count(), 52);
   await row(5).click({ modifiers: ["Shift"] });
-  assert.equal(await label.innerText(), "2:5");
+  assert.equal(await label.inputValue(), "2:5");
   await p.keyboard.press("Escape");
-  assert.equal(await label.innerText(), "C2");
+  assert.equal(await label.inputValue(), "C2");
   await cell(2, 2).dblclick();
   const draft = p.getByLabel("Edit cell", { exact: true });
   await draft.press("Shift+Space");
@@ -77,23 +77,23 @@ export async function exerciseSalesRows(p: Page) {
   const before = await scroll.evaluate((el) => el.scrollLeft);
   assert(before > 800);
   await row(45).click();
-  assert.equal(await label.innerText(), "45:45");
+  assert.equal(await label.inputValue(), "45:45");
   assert.equal(await scroll.evaluate((el) => el.scrollLeft), before);
   await p.keyboard.press("Shift+F10");
   await p.getByRole("menu").waitFor();
   await p.keyboard.press("Escape");
   assert.equal(await scroll.evaluate((el) => el.scrollLeft), before);
   await row(41).click({ modifiers: ["Shift"] });
-  assert.equal(await label.innerText(), "41:45");
+  assert.equal(await label.inputValue(), "41:45");
   const handle = row(42).getByRole("separator");
   const prior = Number(await handle.getAttribute("aria-valuenow"));
   await handle.press("ArrowDown");
   assert(Number(await handle.getAttribute("aria-valuenow")) > prior);
-  assert.equal(await label.innerText(), "41:45");
+  assert.equal(await label.inputValue(), "41:45");
   await handle.press("Home");
   await row(45).click();
   for (let i = 0; i < 14; i++) await p.keyboard.press("Shift+ArrowDown");
-  assert.equal(await label.innerText(), "45:59");
+  assert.equal(await label.inputValue(), "45:59");
   assert.equal(await scroll.evaluate((el) => el.scrollLeft), before);
   assert(
     await row(59).evaluate((el) => {
@@ -106,7 +106,7 @@ export async function exerciseSalesRows(p: Page) {
     }),
   );
   await p.keyboard.press("Escape");
-  assert.equal(await label.innerText(), "C45");
+  assert.equal(await label.inputValue(), "C45");
   assert((await scroll.evaluate((el) => el.scrollLeft)) < before);
   await cell(6, 1).click();
   await p.keyboard.press("Shift+Space");
@@ -150,13 +150,13 @@ export async function exerciseBlankRows(p: Page) {
   await p.keyboard.press("ArrowDown");
   await p.keyboard.press("Shift+Space");
   await p.keyboard.press("Shift+ArrowUp");
-  assert.equal(await label.innerText(), "1:2");
+  assert.equal(await label.inputValue(), "1:2");
   await p.keyboard.press("Control+Space");
-  assert.equal(await label.innerText(), "B:B");
+  assert.equal(await label.inputValue(), "B:B");
   await p.keyboard.press("Shift+Space");
-  assert.equal(await label.innerText(), "1:1");
+  assert.equal(await label.inputValue(), "1:1");
   await p.keyboard.press("ArrowDown");
-  assert.equal(await label.innerText(), "B2");
+  assert.equal(await label.inputValue(), "B2");
   await p.keyboard.press("F2");
   await p.keyboard.type("row example");
   await p.keyboard.press("Enter");
@@ -165,7 +165,7 @@ export async function exerciseBlankRows(p: Page) {
   assert.equal(await cell(2, 1).innerText(), "");
   await row(54).click();
   await row(5).click({ modifiers: ["Shift"] });
-  assert.equal(await label.innerText(), "5:54");
+  assert.equal(await label.inputValue(), "5:54");
   await action("Percent style").click();
   await action("Bold").click();
   await cell(5, 1).click();
@@ -225,7 +225,7 @@ export async function exerciseTouchRows(
     await row(2).tap();
     await page.waitForFunction(
       () =>
-        document.querySelector(".dattam-value-bar strong")?.textContent ===
+        document.querySelector<HTMLInputElement>(".dattam-name-box")?.value ===
         "2:2",
     );
     const target = await row(6).boundingBox();
@@ -249,7 +249,7 @@ export async function exerciseTouchRows(
       () => document.querySelector(".dattam-viewport")!.scrollTop > 20,
     );
     assert((await scroll.evaluate((el) => el.scrollTop)) > 20);
-    assert.equal(await label.innerText(), "2:2");
+    assert.equal(await label.inputValue(), "2:2");
   } finally {
     await page.close();
   }

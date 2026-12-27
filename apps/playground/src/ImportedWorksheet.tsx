@@ -1,7 +1,8 @@
 import { ChangesPane, useChangeMarkers } from "./ChangesPane";
 import { WorksheetCopy } from "./WorksheetCopy";
-import { bindWorksheetMenus } from "@dattam/dom";
-import { useLayoutEffect, useRef, useState } from "react";
+import { bindWorksheetMenus, type SheetStripOptions } from "@dattam/dom";
+import { SheetStrip } from "@dattam/react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Downloads, WorkbookView } from "./WorkbookPanel";
 import { fileMenu, focusWorkbook } from "./worksheet-files";
 import type {
@@ -94,6 +95,25 @@ export function ImportedWorksheet({
     if (saved) [viewport.scrollLeft, viewport.scrollTop] = saved;
     focusWorkbook(host.current!, doc);
   }, [doc]);
+  const strip = useMemo<SheetStripOptions>(
+    () => ({
+      unavailable: "Sheet structure is read-only for imported files",
+      hold: () => store.holdActivation(doc),
+      beforeSwitch(id) {
+        // A scroll event may arrive after the activation and name the wrong
+        // sheet. Capture the outgoing offset before the virtual grid changes.
+        const viewport =
+          host.current!.querySelector<HTMLElement>(".sheet-window")!;
+        session.scroll.set(id, [viewport.scrollLeft, viewport.scrollTop]);
+      },
+      onActivate() {
+        host.current
+          ?.querySelector<HTMLElement>(".sheet-window")
+          ?.focus({ preventScroll: true });
+      },
+    }),
+    [session, store, doc],
+  );
   const issues = session.blocked.length + session.warnings.length;
   return (
     <div className="workspace-body">
@@ -108,14 +128,19 @@ export function ImportedWorksheet({
         <WorkbookView
           session={session}
           inspector={false}
+          addressOptions={strip}
           reveal={tool?.visit}
           jump={jump}
           controls={
             <span className="import-info">
-              Formulas are read-only. Saved results can be out of date.
+              Sheet structure is read-only. Formulas are read-only. Saved
+              results can be out of date.
             </span>
           }
         />
+        <footer>
+          <SheetStrip presenter={presenter} options={strip} />
+        </footer>
         {details && <ImportReport doc={doc} close={() => showDetails(false)} />}
       </div>
       {tool &&
@@ -156,6 +181,10 @@ function ImportReport({
       <p>
         The original file stays unchanged. Edits live in this tab until you
         close the workbook or reload.
+      </p>
+      <p>
+        Sheet structure is read-only. You can switch sheets but cannot add
+        sheets to this file.
       </p>
       <p>
         Formulas and errors are read-only. Saved formula results may be stale,

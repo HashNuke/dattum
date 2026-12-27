@@ -326,3 +326,48 @@ it("skips listeners removed during an AutoSum notification", async () => {
   await sum();
   expect(later).not.toHaveBeenCalled();
 });
+
+it("marks correctable AutoSum input with the actual occupied output and preserves the command rejection", async () => {
+  const { p, sum, editor } = setup([[2], [3], [5]]);
+  for (const [first, last] of [
+    [2, 2],
+    [0, 1],
+    [1, 0],
+  ]) {
+    p.select(at(first));
+    if (last !== first) p.extend(at(last));
+    const before = p.getSnapshot();
+    const failure = await sum().then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).toMatchObject({
+      severity: "warning",
+      message: expect.stringMatching(/A3.*empty/i),
+    });
+    expect(Object.getOwnPropertyDescriptor(failure, "severity")?.writable).toBe(
+      false,
+    );
+    expect(p.getSnapshot()).toBe(before);
+  }
+  expect(editor.history()).toMatchObject({ undo: 0, redo: 0 });
+  p.dispose();
+});
+
+it("keeps validator failures distinct even when they use the same text as selection guidance", async () => {
+  const { p, sum, editor } = setup([[2], [3]]);
+  const error = Error(
+    "A3 already contains data. Choose an empty output cell for AutoSum.",
+  );
+  const stop = editor.registerValidator(() => {
+    throw error;
+  });
+  p.select(at(2));
+  await expect(sum()).rejects.toBe(error);
+  expect(error).not.toHaveProperty("severity");
+  stop();
+  await sum();
+  expect(editor.history().undo).toBe(1);
+  p.dispose();
+});

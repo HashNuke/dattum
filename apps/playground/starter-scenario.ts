@@ -5,7 +5,11 @@ import { exerciseSalesRows, exerciseBlankRows } from "./row-scenario.js";
 import { exerciseSalesPivot, exerciseBlankPivot } from "./pivot-scenario.js";
 import { exerciseSalesTables, exerciseBlankTables } from "./table-scenario.js";
 import { exerciseSalesList, exerciseBlankList } from "./list-scenario.js";
-import { exerciseSalesTrace, exerciseBlankTrace } from "./trace-scenario.js";
+import {
+  exerciseSalesTrace,
+  exerciseBlankTrace,
+  exerciseOperators,
+} from "./trace-scenario.js";
 import { exerciseHighlights } from "./highlight-scenario.js";
 import { exerciseSalesSum } from "./sum-scenario.js";
 import { exerciseFormulaEntry } from "./formula-entry-scenario.js";
@@ -57,6 +61,7 @@ export async function exerciseStarter(p: Page) {
     "Header text must be visible while typing",
   );
   await inside.press("Escape");
+  await exerciseOperators(p);
   await exerciseSalesDelete(p);
   await exerciseSalesInsert(p);
   await exerciseSalesCells(p);

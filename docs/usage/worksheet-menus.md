@@ -6,6 +6,10 @@ the value bar. On **Inventory**, changing the stock or reserved quantity
 updates the available count. Finish or cancel edits and paste previews
 before changing sheets. Undo applies across sheets within a workbook.
 
+Choose [**Insert → Sheet**](spreadsheet.md#add-and-find-sheets) or use
+the plus beside **All sheets**. Both use the same
+[sheet command](embedding.md#add-sheet-controls).
+
 Use [**Format → Conditional formatting**](number-formats.md#conditional-formatting)
 to highlight orders that reach a threshold.
 Choose [**Edit → Review changes**](changes.md) to compare stored values.
@@ -38,7 +42,9 @@ Jump directly to an address from **Go to → Go to cell**. Try `$Z$50000`,
 `XFD1048576` or `a1`. Letter case and optional dollar signs are accepted.
 Choose a single cell on the current sheet. A malformed address keeps the
 dialog open for correction. Escape returns without changing the selection.
-Imported workbooks offer the same address entry above the grid.
+For a rectangle or a different sheet, use the [name box](spreadsheet.md#jump-with-the-name-box)
+beside the formula bar. This also works in imported workbooks on the main
+Spreadsheet page. The standalone workbook demo keeps its local Go to cell form.
 
 Use [**Edit → Copy options**](ranges.md#copy-a-selection) on either view
 to preview TSV, CSV, HTML or JSON from the current selection.
@@ -184,6 +190,11 @@ or call `toolbar.setLayout("compact")` to switch every surface using this
 controller. Omit the View group and its commands if your host handles switching.
 Both layouts render the configured items in the same keyboard order. Override
 `--dattam-tool-bg` on `.dattam-toolbar` to change the compact strip's tint.
+
+The toolbar controller supplies short captions for currency, percent
+and digit grouping. A custom ribbon without the controller uses the
+command labels for those items. AutoSum and Show Formulas display their
+icons in both layouts, including ribbons embedded without a controller.
 
 ## Change the worksheet view
 
@@ -342,8 +353,9 @@ title in place. Press Enter to commit, select A12 again and choose
 **Unmerge cells** to restore the individual cells.
 You can also use the two table icons near the right end of the toolbar.
 
-- Only the top-left cell may contain data when merging. Choose a rectangle
-  of up to 256 rows and 256 columns. A workbook can hold up to 256 merges
+- Only the top-left cell keeps its contents. The playground asks before
+  discarding other values. Embeds can opt into that workflow below. Choose a
+  rectangle up to 256 rows and 256 columns. A workbook can hold up to 256 merges
   and stored widths combined, covering up to 100,000 merged positions.
 - A merged endpoint widens the highlighted rectangle. For example, dragging
   from C2 to a merged B1:C1 selects B1:C2, including B2. Review the range
@@ -390,6 +402,88 @@ const menus = {
 
 Pass `presenter` and `menus` to the worksheet. Unmount it and call
 `presenter.dispose()` when closing the workbook.
+
+### Ask before removing values
+
+On the spreadsheet playground, open **Sales**, select C2 through E2 and
+choose **Format → Merge cells**. The warning identifies C2 as the cell to keep
+and counts the two values that would be removed, including one formula.
+**Cancel**, Escape and the close button leave the selection untouched.
+Choose **Merge** and E10 changes from $90 to $81. **Undo** restores both
+values, the formula result and the original layout together. **Unmerge cells**
+alone separates cells and leaves the discarded values empty.
+
+Check **Don't show again for 5 minutes in this workbook** to skip this warning
+for subsequent merges. The clock starts on a successful change. Later merges
+do not extend it. Switching sheets or returning to the same workbook keeps
+the interval. Another workbook, even a copy with the same name, has its own
+decisions. Closing the workbook or reloading the playground forgets them.
+While the warning is muted each successful removal still reports the range
+and count. Use the notice's **Undo** before making another edit.
+
+### Configure feedback in an embed
+
+The default `cellTools()` rejects any merge that would discard data. To enable
+review, replace the `cells` declaration in the example above. Supply a live
+view for the current workbook. Your host owns the dialog, notification region
+and active document. The same channel can handle deletion and other decisions.
+
+```ts
+import {
+  createDeadlines,
+  createFeedback,
+  reviewedMerge,
+  type ConfirmationRequest,
+  type FeedbackMessage,
+  type MergeSummary,
+} from "@dattam/core";
+
+// The host supplies these UI callbacks.
+declare function show(request: ConfirmationRequest<MergeSummary>): void;
+declare function hide(request: ConfirmationRequest<MergeSummary>): void;
+declare function announce(message: FeedbackMessage): void;
+
+const deadlines = createDeadlines<symbol>(); // once per open document
+const feedback = createFeedback<MergeSummary>({
+  present: show,
+  dismiss: hide,
+  notify: announce,
+});
+const cells = cellTools({ merge: reviewedMerge({ feedback, deadlines }) });
+```
+
+- Render the message as text, show the range, lost formula count and undo
+  consequences from `request.detail`, and focus Cancel. On explicit acceptance
+  call `request.answer("accept")`. Only offer a checkbox when `request.muteLabel`
+  exists. Start with it unchecked. Use `"mute"` for acceptance with the box
+  checked. Answer `"cancel"` on every dismissal, including Escape.
+- Only one decision can be pending. Presenting a second request cancels that
+  second request. A missing or failed presentation cancels safely. In `hide`,
+  remove only the specified request. Dispose the channel on view teardown
+  with `feedback.dispose()` or pass an `AbortSignal` when creating it.
+- Omit `deadlines` for a warning on every destructive merge. If enabled,
+  retain the store across view changes and call `deadlines.dispose()` on
+  document close. For other decisions use your own key, duration and store.
+  `active(key)` checks both wall and elapsed time without scheduling a timer.
+- Report command failures through your host. For an Undo button, recheck
+  the active document, sheet, `snapshot.revision === message.undoRevision`,
+  `snapshot.canUndo` and `snapshot.mode === "navigate"` at click time.
+- Pass a `policy` to `reviewedMerge` to check read and write access across the
+  full rectangle, including empty cells and the owner. The permission checks
+  also run on undo and redo. Cached formulas and errors cannot be removed.
+  Removing authored formulas requires formula entry. A retained formula and
+  its dependents may recalculate. Reference addresses stay fixed.
+
+For a custom workflow, call `reviewMerge(presenter, policy)`, display the
+frozen `summary` and call `commit(true)` on approval. Call `cancel()` in a
+`finally` block. Each review applies once to the original selection and
+revision. It cannot confer editing rights. Use the same command path from
+each button or menu so every surface enforces the decision.
+
+To measure this path, open **Format percentages**, expand the developer
+details and run **Measure merge**. The worker times review, commit, undo and
+redo on a filled 256 by 256 rectangle at the end of 50,000 or 100,000 rows.
+It verifies the restored values. Times exclude rendering and user input.
 
 ## Home ribbon
 

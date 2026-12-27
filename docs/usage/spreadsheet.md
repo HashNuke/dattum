@@ -5,6 +5,53 @@ opens at `/spreadsheet/`. On a fresh Sales sheet change C2 from 2 to 4
 and press Enter. E2 becomes $18.00 and E10 becomes $99.00. Double-click
 E2 to see `=C2*D2` in the cell. Press Escape to leave the formula intact.
 
+## Jump with the name box
+
+Select the address field beside the formula bar. Enter an address and
+press Enter. Try these on a fresh Sales workbook.
+
+| Entry          | Result                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| `C2` or `$C$2` | Select the Units value 2.                                                                       |
+| `Inventory!C2` | Switch to Inventory and select the Reserved value 4.                                            |
+| `Sales!D6:B3`  | Return to Sales and select B3 through D6. The box displays `B3:D6` and the keyboard follows B3. |
+| `'Sheet 1'!A1` | Go to A1 on Sheet 1 if that sheet exists. Try this after adding a sheet.                        |
+| `XFD1048576`   | Jump to the last address without filling intervening cells.                                     |
+
+The box accepts a single address or one rectangle. Letter case and dollar
+markers are optional. Quote sheet names containing spaces and double an
+apostrophe inside the quotes, as in `'Sam''s Q1'!B5`. Entire rows and
+columns are selected with their headers. Pressing Enter on an unchanged
+header label preserves the selection.
+
+A bad address leaves the selection and scroll position intact. Correct it,
+press Escape or move focus away to cancel. Finish a cell edit or paste review
+before navigating. An incoming workbook waits while the box has focus.
+
+The current box is for navigation. Typing `Inventory` alone reports an
+unknown name. It cannot yet assign that name to C2 or define a named range.
+
+## Add and find sheets
+
+1. Select C3 on Sales. Click **+** at the bottom left or choose **Insert → Sheet**.
+   The new tab opens on A1. Enter `17` and press Enter.
+2. Click **All sheets** beside the plus. Type `ven` and press Enter to jump
+   to Inventory. Use the arrow keys to pick a match or Escape to cancel.
+   Choose the Sales tab to return to C3.
+3. Choose **Undo** once to clear 17 and again to remove the added sheet.
+   **Redo** twice restores the tab and its value. Creation and editing have
+   separate undo steps across the workbook.
+
+A blank workbook already contains Sheet 1, so its next tab is Sheet 2.
+Try entering `42` in A1 and `=A1*2` in B1 on Sheet 2. Add another empty
+tab and choose **File → Download XLSX**. Both new tabs travel with the file.
+Use a calculating spreadsheet to check that B1 displays 84. See
+[file exchange](workbooks.md) for the formula and formatting limits.
+
+Finish any edit or paste review and close open tools before adding a sheet.
+You can add sheets to Sales or a new workbook up to 128 total. Imported
+files let you browse their tabs and search by name. Their sheet list is fixed.
+
 ## Follow an exercise beside the grid
 
 Choose **Go to → Show steps → Start exercise**. Previous and Next change
@@ -82,7 +129,7 @@ the browser. Load the optional file tools once before working offline.
 ## Imported workbooks
 
 An [imported XLSX](workbooks.md) has its own File and Edit menus, worksheet
-tabs, history, address field, copy options, change review and resize
+tabs, history, [name box](#jump-with-the-name-box), copy options, change review and resize
 handles. Edit scalar values in place. Formula and error cells are
 protected. The import displays saved formula results when present and
 does not recalculate them after edits.

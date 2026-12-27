@@ -51,7 +51,10 @@ export function ChangesPane({
     view: typeof view;
   }>();
   const [error, warn] = useState("");
-  const sheetId = picked ?? view.sheetId;
+  const sheetId =
+    picked && view.book.sheets.some((s) => s.id === picked)
+      ? picked
+      : view.sheetId;
   const ready = view.mode === "navigate" && view.revision === state.revision;
   const confirming = ready && pending?.state === state && pending.view === view;
   useLayoutEffect(
@@ -72,6 +75,7 @@ export function ChangesPane({
     state.layout && "Layout",
     state.conditions && "Conditional formatting",
     state.tables && "Tables",
+    state.sheets && "Sheet added or removed",
   ].filter(Boolean);
   return (
     <WorksheetPane title="Review changes" close={close} focusControl>

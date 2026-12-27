@@ -1,6 +1,6 @@
 import { actionButton } from "./button.js";
 import { focusTarget } from "./grid-focus.js";
-import { arrowDelta } from "./keys.js";
+import { arrowDelta, actionTarget } from "./keys.js";
 import { mountRibbon } from "./ribbon.js";
 import {
   createWorksheetMenus,
@@ -223,14 +223,13 @@ export function bindWorksheetMenus(
     menu.onkeydown = (e) => {
       const [dy, dx] = arrowDelta(e.key) ?? [];
       const n = actions.indexOf(doc.activeElement as HTMLButtonElement);
+      const next = actionTarget(actions, n, e.key, dy);
       if (e.key === "Tab" || e.key === "Escape") {
         close();
         if (origin === "context") focusCell();
         else anchor.focus();
         if (e.key === "Tab") return;
-      } else if (e.key === "Home") actions[0].focus();
-      else if (e.key === "End") actions.at(-1)!.focus();
-      else if (dy) actions[(n + actions.length + dy) % actions.length].focus();
+      } else if (next) next.focus();
       else if (!trigger && i >= 0 && dx) open(focusBar(i + dx));
       else return;
       e.preventDefault();
