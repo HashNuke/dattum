@@ -8,13 +8,17 @@ import "./confirmation-dialog.css";
 export function ConfirmationDialog({
   request,
   children,
+  onWithdraw,
   region = "Effects of this change",
 }: {
   request: ConfirmationRequest<unknown>;
   children?: ReactNode;
   region?: string;
+  /** Restore focus when an external change removes the still-open question. */
+  onWithdraw?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const presentation = useRef(0);
   const cancel = useRef<HTMLButtonElement>(null);
   const mute = useRef<HTMLInputElement>(null);
   const effects = useRef<HTMLDivElement>(null);
@@ -22,6 +26,7 @@ export function ConfirmationDialog({
     description = useId();
   useLayoutEffect(() => {
     const node = dialog.current!;
+    const visit = ++presentation.current;
     // React can reuse the dialog when a new decision arrives before
     // delayed cleanup. Never carry consent or a scroll offset forward.
     if (mute.current) mute.current.checked = false;
@@ -37,11 +42,22 @@ export function ConfirmationDialog({
     return () => {
       // StrictMode replays layout effects without removing the element.
       // An actual removal must still settle an unanswered request.
+      const doc = node.ownerDocument;
+      const ownedFocus = node.open && node.contains(doc.activeElement);
       queueMicrotask(() => {
-        if (!node.isConnected) request.answer("cancel");
+        if (node.isConnected) return;
+        request.answer("cancel");
+        // Native close restores focus itself. On external withdrawal a
+        // replacement dialog or another focused control takes precedence.
+        if (
+          presentation.current === visit &&
+          ownedFocus &&
+          doc.activeElement === doc.body
+        )
+          onWithdraw?.();
       });
     };
-  }, [request]);
+  }, [request, onWithdraw]);
   function close(accept = false) {
     request.answer(
       !accept ? "cancel" : mute.current?.checked ? "mute" : "accept",

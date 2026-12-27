@@ -1,3 +1,4 @@
+import type { ExportAccess } from "./worksheet-roster.js";
 import type { XlsxDialect } from "./index.js";
 import type { PivotExport } from "./pivot-types.js";
 import type { Workbook } from "@dattum/core";
@@ -42,13 +43,15 @@ export type PreservationJob = { bytes: ArrayBuffer; snapshot: Workbook };
 /** Single structured-clone contract shared by caller and worker. */
 export type WorkbookJob =
   | { bytes: ArrayBuffer; includeHiddenSheets?: boolean }
-  | {
+  | (ExportAccess & {
       workbook: Workbook;
+      review: boolean;
+      manifest: string;
       mode: "data-only" | "formatted";
       dialect: XlsxDialect;
       activeSheetId?: string | undefined;
       pivot?: PivotExport;
-    };
+    });
 
 export async function runJob<T>(
   workerSource: () => string,

@@ -1,3 +1,10 @@
+import type { XlsxExportReview } from "./index.js";
+import { XlsxError } from "./job.js";
+import {
+  exportRoster,
+  checkRoster,
+  type ExportAccess,
+} from "./worksheet-roster.js";
 import { pivotParts } from "./pivot-parts.js";
 import type { PivotExport } from "./pivot-types.js";
 import { tableParts } from "./table-parts.js";
@@ -11,14 +18,57 @@ import {
 import { strToU8, zipSync } from "fflate";
 import { inputLimit } from "./archive.js";
 import { pkgNS, typesNS } from "./xml.js";
-import { exportDialect, exportPivot, exportTab } from "./export-policy.js";
+import { exportDialect, exportPivot } from "./transfer-policy.js";
 import { strict, transitional, type Vocabulary } from "./vocabulary.js";
 import { safeFormula } from "./formula.js";
 import { escapeXml, encodeText } from "./text.js";
-import { expandedTextLimit } from "./limit.js";
+import { cellLimit, expandedTextLimit } from "./limit.js";
+
+/** Avoid copying private names or cell contents into host status messages. */
+function unsupportedCell(sheet: Worksheet, ref: string, reason: string): never {
+  const label =
+    sheet.visibility && sheet.visibility !== "visible"
+      ? "a hidden worksheet"
+      : "“" + sheet.name + "”";
+  throw new XlsxError(
+    "unsupported",
+    "Cannot safely export cell " + ref + " on " + label + ". " + reason,
+  );
+}
+
+// Worksheet names use SpreadsheetML escapes. Table fields and their
+// generated structured references only support ordinary XML escaping.
+function label(text: string, kind: "worksheet name" | "table label") {
+  try {
+    return kind === "worksheet name" ? encodeText(text) : escapeXml(text);
+  } catch {
+    throw new XlsxError("unsupported", "Unsupported " + kind + " in XLSX.");
+  }
+}
+
+/** Apply the same formula rule before disclosure and at serialization. */
+function checkFormula(sheet: Worksheet, ref: string, formula: string) {
+  if (!safeFormula(formula))
+    unsupportedCell(
+      sheet,
+      ref,
+      "This formula is outside the XLSX subset. Use simple arithmetic or SUM over one local range.",
+    );
+}
+
+function countCell(
+  budget: { cells: number; text: number },
+  value: StoredValue | undefined,
+) {
+  if (++budget.cells > cellLimit)
+    throw new XlsxError("limit", "Too many cells");
+  if (typeof value === "string") budget.text += value.length;
+  if (budget.text > expandedTextLimit)
+    throw new XlsxError("limit", "Too much cell text");
+}
 
 function record(
-  sheetName: string,
+  sheet: Worksheet,
   ref: string,
   value: StoredValue | undefined,
   style?: number,
@@ -26,10 +76,15 @@ function record(
   const start =
     '<c r="' + ref + '"' + (style !== undefined ? ' s="' + style + '"' : "");
   if (value === undefined) return start + "/>";
-  if (typeof value === "string")
-    return (
-      start + ' t="inlineStr"><is><t>' + encodeText(value) + "</t></is></c>"
-    );
+  if (typeof value === "string") {
+    try {
+      return (
+        start + ' t="inlineStr"><is><t>' + encodeText(value) + "</t></is></c>"
+      );
+    } catch {
+      unsupportedCell(sheet, ref, "This text is outside XLSX limits.");
+    }
+  }
   if (typeof value === "boolean")
     return start + ' t="b"><v>' + Number(value) + "</v></c>";
   if (typeof value === "number" && Number.isFinite(value))
@@ -48,17 +103,12 @@ function record(
       ].includes(value.error)
     )
       return start + ' t="e"><v>' + escapeXml(value.error) + "</v></c>";
-    if ("formula" in value && safeFormula(value.formula))
+    if ("formula" in value) {
+      checkFormula(sheet, ref, value.formula);
       return start + "><f>" + escapeXml(value.formula) + "</f></c>";
+    }
   }
-  const where =
-    "Cannot safely export cell " + ref + " on “" + sheetName + "”. ";
-  throw Error(
-    where +
-      (typeof value === "object" && "formula" in value
-        ? "This formula is outside the XLSX subset. Use simple arithmetic or SUM over one local range."
-        : "This value cannot be written to XLSX."),
-  );
+  unsupportedCell(sheet, ref, "This value cannot be written to XLSX.");
 }
 function worksheet(
   { sheetNS, relNS }: Vocabulary,
@@ -102,9 +152,7 @@ function worksheet(
   }
   let last = -1;
   for (const cell of outputCells(sheet, styles)) {
-    if (++budget.cells > 1000000) throw Error("Too many cells");
-    if (typeof cell.value === "string") budget.text += cell.value.length;
-    if (budget.text > expandedTextLimit) throw Error("Too much cell text");
+    countCell(budget, cell.value);
     if (last !== cell.row) {
       if (last !== -1) xml.push("</row>");
       last = cell.row;
@@ -114,7 +162,7 @@ function worksheet(
     }
     xml.push(
       record(
-        sheet.name,
+        sheet,
         address(cell),
         cell.value,
         styles?.get(cell.row * 16384 + cell.column) ??
@@ -129,6 +177,80 @@ function worksheet(
   return strToU8(xml.join(""));
 }
 
+function plan(
+  book: Workbook,
+  mode: "data-only" | "formatted",
+  requestedPivot: PivotExport | undefined,
+  dialect: Vocabulary["dialect"] | undefined,
+  activeSheetId: string | undefined,
+  request: (ExportAccess & { manifest?: string }) | undefined,
+  review: boolean,
+) {
+  // Pivot generation may replace a sheet. Validate the incoming roster
+  // as well as the final one used to write the window below.
+  const target = {
+    mode,
+    dialect: exportDialect(dialect, book, mode),
+    pivot: requestedPivot,
+    review,
+  } as const;
+  const { active, first, manifest } = exportRoster(
+    book,
+    activeSheetId,
+    target,
+    request,
+  );
+  if (request && "manifest" in request) checkRoster(manifest, request.manifest);
+  const pivot = exportPivot(book, mode, requestedPivot);
+  const profile = target.dialect === "strict" ? strict : transitional;
+  if (book.tables?.length && mode !== "formatted")
+    throw new XlsxError("unsupported", "Use formatted export for tables");
+  if (book.conditions?.length)
+    throw new XlsxError("unsupported", "Cannot export conditional rules");
+  return { active, first, manifest, profile, pivot, target };
+}
+
+/** Stop at the first unsupported formula. No XML, styles or report
+ * reconstruction are needed to explain what the proposed file contains. */
+export function reviewExport(
+  book: Workbook,
+  mode: "data-only" | "formatted",
+  pivot: PivotExport | undefined,
+  dialect: Vocabulary["dialect"],
+  activeSheetId: string | undefined,
+  request: ExportAccess & { manifest: string },
+): XlsxExportReview {
+  const { active } = plan(
+    book,
+    mode,
+    pivot,
+    dialect,
+    activeSheetId,
+    request,
+    true,
+  );
+  let hidden = 0,
+    veryHidden = 0;
+  const budget = { cells: 0, text: 0 };
+  for (const sheet of book.sheets) {
+    if (sheet.visibility === "hidden") hidden++;
+    if (sheet.visibility === "veryHidden") veryHidden++;
+    for (const cell of outputCells(sheet)) {
+      const { value } = cell;
+      countCell(budget, value);
+      if (typeof value === "object" && "formula" in value)
+        checkFormula(sheet, address(cell), value.formula);
+    }
+  }
+  return {
+    mode,
+    dialect,
+    openingSheet: book.sheets[active ?? 0].name,
+    hidden,
+    veryHidden,
+  };
+}
+
 /** Serialize a fresh package. Deliberately omit cached formula values. */
 export function encodeXlsx(
   book: Workbook,
@@ -136,19 +258,18 @@ export function encodeXlsx(
   requestedPivot?: PivotExport,
   dialect?: Vocabulary["dialect"],
   activeSheetId?: string,
+  request?: ExportAccess & { manifest?: string },
 ) {
-  // Pivot generation may replace a sheet. Validate the incoming roster
-  // as well as the final one used to write the window below.
-  let active = exportTab(book, activeSheetId);
-  const pivot = exportPivot(book, mode, requestedPivot);
-  const profile =
-    exportDialect(dialect, book, mode) === "strict" ? strict : transitional;
+  const { active, first, manifest, profile, pivot, target } = plan(
+    book,
+    mode,
+    requestedPivot,
+    dialect,
+    activeSheetId,
+    request,
+    false,
+  );
   const { sheetNS, relNS } = profile;
-  if (book.tables?.length && mode !== "formatted")
-    throw Error("Use formatted export for tables");
-  if (book.conditions?.length) throw Error("Cannot export conditional rules");
-  if (!book.sheets.length || book.sheets.length > 128)
-    throw Error("Invalid worksheet count");
   const files: Record<string, Uint8Array> = {};
   const budget = { cells: 0, text: 0 };
   const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
@@ -193,16 +314,29 @@ export function encodeXlsx(
   }
   // Select exactly one sheet in a fresh file. The workbook position is
   // zero based even though worksheet part names and sheetIds start at one.
-  if (pivot) active = exportTab(book, activeSheetId);
+  if (pivot)
+    checkRoster(
+      exportRoster(book, activeSheetId, target, request).manifest,
+      manifest,
+    );
   if (active !== undefined)
     workbook +=
-      '<bookViews><workbookView activeTab="' + active + '"/></bookViews>';
+      "<bookViews><workbookView " +
+      (first === undefined ? "" : 'firstSheet="' + first + '" ') +
+      'activeTab="' +
+      active +
+      '"/></bookViews>';
   workbook += "<sheets>";
   for (const [index, sheet] of book.sheets.entries()) {
     const id = index + 1;
     const path = "worksheets/sheet" + id + ".xml";
     const native = table?.tables?.length
-      ? tableParts(table.tables, sheet.id, escapeXml, profile)
+      ? tableParts(
+          table.tables,
+          sheet.id,
+          (s) => label(s, "table label"),
+          profile,
+        )
       : undefined;
     if (native?.refs) {
       Object.assign(files, native.files);
@@ -226,7 +360,7 @@ export function encodeXlsx(
     );
     total += bytes.length;
     if (bytes.length > 96 * 1024 * 1024 || total > 127 * 1024 * 1024)
-      throw Error("Expanded workbook exceeds size limit");
+      throw new XlsxError("limit", "Expanded workbook exceeds size limit");
     files["xl/" + path] = bytes;
     types +=
       '<Override PartName="/xl/' +
@@ -244,7 +378,10 @@ export function encodeXlsx(
       '"/>';
     workbook +=
       '<sheet name="' +
-      encodeText(sheet.name) +
+      label(sheet.name, "worksheet name") +
+      (sheet.visibility && sheet.visibility !== "visible"
+        ? '" state="' + sheet.visibility
+        : "") +
       '" sheetId="' +
       id +
       '" r:id="r' +
@@ -267,6 +404,6 @@ export function encodeXlsx(
   // Crossing a two-second DOS time boundary would produce inconsistent entries.
   const bytes = zipSync(files, { level: 3, mtime: Date.now() });
   if (bytes.length > inputLimit)
-    throw Error("Compressed workbook exceeds limit");
+    throw new XlsxError("limit", "Compressed workbook exceeds limit");
   return bytes;
 }

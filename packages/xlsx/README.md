@@ -46,9 +46,35 @@ To select a sheet in a new data-only or formatted file, pass the worksheet ID as
 
 Use matching builds of `@dattum/core` and `@dattum/xlsx` from this checkout or a release that includes `visibleSheets` and `includeHiddenSheets`. Version 0.0.1 lacks these APIs.
 
-By default, `importXlsx(bytes)` refuses files with hidden sheets. To retain them, use `importXlsx(bytes, { includeHiddenSheets: true })`. Build tabs from `visibleSheets(result.workbook)` or `worksheetTabs(presenter.getSnapshot())` in `@dattum/core`. Keep the complete workbook for references. A hidden opening tab sets `openingIssue` to `"hidden"`. The presenter starts on the first visible sheet.
+By default, `importXlsx(bytes)` refuses files with hidden sheets. To retain them, use `importXlsx(bytes, { includeHiddenSheets: true })`. Supply the option as an own enumerable data property. A getter, inherited option or non-enumerable flag is rejected before loading. Build tabs from `visibleSheets(result.workbook)` or `worksheetTabs(presenter.getSnapshot())` in `@dattum/core`. Keep the complete workbook for references. A hidden opening tab sets `openingIssue` to `"hidden"`. The presenter starts on the first visible sheet.
 
-Warn before sharing the original. It still contains all hidden data, and visible formulas may reveal names or results. Hidden sheets have no access controls. Files with hidden sheets cannot be saved as edited or data-only copies. Hidden rows, columns and a hidden first workbook window remain unsupported.
+Warn before sharing the original. It still contains all hidden data, and visible formulas may reveal names or results. Hidden sheets have no access controls. Files opened with hidden sheets cannot be saved as edited, formatted or data-only copies even after showing every sheet. Hidden rows, columns and a hidden first workbook window remain unsupported.
+
+## Save a new workbook with hidden sheets
+
+In this checkout, `exportXlsx` includes hidden and very hidden worksheets only when the caller affirms that the workbook is newly authored and explicitly allows sharing all hidden data. Call `reviewXlsxExport(snapshot, options)` with the proposed settings to check the worksheet list and formulas in a worker. Present the returned `openingSheet`, `mode`, `dialect`, `hidden` and `veryHidden` values before asking the author to confirm. The review produces no file. Every recipient can read every sheet.
+
+```ts
+import type { Workbook } from "@dattum/core";
+import { exportXlsx } from "@dattum/xlsx";
+
+export function writeApprovedCopy(
+  snapshot: Workbook,
+  activeSheetId: string | undefined,
+  signal: AbortSignal,
+) {
+  return exportXlsx(snapshot, {
+    source: "new",
+    mode: "formatted",
+    blocked: [],
+    includeHiddenSheets: true,
+    activeSheetId,
+    signal,
+  });
+}
+```
+
+Pass a visible sheet ID from the same snapshot or omit it to open the first visible tab. Use `mode: "data-only"` for values and supported formulas without formatting. Neither mode saves cached formula results. Hidden workbooks cannot rebuild a PivotTable. Keep the full snapshot including `sourceHiddenSheets`. Never reconstruct an imported file as a newly authored workbook to get around download restrictions.
 
 ## Prepare a copy that keeps workbook parts
 

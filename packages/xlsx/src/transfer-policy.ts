@@ -1,24 +1,24 @@
-import { allVisible } from "./visibility.js";
 import { pivotSourceCellLimit } from "./limit.js";
 import type { Workbook } from "@dattum/core";
 import { XlsxError } from "./job.js";
 import type { PivotExport } from "./pivot-types.js";
 import type { Vocabulary } from "./vocabulary.js";
 
-/** Recheck the local ID against the worker's final roster. A stale target
- * must fail before serialization instead of opening the wrong worksheet. */
-export function exportTab(book: Workbook, id?: string) {
-  if (!allVisible(book))
-    throw new XlsxError(
-      "unsupported",
-      "Cannot save hidden worksheets in a new file.",
-    );
-  if (id === undefined) return;
-  if (typeof id === "string" && id.trim() && book.sheets.length <= 128) {
-    const matches = book.sheets.filter((s) => s.id === id);
-    if (matches.length === 1) return book.sheets.indexOf(matches[0]);
-  }
-  throw new XlsxError("invalid", "Choose one worksheet in this workbook.");
+/** Copy only the layout supported by the reader and writer. In particular
+ * no nested mutable filter can outlive the transfer. */
+export function pivotFields(definition: PivotExport["definition"]) {
+  if (!definition || typeof definition !== "object")
+    throw new XlsxError("invalid", "Invalid pivot request");
+  const { row, column, value, aggregate, filter } = definition;
+  if (filter !== undefined || aggregate !== "sum")
+    throw new XlsxError("unsupported", "Unsupported pivot filter or aggregate");
+  if (
+    typeof row !== "string" ||
+    typeof column !== "string" ||
+    typeof value !== "string"
+  )
+    throw new XlsxError("invalid", "Invalid pivot fields");
+  return { row, column, value, aggregate } as const;
 }
 
 /** Copy only the requested report fields. Structured clone skips inherited
@@ -36,20 +36,10 @@ export function exportPivot(
   if (
     typeof source !== "string" ||
     typeof sheetId !== "string" ||
-    !Number.isSafeInteger(revision) ||
-    !definition ||
-    typeof definition !== "object"
+    !Number.isSafeInteger(revision)
   )
     throw new XlsxError("invalid", "Invalid pivot request");
-  const { row, column, value, aggregate, filter } = definition;
-  if (filter !== undefined || aggregate !== "sum")
-    throw new XlsxError("unsupported", "Unsupported pivot filter or aggregate");
-  if (
-    typeof row !== "string" ||
-    typeof column !== "string" ||
-    typeof value !== "string"
-  )
-    throw new XlsxError("invalid", "Invalid pivot fields");
+  const fields = pivotFields(definition);
   // Reject large reports before copying the source to a worker. Perform
   // the same check on its own snapshot, even for direct serialization.
   const table = book.tables?.find((t) => t.name === source);
@@ -62,8 +52,16 @@ export function exportPivot(
     source,
     sheetId,
     revision,
-    definition: { row, column, value, aggregate },
+    definition: fields,
   };
+}
+
+/** Reject an absent or unknown vocabulary after a worker transfer.
+ * Only the caller creating a new file can rely on a default. */
+export function checkedDialect(dialect: Vocabulary["dialect"]) {
+  if (dialect !== "transitional" && dialect !== "strict")
+    throw new XlsxError("invalid", "Invalid XLSX dialect");
+  return dialect;
 }
 
 /** Validate the requested vocabulary before launching a worker or writing bytes. */
@@ -74,11 +72,10 @@ export function exportDialect(
 ) {
   if (mode !== "data-only" && mode !== "formatted")
     throw new XlsxError("invalid", "Invalid XLSX export mode");
-  if (dialect === undefined || dialect === "transitional")
-    return "transitional";
-  if (dialect !== "strict")
-    throw new XlsxError("invalid", "Invalid XLSX dialect");
-  if (book.tables?.length && mode !== "formatted")
+  const target = checkedDialect(
+    dialect === undefined ? "transitional" : dialect,
+  );
+  if (target === "strict" && book.tables?.length && mode !== "formatted")
     throw new XlsxError("unsupported", "Use formatted export for tables");
-  return dialect;
+  return target;
 }

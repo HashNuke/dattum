@@ -1,4 +1,5 @@
 import { InputIssue } from "./input-issue.js";
+import { XlsxError } from "./job.js";
 import {
   address,
   restoreWorkbook,
@@ -46,7 +47,7 @@ export function tableParts(
       address({ row: t.row + t.rows - 1, column: t.column + t.columns - 1 });
     // XML escaped names and structured-reference syntax have separate escaping rules.
     if ([t.name, ...t.fields].some((f) => /_x[0-9a-f]{4}_|[\r\n\t]/i.test(f)))
-      throw Error("Unsupported table name escape");
+      throw new XlsxError("unsupported", "Unsupported table name escape");
     const columns = t.fields.map((field, i) => {
       const calculated =
         t.product?.field === field

@@ -46,8 +46,13 @@ export type FeedbackOptions<Detail> = Readonly<{
 export type Feedback<Detail> = Readonly<{
   /** Deliver a notice. A reporting failure cannot roll back a completed edit. */
   notify: (message: FeedbackMessage) => void;
-  /** Ask for an explicit choice. Concurrent requests resolve to cancel. */
-  confirm: (question: Confirmation<Detail>) => Promise<ConfirmationAnswer>;
+  /** Ask for an explicit choice. Concurrent requests resolve to cancel.
+   * Abort the optional signal to withdraw only this question. The channel
+   * stays available for later replies and messages. */
+  confirm: (
+    question: Confirmation<Detail>,
+    signal?: AbortSignal,
+  ) => Promise<ConfirmationAnswer>;
   /** Check again just before committing an asynchronous decision. */
   closed: () => boolean;
   /** Cancel any pending decision and stop delivery. Safe to repeat. */
@@ -115,8 +120,11 @@ export function createFeedback<Detail = unknown>({
           return notify?.(value);
         });
     },
-    confirm(question: Confirmation<Detail>): Promise<ConfirmationAnswer> {
-      if (disposed || reading || pending || !present)
+    confirm(
+      question: Confirmation<Detail>,
+      withdraw?: AbortSignal,
+    ): Promise<ConfirmationAnswer> {
+      if (disposed || reading || pending || !present || withdraw?.aborted)
         return Promise.resolve("cancel");
       // A host accessor can synchronously close the view or ask another
       // question. Reserve the slot before taking a presentation snapshot.
@@ -129,15 +137,25 @@ export function createFeedback<Detail = unknown>({
       } finally {
         reading = false;
       }
-      if (disposed) return Promise.resolve("cancel");
+      if (disposed || withdraw?.aborted) return Promise.resolve("cancel");
       return new Promise<ConfirmationAnswer>((resolve) => {
         // A custom view may reply during presentation and subsequently
         // throw. Never authorize a write until presentation itself succeeds.
         let ready = false;
         let reply: ConfirmationAnswer | undefined;
+        // Aborting a review must also cancel an early affirmative answer
+        // while an asynchronous presentation is still outstanding.
+        function cancel() {
+          finish("cancel");
+        }
         function finish(choice: ConfirmationAnswer) {
           if (pending !== request) return;
+          // A listener registered before ours may reply during abort dispatch.
+          // The signal is already aborted even if our callback has yet to run.
+          if (signal?.aborted || withdraw?.aborted) choice = "cancel";
           pending = undefined;
+          withdraw?.removeEventListener("abort", cancel);
+          withdraw = undefined;
           resolve(choice);
           if (dismiss) deliver(() => dismiss?.(request));
         }
@@ -155,6 +173,7 @@ export function createFeedback<Detail = unknown>({
         });
         pending = request;
         try {
+          withdraw?.addEventListener("abort", cancel, { once: true });
           void Promise.resolve(present!(request)).then(
             () => {
               ready = true;

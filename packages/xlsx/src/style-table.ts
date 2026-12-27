@@ -9,6 +9,7 @@ import {
   type Layout,
 } from "@dattum/core";
 import type { Vocabulary } from "./vocabulary.js";
+import { XlsxError } from "./job.js";
 
 function layoutXml(
   id: string,
@@ -199,7 +200,21 @@ function components(dialect: Vocabulary["dialect"]) {
 // Encode both layers in one temporary integer per populated style position.
 // The low four bits identify one of the nine supported numeric codes.
 export function styleTable(book: Workbook, { sheetNS, dialect }: Vocabulary) {
-  const checked = restoreWorkbook(book);
+  let checked: Workbook;
+  try {
+    checked = restoreWorkbook(book);
+  } catch (error) {
+    // Validation errors can refer to fields on an undisclosed worksheet.
+    throw new XlsxError(
+      "invalid",
+      error instanceof Error &&
+        book.sheets.every(
+          (s) => s.visibility === undefined || s.visibility === "visible",
+        )
+        ? error.message
+        : "Invalid formatted workbook or table definition.",
+    );
+  }
   const codes = new Map<NumberFormatCode, number>(),
     appearances = new Map<CellAppearance, number>();
   const sheets = new Map<string, Map<number, number>>();
@@ -219,7 +234,7 @@ export function styleTable(book: Workbook, { sheetNS, dialect }: Vocabulary) {
     const fullRow = r.columns === 16384;
     expanded += fullColumn ? r.columns : fullRow ? r.rows : r.rows * r.columns;
     if (expanded > 500000)
-      throw Error("Formatted cell expansion limit exceeded");
+      throw new XlsxError("limit", "Formatted cell expansion limit exceeded");
     if (r.code && r.code !== "General" && !codes.has(r.code))
       codes.set(r.code, codes.size + 1);
     if (r.appearance && !appearances.has(r.appearance))
@@ -250,7 +265,10 @@ export function styleTable(book: Workbook, { sheetNS, dialect }: Vocabulary) {
     if (!columns) continue;
     expanded += rows.size * columns.size;
     if (expanded > 500000)
-      throw Error("Formatted row and column intersection limit exceeded");
+      throw new XlsxError(
+        "limit",
+        "Formatted row and column intersection limit exceeded",
+      );
     const cells = new Map<number, number>();
     sheets.set(sheetId, cells);
     for (const [row, y] of rows)
@@ -321,7 +339,11 @@ export function styleTable(book: Workbook, { sheetNS, dialect }: Vocabulary) {
   let count = 0;
   function charge(runs = 1) {
     count += runs;
-    if (count > 1024) throw Error("Formatted row or column run limit exceeded");
+    if (count > 1024)
+      throw new XlsxError(
+        "limit",
+        "Formatted row or column run limit exceeded",
+      );
   }
   for (const sheet of checked.sheets) {
     const layout = layoutXml(

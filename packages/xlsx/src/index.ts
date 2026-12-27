@@ -1,6 +1,17 @@
+import {
+  checkImportRoster,
+  hiddenChoice,
+  exportAccess,
+  exportRoster,
+} from "./worksheet-roster.js";
 import { restorable } from "./restore.js";
 export { createRestorableXlsx } from "./restore.js";
-import { exportDialect, exportPivot, exportTab } from "./export-policy.js";
+import {
+  checkedDialect,
+  pivotFields,
+  exportDialect,
+  exportPivot,
+} from "./transfer-policy.js";
 import type { XlsxCompatibility, XlsxObservedPart } from "./part-types.js";
 export type {
   XlsxCompatibility,
@@ -15,7 +26,12 @@ declare const __DATTUM_WORKER__: string;
 // Both operations must refer to one bundled worker program.
 const codecSource = () => __DATTUM_WORKER__;
 
-import { runJob, XlsxError, type XlsxOptions } from "./job.js";
+import {
+  runJob,
+  XlsxError,
+  type XlsxOptions,
+  type WorkbookJob,
+} from "./job.js";
 export { XlsxError, type XlsxOptions } from "./job.js";
 
 /** A vocabulary observed in the package or chosen explicitly for a new file.
@@ -25,7 +41,8 @@ export type XlsxDialect = "strict" | "transitional";
 /** Options for reading a local file. Export and inspection have separate policies. */
 export type ImportOptions = XlsxOptions & {
   /** Keep hidden and veryHidden worksheets in the full workbook. Defaults
-   * to false, which refuses these files. Pass true only when the host uses
+   * to false, which refuses these files. Supply it as an own enumerable
+   * data property. Pass true only when the host uses
    * visibleSheets or worksheetTabs for navigation and can warn about hidden
    * content before sharing the original. Visibility does not restrict reads.
    * Copies with edits are unavailable for these workbooks.
@@ -93,17 +110,10 @@ export type XlsxImport = Readonly<{
  */
 export async function importXlsx(
   bytes: ArrayBuffer,
-  {
-    signal,
-    timeoutMs = 60000,
-    includeHiddenSheets = false,
-  }: ImportOptions = {},
+  options: ImportOptions = {},
 ): Promise<XlsxImport> {
-  if (typeof includeHiddenSheets !== "boolean")
-    throw new XlsxError(
-      "invalid",
-      "Expected a boolean for includeHiddenSheets",
-    );
+  const includeHiddenSheets = hiddenChoice(options);
+  const { signal, timeoutMs = 60000 } = options;
   const result = await runJob<XlsxImport>(
     codecSource,
     { bytes, includeHiddenSheets },
@@ -114,8 +124,18 @@ export async function importXlsx(
   if (signal?.aborted)
     throw new XlsxError("cancelled", "Workbook operation cancelled");
   const { workbook, compatibility } = result;
+  checkImportRoster(result, includeHiddenSheets);
+  if (
+    result.declaration !== "undeclared" &&
+    result.declaration !== result.dialect
+  )
+    throw new XlsxError(
+      "invalid",
+      "Workbook conformance disagrees with its dialect",
+    );
   const opened: XlsxImport = Object.freeze({
     ...result,
+    dialect: checkedDialect(result.dialect),
     observedParts: Object.freeze(
       result.observedParts.map((part) => Object.freeze(part)),
     ),
@@ -131,7 +151,7 @@ export async function importXlsx(
       result.pivot &&
       Object.freeze({
         ...result.pivot,
-        definition: Object.freeze(result.pivot.definition),
+        definition: Object.freeze(pivotFields(result.pivot.definition)),
       }),
     warnings: Object.freeze(result.warnings),
     blocked: Object.freeze(result.blocked),
@@ -147,7 +167,8 @@ export async function importXlsx(
 export type ExportOptions = XlsxOptions & {
   /** Worksheet to select when the new file opens. Capture the ID and
    * workbook from the same presenter snapshot. Omit for a default view.
-   * An ID that does not identify exactly one sheet rejects with "invalid". */
+   * With hidden sheets the default selects the first visible tab. An ID that
+   * does not identify exactly one visible sheet rejects with "invalid". */
   activeSheetId?: string | undefined;
   /** Target vocabulary. Defaults to Transitional. Both targets support
    * the local table and pivot subset. A failed request never changes dialect. */
@@ -155,18 +176,117 @@ export type ExportOptions = XlsxOptions & {
   /** Supply all reasons returned by the importer. Any entry blocks the copy. */
   blocked: readonly string[];
 } & (
-    | { mode: "data-only" }
     | {
-        mode: "formatted";
-        source: "new";
-        /** Optional editable report rebuilt in the worker. */ pivot?: PivotExport;
+        mode: "data-only";
+        source?: undefined;
+        includeHiddenSheets?: false | undefined;
       }
+    | ({
+        /** Assert that this is a newly authored workbook. */
+        source: "new";
+        /** Include hidden and very hidden worksheets. Defaults to false.
+         * Obtain confirmation before sharing. All recipients can read them. */
+        includeHiddenSheets?: boolean | undefined;
+      } & (
+        | { mode: "data-only" }
+        | {
+            mode: "formatted";
+            /** Optional editable report rebuilt in the worker. */ pivot?: PivotExport;
+          }
+      ))
   );
+
+function exportJob(
+  workbook: Workbook,
+  options: ExportOptions,
+  review: boolean,
+): Extract<WorkbookJob, { workbook: Workbook }> {
+  const access = exportAccess(options);
+  const { mode, blocked, activeSheetId } = options;
+  if (
+    (mode !== "data-only" &&
+      !(mode === "formatted" && access.source === "new")) ||
+    !Array.isArray(blocked) ||
+    blocked.length
+  )
+    throw new XlsxError("invalid", "Export must be explicitly permitted");
+  const dialect = exportDialect(options.dialect, workbook, mode);
+  const request = "pivot" in options ? options.pivot : undefined;
+  const { manifest } = exportRoster(
+    workbook,
+    activeSheetId,
+    { mode, dialect, pivot: request, review },
+    access,
+  );
+  const pivot = exportPivot(workbook, mode, request);
+  return {
+    workbook,
+    mode,
+    pivot,
+    dialect,
+    activeSheetId,
+    manifest,
+    ...access,
+    review,
+  };
+}
+
+/** Facts about the proposed download. No hidden names or cell values are returned. */
+export type XlsxExportReview = Readonly<{
+  mode: "data-only" | "formatted";
+  dialect: XlsxDialect;
+  /** Name of the visible worksheet that will open. */
+  openingSheet: string;
+  /** Count of ordinarily hidden worksheets. */
+  hidden: number;
+  /** Count of worksheets excluded from ordinary Show controls. */
+  veryHidden: number;
+}>;
+
+/**
+ * Check the proposed workbook, opening tab, stored cell budgets and formula
+ * subset in a dedicated local worker before asking the user to share data.
+ * Use the same options as exportXlsx. A review builds no file and grants no
+ * permission. Check the current document again before writing. Some errors,
+ * including unsupported styles, pivot details and archive size limits,
+ * can only surface during the actual export.
+ *
+ * @throws XlsxError for unsupported formulas, invalid choices, blocked or
+ * interrupted jobs. Invalid timeouts throw RangeError.
+ * @example
+ * ```ts
+ * const options = { mode: "formatted", source: "new", includeHiddenSheets: true, blocked: [], signal } as const;
+ * const review = await reviewXlsxExport(snapshot, options);
+ * // Abort on a change of document, revision or editing state.
+ * if (await approve(review) && !signal.aborted) {
+ *   const bytes = await exportXlsx(snapshot, options);
+ *   if (!signal.aborted) save(bytes);
+ * }
+ * ```
+ */
+export async function reviewXlsxExport(
+  workbook: Workbook,
+  options: ExportOptions,
+): Promise<XlsxExportReview> {
+  const job = exportJob(workbook, options, true);
+  const { signal, timeoutMs } = options;
+  const review = await runJob<XlsxExportReview>(codecSource, job, {
+    signal,
+    timeoutMs,
+  });
+  if (signal?.aborted)
+    throw new XlsxError("cancelled", "Workbook operation cancelled");
+  return Object.freeze(review);
+}
 
 /**
  * Write a fresh XLSX package with literal values, supported arithmetic and local single-range SUM formulas.
  * Formatted mode includes supported numeric and visual styles, merges, approximate column widths and fresh local tables with optional product columns. A formatted export can rebuild one local PivotTable and its cache. Data-only drops styles. Both omit cached worksheet formula results. Use original bytes for an unchanged download.
- * Workbooks with hidden sheets are refused even when the blocked list is empty.
+ * To include hidden data in a new workbook, obtain confirmation and set
+ * `source: "new"` and `includeHiddenSheets: true`. Both hidden states are
+ * retained in their original positions. Hidden sheets are readable by
+ * recipients. Pivot exports and files originally opened with hidden data
+ * remain ineligible, even after showing all originally hidden sheets.
  * Dates stay numeric with their original epoch. Data-only removes their display formats.
  * @throws XlsxError for blocked, unsupported or cancelled jobs. Invalid timeouts throw RangeError.
  * @example
@@ -175,32 +295,19 @@ export type ExportOptions = XlsxOptions & {
  *   mode: "data-only", dialect: "strict", blocked: imported.blocked,
  *   activeSheetId: imported.activeSheetId
  * });
+ * // After the author confirms inclusion of all hidden data
+ * const copy = await exportXlsx(authoredSnapshot, {
+ *   mode: "formatted", source: "new", includeHiddenSheets: true, blocked: [],
+ * });
  * ```
  */
 export async function exportXlsx(
   workbook: Workbook,
   options: ExportOptions,
 ): Promise<ArrayBuffer> {
-  const mode = options?.mode,
-    blocked = options?.blocked;
-  if (
-    (mode !== "data-only" &&
-      !(mode === "formatted" && options.source === "new")) ||
-    !Array.isArray(blocked) ||
-    blocked.length
-  )
-    throw new XlsxError("invalid", "Export must be explicitly permitted");
-  const pivot = exportPivot(
-    workbook,
-    mode,
-    "pivot" in options ? options.pivot : undefined,
-  );
-  const dialect = exportDialect(options.dialect, workbook, mode);
-  const activeSheetId = options.activeSheetId;
-  exportTab(workbook, activeSheetId);
   return runJob<ArrayBuffer>(
     codecSource,
-    { workbook, mode, pivot, dialect, activeSheetId },
+    exportJob(workbook, options, false),
     options,
   );
 }

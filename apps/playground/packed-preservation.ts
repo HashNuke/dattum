@@ -3,8 +3,14 @@ import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 import type { Browser, Page } from "playwright";
 
-type Consumer = Pick<
+import {
+  checkHiddenDownloads,
+  checkReopenedHiddenSheet,
+} from "./packed-hidden-output.js";
+
+export type Consumer = Pick<
   typeof import("@dattum/core"),
+  | "createWorkbook"
   | "createWorkbookPresenter"
   | "createAuthoredWorkbook"
   | "createWorkbookEditor"
@@ -12,6 +18,7 @@ type Consumer = Pick<
 > &
   Pick<
     typeof import("@dattum/xlsx"),
+    | "reviewXlsxExport"
     | "exportXlsx"
     | "importXlsx"
     | "createRestorableXlsx"
@@ -298,9 +305,9 @@ export async function checkPreservation(
     stdin: {
       resolveDir: dir,
       contents: `
-    export { exportXlsx, importXlsx, createRestorableXlsx, inputLimit, XlsxError } from "@dattum/xlsx";
+    export { exportXlsx, reviewXlsxExport, importXlsx, createRestorableXlsx, inputLimit, XlsxError } from "@dattum/xlsx";
     export { preparePreservedXlsx } from "@dattum/xlsx/preserve";
-    export { createAuthoredWorkbook,createWorkbookPresenter,createWorkbookEditor,readStoredCell } from "@dattum/core";`,
+    export { createWorkbook,createAuthoredWorkbook,createWorkbookPresenter,createWorkbookEditor,readStoredCell } from "@dattum/core";`,
     },
     bundle: true,
     globalName: "workbooks",
@@ -431,6 +438,8 @@ export async function checkPreservation(
     await checkOpening(page);
     await checkHidden(page);
     await checkRestoration(page);
+    await checkHiddenDownloads(page);
+    await checkReopenedHiddenSheet(page);
     assert.deepEqual(errors, []);
     assert(Number.isFinite(report.durationMs) && report.durationMs >= 0);
     const { durationMs, ...facts } = report;
