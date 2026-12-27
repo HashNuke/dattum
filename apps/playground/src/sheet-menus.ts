@@ -66,14 +66,21 @@ export function sheetMenus(
         try {
           await command.run(context);
         } catch (error) {
-          if (!context.closed?.())
-            feedback.notify({
-              severity: "error",
-              summary:
-                error instanceof Error
-                  ? error.message
-                  : "This edit could not be applied.",
-            });
+          if (context.closed?.()) return;
+          const warning =
+            command.id === "autoSum" &&
+            error instanceof Error &&
+            Object.getOwnPropertyDescriptor(error, "severity")?.value ===
+              "warning";
+          if (warning && context.presenter.getSnapshot() !== context.snapshot)
+            return;
+          feedback.notify({
+            severity: warning ? "warning" : "error",
+            summary:
+              error instanceof Error
+                ? error.message
+                : "This edit could not be applied.",
+          });
         }
       },
     };
@@ -237,7 +244,7 @@ export function sheetMenus(
       { id: "app:steps", label: "Show steps", run: showSteps },
       ...fonts.commands,
       ...numbers.commands,
-      ...formulas.commands,
+      ...formulas.commands.map(report),
     ],
   };
 }

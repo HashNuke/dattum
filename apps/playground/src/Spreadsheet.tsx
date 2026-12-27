@@ -251,16 +251,18 @@ function AuthoredWorksheet({
   useLayoutEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
+    let occurrence = 0;
     const feedback = createFeedback<DeletionSummary | MergeSummary>({
       signal,
       notify(message) {
         const snapshot = doc.presenter.getSnapshot();
         const { revision, sheetId } = snapshot;
         setNotice({
+          occurrence: ++occurrence,
           message,
           revision,
           sheetId,
-          failedAt: message.severity === "error" ? snapshot : undefined,
+          failedAt: message.severity === "info" ? undefined : snapshot,
         });
       },
       present(request) {

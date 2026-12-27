@@ -444,6 +444,11 @@ immediately to its right. A selection of one empty cell checks the adjacent
 numbers above and to its left. If both directions contain numbers, select
 the ones you want to add.
 
+On a fresh Sales sheet, try **AutoSum** on C2. A warning above the sheet
+tabs identifies the occupied cell. Dismiss it or move to C10 and try
+again. A warning leaves your data and undo history intact. If a validator
+rejects the edit, the same area shows an error.
+
 AutoSum accepts up to 10,000 consecutive numbers, including live formula
 results. It requires a blank output outside a table and an unmerged range.
 It checks up to 10,000 upstream coordinates for a circular reference.
@@ -464,6 +469,12 @@ const menus = {
   commands,
 };
 ```
+
+When calling `autoSum` through the menu model, handle a rejected command.
+Selection guidance carries a read-only `severity` property set to
+`"warning"` on the error. Other failures propagate unchanged. Check the
+property when routing the message to your own UI and use the message as
+display text.
 
 The command IDs are `autoSum` and `showFormulas`. Commands require a live
 formula-enabled presenter. The latter is a per-view toggle, available as
