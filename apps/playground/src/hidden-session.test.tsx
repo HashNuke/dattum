@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
-import type { Workbook } from "@dattum/core";
+import { createWorkbook, type Workbook } from "@dattum/core";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -123,10 +123,13 @@ it("shows only visible worksheet buttons and discloses hidden data before a deli
   try {
     flushSync(() => root.render(<WorkbookView session={session} />));
     expect(
-      [...host.querySelectorAll(".sheet-tabs button")].map(
+      [...host.querySelectorAll(".dattum-sheets button[aria-pressed]")].map(
         (b) => b.textContent,
       ),
     ).toEqual(["Stock"]);
+    expect(
+      host.querySelector('button[aria-label="All sheets"]'),
+    ).not.toBeNull();
     expect(host.innerHTML).not.toContain("Sales");
     expect(host.textContent).toContain("1 hidden worksheet");
     expect(host.textContent).toMatch(/original.*hidden/i);
@@ -254,5 +257,60 @@ it("requires a fresh original-download activation on a same-name session replace
     host.remove();
     first.presenter.dispose();
     second.presenter.dispose();
+  }
+});
+
+it("lets Go to cell land on a visible qualified address without distinguishing hidden and missing targets", async () => {
+  const session = await open(
+    "c",
+    createWorkbook([
+      { id: "r", name: "Rates", visibility: "hidden" },
+      { id: "o", name: "Order's log" },
+      { id: "i", name: "Internal", visibility: "veryHidden" },
+      { id: "c", name: "Catalog" },
+    ]),
+  );
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    flushSync(() => root.render(<WorkbookView session={session} />));
+    const field = host.querySelector<HTMLInputElement>(
+      '[aria-label="Go to cell"]',
+    )!;
+    const jump = (address: string) => {
+      field.focus();
+      field.value = address;
+      flushSync(() =>
+        field.form!.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        ),
+      );
+      return host.querySelector('.work > [role="alert"]')?.textContent;
+    };
+    const initial = session.presenter.getSnapshot();
+    const missing = jump("Missing!C2");
+    expect(missing).toBeTruthy();
+    expect(jump("Rates!C2")).toBe(missing);
+    expect(jump("'Internal'!$C$2")).toBe(missing);
+    expect(document.activeElement).toBe(field);
+    expect(session.presenter.getSnapshot()).toBe(initial);
+    expect(jump("'Order''s log'!$C$2")).toBeUndefined();
+    expect(session.presenter.getSnapshot()).toMatchObject({
+      sheetId: "o",
+      selection: { row: 1, column: 2 },
+      canUndo: false,
+    });
+    expect(jump("Catalog!A1:B3")).toBeTruthy();
+    expect(session.presenter.getSnapshot().sheetId).toBe("o");
+    expect(jump("C3")).toBeUndefined();
+    expect(session.presenter.getSnapshot().selection).toEqual({
+      row: 2,
+      column: 2,
+    });
+  } finally {
+    root.unmount();
+    host.remove();
+    session.presenter.dispose();
   }
 });

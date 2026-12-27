@@ -109,6 +109,21 @@ To verify these cases independently, inspect the raw XML before opening a file i
 
 These steps describe the synthetic pair. Other packages can include many additional parts with their own schemas, relationship rules and extension processing.
 
+### Verify hidden sheets independently
+
+Use the [five controls](../../packages/xlsx/fixtures/README.md#hidden-worksheet-controls) and the [interactive walkthrough](../usage/workbooks.md#try-a-workbook-with-hidden-sheets). Set `DATTUM_OUTPUT` to an existing scratch directory and run `npm run test:contents`. The two `hidden-original-*.xlsx` files must match the corresponding `hidden-links-*.xlsx` inputs byte for byte. This verifies the original bytes only. Generating new files with hidden sheets needs a separate test.
+
+| Check                                     | Expected observation                                                                                                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Workbook XML                              | Physical order Rates, Orders, Internal, Catalog. The respective states are hidden, omitted, veryHidden and visible. `activeTab="3"` opens Catalog.                             |
+| Dattum with `includeHiddenSheets`         | All four sheets and their cached formulas are present. Only Orders and Catalog appear in normal navigation. Editing Orders B2 makes both visible results stale.                |
+| Dattum without opt-in                     | Opening either file fails with `unsupported`. A hidden row, column or first window remains unsupported even with opt-in.                                                       |
+| External recalculation                    | In Calc, change Orders B2 from 5 to 8. Rates C2 should become 16, Orders C2 should become 15 and Catalog C2 should become 27. Internal C2 stays 14.                            |
+| Independent resave                        | Inspect the state in the resaved workbook XML before assessing fidelity. Calc 26.2.7.3 changed veryHidden to hidden in both dialects. Keep separate results for desktop Excel. |
+| Native pivot with hidden source or report | The grid retains the stored cells. The reader omits report reconstruction and blocks rewritten downloads.                                                                      |
+
+An empty `workbookProtection` element has inactive lock flags by default. Active or unrecognized workbook locks and sheet, objects or scenarios flags prevent imports containing hidden sheets. This check covers the named flags only.
+
 ## Verify edited copies against the original parts
 
 Start with the [Orders example](../usage/workbooks.md#keep-formatting-when-editing-imported-values). Reproduce the worker and browser checks from the repository root.

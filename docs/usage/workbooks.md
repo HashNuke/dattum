@@ -25,6 +25,13 @@ Now choose **Check edited copy**. Review the changes and choose **Download edite
 
 The edited copy supports a single window with a valid opening position, a valid leftmost tab and simple matching worksheet selections. Extra windows, grouped tabs, panes and zoom settings can prevent a reviewed download. The original remains available.
 
+### Try a workbook with hidden sheets
+
+1. In **Open an XLSX file**, choose **Open hidden sheets sample**. In Spreadsheet, use **File → Open XLSX** with the [Strict](../../packages/xlsx/fixtures/hidden-links-strict.xlsx) or [Transitional](../../packages/xlsx/fixtures/hidden-links-transitional.xlsx) sample.
+2. Catalog opens with a saved value of 21 in C2. The only other tab is Orders. Open **All sheets** and search for Rates. It has no matching tab. Close the picker. Use **Go to cell** in the file demo or the name box in Spreadsheet to visit `Orders!C2`. It shows 12. Entering `Rates!C2` leaves you on Orders because Rates is hidden.
+3. Edit Orders B2 from 5 to 8. Switch to Catalog. Its C2 now reads **Stale**. The formula refers to a hidden calculation and the editor cannot verify its cached result after the edit. Choose **Undo** and return to Orders to see 5 again.
+4. Choose **Review import** or read the workbook details next to the file demo. The original contains two hidden worksheets. **Inspect file** shows the part and connection counts. **Download original** gives you the unchanged file with both hidden sheets. Copies with edits are unavailable.
+
 ### Use the saved opening tab in a host
 
 The [Catalog example](../../packages/xlsx/fixtures/opening-strict.xlsx) lists Orders first, but opens on Catalog. The optional `activeSheetId` belongs to the returned workbook. Resolve it before mounting your view. If your host assigns new worksheet IDs, map this one too.
