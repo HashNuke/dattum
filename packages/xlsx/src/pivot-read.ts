@@ -155,7 +155,9 @@ export function readPivot(
   check(supportedFormulas);
   const src = book.sheets.find((s) => s.name === sheet),
     dest = book.sheets[target];
-  check(src && src !== dest);
+  // Rebuilding a report replaces its destination with an empty worksheet
+  // and reads every source field. Keep hidden endpoints as stored cells.
+  check(src && src !== dest && !src.visibility && !dest.visibility);
   const [a, b] = range.split(":").map(parseAddress);
   const rows = b.row - a.row + 1,
     columns = b.column - a.column + 1;

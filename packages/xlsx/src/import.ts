@@ -1,3 +1,4 @@
+import type { SaxesTagNS } from "saxes";
 import type {
   XlsxCompatibilityPart,
   XlsxObservedPart as PartLink,
@@ -29,6 +30,16 @@ const rich = "Rich text becomes plain text.";
 const formulaWarning =
   "Formulas use unverified cached values and are read-only.";
 const cellPath = "worksheet/sheetData/row/c";
+
+// xsd:boolean collapses XML whitespace. Treat an unknown spelling as
+// potentially hidden or locked. Calc emits an empty workbookProtection
+// element, whose absent lock attributes all default to false.
+function activeFlag(raw: string | undefined) {
+  return raw !== undefined && !/^[\t\n\r ]*(0|false)[\t\n\r ]*$/.test(raw);
+}
+function locked(tag: SaxesTagNS, ...flags: string[]) {
+  return flags.some((key) => activeFlag(tag.attributes[key]?.value));
+}
 
 function encoded(text: string) {
   if (text.length > 32767 * 7)
@@ -107,7 +118,12 @@ function worksheet(
   sheetId: string,
   styles: ReturnType<typeof numericStyles>,
   refs: string[],
-  budget: { cells: number; text: number; blocked: Set<string> },
+  budget: {
+    cells: number;
+    text: number;
+    blocked: Set<string>;
+    protected: boolean;
+  },
   view: ReturnType<typeof openingView>,
 ) {
   const cells: StoredCell[] = [];
@@ -127,6 +143,8 @@ function worksheet(
     "worksheet",
     (path, tag) => {
       if (path === "worksheet/sheetViews/sheetView") view.sheet(sheetId, tag);
+      if (path === "worksheet/sheetProtection")
+        budget.protected ||= locked(tag, "sheet", "objects", "scenarios");
       if (path === "worksheet/hyperlinks")
         warnings.add("Worksheet hyperlinks are omitted.");
       if (path === "worksheet/tableParts") {
@@ -146,11 +164,7 @@ function worksheet(
       }
       if (path === "worksheet/sheetFormatPr") {
         // zeroHeight is the sheet-wide hidden default, not a row metric.
-        if (
-          !["false", "0"].includes(
-            tag.attributes.zeroHeight?.value.trim() ?? "0",
-          )
-        )
+        if (activeFlag(tag.attributes.zeroHeight?.value))
           throw new InputIssue("unsupported", "Hidden rows are unsupported");
         if (tag.attributes.defaultRowHeight) warnings.add(heights);
       }
@@ -166,10 +180,7 @@ function worksheet(
           tag.attributes.customFormat?.value,
           tag.attributes.s?.value,
         );
-        if (
-          tag.attributes.hidden?.value === "1" ||
-          tag.attributes.hidden?.value === "true"
-        )
+        if (activeFlag(tag.attributes.hidden?.value))
           throw new InputIssue("unsupported", "Hidden rows are unsupported");
       }
       if (
@@ -182,7 +193,7 @@ function worksheet(
           "Column widths, merges, validation and conditional formatting are omitted.",
         );
       if (path === "worksheet/cols/col") {
-        if (["1", "true"].includes(tag.attributes.hidden?.value))
+        if (activeFlag(tag.attributes.hidden?.value))
           throw new InputIssue("unsupported", "Hidden columns are unsupported");
         const start = attribute(tag, "min"),
           end = attribute(tag, "max");
@@ -287,8 +298,12 @@ const unsupportedFormula =
   "Formula outside the supported arithmetic and single-range SUM subset.";
 const preservePivot = "Pivot data cannot be saved safely.";
 /** Never resolve external resources. Pivot verification recalculates local arithmetic in a temporary workbook. */
-export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
-  return decodeParts(await unpack(bytes), readPivot).document;
+export async function decodeXlsx(
+  bytes: Uint8Array<ArrayBuffer>,
+  includeHiddenSheets = false,
+) {
+  return decodeParts(await unpack(bytes), readPivot, includeHiddenSheets)
+    .document;
 }
 
 /** Keep the resolved package graph alongside its projection for operations
@@ -299,11 +314,21 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
  * the package graph and blocked features independently. It never needs the
  * report generator or a calculation to decide that an edit is unsupported.
  */
-export function decodeParts(parts: Parts, projectPivot?: typeof readPivot) {
+export function decodeParts(
+  parts: Parts,
+  projectPivot?: typeof readPivot,
+  includeHiddenSheets = false,
+) {
   parts.compatibility = new Map();
   const pkg = openPackage(parts);
   const view = openingView();
-  const document = readWorkbook(parts, pkg, view, projectPivot);
+  const document = readWorkbook(
+    parts,
+    pkg,
+    view,
+    includeHiddenSheets,
+    projectPivot,
+  );
   return { pkg, document, view };
 }
 
@@ -311,6 +336,7 @@ function readWorkbook(
   parts: Parts,
   pkg: ReturnType<typeof openPackage>,
   view: ReturnType<typeof openingView>,
+  includeHiddenSheets: boolean,
   projectPivot?: typeof readPivot,
 ) {
   const warnings = new Set<string>();
@@ -361,11 +387,19 @@ function readWorkbook(
   const shared = strings(parts, mapped("sharedStrings"), profile, warnings);
   const sources: SheetSource[] = [];
   const used = new Set<string>();
-  const budget = { cells: 0, text: 0, blocked };
+  const budget = { cells: 0, text: 0, blocked, protected: false };
+  let hidden = 0;
   let dateSystem: 1900 | 1904 = 1900;
   let declaration: Vocabulary["dialect"] | "undeclared" = "undeclared";
   scan(parts, main.path, sheetNS, "workbook", (path, tag) => {
     view.workbook(path, tag);
+    if (path === "workbook/workbookProtection")
+      budget.protected ||= locked(
+        tag,
+        "lockStructure",
+        "lockWindows",
+        "lockRevision",
+      );
     if (path === "workbook") {
       const value = tag.attributes.conformance?.value;
       if (value !== undefined) {
@@ -408,14 +442,24 @@ function readWorkbook(
     if (path !== "workbook/sheets/sheet") return;
     if (sources.length >= 128)
       throw new InputIssue("limit", "Too many worksheets");
-    if (tag.attributes.state && tag.attributes.state.value !== "visible")
-      throw new InputIssue("unsupported", "Hidden worksheets are unsupported");
+    // ST_SheetState is case-sensitive. Keep the physical order and IDs
+    // intact for activeTab, defined references and hidden formula owners.
+    const visibility = tag.attributes.state?.value ?? "visible";
+    if (visibility !== "visible") {
+      if (
+        includeHiddenSheets !== true ||
+        (visibility !== "hidden" && visibility !== "veryHidden")
+      )
+        throw new InputIssue("unsupported", "Unsupported worksheet visibility");
+      hidden++;
+    }
     const ref = Object.values(tag.attributes).find(
       (a) => a.uri === relNS && a.local === "id",
     );
     const link = ref && links.get(ref.value);
-    if (!link || link.type !== relNS + "/worksheet")
-      throw Error("Missing worksheet relationship");
+    if (!link) throw Error("Missing worksheet relationship");
+    if (link.type !== relNS + "/worksheet")
+      throw new InputIssue("unsupported", "Unsupported sheet type");
     const file = link.path;
     if (used.has(file)) throw Error("Invalid duplicate worksheet target");
     used.add(file);
@@ -424,6 +468,7 @@ function readWorkbook(
     sources.push({
       id: attribute(tag, "sheetId"),
       name: decodeText(attribute(tag, "name")),
+      visibility,
       cells: worksheet(
         parts,
         file,
@@ -449,8 +494,19 @@ function readWorkbook(
       targets.set(attribute(tag, "sheetId"), tables);
     }
   });
-  if (!sources.length)
+  if (hidden === sources.length)
     throw new InputIssue("corrupt", "No visible worksheet definition");
+  if (hidden) {
+    // The local editor cannot enforce file protection or preserve the
+    // original privileges when a host later makes hidden data visible.
+    if (budget.protected)
+      throw new InputIssue("protected", "Protected workbook");
+    blocked.add(
+      "The original retains " +
+        hidden +
+        (hidden === 1 ? " hidden worksheet." : " hidden worksheets."),
+    );
+  }
   const book = createWorkbook(sources, dateSystem, styles.ranges);
   const workbook = targets.size
     ? readTables(book, parts, targets, blocked, content, profile)

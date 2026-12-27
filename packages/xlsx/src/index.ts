@@ -44,13 +44,13 @@ export type XlsxImport = Readonly<{
   compatibility?: XlsxCompatibility;
   workbook: Workbook;
   /** Opening worksheet from the first workbook window, resolved to a local
-   * ID in this workbook. If omitted, start on its first sheet. Translate
+   * ID in this workbook. If omitted, start on its first visible sheet. Translate
    * this ID if you assign new identities. Activation is a view operation. */
   activeSheetId?: string;
-  /** Primary limitation of the saved view. Invalid positions
-   * fall back to the first sheet. Only one window and one selected tab are
+  /** Primary limitation of the saved view. Invalid positions and hidden
+   * tabs fall back to the first visible sheet. Only one window and one selected tab are
    * displayed. See warnings for all applicable messages. */
-  openingIssue?: "invalid" | "multiple" | "selection";
+  openingIssue?: "invalid" | "hidden" | "multiple" | "selection";
   /** Verified local sum report, if available. */
   pivot?: ImportedPivot;
   /** Human-readable limitations, including Office metadata omitted from
