@@ -16,7 +16,12 @@ declare const __DATTUM_WORKER__: string;
 // Both operations must refer to one bundled worker program.
 const codecSource = () => __DATTUM_WORKER__;
 
-import { runJob, XlsxError, type XlsxOptions } from "./job.js";
+import {
+  runJob,
+  XlsxError,
+  type XlsxOptions,
+  type WorkbookJob,
+} from "./job.js";
 export { XlsxError, type XlsxOptions } from "./job.js";
 
 /** A vocabulary observed in the package or chosen explicitly for a new file.
@@ -177,6 +182,89 @@ export type ExportOptions = XlsxOptions & {
       ))
   );
 
+function exportJob(
+  workbook: Workbook,
+  options: ExportOptions,
+  review: boolean,
+): Extract<WorkbookJob, { workbook: Workbook }> {
+  const access = exportAccess(options);
+  const { mode, blocked, activeSheetId } = options;
+  if (
+    (mode !== "data-only" &&
+      !(mode === "formatted" && access.source === "new")) ||
+    !Array.isArray(blocked) ||
+    blocked.length
+  )
+    throw new XlsxError("invalid", "Export must be explicitly permitted");
+  const dialect = exportDialect(options.dialect, workbook, mode);
+  const request = "pivot" in options ? options.pivot : undefined;
+  const { manifest } = exportRoster(
+    workbook,
+    activeSheetId,
+    { mode, dialect, pivot: request, review },
+    access,
+  );
+  const pivot = exportPivot(workbook, mode, request);
+  return {
+    workbook,
+    mode,
+    pivot,
+    dialect,
+    activeSheetId,
+    manifest,
+    ...access,
+    review,
+  };
+}
+
+/** Facts about the proposed download. No hidden names or cell values are returned. */
+export type XlsxExportReview = Readonly<{
+  mode: "data-only" | "formatted";
+  dialect: XlsxDialect;
+  /** Name of the visible worksheet that will open. */
+  openingSheet: string;
+  /** Count of ordinarily hidden worksheets. */
+  hidden: number;
+  /** Count of worksheets excluded from ordinary Show controls. */
+  veryHidden: number;
+}>;
+
+/**
+ * Check the proposed workbook, opening tab, stored cell budgets and formula
+ * subset in a dedicated local worker before asking the user to share data.
+ * Use the same options as exportXlsx. A review builds no file and grants no
+ * permission. Check the current document again before writing. Some errors,
+ * including unsupported styles, pivot details and archive size limits,
+ * can only surface during the actual export.
+ *
+ * @throws XlsxError for unsupported formulas, invalid choices, blocked or
+ * interrupted jobs. Invalid timeouts throw RangeError.
+ * @example
+ * ```ts
+ * const options = { mode: "formatted", source: "new", includeHiddenSheets: true, blocked: [], signal } as const;
+ * const review = await reviewXlsxExport(snapshot, options);
+ * // Abort on a change of document, revision or editing state.
+ * if (await approve(review) && !signal.aborted) {
+ *   const bytes = await exportXlsx(snapshot, options);
+ *   if (!signal.aborted) save(bytes);
+ * }
+ * ```
+ */
+export async function reviewXlsxExport(
+  workbook: Workbook,
+  options: ExportOptions,
+): Promise<XlsxExportReview> {
+  const job = exportJob(workbook, options, true);
+  const { signal, timeoutMs } = options;
+  const review = await runJob<XlsxExportReview>(codecSource, job, {
+    signal,
+    timeoutMs,
+  });
+  if (signal?.aborted)
+    throw new XlsxError("cancelled", "Workbook operation cancelled");
+  return Object.freeze(review);
+}
+
 /**
  * Write a fresh XLSX package with literal values, supported arithmetic and local single-range SUM formulas.
  * Formatted mode includes supported numeric and visual styles, merges, approximate column widths and fresh local tables with optional product columns. A formatted export can rebuild one local PivotTable and its cache. Data-only drops styles. Both omit cached worksheet formula results. Use original bytes for an unchanged download.
@@ -203,27 +291,9 @@ export async function exportXlsx(
   workbook: Workbook,
   options: ExportOptions,
 ): Promise<ArrayBuffer> {
-  const access = exportAccess(options);
-  const { mode, blocked, activeSheetId } = options;
-  if (
-    (mode !== "data-only" &&
-      !(mode === "formatted" && access.source === "new")) ||
-    !Array.isArray(blocked) ||
-    blocked.length
-  )
-    throw new XlsxError("invalid", "Export must be explicitly permitted");
-  const dialect = exportDialect(options.dialect, workbook, mode);
-  const request = "pivot" in options ? options.pivot : undefined;
-  const { manifest } = exportRoster(
-    workbook,
-    activeSheetId,
-    { mode, dialect, pivot: request },
-    access,
-  );
-  const pivot = exportPivot(workbook, mode, request);
   return runJob<ArrayBuffer>(
     codecSource,
-    { workbook, mode, pivot, dialect, activeSheetId, manifest, ...access },
+    exportJob(workbook, options, false),
     options,
   );
 }

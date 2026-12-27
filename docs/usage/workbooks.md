@@ -150,15 +150,19 @@ Use matching checkout builds. The published 0.0.1 packages predate this feature.
 
 ```ts
 import type { Workbook } from "@dattum/core";
-import { exportXlsx } from "@dattum/xlsx";
+import {
+  exportXlsx,
+  reviewXlsxExport,
+  type XlsxExportReview,
+} from "@dattum/xlsx";
 
-// Call only after the author approves sharing this exact snapshot.
-export function saveApprovedWorkbook(
+export async function offerDownload(
   workbook: Workbook,
   activeSheetId: string,
   signal: AbortSignal,
+  confirm: (review: XlsxExportReview, signal: AbortSignal) => Promise<boolean>,
 ) {
-  return exportXlsx(workbook, {
+  const options = {
     source: "new",
     includeHiddenSheets: true,
     mode: "formatted",
@@ -166,9 +170,17 @@ export function saveApprovedWorkbook(
     blocked: [],
     activeSheetId,
     signal,
-  });
+  } as const;
+
+  const review = await reviewXlsxExport(workbook, options);
+  if (signal.aborted || !(await confirm(review, signal)) || signal.aborted)
+    return;
+  const bytes = await exportXlsx(workbook, options);
+  if (!signal.aborted) return bytes;
 }
 ```
+
+The review runs in a worker, checks the worksheet list, stored cell budgets and formula syntax, and returns only the visible opening sheet name, dialect, mode and hidden counts. It produces no file. A successful review grants no permission. Handle `XlsxError` on both calls. Unsupported styles, PivotTable details and the final archive size can still prevent export.
 
 - Supply the complete immutable snapshot and a visible sheet ID from it. Leave out `activeSheetId` to open the first visible tab. Both hidden states keep their original positions. Hidden, missing or ambiguous opening choices stop the export.
 - Both data-only and formatted downloads require the explicit opt-in for hidden sheets. Both keep supported local formulas, omit saved results and request calculation on open. Data-only drops styles, merges and column widths and cannot write tables. PivotTable generation requires all sheets to be visible.

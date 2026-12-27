@@ -2,7 +2,7 @@ import { exportAccess } from "./export-roster.js";
 import { inputFailure } from "./input-issue.js";
 import { XlsxError, type WorkbookJob } from "./job.js";
 import { decodeXlsx } from "./import.js";
-import { encodeXlsx } from "./export.js";
+import { encodeXlsx, reviewExport } from "./export.js";
 
 self.onmessage = async ({ data }: { data: WorkbookJob }) => {
   try {
@@ -11,16 +11,30 @@ self.onmessage = async ({ data }: { data: WorkbookJob }) => {
       if (
         (data.mode !== "data-only" &&
           !(data.mode === "formatted" && access.source === "new")) ||
+        typeof data.review !== "boolean" ||
         data.dialect === undefined
       )
         throw new XlsxError("invalid", "Missing or invalid export settings.");
+      const request = { ...access, manifest: data.manifest };
+      if (data.review) {
+        const result = reviewExport(
+          data.workbook,
+          data.mode,
+          data.pivot,
+          data.dialect,
+          data.activeSheetId,
+          request,
+        );
+        self.postMessage({ result });
+        return;
+      }
       const bytes = encodeXlsx(
         data.workbook,
         data.mode,
         data.pivot,
         data.dialect,
         data.activeSheetId,
-        { ...access, manifest: data.manifest },
+        request,
       );
       self.postMessage({ result: bytes.buffer }, { transfer: [bytes.buffer] });
     } else {

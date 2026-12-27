@@ -284,6 +284,12 @@ function install(dir: string, major: number, tarballs: string[]) {
     export const badImport:ImportOptions={includeHiddenSheets:"true"};
     // @ts-expect-error Including hidden sheets requires a new authored source.
     export const badCopy:ExportOptions={mode:"data-only",blocked:[],includeHiddenSheets:true};
+    import {reviewXlsxExport,type XlsxExportReview} from "@dattum/xlsx";
+    export const review=(book:Workbook):Promise<XlsxExportReview> =>
+      reviewXlsxExport(book,{mode:"formatted",source:"new",blocked:[],includeHiddenSheets:true});
+    export function describe({openingSheet,hidden,veryHidden}:XlsxExportReview):[string,number,number]{
+      return [openingSheet,hidden,veryHidden];
+    }
     export const withHidden=(book:Workbook,mode:"data-only"|"formatted",flag?:boolean)=>
       exportXlsx(book,{mode,blocked:[],source:"new",includeHiddenSheets:flag});
     export const ordinary:ExportOptions={mode:"data-only",blocked:[],includeHiddenSheets:undefined};

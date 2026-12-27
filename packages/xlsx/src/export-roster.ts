@@ -56,6 +56,7 @@ export function exportRoster(
     mode: "data-only" | "formatted";
     dialect: XlsxDialect;
     pivot: unknown;
+    review: boolean;
   },
   access: ExportAccess = {},
 ) {
@@ -121,6 +122,7 @@ export function exportRoster(
   const manifest = JSON.stringify({
     revision,
     source,
+    review: target.review,
     mode: target.mode,
     dialect: target.dialect,
     include,

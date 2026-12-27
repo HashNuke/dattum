@@ -52,7 +52,7 @@ Warn before sharing the original. It still contains all hidden data, and visible
 
 ## Save a new workbook with hidden sheets
 
-In this checkout, `exportXlsx` includes hidden and very hidden worksheets only when the caller affirms that the workbook is newly authored and explicitly allows sharing all hidden data. Obtain confirmation from the author before calling it. Every recipient can read every sheet.
+In this checkout, `exportXlsx` includes hidden and very hidden worksheets only when the caller affirms that the workbook is newly authored and explicitly allows sharing all hidden data. Call `reviewXlsxExport(snapshot, options)` with the proposed settings to check the worksheet list and formulas in a worker. Present the returned `openingSheet`, `mode`, `dialect`, `hidden` and `veryHidden` values before asking the author to confirm. The review produces no file. Every recipient can read every sheet.
 
 ```ts
 import type { Workbook } from "@dattum/core";

@@ -1,3 +1,4 @@
+import type { XlsxExportReview } from "./index.js";
 import { XlsxError } from "./job.js";
 import {
   exportRoster,
@@ -21,7 +22,7 @@ import { exportDialect, exportPivot } from "./export-policy.js";
 import { strict, transitional, type Vocabulary } from "./vocabulary.js";
 import { safeFormula } from "./formula.js";
 import { escapeXml, encodeText } from "./text.js";
-import { expandedTextLimit } from "./limit.js";
+import { cellLimit, expandedTextLimit } from "./limit.js";
 
 /** Avoid copying private names or cell contents into host status messages. */
 function unsupportedCell(sheet: Worksheet, ref: string, reason: string): never {
@@ -43,6 +44,27 @@ function label(text: string, kind: "worksheet name" | "table label") {
   } catch {
     throw new XlsxError("unsupported", "Unsupported " + kind + " in XLSX.");
   }
+}
+
+/** Apply the same formula rule before disclosure and at serialization. */
+function checkFormula(sheet: Worksheet, ref: string, formula: string) {
+  if (!safeFormula(formula))
+    unsupportedCell(
+      sheet,
+      ref,
+      "This formula is outside the XLSX subset. Use simple arithmetic or SUM over one local range.",
+    );
+}
+
+function countCell(
+  budget: { cells: number; text: number },
+  value: StoredValue | undefined,
+) {
+  if (++budget.cells > cellLimit)
+    throw new XlsxError("limit", "Too many cells");
+  if (typeof value === "string") budget.text += value.length;
+  if (budget.text > expandedTextLimit)
+    throw new XlsxError("limit", "Too much cell text");
 }
 
 function record(
@@ -81,16 +103,12 @@ function record(
       ].includes(value.error)
     )
       return start + ' t="e"><v>' + escapeXml(value.error) + "</v></c>";
-    if ("formula" in value && safeFormula(value.formula))
+    if ("formula" in value) {
+      checkFormula(sheet, ref, value.formula);
       return start + "><f>" + escapeXml(value.formula) + "</f></c>";
+    }
   }
-  unsupportedCell(
-    sheet,
-    ref,
-    typeof value === "object" && "formula" in value
-      ? "This formula is outside the XLSX subset. Use simple arithmetic or SUM over one local range."
-      : "This value cannot be written to XLSX.",
-  );
+  unsupportedCell(sheet, ref, "This value cannot be written to XLSX.");
 }
 function worksheet(
   { sheetNS, relNS }: Vocabulary,
@@ -134,11 +152,7 @@ function worksheet(
   }
   let last = -1;
   for (const cell of outputCells(sheet, styles)) {
-    if (++budget.cells > 1000000)
-      throw new XlsxError("limit", "Too many cells");
-    if (typeof cell.value === "string") budget.text += cell.value.length;
-    if (budget.text > expandedTextLimit)
-      throw new XlsxError("limit", "Too much cell text");
+    countCell(budget, cell.value);
     if (last !== cell.row) {
       if (last !== -1) xml.push("</row>");
       last = cell.row;
@@ -163,14 +177,14 @@ function worksheet(
   return strToU8(xml.join(""));
 }
 
-/** Serialize a fresh package. Deliberately omit cached formula values. */
-export function encodeXlsx(
+function plan(
   book: Workbook,
-  mode: "data-only" | "formatted" = "data-only",
-  requestedPivot?: PivotExport,
-  dialect?: Vocabulary["dialect"],
-  activeSheetId?: string,
-  request?: ExportAccess & { manifest?: string },
+  mode: "data-only" | "formatted",
+  requestedPivot: PivotExport | undefined,
+  dialect: Vocabulary["dialect"] | undefined,
+  activeSheetId: string | undefined,
+  request: (ExportAccess & { manifest?: string }) | undefined,
+  review: boolean,
 ) {
   // Pivot generation may replace a sheet. Validate the incoming roster
   // as well as the final one used to write the window below.
@@ -178,6 +192,7 @@ export function encodeXlsx(
     mode,
     dialect: exportDialect(dialect, book, mode),
     pivot: requestedPivot,
+    review,
   } as const;
   const { active, first, manifest } = exportRoster(
     book,
@@ -188,11 +203,73 @@ export function encodeXlsx(
   if (request && "manifest" in request) checkRoster(manifest, request.manifest);
   const pivot = exportPivot(book, mode, requestedPivot);
   const profile = target.dialect === "strict" ? strict : transitional;
-  const { sheetNS, relNS } = profile;
   if (book.tables?.length && mode !== "formatted")
     throw new XlsxError("unsupported", "Use formatted export for tables");
   if (book.conditions?.length)
     throw new XlsxError("unsupported", "Cannot export conditional rules");
+  return { active, first, manifest, profile, pivot, target };
+}
+
+/** Stop at the first unsupported formula. No XML, styles or report
+ * reconstruction are needed to explain what the proposed file contains. */
+export function reviewExport(
+  book: Workbook,
+  mode: "data-only" | "formatted",
+  pivot: PivotExport | undefined,
+  dialect: Vocabulary["dialect"],
+  activeSheetId: string | undefined,
+  request: ExportAccess & { manifest: string },
+): XlsxExportReview {
+  const { active } = plan(
+    book,
+    mode,
+    pivot,
+    dialect,
+    activeSheetId,
+    request,
+    true,
+  );
+  let hidden = 0,
+    veryHidden = 0;
+  const budget = { cells: 0, text: 0 };
+  for (const sheet of book.sheets) {
+    if (sheet.visibility === "hidden") hidden++;
+    if (sheet.visibility === "veryHidden") veryHidden++;
+    for (const cell of outputCells(sheet)) {
+      const { value } = cell;
+      countCell(budget, value);
+      if (typeof value === "object" && "formula" in value)
+        checkFormula(sheet, address(cell), value.formula);
+    }
+  }
+  return {
+    mode,
+    dialect,
+    openingSheet: book.sheets[active ?? 0].name,
+    hidden,
+    veryHidden,
+  };
+}
+
+/** Serialize a fresh package. Deliberately omit cached formula values. */
+export function encodeXlsx(
+  book: Workbook,
+  mode: "data-only" | "formatted" = "data-only",
+  requestedPivot?: PivotExport,
+  dialect?: Vocabulary["dialect"],
+  activeSheetId?: string,
+  request?: ExportAccess & { manifest?: string },
+) {
+  const { active, first, manifest, profile, pivot, target } = plan(
+    book,
+    mode,
+    requestedPivot,
+    dialect,
+    activeSheetId,
+    request,
+    false,
+  );
+  const { sheetNS, relNS } = profile;
   const files: Record<string, Uint8Array> = {};
   const budget = { cells: 0, text: 0 };
   const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.";

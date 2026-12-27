@@ -4,6 +4,7 @@
 
 ### Added
 
+- Call `reviewXlsxExport` before asking to share a new file. Check formulas in a cancellable worker and show the opening tab, mode, dialect and separate hidden counts without writing a file. Still handle export failures such as unsupported styles and archive size limits.
 - Include hidden and very hidden worksheets when saving an authored workbook. After confirmation pass `source: "new"` and `includeHiddenSheets: true` to `exportXlsx` in either mode. The opening tab must be visible. The first visible tab opens by default. Requests to rebuild a PivotTable still require an all-visible workbook.
 - Use `createRestorableXlsx(result)` once per original opt-in import to start an editor that can show ordinarily hidden tabs. Reopen the file to start another independent editing session.
 - Use `importXlsx(bytes, { includeHiddenSheets: true })` to keep hidden and very hidden worksheets. Build navigation from `visibleSheets` in `@dattum/core`. Read `workbook.sourceHiddenSheets` for the two original counts. The default import still refuses these files. Current writers decline a marked snapshot even after all worksheets are visible. Warn before sharing the original, which contains all hidden data.
