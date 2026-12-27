@@ -467,6 +467,12 @@ const cells = cellTools({ merge: reviewedMerge({ feedback, deadlines }) });
   second request. A missing or failed presentation cancels safely. In `hide`,
   remove only the specified request. Dispose the channel on view teardown
   with `feedback.dispose()` or pass an `AbortSignal` when creating it.
+- Pass a separate signal to `await feedback.confirm(question, signal)` when
+  a single question can expire. For example, abort it if the active tab
+  changes during a download review. The pending answer becomes `"cancel"`,
+  the view receives a dismissal and later prompts can still open. Check the
+  signal and the current document after awaiting the answer. Aborting cannot
+  revoke an answer that has already settled.
 - Omit `deadlines` for a warning on every destructive merge. If enabled,
   retain the store across view changes and call `deadlines.dispose()` on
   document close. For other decisions use your own key, duration and store.

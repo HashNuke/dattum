@@ -273,3 +273,130 @@ it("cancels a broken question without blocking future decisions", async () => {
   expect(await view.confirm(question)).toBe("accept");
   view.dispose();
 });
+
+it("withdraws a single question and leaves later replies and notices usable", async () => {
+  const cancel = new AbortController();
+  const dismiss = vi.fn(),
+    notify = vi.fn();
+  const requests: ConfirmationRequest<number>[] = [];
+  const view = createFeedback<number>({
+    present(q) {
+      requests.push(q);
+    },
+    dismiss,
+    notify,
+  });
+  try {
+    const first = view.confirm(question, cancel.signal);
+    await Promise.resolve();
+    cancel.abort();
+    expect(dismiss).toHaveBeenCalledExactlyOnceWith(requests[0]);
+    expect(await first).toBe("cancel");
+    expect(view.closed()).toBe(false);
+    const second = view.confirm(question);
+    requests[0].answer("accept");
+    requests[1].answer("accept");
+    expect(await second).toBe("accept");
+    expect(dismiss).toHaveBeenCalledTimes(2);
+    view.notify({ severity: "info", summary: "Ready" });
+    expect(notify).toHaveBeenCalledOnce();
+  } finally {
+    view.dispose();
+  }
+});
+it.each(["before", "while reading", "while presenting"] as const)(
+  "handles cancellation %s without releasing early consent",
+  async (when) => {
+    const cancel = new AbortController();
+    const dismiss = vi.fn();
+    const present = vi.fn((request: ConfirmationRequest<number>) => {
+      request.answer("accept");
+      cancel.abort();
+      return new Promise<void>(() => {});
+    });
+    const view = createFeedback<number>({ present, dismiss });
+    try {
+      if (when === "before") cancel.abort();
+      const pending = view.confirm(
+        {
+          ...question,
+          get title() {
+            if (when === "while reading") cancel.abort();
+            return question.title;
+          },
+        },
+        cancel.signal,
+      );
+      const count = when === "while presenting" ? 1 : 0;
+      expect(present).toHaveBeenCalledTimes(count);
+      expect(dismiss).toHaveBeenCalledTimes(count);
+      expect(await pending).toBe("cancel");
+      expect(view.closed()).toBe(false);
+    } finally {
+      view.dispose();
+    }
+  },
+);
+it.each(["cancel", "accept", "throw", "dispose"] as const)(
+  "releases the decision signal on %s and isolates late aborts",
+  async (end) => {
+    const controller = new AbortController();
+    const remove = vi.spyOn(controller.signal, "removeEventListener");
+    const dismiss = vi.fn();
+    const view = createFeedback<number>({
+      present(request) {
+        if (end === "throw") throw Error("no surface");
+        if (end !== "dispose") request.answer(end);
+      },
+      dismiss,
+    });
+    try {
+      const pending = view.confirm(question, controller.signal);
+      if (end === "dispose") view.dispose();
+      expect(await pending).toBe(end === "accept" ? "accept" : "cancel");
+      expect(remove).toHaveBeenCalledExactlyOnceWith(
+        "abort",
+        expect.any(Function),
+      );
+      controller.abort();
+      expect(dismiss).toHaveBeenCalledOnce();
+    } finally {
+      remove.mockRestore();
+      view.dispose();
+    }
+  },
+);
+
+it.each(["accept", "mute"] as const)(
+  "rejects an early listener replying %s during abort dispatch",
+  async (answer) => {
+    for (const source of ["view", "request"]) {
+      const controller = new AbortController();
+      let presented!: ConfirmationRequest<number>;
+      controller.signal.addEventListener("abort", () =>
+        presented.answer(answer),
+      );
+      const dismiss = vi.fn();
+      const view = createFeedback<number>({
+        ...(source === "view" ? { signal: controller.signal } : {}),
+        dismiss,
+        present(request) {
+          presented = request;
+        },
+      });
+      try {
+        const pending = view.confirm(
+          { ...question, muteLabel: "Remember" },
+          source === "request" ? controller.signal : undefined,
+        );
+        await Promise.resolve();
+        controller.abort();
+        expect(await pending).toBe("cancel");
+        expect(dismiss).toHaveBeenCalledOnce();
+        expect(view.closed()).toBe(source === "view");
+      } finally {
+        view.dispose();
+      }
+    }
+  },
+);
