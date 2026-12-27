@@ -7,6 +7,7 @@ import { DeveloperDetails } from "./DeveloperDetails";
 import { save } from "./save";
 import metadataUrl from "../../../packages/xlsx/fixtures/metadata-transitional.xlsx?url&inline";
 import productUrl from "../../../packages/xlsx/fixtures/labels-transitional.xlsx?url&inline";
+import openingUrl from "../../../packages/xlsx/fixtures/opening-transitional.xlsx?url&inline";
 import zip64Url from "../../../packages/xlsx/fixtures/zip64/Always-stream.xlsx?url&inline";
 import alternateUrl from "../../../packages/xlsx/fixtures/alternate-transitional.xlsx?url&inline";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
@@ -147,56 +148,70 @@ export function WorkbookPanel({
         <button disabled={!model.ready} onClick={() => picker.current?.click()}>
           Open XLSX
         </button>
-        {!session &&
-          [
-            {
-              url: sampleUrl,
-              name: "formulas.xlsx",
-              label: "Open formula sample",
-            },
-            {
-              url: alternateUrl,
-              name: "alternate-transitional.xlsx",
-              label: "Open compatibility sample",
-              // Only this exact bundled sample has an independent Calc check.
-              loaded:
-                "B1 opened as 5 here and 37 in LibreOffice Calc 26.2.7.3. Calc used the fallback value.",
-            },
-            {
-              url: metadataUrl,
-              name: "metadata-transitional.xlsx",
-              label: "Open metadata sample",
-              loaded:
-                "Change A2 to Tea and B1 to 8. Choose Check edited copy to review both changes and keep the formatting.",
-            },
-            {
-              url: productUrl,
-              name: "Products.xlsx",
-              label: "Open product sample",
-              loaded:
-                "Change A1 to Mocha. A2 and Catalog!A3 should still say Coffee. Choose Check edited copy.",
-            },
-            {
-              url: zip64Url,
-              name: "Orders-ZIP64.xlsx",
-              label: "Open ZIP64 sample",
-              loaded:
-                "Choose Inspect file to see the ZIP64 entries. Change B1 from 5 to 8, then choose Check edited copy.",
-            },
-          ].map(({ url, name, label, loaded }) => (
-            <button
-              key={name}
-              disabled={!model.ready || model.busy}
-              onClick={() => {
-                const bytes = Uint8Array.from(atob(url.split(",")[1]), (c) =>
-                  c.charCodeAt(0),
-                );
-                void model.open(new File([bytes], name), loaded);
-              }}
-            >
-              {label}
-            </button>
-          ))}
+        {!session && (
+          <div
+            className="file-samples"
+            role="group"
+            aria-label="Sample workbooks"
+          >
+            {[
+              {
+                url: sampleUrl,
+                name: "formulas.xlsx",
+                label: "Open formula sample",
+              },
+              {
+                url: alternateUrl,
+                name: "alternate-transitional.xlsx",
+                label: "Open compatibility sample",
+                // Only this exact bundled sample has an independent Calc check.
+                loaded:
+                  "B1 opened as 5 here and 37 in LibreOffice Calc 26.2.7.3. Calc used the fallback value.",
+              },
+              {
+                url: metadataUrl,
+                name: "metadata-transitional.xlsx",
+                label: "Open metadata sample",
+                loaded:
+                  "Change A2 to Tea and B1 to 8. Choose Check edited copy to review both changes and keep the formatting.",
+              },
+              {
+                url: productUrl,
+                name: "Products.xlsx",
+                label: "Open product sample",
+                loaded:
+                  "Change A1 to Mocha. A2 and Catalog!A3 should still say Coffee. Choose Check edited copy.",
+              },
+              {
+                url: openingUrl,
+                name: "Catalog.xlsx",
+                label: "Open saved tab sample",
+                loaded:
+                  "This file opens on Catalog. Switch to Orders, then choose Go to Catalog in the workbook details.",
+              },
+              {
+                url: zip64Url,
+                name: "Orders-ZIP64.xlsx",
+                label: "Open ZIP64 sample",
+                loaded:
+                  "Choose Inspect file to see the ZIP64 entries. Change B1 from 5 to 8, then choose Check edited copy.",
+              },
+            ].map(({ url, name, label, loaded }) => (
+              <button
+                key={name}
+                disabled={!model.ready || model.busy}
+                onClick={() => {
+                  const bytes = Uint8Array.from(atob(url.split(",")[1]), (c) =>
+                    c.charCodeAt(0),
+                  );
+                  void model.open(new File([bytes], name), loaded);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {model.busy ? (
           <button onClick={model.cancel}>Cancel import</button>
         ) : (

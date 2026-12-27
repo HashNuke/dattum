@@ -11,6 +11,12 @@ The file stays on this device. The app loads its optional XLSX worker code over 
 
 Each open import retains its original bytes (up to 32 MiB), parsed sheets and edit history in memory. Close unused files. A reload clears all local sessions. Imports use a scrolling window, with direct address entry, resize handles, worksheet tabs, history and copy commands. Adjust a heading edge with the pointer or focus its handle and use the arrow keys. Home resets the size. These view changes stay local. The initial density for each sheet follows the screen size when first displayed. On exceptionally large displays the scroll area stops growing to keep the mounted window within 10,000 cells. All addresses remain reachable. The authoring toolbar, formula entry and formatted download belong to Sales and new workbooks.
 
+### Return to the original opening sheet
+
+In **Open an XLSX file**, choose **Open saved tab sample**. In Spreadsheet choose **File → Open XLSX** with the [Strict](../../packages/xlsx/fixtures/opening-strict.xlsx), [Transitional](../../packages/xlsx/fixtures/opening-transitional.xlsx) or [LibreOffice Calc](../../packages/xlsx/fixtures/opening-calc.xlsx) example. Catalog opens on Cocoa in A1. Orders is still first in the tab list.
+
+In either synthetic example, select A3 on Catalog. In Spreadsheet you can type `Catalog!A3` in the name box. Switch to Orders and check that A1 shows Coffee. Open **Review import** in Spreadsheet or use the details beside the grid in the file demo. Choose **Go to Catalog**. The cursor returns to A3. This navigation leaves Undo disabled until you make an edit.
+
 ### Use the saved opening tab in a host
 
 The [Catalog example](../../packages/xlsx/fixtures/opening-strict.xlsx) lists Orders first, but opens on Catalog. The optional `activeSheetId` belongs to the returned workbook. Resolve it before mounting your view. If your host assigns new worksheet IDs, map this one too.
