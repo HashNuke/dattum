@@ -16,7 +16,7 @@ import { createCopyReview, type CopyReview } from "./preserved-copy";
 import { save } from "./save";
 
 const reason = {
-  edit: "This copy can update existing numbers, booleans and plain inline text. Undo other changes and try again.",
+  edit: "This copy can update existing numbers, booleans and plain text. Undo other changes and try again.",
   package: "This file has parts or formatting Dattum can’t preserve.",
   workbook: "Dattum can’t preserve this workbook’s settings.",
   worksheet: "Dattum can’t preserve all features on these sheets.",
@@ -37,6 +37,25 @@ const correction = {
 function quantity(n: number, label: string) {
   return n + " " + label + (n === 1 ? "" : "s");
 }
+/** A label can move in the file even when its value in the grid stays put. */
+function sharedLabelDetail({
+  tableChanged,
+  entries,
+  originalEntries,
+  reindexedCells,
+}: NonNullable<XlsxPreservedCopy["sharedStrings"]>) {
+  const direction = entries > originalEntries ? "increased" : "decreased";
+  const labels = !tableChanged
+    ? "Reused existing labels."
+    : originalEntries === entries
+      ? "Updated the shared labels."
+      : `Shared labels ${direction} from ${originalEntries} to ${entries}.`;
+  const references = reindexedCells
+    ? "Updated " + quantity(reindexedCells, "label reference") + "."
+    : "No label references moved.";
+  return labels + " " + references;
+}
+
 function Summary({ copy }: { copy: Omit<XlsxPreservedCopy, "bytes"> }) {
   const retained = copy.sourceLocation
     ? copy.documentIds
@@ -52,6 +71,7 @@ function Summary({ copy }: { copy: Omit<XlsxPreservedCopy, "bytes"> }) {
         {quantity(copy.changedCells, "cell")} changed on{" "}
         {quantity(copy.editedSheets, "sheet")}
       </strong>
+      {copy.sharedStrings && <p>{sharedLabelDetail(copy.sharedStrings)}</p>}
       <p>
         {quantity(copy.changedParts, "part")} updated. {copy.retainedParts} kept
         byte for byte. Repacked as ZIP32.
