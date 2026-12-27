@@ -1,3 +1,5 @@
+import { checkSheets } from "./packed-sheets.js";
+import { checkHomeIcons } from "./packed-icons.js";
 import { checkInspection } from "./packed-inspection.js";
 import { checkWorkbookHosts } from "./packed-workbook.js";
 import { checkView } from "./packed-view.js";
@@ -57,6 +59,7 @@ function pack() {
             "formula.css",
             "toolbar.css",
             "compact.css",
+            "sheets.css",
             "view.css",
             "THIRD_PARTY_NOTICES",
           ]
@@ -336,6 +339,7 @@ async function browserFixture(
     await page.goto("https://example.test/");
     const firstEdit = await exerciseHost(page);
     if (kind === "plain") {
+      await checkHomeIcons(page);
       // Match the chevron in the packaged CSS without restyling a host's
       // unrelated fields, list boxes or multiselects.
       const fields = await page.evaluate(() => {
@@ -460,6 +464,7 @@ try {
       await checkCommands(dir);
       await checkHighlights(browser, dir);
       await checkToolbar(browser, dir);
+      await checkSheets(browser, dir);
       await checkDensity(browser, dir);
       await checkView(browser, dir);
       await checkWorkbookHosts(browser, dir, major);

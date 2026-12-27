@@ -27,7 +27,12 @@ import {
 } from "./structural.js";
 import { parseFormula } from "./expression.js";
 import { writable } from "./formatters.js";
-import { changeFeed, type ChangeSet, type ChangeSource } from "./changes.js";
+import {
+  changeFeed,
+  type ChangeSet,
+  type ChangeSource,
+  type SheetDelta,
+} from "./changes.js";
 import { commands } from "./commands.js";
 import type { Editor } from "./index.js";
 import {
@@ -37,14 +42,14 @@ import {
   type Diagnostic,
 } from "./proposals.js";
 import {
-  blockIndex,
+  writeSheet,
+  createWorkbook,
   ownWorkbook,
   sealWorkbook,
   sheetById,
   readStoredCell,
   type StoredValue,
   type Workbook,
-  type Worksheet,
 } from "./workbook.js";
 import type { Cell } from "./index.js";
 
@@ -69,6 +74,7 @@ export type WorkbookValidator = (
   nextLayout?: Layout,
   nextConditions?: Conditions,
   nextTables?: Tables,
+  sheet?: SheetDelta,
 ) => readonly Diagnostic[];
 
 /** A local workbook session. Selection and draft text belong to the presenter. */
@@ -82,7 +88,7 @@ export interface WorkbookEditor
   registerValidator(validate: WorkbookValidator): () => void;
   /** Return the current immutable revision. */
   getWorkbook(): Workbook;
-  /** Monotonic generation for invalidating coordinate-bound integrations after insertion, deletion, table changes, undo or redo. */
+  /** Monotonic generation for invalidating coordinate-bound integrations after row, column, worksheet or table changes, including undo and redo. */
   getStructureRevision(): number;
   /** Commit a batch atomically. Returns the resulting revision, unchanged for a no-op.
    * @throws Error on stale revision, duplicate targets, invalid coordinates or type errors.
@@ -144,62 +150,6 @@ export function parseCellEdit(
   return text;
 }
 
-type Line = Record<number, StoredValue>;
-type Group = Record<number, Line>;
-function replace(sheet: Worksheet, writes: Replacement[]): Worksheet {
-  const blocks: Record<number, Group> = { ...sheet.blocks };
-  let { rows, columns } = sheet;
-  let shrink = false;
-  // Clone each touched block and row only once. Unchanged frozen records remain shared.
-  for (const { row, column, value } of writes) {
-    const key = blockIndex(row);
-    if (!blocks[key] || Object.isFrozen(blocks[key]))
-      blocks[key] = { ...blocks[key] };
-    const group = blocks[key];
-    if (!group[row] || Object.isFrozen(group[row]))
-      group[row] = { ...group[row] };
-    if (value === undefined) {
-      delete group[row][column];
-
-      shrink ||= columns === column + 1 || rows === row + 1;
-    } else {
-      group[row][column] = value;
-      rows = Math.max(rows, row + 1);
-      columns = Math.max(columns, column + 1);
-    }
-  }
-  if (shrink) {
-    rows = 0;
-    columns = 0;
-  }
-  for (const index in blocks) {
-    const group = blocks[index];
-    if (!shrink && Object.isFrozen(group)) continue;
-    for (const key in group) {
-      const line = group[key];
-      // Clean a cleared row once, even when undoing thousands of adjacent writes.
-      if (!Object.isFrozen(line) && !Object.keys(line).length) {
-        delete group[key];
-        continue;
-      }
-      if (shrink) {
-        rows = Math.max(rows, Number(key) + 1);
-        columns = Math.max(columns, Number(Object.keys(line).at(-1)) + 1);
-      }
-      Object.freeze(line);
-    }
-    if (!Object.isFrozen(group) && !Object.keys(group).length)
-      delete blocks[index];
-    Object.freeze(group);
-  }
-  return Object.freeze({
-    ...sheet,
-    rows,
-    columns,
-    blocks: Object.freeze(blocks),
-  });
-}
-
 // This internal writer is only captured by the authored-workbook constructor.
 // No editor, agent request, import or collaboration host receives it.
 export type EntryActions = Transactions &
@@ -207,20 +157,39 @@ export type EntryActions = Transactions &
     references<T>(
       factory: (...args: Parameters<typeof referenceActions>) => T,
     ): T;
+    appendSheet(base: number, sheet: SheetDelta): number;
     replace(base: number, writes: readonly Replacement[]): number;
   };
 type WriteMode = "scalar" | "entry" | "formula" | "formula-entry" | "history";
 export function workbookEditor(
   initial: Workbook,
-  attach?: (entry: EntryActions) => void,
+  attach?: (
+    references: EntryActions["references"],
+    proposals: (origin: "entry") => Transactions,
+    prepare: (
+      base: number,
+      writes: readonly Replacement[],
+      mode: "entry" | "formula-entry" | "history",
+      formats?: Formats,
+      layout?: Layout,
+      conditions?: Conditions,
+      tables?: Tables,
+      sheet?: SheetDelta,
+    ) => readonly CellChange[],
+    publish: (
+      changes: readonly CellChange[],
+      kind: "apply" | "entry" | "formula-entry",
+    ) => number,
+  ) => void,
+  reconcile?: (delta: SheetDelta) => void,
 ): WorkbookEditor {
   let current = ownWorkbook(initial);
-  const feed = changeFeed();
+  const feed = changeFeed(reconcile);
   type Batch = readonly CellChange[];
   // Tie sparse before/after metadata to the same history entry as its cell changes.
   type Metadata = Pick<
     ChangeSet,
-    "formatting" | "layout" | "conditions" | "tables"
+    "formatting" | "layout" | "conditions" | "tables" | "sheet"
   >;
   const metadata = new WeakMap<Batch, Metadata>();
   function difference<T>(previous: T, value?: T) {
@@ -271,6 +240,7 @@ export function workbookEditor(
     layout?: Layout,
     next?: Conditions,
     tables?: Tables,
+    sheetDelta?: SheetDelta,
   ): Batch {
     const indices: number[] = [];
     if (baseRevision !== current.revision)
@@ -421,8 +391,9 @@ export function workbookEditor(
     const formatting = difference(current.formats ?? emptyFormats, formats);
     const geometry = difference(current.layout ?? emptyLayout, layout);
     const conditions = difference(current.conditions ?? emptyConditions, next);
-    if (formatting || geometry || conditions || tables)
+    if (formatting || geometry || conditions || tables || sheetDelta)
       metadata.set(changes, {
+        ...(sheetDelta && { sheet: sheetDelta }),
         ...(formatting && { formatting }),
         ...(geometry && { layout: geometry }),
         ...(conditions && { conditions }),
@@ -446,6 +417,7 @@ export function workbookEditor(
           layout,
           next,
           tables,
+          sheetDelta,
         );
         if (!Array.isArray(diagnostics))
           throw Error("Expected synchronous validation diagnostics");
@@ -507,8 +479,16 @@ export function workbookEditor(
     }
     const sheets = current.sheets.map((sheet) => {
       const batch = grouped.get(sheet.id);
-      return batch ? replace(sheet, batch) : sheet;
+      return batch ? writeSheet(sheet, batch) : sheet;
     });
+    // Only the private authored writer and its LIFO history can change
+    // the roster. All edits to the new sheet must be undone before removal.
+    const delta = extra?.sheet;
+    if (delta) {
+      if (delta.action === "add")
+        sheets.push(createWorkbook([delta]).sheets[0]);
+      else sheets.pop();
+    }
     const revision = current.revision + 1;
     current = sealWorkbook({
       ...current,
@@ -519,7 +499,7 @@ export function workbookEditor(
       revision,
       sheets: Object.freeze(sheets),
     });
-    if (extra?.tables || protections.get(changes)?.structural)
+    if (delta || extra?.tables || protections.get(changes)?.structural)
       structureRevision++;
     if (kind !== "undo" && kind !== "redo") {
       future.length = 0;
@@ -566,6 +546,9 @@ export function workbookEditor(
       extra?.layout?.[key],
       extra?.conditions?.[key],
       extra?.tables?.[key],
+      undo && extra?.sheet
+        ? Object.freeze({ ...extra.sheet, action: "remove" as const })
+        : extra?.sheet,
     );
     const hooks = protections.get(item);
     if (hooks) {
@@ -603,13 +586,8 @@ export function workbookEditor(
       },
     );
   }
-  attach?.({
-    references,
-    ...proposals("entry"),
-    replace: (base, writes) =>
-      publish(prepare(base, writes, "formula-entry"), "formula-entry"),
-    apply: (base, writes) => publish(prepare(base, writes, "entry"), "entry"),
-  });
+  // Construct the extra writers only in the opt-in authored module.
+  attach?.(references, proposals, prepare, publish);
   return {
     ...proposals("apply"),
     ...commands(guard),

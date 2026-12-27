@@ -68,6 +68,17 @@ function index() {
   // the requested limit even if an earlier sheet contains 100,000 edits.
   const sheets = new Map<string | undefined, Set<WorksheetTarget>>();
   const rows = new Map<string, number>();
+  // Only an empty append and its inverse are possible. Toggling a
+  // stable ID twice returns to the saved roster, even during a save.
+  const roster = new Map<string, "add" | "remove">();
+  let hidden = 0;
+  function visible(target: DirtyRow) {
+    return (
+      "id" in target ||
+      target.sheetId === undefined ||
+      roster.get(target.sheetId) !== "remove"
+    );
+  }
   let tables: string | undefined;
   let conditions: string | undefined;
   let layout: string | undefined;
@@ -101,6 +112,15 @@ function index() {
         }
       }
     }
+    if (batch.sheet) {
+      const { id, action } = batch.sheet;
+      // A save may include cells on a sheet that undo has just removed.
+      // Preserve their baseline for redo but omit unreachable coordinates.
+      const count = sheets.get(id)?.size ?? 0;
+      hidden += action === "remove" ? count : -count;
+      if (roster.has(id)) roster.delete(id);
+      else roster.set(id, action);
+    }
     if (batch.tables) {
       tables ??= JSON.stringify(batch.tables.previous);
       if (tables === JSON.stringify(batch.tables.value)) tables = undefined;
@@ -127,7 +147,17 @@ function index() {
   return {
     cells,
     rows,
-    sheets,
+    visible,
+    get changedSheets() {
+      return roster.size > 0;
+    },
+    get count() {
+      return cells.size - hidden;
+    },
+    sheet(id?: string) {
+      if (id === undefined || roster.get(id) !== "remove")
+        return sheets.get(id);
+    },
     apply,
     get tables() {
       return tables !== undefined;
@@ -174,18 +204,20 @@ export function createDirtyTracker(editor: ChangeSource) {
   let source: ChangeSource | undefined = editor;
   const listeners = new Set<() => void>();
   function snapshot() {
-    const count = current.cells.size,
+    const count = current.count,
       schema = current.schema;
     return Object.freeze({
       revision,
       count,
       schema,
+      sheets: current.changedSheets,
       tables: current.tables,
       conditions: current.conditions,
       layout: current.layout,
       formatting: current.formatting,
       dirty:
         !!count ||
+        current.changedSheets ||
         schema ||
         current.formatting ||
         current.layout ||
@@ -230,10 +262,10 @@ export function createDirtyTracker(editor: ChangeSource) {
       };
     },
     /** Whether a worksheet has dirty cells. Omit the ID for a standalone sheet. */
-    hasSheet: (sheetId?: string) => current.sheets.has(sheetId),
+    hasSheet: (sheetId?: string) => !!current.sheet(sheetId),
     /** Count net changed cells on just one worksheet in constant time.
      * Omit the ID for a standalone sheet. Record fields are excluded. */
-    sheetCount: (sheetId?: string) => current.sheets.get(sheetId)?.size ?? 0,
+    sheetCount: (sheetId?: string) => current.sheet(sheetId)?.size ?? 0,
     /** List changed coordinates for a single worksheet in first-change order.
      * Omit the ID for a standalone sheet. Defaults to 100 results.
      * @throws RangeError for a non-integer limit or a limit outside 0 to 10,000.
@@ -242,23 +274,25 @@ export function createDirtyTracker(editor: ChangeSource) {
     listSheet(sheetId?: string, limit = 100) {
       checkLimit(limit);
       const result: WorksheetTarget[] = [];
-      for (const identity of current.sheets.get(sheetId) ?? []) {
+      for (const identity of current.sheet(sheetId) ?? []) {
         if (result.length === limit) break;
         result.push(identity);
       }
       return Object.freeze(result);
     },
     /** Test a stable record or source row without scanning changed cells. */
-    hasRow: (row: DirtyRow) => current.rows.has(rowKey(row)),
+    hasRow: (row: DirtyRow) =>
+      current.visible(row) && current.rows.has(rowKey(row)),
     /** Test a cell or field without exposing its contents. */
-    hasCell: (cell: ChangeTarget) => current.cells.has(cellKey(cell)),
+    hasCell: (cell: ChangeTarget) =>
+      current.visible(cell) && current.cells.has(cellKey(cell)),
     /** List up to 100 changed identities by default. The maximum is 10,000. */
     list(limit = 100) {
       checkLimit(limit);
       const result: ChangeTarget[] = [];
       for (const entry of current.cells.values()) {
         if (result.length === limit) break;
-        result.push(entry.target);
+        if (current.visible(entry.target)) result.push(entry.target);
       }
       return Object.freeze(result);
     },

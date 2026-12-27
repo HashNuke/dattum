@@ -20,7 +20,10 @@ baseline. Reloading the page discards all open workbooks.
 The pane compares stored values and formula text by address. It omits
 recalculated results. Inserting a row can change many addresses. A merged
 cell jump selects the current anchor. Formatting, stored layout, conditional
-rules and named tables appear as workbook flags. Temporary zoom, manual
+rules and named tables appear as workbook flags. Adding an empty worksheet
+shows **Sheet added or removed** even with zero changed cells. Undoing
+creation hides that sheet's cell changes. Redo compares it against the
+same baseline. Temporary zoom, manual
 resizing, filtering and sorting are view settings. The pane lists the
 first 100 changed cells per sheet. Long values are shortened.
 

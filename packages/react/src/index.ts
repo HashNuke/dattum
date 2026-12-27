@@ -18,7 +18,7 @@ import {
   type SpreadsheetConfig,
   type DataGridConfig,
 } from "@dattam/core";
-import { mountGrid } from "@dattam/dom";
+import { mountGrid, bindSheetStrip, type SheetStripOptions } from "@dattam/dom";
 
 const Context = createContext<Editor | null>(null);
 /** Supply a host-owned editor to descendant controls and grids. */
@@ -274,4 +274,33 @@ export function WorkbookSheet({
   menus?: WorksheetOptions["menus"];
 }) {
   return createElement(WorksheetSurface, { editor, rows, columns, menus });
+}
+
+/** Worksheet actions, scrollable tabs and a searchable modal picker.
+ * Import `@dattam/dom/sheets.css`. Memoize options to avoid dismissing an
+ * open picker on parent renders. The presenter stays owned by the caller.
+ * The component releases its listeners and any host hold when unmounted.
+ * @example
+ * const options = useMemo(() => ({ add: sheetCommand(sheets, presenter) }), [sheets, presenter]);
+ * return createElement(SheetStrip, { presenter, options });
+ */
+export function SheetStrip({
+  presenter,
+  options,
+}: {
+  presenter: WorkbookPresenter;
+  options?: SheetStripOptions;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const binding = useRef<ReturnType<typeof bindSheetStrip> | null>(null);
+  useLayoutEffect(() => {
+    const next = bindSheetStrip(host.current!, presenter, options);
+    binding.current = next;
+    return () => {
+      binding.current = null;
+      next.dispose();
+    };
+  }, [presenter, options]);
+  useLayoutEffect(() => binding.current?.refresh());
+  return createElement("div", { ref: host, className: "dattam-sheet-strip" });
 }

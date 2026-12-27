@@ -3,6 +3,7 @@ import { changeFeed, type ChangeSource, type ValueChange } from "./changes.js";
 export type {
   ChangeSource,
   ChangeSet,
+  SheetDelta,
   ValueChange,
   ChangeTarget,
 } from "./changes.js";
@@ -602,6 +603,8 @@ export {
   type WorkbookEntry,
   type FormulaEntry,
 } from "./authored.js";
+export type { SheetCreation } from "./sheet-creation.js";
+export { sheetCommand } from "./sheet-command.js";
 export { numberTools } from "./number-tools.js";
 export {
   viewTools,
@@ -681,3 +684,4 @@ export {
 } from "./feedback.js";
 export { reviewMerge, type MergeSummary, type MergeReview } from "./merge.js";
 export { reviewedMerge, type MergeOptions } from "./merge-action.js";
+export { sheetLabels, worksheetTabs } from "./sheet-labels.js";

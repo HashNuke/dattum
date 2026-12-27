@@ -1,4 +1,4 @@
-import { sheetLabels } from "./sheet-labels";
+import { sheetLabels } from "@dattam/core";
 import type { XlsxDialect } from "@dattam/xlsx";
 import { WorkbookSource } from "./WorkbookSource";
 import { parseDestination } from "./go-to";
@@ -466,18 +466,20 @@ export function WorkbookView({
           </button>
         </div>
         {jumpError && <p role="alert">{jumpError}</p>}
-        <div className="sheet-tabs">
-          {book.sheets.map((sheet) => (
-            <button
-              key={sheet.id}
-              disabled={state.mode !== "navigate"}
-              aria-pressed={sheetId === sheet.id}
-              onClick={() => presenter.activate(sheet.id)}
-            >
-              {labelSheet(sheet)}
-            </button>
-          ))}
-        </div>
+        {!compact && (
+          <div className="sheet-tabs">
+            {book.sheets.map((sheet) => (
+              <button
+                key={sheet.id}
+                disabled={state.mode !== "navigate"}
+                aria-pressed={sheetId === sheet.id}
+                onClick={() => presenter.activate(sheet.id)}
+              >
+                {labelSheet(sheet)}
+              </button>
+            ))}
+          </div>
+        )}
         <form
           className="formula-bar"
           onSubmit={(event) => {

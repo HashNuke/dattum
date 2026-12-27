@@ -47,6 +47,7 @@ export function Formatting() {
         <DataMeasurements kind="clear" />
         <DataMeasurements kind="merge" />
         <DataMeasurements kind="changes" />
+        <DataMeasurements kind="sheets" />
       </DeveloperDetails>
     </>
   );

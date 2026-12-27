@@ -84,6 +84,17 @@ function bindCellCommands(
     ))
       button.replaceChildren(artwork(root.ownerDocument, icon));
   }
+  // Keep the compact captions for number-format commands in the opt-in toolbar.
+  for (const [id, symbol] of Object.entries({
+    currency: "$",
+    percent: "%",
+    groupDigits: ",",
+  })) {
+    for (const button of root.querySelectorAll(
+      'button[data-command="' + id + '"]:not([aria-haspopup])',
+    ))
+      button.textContent = symbol;
+  }
   const clear = root.querySelector<HTMLButtonElement>(
     'button[data-command="clearContents"]',
   );

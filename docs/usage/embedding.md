@@ -66,6 +66,73 @@ function closeSheet() {
 }
 ```
 
+## Add sheet controls
+
+Give the grid and the strip the same presenter. In a new workbook, request
+`sheets: true` to allow creation. Share the resulting command between the
+plus button and the Insert menu. This example expects separate elements
+with IDs `grid` and `tabs`.
+
+```js
+import {
+  createAuthoredWorkbook,
+  createWorkbook,
+  createWorkbookPresenter,
+  sheetCommand,
+} from "@dattam/core";
+import { bindSheetStrip, mountWorksheet } from "@dattam/dom";
+import "@dattam/dom/style.css";
+import "@dattam/dom/sheets.css";
+
+const { editor, entry, sheets } = createAuthoredWorkbook({
+  source: "new",
+  workbook: createWorkbook([{ id: "sales", name: "Sales" }]),
+  sheets: true,
+});
+const presenter = createWorkbookPresenter(editor, { entry });
+const add = sheetCommand(sheets, presenter);
+const menus = {
+  bar: [{ label: "Insert", items: [add.id] }],
+  commands: [add],
+};
+const unmount = mountWorksheet(document.getElementById("grid"), {
+  presenter,
+  rows: 12,
+  columns: 8,
+  menus,
+});
+const strip = bindSheetStrip(document.getElementById("tabs"), presenter, {
+  add,
+});
+
+function closeWorkbook() {
+  strip.dispose();
+  unmount();
+  presenter.dispose();
+}
+```
+
+In React, render `SheetStrip` next to `WorksheetGrid` from `@dattam/react`.
+Pass both the same `presenter`. Supply `menus`, `rows={12}` and `columns={8}`
+to the grid. Give `SheetStrip`
+a stable `options` object such as `useMemo(() => ({ add }), [add])`, with
+the command created once per presenter. Replacing the options dismisses the
+picker. Unmount both components before disposing of the presenter.
+
+Omit the creation command for viewers and imports. The strip still offers
+search and navigation. Use `unavailable` to explain a disabled plus button.
+During host-owned reviews, pass a synchronous guard as the third argument
+to `sheetCommand` that reads the current state on every call, for example
+`() => store.getSnapshot().reviewPending`. Call `strip.refresh()` when
+that state changes, or rerender the React component. If using React state
+directly, recreate the command and its options whenever the flag changes.
+
+Headless clients can call `sheets.add(editor.getChangeRevision())` to get
+`{ sheetId, revision }` without changing the active sheet. A stale revision,
+failed validation or a 129th sheet throws. Use the ID for navigation.
+Undo and redo preserve it, while a new addition after undo can reuse the
+display name with a different ID. Each presenter remembers its own selection.
+
 ## Moving from the basic grid
 
 Existing `Spreadsheet`, `DataGrid` and `Grid` imports still work. Keep record editors when stable IDs and field keys identify writes. For a coordinate-based workbook, convert initial values to zero-based stored cells and call `createWorkbook`. Replace basic string commands with revisioned workbook edits. Replace `mountGrid` with `mountWorksheet` or use the React components above. Register validators and observe changes on the workbook editor. A fresh editor starts a new history.

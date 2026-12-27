@@ -5,8 +5,10 @@ import { GoToCell } from "./GoToCell";
 import { focusWorkbook } from "./worksheet-files";
 import { ImportedWorksheet } from "./ImportedWorksheet";
 import "./worksheet-files.css";
+import "@dattam/dom/sheets.css";
 import {
   createFeedback,
+  sheetCommand,
   type ConfirmationRequest,
   type DeletionSummary,
   type MergeSummary,
@@ -18,6 +20,7 @@ import { DeletionEffects } from "./DeletionEffects";
 import { PivotPane } from "./PivotPane";
 import { TablePane } from "./TablePane";
 import {
+  type SheetStripOptions,
   bindFormulaBar,
   bindFormulaHighlights,
   bindWorksheetView,
@@ -31,11 +34,12 @@ import { blankSteps, examplesByRoute } from "./routes";
 import {
   useCallback,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { WorksheetGrid } from "@dattam/react";
+import { WorksheetGrid, SheetStrip } from "@dattam/react";
 import { sheetMenus, type WorksheetTool } from "./sheet-menus";
 import {
   createWorkspace,
@@ -215,6 +219,29 @@ function AuthoredWorksheet({
     () => (held ? store.holdActivation(doc) : undefined),
     [store, doc, held],
   );
+  // Keep menu closures stable. Commands must check current tool ownership
+  // even when a host invokes a previously captured menu action.
+  const blocked = held || !!tool;
+  const guard = useRef(false);
+  useLayoutEffect(() => {
+    if (!blocked) return;
+    guard.current = true;
+    // Release during cleanup, before the next strip reads availability in
+    // its child layout effect. A subsequent cell selection is unnecessary.
+    return () => {
+      guard.current = false;
+    };
+  }, [blocked]);
+  const addSheet = useMemo(
+    () =>
+      sheetCommand(
+        doc.sheets,
+        presenter,
+        () =>
+          !host.current || guard.current || store.getSnapshot().active !== doc,
+      ),
+    [doc, presenter, store],
+  );
   // Keep the command owner alive for this whole document view. Opening a
   // second file can change the menu while a decision is still outstanding.
   const lifetime = useRef<{
@@ -268,6 +295,7 @@ function AuthoredWorksheet({
         menuDocuments,
         pick,
         feedback,
+        addSheet,
         () => {
           setGuiding(true);
           guide.current?.showModal();
@@ -280,7 +308,7 @@ function AuthoredWorksheet({
           })),
       ),
     );
-  }, [store, doc, menuDocuments, toolbar, pick]);
+  }, [store, doc, menuDocuments, toolbar, pick, addSheet]);
   const mounted = !!menus;
   // File navigation mounts a new surface after the previous menu closes.
   // Resume the shared draft or active coordinate instead of losing keyboard focus.
@@ -294,7 +322,7 @@ function AuthoredWorksheet({
     if (field instanceof HTMLTextAreaElement)
       field.setSelectionRange(field.value.length, field.value.length);
   }, [mounted, presenter]);
-  function focusSelection() {
+  const focusSelection = useCallback(() => {
     const hostNode = host.current;
     if (!hostNode) return;
     const field =
@@ -303,7 +331,22 @@ function AuthoredWorksheet({
         : hostNode.querySelector<HTMLElement>('td[tabindex="0"]');
     field?.focus({ preventScroll: true });
     field?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
+  }, [presenter]);
+  const strip = useMemo<SheetStripOptions>(
+    () => ({
+      add: blocked ? undefined : addSheet,
+      hold: () => store.holdActivation(doc),
+      onActivate: focusSelection,
+      onError(error) {
+        lifetime.current?.feedback.notify({
+          severity: "error",
+          summary:
+            error instanceof Error ? error.message : "Sheet operation failed.",
+        });
+      },
+    }),
+    [blocked, addSheet, doc, store, focusSelection],
+  );
   useLayoutEffect(() => {
     // Narrowing the viewport to make room for a tool can hide the selection.
     // If the whole workspace needs scrolling, keep the newly focused pane
@@ -364,7 +407,7 @@ function AuthoredWorksheet({
             }}
           />
         )}
-        <SheetStatus document={doc} />
+        <SheetStatus document={doc} options={strip} />
         {jumping && (
           <GoToCell
             presenter={presenter}
@@ -501,7 +544,13 @@ function AuthoredWorksheet({
   );
 }
 
-function SheetStatus({ document: doc }: { document: AuthoredDocument }) {
+function SheetStatus({
+  document: doc,
+  options,
+}: {
+  document: AuthoredDocument;
+  options: SheetStripOptions;
+}) {
   const { presenter } = doc;
   const state = useSyncExternalStore(
     presenter.subscribe,
@@ -509,19 +558,7 @@ function SheetStatus({ document: doc }: { document: AuthoredDocument }) {
   );
   return (
     <footer>
-      <nav aria-label="Worksheets">
-        {state.book.sheets.map((sheet) => (
-          <button
-            type="button"
-            key={sheet.id}
-            aria-pressed={state.sheetId === sheet.id}
-            disabled={state.mode !== "navigate"}
-            onClick={() => presenter.activate(sheet.id)}
-          >
-            {sheet.name}
-          </button>
-        ))}
-      </nav>
+      <SheetStrip presenter={presenter} options={options} />
       <span>
         {state.mode === "edit"
           ? "Enter to save · Escape to cancel"
