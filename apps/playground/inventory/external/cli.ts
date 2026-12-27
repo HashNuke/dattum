@@ -12,7 +12,7 @@ import { caseSet, comparison, record, save } from "./compare.js";
 import { revision } from "../../revision.js";
 
 const usage =
-  "Use inventory [suite ...], paths <suite>, sources [suite ...] [--assertions] or replay [suite ...] [--save-cases path] [--compare path]";
+  "Use inventory [suite ...], paths <suite>, sources [suite ...] [--assertions [--calc]] or replay [suite ...] [--save-cases path] [--compare path]";
 function options() {
   try {
     const {
@@ -23,6 +23,7 @@ function options() {
       options: {
         "save-cases": { type: "string" },
         compare: { type: "string" },
+        calc: { type: "boolean" },
         assertions: { type: "boolean" },
       },
     });
@@ -34,6 +35,9 @@ function options() {
       (action === "paths" && selection.length !== 1) ||
       (action !== "replay" &&
         (values.compare !== undefined || values["save-cases"] !== undefined)) ||
+      (values.calc &&
+        (!values.assertions ||
+          (selection.length && !selection.includes("libreoffice")))) ||
       (values.assertions && action !== "sources") ||
       Object.values(values).some((v) => typeof v === "string" && !v.trim())
     )
@@ -42,6 +46,7 @@ function options() {
       action,
       selection,
       assertions: values.assertions,
+      calc: values.calc,
       saveTo: values["save-cases"],
       compareTo: values.compare,
     };
@@ -59,7 +64,7 @@ function previous(path: string) {
 /** Inventory is read-only. Replay prints only aggregate evidence to stdout.
  * A regression produces exit status 2 while retaining the current summary. */
 async function run() {
-  const { action, selection, saveTo, compareTo, assertions } = options();
+  const { action, selection, saveTo, compareTo, assertions, calc } = options();
   const start = performance.now();
   const started = new Date().toISOString();
   const build = revision();
@@ -85,6 +90,7 @@ async function run() {
           process.env.DATTAM_SOURCES_DIR ?? "",
           suite,
           assertions,
+          calc,
         ),
       );
     if (!isDeepStrictEqual(build, revision()))

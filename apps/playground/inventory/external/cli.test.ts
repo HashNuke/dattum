@@ -17,6 +17,9 @@ function command(...args: string[]) {
 it("rejects unknown actions and output flags in inventory mode", () => {
   for (const args of [
     ["evaluate"],
+    ["sources", "--calc"],
+    ["sources", "--assertions", "--calc", "poi"],
+    ["replay", "--assertions", "--calc"],
     ["inventory", "--save-cases", "bad.json"],
   ]) {
     const result = command(...args);
