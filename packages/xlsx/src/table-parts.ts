@@ -8,9 +8,8 @@ import {
   type WorkbookTable,
 } from "@dattam/core";
 import { strToU8 } from "fflate";
-import { attribute, pkgNS, relNS, scan, sheetNS, type Parts } from "./xml.js";
+import { attribute, pkgNS, scan, sheetNS, type Parts } from "./xml.js";
 import type { transitional } from "./vocabulary.js";
-const type = relNS + "/table";
 export const tableMime =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml";
 function product(name: string, left: string, right: string) {
