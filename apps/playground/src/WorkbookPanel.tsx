@@ -1,3 +1,4 @@
+import type { XlsxDialect } from "@dattam/xlsx";
 import { WorkbookSource } from "./WorkbookSource";
 import { parseDestination } from "./go-to";
 import { DeveloperDetails } from "./DeveloperDetails";
@@ -10,6 +11,7 @@ import { dimensions, useResizeHandles } from "./sizing";
 import { bindRangeDrag, handleLineBreak } from "@dattam/dom";
 import { FixtureEvidence } from "./FixtureEvidence";
 import {
+  useId,
   useEffect,
   useLayoutEffect,
   useSyncExternalStore,
@@ -706,13 +708,30 @@ export function WorkbookView({
 
 export function Downloads({ session }: { session: Session }) {
   const [exportMs, setExportMs] = useState<number>();
-  const [review, setReview] = useState(false);
+  const [dialect, setDialect] = useState<XlsxDialect>();
+  const radioGroup = useId();
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const submit = useRef<HTMLButtonElement>(null);
+  const restore = useRef(false);
+  // A background write can finish while the user is already editing another
+  // cell. Return focus only if the closing control still owns it.
+  function collapse(control: HTMLButtonElement | null) {
+    restore.current =
+      !!control && control.ownerDocument.activeElement === control;
+    setDialect(undefined);
+  }
+  useLayoutEffect(() => {
+    if (!dialect && restore.current) {
+      restore.current = false;
+      opener.current?.focus();
+    }
+  }, [dialect]);
   const { book, dirty } = session.presenter.getSnapshot();
   useEffect(() => {
-    setReview(false);
+    setDialect(undefined);
     setExportMs(undefined);
     setBusy(false);
     setStatus("");
@@ -722,6 +741,7 @@ export function Downloads({ session }: { session: Session }) {
     };
   }, [session]);
   async function write() {
+    if (!dialect || pending.current || dirty || session.blocked.length) return;
     const job = new AbortController();
     pending.current = job;
     setBusy(true);
@@ -731,14 +751,20 @@ export function Downloads({ session }: { session: Session }) {
       const start = performance.now();
       const bytes = await session.write(book, {
         mode: "data-only",
+        dialect,
         blocked: session.blocked,
         signal: job.signal,
       });
       if (job.signal.aborted) return;
       setExportMs(performance.now() - start);
-      save(bytes, "workbook-data.xlsx");
+      save(
+        bytes,
+        dialect === "strict"
+          ? "workbook-data-strict.xlsx"
+          : "workbook-data.xlsx",
+      );
       setStatus("Downloaded revision " + book.revision);
-      setReview(false);
+      collapse(submit.current);
     } catch (error) {
       if (pending.current === job)
         setStatus(
@@ -762,36 +788,66 @@ export function Downloads({ session }: { session: Session }) {
         Download original
       </button>
       <button
+        ref={opener}
         disabled={busy || dirty || !!session.blocked.length}
-        onClick={() => setReview(true)}
+        aria-expanded={dialect !== undefined}
+        onClick={() => {
+          setDialect(dialect ? undefined : "transitional");
+          setStatus("");
+          setExportMs(undefined);
+        }}
       >
         Download data-only copy
       </button>
       {dirty && <span>Apply or discard the draft first.</span>}
-      {review && (
+      {dialect && !session.blocked.length && (
         <>
-          <span>
-            {session.dialect === "strict"
-              ? "Converts Strict to Transitional. "
-              : "Creates a Transitional file. "}
-            Styles, drawings and document metadata are omitted. The copy
-            includes values, supported arithmetic and local SUM formulas with
-            one bounded range. Cached results are removed.
-          </span>
-          {busy ? (
-            <button onClick={() => pending.current?.abort()}>
-              Cancel export
+          <fieldset className="copy-dialect" disabled={busy}>
+            <legend>Copy format</legend>
+            {(["transitional", "strict"] as const).map((target) => (
+              <label key={target}>
+                <input
+                  type="radio"
+                  name={radioGroup}
+                  value={target}
+                  checked={dialect === target}
+                  disabled={busy}
+                  onChange={() => setDialect(target)}
+                />
+                {target === "strict" ? "Strict" : "Transitional"}
+              </label>
+            ))}
+          </fieldset>
+          <div className="copy-loss">
+            <strong aria-live="polite">
+              {dialect === session.dialect
+                ? dialect === "strict"
+                  ? "Creates a Strict file."
+                  : "Creates a Transitional file."
+                : dialect === "strict"
+                  ? "Converts Transitional to Strict."
+                  : "Converts Strict to Transitional."}
+            </strong>
+            <p>
+              Styles, drawings and document metadata are omitted. Dates appear
+              as serial numbers.
+            </p>
+            <p>
+              The copy keeps values, simple arithmetic and local SUM formulas
+              over one range. Cached results are removed.
+            </p>
+          </div>
+          <button
+            ref={submit}
+            disabled={!busy && (dirty || !!session.blocked.length)}
+            onClick={busy ? () => pending.current?.abort() : write}
+          >
+            {busy ? "Cancel export" : "Confirm download"}
+          </button>
+          {!busy && (
+            <button onClick={(event) => collapse(event.currentTarget)}>
+              Keep editing
             </button>
-          ) : (
-            <>
-              <button
-                disabled={dirty || !!session.blocked.length}
-                onClick={write}
-              >
-                Confirm download
-              </button>
-              <button onClick={() => setReview(false)}>Keep editing</button>
-            </>
           )}
         </>
       )}

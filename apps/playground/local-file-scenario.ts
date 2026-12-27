@@ -1,3 +1,4 @@
+import { checkWriterDialect } from "../../packages/xlsx/writer-contract.js";
 import { inspectSource } from "./inspect-scenario.js";
 import { checkImportDensity } from "./import-density.js";
 import assert from "node:assert/strict";
@@ -47,6 +48,17 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
         if (/^https?:/.test(r.url())) requests.push(r.url());
       });
       await page.context().setOffline(true);
+      checkWriterDialect(await readFile(authored), "transitional");
+      const starter = await download(async () => {
+        await menu("File").click();
+        await menu("Download Strict XLSX").press("Enter");
+      });
+      checkWriterDialect(await readFile(starter), "strict");
+      if (!touch && process.env.DATTAM_OUTPUT)
+        await copyFile(
+          starter,
+          join(process.env.DATTAM_OUTPUT, "starter-strict.xlsx"),
+        );
       await open({
         name: "broken.xlsx",
         mimeType: "application/octet-stream",
@@ -65,6 +77,7 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
       assert(!(await page.getByRole("toolbar").count()));
       await menu("File").click();
       assert(!(await menu("Download XLSX").count()));
+      assert(!(await menu("Download Strict XLSX").count()));
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
       const handle = page.getByLabel("Resize column B", { exact: true });
@@ -109,10 +122,51 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
       assert.deepEqual(await readFile(source), await readFile(original));
       await button("Download data-only copy").click();
       await dialog.getByText(/Styles, drawings/).waitFor();
-      await button("Keep editing").click();
+      const strict = dialog.getByRole("radio", { name: "Strict", exact: true });
+      const normal = dialog.getByRole("radio", {
+        name: "Transitional",
+        exact: true,
+      });
+      assert(await normal.isChecked());
+      await strict.check();
+      await dialog.getByText(/Converts Transitional to Strict/).waitFor();
+      await button("Keep editing").press("Enter");
+      assert(
+        await button("Download data-only copy").evaluate(
+          (el) => el === document.activeElement,
+        ),
+      );
       assert(!(await button("Confirm download").count()));
       await button("Download data-only copy").click();
+      assert(await normal.isChecked());
+      await normal.press("ArrowRight");
+      assert(await strict.isChecked());
+      assert(
+        await dialog.evaluate(
+          (el) =>
+            el.getBoundingClientRect().left >= 8 &&
+            el.getBoundingClientRect().right <= window.innerWidth - 8 &&
+            el.getBoundingClientRect().top >= 8 &&
+            el.getBoundingClientRect().bottom <= window.innerHeight - 8,
+        ),
+        "Copy dialog stays within the viewport",
+      );
+      assert(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      );
+      const strictCopy = await download(() =>
+        button("Confirm download").press("Enter"),
+      );
+      checkWriterDialect(await readFile(strictCopy), "strict");
+      if (!touch && process.env.DATTAM_OUTPUT)
+        await copyFile(
+          strictCopy,
+          join(process.env.DATTAM_OUTPUT, "stock-strict.xlsx"),
+        );
+      await button("Download data-only copy").click();
+      assert(await normal.isChecked());
       const copy = await download(() => button("Confirm download").click());
+      checkWriterDialect(await readFile(copy), "transitional");
       if (!touch && process.env.DATTAM_OUTPUT)
         await copyFile(
           copy,
@@ -178,6 +232,31 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
       page.once("dialog", (d) => d.accept());
       await fileAction(page, "Close workbook");
       await page.getByRole("main", { name: "Sales workbook" }).waitFor();
+      await open({
+        name: "reopen.xlsx",
+        mimeType: "application/octet-stream",
+        buffer: await readFile(strictCopy),
+      });
+      await button("Orders").click();
+      assert.equal(await cell("B2").innerText(), "17");
+      await fileAction(page, "Import details and downloads");
+      await sourceInfo.getByText("XLSX Strict", { exact: true }).waitFor();
+      await button("Close").click();
+      page.once("dialog", (d) => d.accept());
+      await fileAction(page, "Close workbook");
+      await fileAction(page, "New blank workbook");
+      await enter("A1", "Strict blank");
+      const blank = await download(() =>
+        fileAction(page, "Download Strict XLSX"),
+      );
+      checkWriterDialect(await readFile(blank), "strict");
+      if (!touch && process.env.DATTAM_OUTPUT)
+        await copyFile(
+          blank,
+          join(process.env.DATTAM_OUTPUT, "blank-strict.xlsx"),
+        );
+      page.once("dialog", (d) => d.accept());
+      await fileAction(page, "Close workbook");
       if (!touch) await additionalImports(page, authored);
       assert.deepEqual(requests, [], "workbook operations must stay local");
       assert.deepEqual(errors, []);
