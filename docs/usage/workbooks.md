@@ -45,6 +45,15 @@ Hosts can use [the original range report](../../packages/xlsx/README.md#compare-
 
 These views rebuild ranges when any sheet in an eligible import has a saved declaration, including an invalid one. Hosts can [opt in when creating a fresh file](../../packages/xlsx/README.md#rebuild-worksheet-ranges-in-a-new-copy). Empty sheets omit the range. Choosing **Download original** always keeps the original bytes.
 
+### Keep the saved ranges in an edited copy
+
+1. Download the [Strict sample](../../packages/xlsx/fixtures/exact-ranges-strict.xlsx) or [Transitional sample](../../packages/xlsx/fixtures/exact-ranges-transitional.xlsx). In Spreadsheet choose **File → Open XLSX**. In the file demo choose **Open XLSX**.
+2. Catalog opens first. Enter F9 in the name box or **Go to cell**. Double-click Water, replace the entire value with Cocoa and press Enter. Both A1 and F9 now use the same label.
+3. In Spreadsheet choose **Review import**. In either view choose **Check edited copy**. Look for **2 saved worksheet ranges kept**. The report also explains that three saved formula results were removed. A spreadsheet app can recalculate them when you open the copy.
+4. Choose **Download edited copy**, close the dialog if open, then reopen the download. Catalog still covers A1:F9 and F9 contains Cocoa. Orders still covers A1:E3. The original download from step 1 still contains Water.
+
+An edited copy can keep a saved range only when it matches the cell records exactly. A stale range on another tab can block saving an edit. Choose **Download original** to keep the input intact, or review the losses before [making a new data-only copy](#rebuild-the-saved-range-in-a-new-copy). Undoing all edits leaves no changes to check. It does not validate the input.
+
 ### Try a workbook with hidden sheets
 
 1. In **Open an XLSX file**, choose **Open hidden sheets sample**. In Spreadsheet, use **File → Open XLSX** with the [Strict](../../packages/xlsx/fixtures/hidden-links-strict.xlsx) or [Transitional](../../packages/xlsx/fixtures/hidden-links-transitional.xlsx) sample.

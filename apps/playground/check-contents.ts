@@ -1,3 +1,4 @@
+import { exercisePreservedRanges } from "./preserved-range-scenario.js";
 import { exerciseWorksheetRanges } from "./worksheet-range-scenario.js";
 import { exercisePreservationBenchmark } from "./preserve-benchmark-scenario.js";
 import { exerciseZip64 } from "./zip64-scenario.js";
@@ -61,6 +62,7 @@ try {
     await exerciseShared(browser, base);
     await exerciseOpening(browser, base);
     await exerciseWorksheetRanges(browser, base);
+    await exercisePreservedRanges(browser, base);
     await exerciseHidden(browser, base);
     await exerciseVisibility(browser, base);
     await exerciseHiddenOutput(browser, base);
