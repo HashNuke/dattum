@@ -4,6 +4,7 @@ import { WorkbookSource } from "./WorkbookSource";
 import { parseDestination } from "./go-to";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { save } from "./save";
+import metadataUrl from "../../../packages/xlsx/fixtures/metadata-transitional.xlsx?url&inline";
 import alternateUrl from "../../../packages/xlsx/fixtures/alternate-transitional.xlsx?url&inline";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
 import { inspectExpression, readStoredCell } from "@dattam/core";
@@ -157,6 +158,13 @@ export function WorkbookPanel({
               // Only this exact bundled sample has an independent Calc check.
               loaded:
                 "B1 opened as 5 here and 37 in LibreOffice Calc 26.2.7.3. Calc used the fallback value.",
+            },
+            {
+              url: metadataUrl,
+              name: "metadata-transitional.xlsx",
+              label: "Open metadata sample",
+              loaded:
+                "Change B1 from 5 to 8. Download a data-only copy to keep your edit. The original keeps the layout and revision details.",
             },
           ].map(({ url, name, label, loaded }) => (
             <button
@@ -927,8 +935,9 @@ export function Downloads({ session }: { session: Session }) {
                   : "Converts Strict to Transitional."}
             </strong>
             <p>
-              Styles, drawings and document metadata are omitted. Dates appear
-              as serial numbers.
+              Styles, drawings, row heights and document metadata such as
+              revision IDs and file locations are omitted. Dates appear as
+              serial numbers.
             </p>
             <p>
               The copy keeps values, simple arithmetic and local SUM formulas

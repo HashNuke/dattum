@@ -1,3 +1,4 @@
+import { exerciseOffice } from "./office-scenario.js";
 import { exerciseCompatibility } from "./compatibility-scenario.js";
 import { exerciseRecovery } from "./recovery-scenario.js";
 import { exerciseNameBox, exerciseAddressImport } from "./name-scenario.js";
@@ -38,6 +39,7 @@ try {
     await exerciseLocalXlsx(browser, base);
     await exerciseRecovery(browser, base);
     await exerciseCompatibility(browser, base);
+    await exerciseOffice(browser, base);
     await exerciseClipboardAndJump(browser, base);
     await exerciseChanges(browser, base);
     await exerciseConditionalFormatting(browser, base);

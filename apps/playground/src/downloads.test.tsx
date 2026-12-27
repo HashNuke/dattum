@@ -61,6 +61,9 @@ it("retains the original and resets pending choices on cancellation, failure and
   try {
     flushSync(() => root.render(<Downloads session={first} />));
     click("Download data-only copy");
+    expect(host.querySelector(".copy-loss")?.textContent).toContain(
+      "row heights",
+    );
     const choice = host.querySelector<HTMLInputElement>(
       'input[value="strict"]',
     );
