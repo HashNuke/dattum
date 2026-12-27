@@ -43,6 +43,14 @@ export type XlsxImport = Readonly<{
    * values. Keep the original file to retain all representations. */
   compatibility?: XlsxCompatibility;
   workbook: Workbook;
+  /** Opening worksheet from the first workbook window, resolved to a local
+   * ID in this workbook. If omitted, start on its first sheet. Translate
+   * this ID if you assign new identities. Activation is a view operation. */
+  activeSheetId?: string;
+  /** Primary limitation of the saved view. Invalid positions
+   * fall back to the first sheet. Only one window and one selected tab are
+   * displayed. See warnings for all applicable messages. */
+  openingIssue?: "invalid" | "multiple" | "selection";
   /** Verified local sum report, if available. */
   pivot?: ImportedPivot;
   /** Human-readable limitations, including Office metadata omitted from
@@ -64,8 +72,11 @@ export type XlsxImport = Readonly<{
  * @throws RangeError for a timeout outside 1 through 2147483647 milliseconds.
  * @example
  * ```ts
+ * import { createWorkbookEditor, createWorkbookPresenter } from "@dattum/core";
  * const result = await importXlsx(await file.arrayBuffer(), { signal });
- * console.log(result.dialect, result.workbook.sheets.map(sheet => sheet.name));
+ * const presenter = createWorkbookPresenter(createWorkbookEditor(result.workbook));
+ * if (result.activeSheetId !== undefined) presenter.activate(result.activeSheetId);
+ * // Mount the view here. Dispose the presenter when the view is released.
  * ```
  */
 export async function importXlsx(

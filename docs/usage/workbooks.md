@@ -11,6 +11,27 @@ The file stays on this device. The app loads its optional XLSX worker code over 
 
 Each open import retains its original bytes (up to 32 MiB), parsed sheets and edit history in memory. Close unused files. A reload clears all local sessions. Imports use a scrolling window, with direct address entry, resize handles, worksheet tabs, history and copy commands. Adjust a heading edge with the pointer or focus its handle and use the arrow keys. Home resets the size. These view changes stay local. The initial density for each sheet follows the screen size when first displayed. On exceptionally large displays the scroll area stops growing to keep the mounted window within 10,000 cells. All addresses remain reachable. The authoring toolbar, formula entry and formatted download belong to Sales and new workbooks.
 
+### Use the saved opening tab in a host
+
+The [Catalog example](../../packages/xlsx/fixtures/opening-strict.xlsx) lists Orders first, but opens on Catalog. The optional `activeSheetId` belongs to the returned workbook. Resolve it before mounting your view. If your host assigns new worksheet IDs, map this one too.
+
+```ts
+import { createWorkbookEditor, createWorkbookPresenter } from "@dattum/core";
+import { importXlsx } from "@dattum/xlsx";
+
+async function openFile(file: File) {
+  const result = await importXlsx(await file.arrayBuffer());
+  const presenter = createWorkbookPresenter(
+    createWorkbookEditor(result.workbook),
+  );
+  if (result.activeSheetId !== undefined)
+    presenter.activate(result.activeSheetId);
+  return { presenter, result };
+}
+```
+
+Show `result.warnings` and call `presenter.dispose()` when releasing the view. Without an explicit tab the first sheet opens. Check `openingIssue` for `invalid` when an unusable position or container causes a fallback, `multiple` for extra windows, or `selection` when the selected tabs conflict with the opening tab. Editing applies to one worksheet at a time. Hidden worksheets and a hidden first workbook window currently prevent import.
+
 ### Recover from an interrupted open
 
 Choose **Cancel import** to keep working in the current workbook. **Dismiss** returns focus to the cell or its editor. If a valid file finishes while you are typing, **Switch workbook** opens it and keeps the previous draft available under **File**. A file that fails to open never joins that menu.

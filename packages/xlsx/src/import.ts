@@ -19,6 +19,7 @@ import { scan, attribute, type Parts } from "./xml.js";
 import { openPackage } from "./opc.js";
 import { strict, type Vocabulary } from "./vocabulary.js";
 import { InputIssue } from "./input-issue.js";
+import { openingView } from "./opening.js";
 import { decodeText } from "./text.js";
 import { expandedTextLimit, cellLimit } from "./limit.js";
 
@@ -107,6 +108,7 @@ function worksheet(
   styles: ReturnType<typeof numericStyles>,
   refs: string[],
   budget: { cells: number; text: number; blocked: Set<string> },
+  view: ReturnType<typeof openingView>,
 ) {
   const cells: StoredCell[] = [];
   const columns = new Set<number>();
@@ -124,6 +126,7 @@ function worksheet(
     sheetNS,
     "worksheet",
     (path, tag) => {
+      if (path === "worksheet/sheetViews/sheetView") view.sheet(sheetId, tag);
       if (path === "worksheet/hyperlinks")
         warnings.add("Worksheet hyperlinks are omitted.");
       if (path === "worksheet/tableParts") {
@@ -349,7 +352,9 @@ function readWorkbook(parts: Parts, pkg: ReturnType<typeof openPackage>) {
   const budget = { cells: 0, text: 0, blocked };
   let dateSystem: 1900 | 1904 = 1900;
   let declaration: Vocabulary["dialect"] | "undeclared" = "undeclared";
+  const view = openingView();
   scan(parts, main.path, sheetNS, "workbook", (path, tag) => {
+    view.workbook(path, tag);
     if (path === "workbook") {
       const value = tag.attributes.conformance?.value;
       if (value !== undefined) {
@@ -418,6 +423,7 @@ function readWorkbook(parts: Parts, pkg: ReturnType<typeof openPackage>) {
         styles,
         refs,
         budget,
+        view,
       ),
     });
     if (refs.length) {
@@ -505,6 +511,7 @@ function readWorkbook(parts: Parts, pkg: ReturnType<typeof openPackage>) {
   }
   return {
     workbook,
+    ...view.resolve(workbook, warnings),
     pivot,
     dialect,
     declaration,

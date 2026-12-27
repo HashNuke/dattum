@@ -51,6 +51,23 @@ it("preserves observed package identity and stable import failures across struct
     expect(Object.isFrozen(result.observedParts)).toBe(true);
     expect(result.observedParts.every(Object.isFrozen)).toBe(true);
     expect(bytes).toEqual(source());
+    const savedView = await importXlsx(
+      new Uint8Array(
+        readFileSync(
+          new URL("./fixtures/opening-strict.xlsx", import.meta.url),
+        ),
+      ).buffer,
+    );
+    expect(savedView.activeSheetId).toBe(savedView.workbook.sheets[1].id);
+    expect(Object.isFrozen(savedView)).toBe(true);
+    const recovered = await importXlsx(
+      mutate(
+        "<sheets>",
+        '<bookViews><workbookView activeTab="9"/></bookViews><sheets>',
+      ).buffer,
+    );
+    expect(recovered.openingIssue).toBe("invalid");
+    expect(recovered.activeSheetId).toBeUndefined();
     await expect(
       importXlsx(
         mutate('conformance="strict"', 'conformance="transitional"').buffer,
@@ -98,7 +115,7 @@ it("preserves observed package identity and stable import failures across struct
     expect(Object.isFrozen(report!.parts)).toBe(true);
     expect(Object.isFrozen(report!.parts[0])).toBe(true);
     expect(report!.parts[0]).toMatchObject({ root: "workbook", extensions: 1 });
-    expect(dispose).toHaveBeenCalledTimes(11);
+    expect(dispose).toHaveBeenCalledTimes(13);
   } finally {
     vi.unstubAllGlobals();
   }
