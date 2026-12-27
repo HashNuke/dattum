@@ -175,3 +175,36 @@ export async function exerciseBlankTrace(p: Page) {
   await p.keyboard.press("Control+z");
   assert.equal(await cell("B7").innerText(), "");
 }
+/** Test the authored workbook, inline editor, dependency view and formula bar
+ * without changing the Sales data used by the remaining walkthrough. */
+export async function exerciseOperators(p: Page) {
+  const { cell, edit, button, open } = controls(p);
+  const formula = p.getByLabel("Cell value", { exact: true });
+  const text = await cell("B2").innerText();
+  assert.ok(text && !Number.isFinite(Number(text)));
+  await edit("A12", "=+B2");
+  assert.equal(await cell("A12").innerText(), text);
+  await cell("A12").dblclick();
+  const inside = cell("A12").locator("textarea");
+  assert.equal(await inside.inputValue(), "=+B2");
+  await inside.press("Escape");
+  await cell("B2").click();
+  await open("Dependents");
+  await button("Sales!A12").waitFor();
+  await button("Close formula trace").click();
+  await edit("B12", "=0^0");
+  assert.equal(await cell("B12").innerText(), "#NUM!");
+  await cell("B12").click();
+  assert.equal(await formula.inputValue(), "=0^0");
+  await formula.click();
+  await formula.press("Control+a");
+  await p.keyboard.type("=0^-2");
+  await formula.press("Enter");
+  assert.equal(await cell("B12").innerText(), "#DIV/0!");
+  await p.keyboard.press("Control+z");
+  assert.equal(await cell("B12").innerText(), "#NUM!");
+  await p.keyboard.press("Control+z");
+  await p.keyboard.press("Control+z");
+  for (const label of ["A12", "B12"])
+    assert.equal(await cell(label).innerText(), "");
+}
