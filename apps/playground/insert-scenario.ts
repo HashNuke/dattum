@@ -124,7 +124,7 @@ async function insertAtEdge(p: Page, axis: "column" | "row") {
 }
 
 /** Reproduce the independent Calc example with two rows and two columns. */
-export async function exerciseBlankInsert(p: Page) {
+export async function exerciseBlankInsert(p: Page, blank: string) {
   const { cell, row, column, label, menu, action, enter, formula } =
     controls(p);
   await insertAtEdge(p, "column");
@@ -153,7 +153,7 @@ export async function exerciseBlankInsert(p: Page) {
   await enter("C2", "7");
   await fileAction(p, "Switch to Sales workbook");
   assert.equal(await cell("E10").innerText(), "$99.00");
-  await fileAction(p, "Switch to Book 1");
+  await fileAction(p, "Switch to " + blank);
   assert.equal(await cell("D1").innerText(), "9");
   assert.equal(await cell("D4").innerText(), "16");
   const download = p.waitForEvent("download");

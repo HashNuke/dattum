@@ -72,7 +72,7 @@ export async function exerciseSalesCells(p: Page) {
 }
 
 /** Download the visible merge, including its editable formula, then reset this workbook. */
-export async function exerciseBlankCells(p: Page) {
+export async function exerciseBlankCells(p: Page, blank: string) {
   const { cell, action, menu, label, select } = controls(p);
   async function enter(at: string, text: string) {
     await cell(at).click();
@@ -96,7 +96,7 @@ export async function exerciseBlankCells(p: Page) {
   await draft.press("Enter");
   assert.equal(await cell("B2").innerText(), "8");
   await fileAction(p, "Switch to Sales workbook");
-  await fileAction(p, "Switch to Book 1");
+  await fileAction(p, "Switch to " + blank);
   assert.equal(await cell("B2").getAttribute("colspan"), "3");
   const download = p.waitForEvent("download");
   await fileAction(p, "Download XLSX");
