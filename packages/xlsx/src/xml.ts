@@ -28,6 +28,12 @@ export function scan(
   const bytes = parts.get(file);
   if (!bytes) throw Error("Missing workbook part " + file);
   const parser = new SaxesParser({ xmlns: true });
+  // Optional features may fall back on an unsupported layout. Broken XML
+  // anywhere in a consumed part must still fail the entire import.
+  function malformed(): never {
+    throw new InputIssue("corrupt", "Invalid package XML");
+  }
+  parser.on("error", malformed);
   const vocabulary =
     namespace === strict.sheetNS
       ? strict
@@ -56,7 +62,7 @@ export function scan(
       throw new InputIssue("limit", "XML limits exceeded");
     check?.(tag, attrs, stack);
     if (!stack.length && (tag.uri !== namespace || tag.local !== root))
-      throw Error("Unexpected XML root in " + file);
+      malformed();
     const depth = stack.length;
     const name = tag.uri === namespace ? tag.local : "?";
     const parent = depth ? paths[depth - 1].path : "";
@@ -92,6 +98,13 @@ export function scan(
         ? "utf-16be"
         : "utf-8";
   const decoder = new TextDecoder(encoding, { fatal: true });
+  function decode(chunk?: Uint8Array) {
+    try {
+      return decoder.decode(chunk, { stream: !!chunk });
+    } catch {
+      return malformed();
+    }
+  }
   parser.on("xmldecl", (declaration) => {
     if (!declaration.encoding) return;
     const label = declaration.encoding.toLowerCase();
@@ -108,9 +121,7 @@ export function scan(
   const prologEnd = encoding === "utf-8" ? bytes.indexOf(62) + 1 : 0;
   let offset = 0;
   const feed = (until: number) => {
-    parser.write(
-      decoder.decode(bytes.subarray(offset, until), { stream: true }),
-    );
+    parser.write(decode(bytes.subarray(offset, until)));
     offset = until;
   };
   for (let i = 0; i < bytes.length; i += 65536) {
@@ -118,7 +129,7 @@ export function scan(
     if (prologEnd > i && prologEnd < until) feed(prologEnd);
     feed(until);
   }
-  parser.write(decoder.decode()).close();
+  parser.write(decode()).close();
 }
 
 /** These package streams do not share the spreadsheet extension rules.
