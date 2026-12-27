@@ -1,6 +1,6 @@
 import type { ActiveDrafts } from "./name-box.js";
 import type { WorksheetDestination } from "./destination.js";
-import type { SheetDelta } from "./changes.js";
+import { listen, type SheetDelta } from "./changes.js";
 import { sheetViews } from "./sheet-creation.js";
 import { sameCell, coversArea } from "./geometry.js";
 import { tableAt } from "./tables.js";
@@ -135,7 +135,7 @@ export function createWorkbookPresenter(
     // the private sheet observer. Re-read after its cleanup, which can
     // throw or publish a newer revision synchronously.
     if (!sheet) {
-      forget(sheetId, book.sheets.length)?.();
+      forget(sheetId)?.();
       book = editor.getWorkbook();
       sheet = visibleSheetById(book, sheetId)!;
     }
@@ -267,17 +267,13 @@ export function createWorkbookPresenter(
     }
     return published;
   }
-  function forget(id: string, index: number) {
+  function forget(id: string) {
     cursors.delete(id);
     if (sheetId === id) {
       visit++;
-      const siblings = editor.getWorkbook().sheets;
-      // Sheet deltas use physical indices. Skip hidden neighbors while
-      // restoring the nearest previous tab, then look forward if needed.
-      sheetId = (
-        siblings.slice(0, index).reverse().find(isVisible) ??
-        siblings.slice(index).find(isVisible)!
-      ).id;
+      // Only an appended sheet can be removed. The previous visible tab
+      // is the last one left, even with hidden sheets at the physical end.
+      sheetId = editor.getWorkbook().sheets.filter(isVisible).at(-1)!.id;
       error =
         draft || proposal
           ? "This sheet was removed. Its pending edit was cancelled."
@@ -296,8 +292,7 @@ export function createWorkbookPresenter(
     }
   }
   function reconcile(delta: SheetDelta) {
-    const cleanup =
-      delta.action === "remove" ? forget(delta.id, delta.index) : undefined;
+    const cleanup = delta.action === "remove" ? forget(delta.id) : undefined;
     update();
     return cleanup;
   }
@@ -577,10 +572,7 @@ export function createWorkbookPresenter(
     /** Listen until unsubscribe or disposal. */
     subscribe(listener: () => void) {
       active();
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
+      return listen(listeners, listener);
     },
     /** Return to a visible sheet and restore its last selection.
      * @throws Error if the sheet is hidden or unknown. The draft stays intact. */

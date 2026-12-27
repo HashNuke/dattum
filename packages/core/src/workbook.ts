@@ -8,6 +8,16 @@ export { checkPosition, copyValue };
 
 import type { Scalar, StoredValue, StoredCell } from "@dattum/formulas";
 export type { Scalar, StoredValue, StoredCell };
+// Clearing a cell is a separate operation. Table rows require a value,
+// while scalar writes and proposal expectations also permit undefined.
+export function isLiteral(value: unknown): value is string | number | boolean {
+  return (
+    typeof value === "string" ||
+    typeof value === "boolean" ||
+    Number.isFinite(value)
+  );
+}
+
 type Row = Readonly<Record<number, StoredValue>>;
 type Block = Readonly<Record<number, Row>>;
 /** Worksheet visibility controls navigation only. Hidden worksheets can still
