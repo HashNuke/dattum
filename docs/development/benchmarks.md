@@ -51,6 +51,21 @@ The deterministic Stock worksheet spans 52 columns. A, B, C and AZ hold text, a 
 
 The worker decode and reply delivery fields are components of the time to the first interactive grid. Delivery includes structured cloning and scheduling. First grid measures file selection through the first grid layout effect, before paint. Edit measures Apply to the first animation frame with the expected new value. Scroll measures a diagonal jump to the first frame with the expected top-left cell. Export measures the worker request through receipt of new bytes. Peak process memory is unavailable. Each report is a single observation. Run repeated trials under matching conditions before drawing regression conclusions.
 
+### Compare ZIP32 and ZIP64 input
+
+Run matched trials with the optional `--archive` flag. Keep the row count, browser, output dialect and row annotations the same within each pair. Alternate the order across repeats.
+
+```sh
+npm run bench:xlsx -- --rows 50000 --archive zip32 --out ../zip32-50k.json
+npm run bench:xlsx -- --rows 50000 --archive zip64 --out ../zip64-50k.json
+npm run bench:xlsx -- --rows 100000 --archive zip32 --out ../zip32-100k.json
+npm run bench:xlsx -- --rows 100000 --archive zip64 --out ../zip64-100k.json
+```
+
+The two inputs contain the same compressed parts in the same order. The ZIP64 control adds 116 bytes for the Stock worksheet’s extended sizes and the single-disk directory records. This isolates packaging overhead on ordinary workbooks. It does not measure multi-gigabyte inputs.
+
+Both variants open **Inspect file** after the timed edit and scroll, require a complete relationship index, verify the expected storage label and compare **Download original** with the input byte for byte. `inputArchive` identifies the requested layout. `inspectMs` measures expansion, hashing and indexing in a separate worker. `inspectDeliveryMs` includes the response transfer and scheduling. Omit `--archive` to skip this worker and keep the original benchmark sequence. Compare the export measurements with runs that used the same sequence.
+
 ### Measure an edited copy that keeps workbook parts
 
 In **Benchmarks → Large sheets**, expand **Measure edited XLSX copies**. Choose the row count and either numbers or formulas with saved results. Run the file benchmark and download the JSON report. Production builds load the diagnostic worker when you open this section. After the readiness message you can run offline. Development builds need Vite. Try **Cancel file benchmark** during a large run, then repeat with 200 rows.

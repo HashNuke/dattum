@@ -118,7 +118,12 @@ function FileContents({
       )}
       {report && (
         <>
-          <div className="parts-summary">
+          <div
+            className="parts-summary"
+            data-inspect-ms={report.inspectMs}
+            data-inspect-status={report.status}
+            data-inspect-delivery-ms={report.deliveryMs}
+          >
             <span>
               {report.parts.length} parts · {report.linkCount} connections
             </span>

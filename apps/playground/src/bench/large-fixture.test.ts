@@ -1,3 +1,5 @@
+import { unzipSync } from "fflate";
+import { makeInventory } from "../../../../packages/xlsx/src/inventory.js";
 import { it, expect } from "vitest";
 import { largeFixture } from "./large-fixture";
 import { decodeXlsx } from "../../../../packages/xlsx/src/import.js";
@@ -42,3 +44,20 @@ it("measures an Office descent on every row and still permits a confirmed copy",
   expect(annotated.blocked).toEqual([]);
   expect(annotated.warnings.join()).toMatch(/Office metadata/);
 });
+
+it.each(["plain", "unknown", "office"] as const)(
+  "changes only ZIP storage in the %s benchmark",
+  async (annotation) => {
+    const ordinary = largeFixture(100, annotation);
+    const wide = largeFixture(100, annotation, "zip64");
+    expect(await makeInventory(wide)).toMatchObject({
+      zip64: { directory: true, entries: 1 },
+    });
+    expect(largeFixture(100, annotation, "zip32")).toEqual(ordinary);
+    expect(wide).toEqual(largeFixture(100, annotation, "zip64"));
+    // Two size fields in each header plus the end record and locator.
+    expect(wide.length).toBe(ordinary.length + 116);
+    expect(unzipSync(wide)).toEqual(unzipSync(ordinary));
+    expect(await decodeXlsx(wide)).toEqual(await decodeXlsx(ordinary));
+  },
+);

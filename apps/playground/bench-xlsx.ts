@@ -12,6 +12,7 @@ const { values } = parseArgs({
     rows: { type: "string" },
     out: { type: "string" },
     dialect: { type: "string" },
+    archive: { type: "string" },
     "row-hints": { type: "boolean" },
     "office-row-heights": { type: "boolean" },
   },
@@ -26,9 +27,16 @@ const dialect = values.dialect ?? "transitional";
 if (dialect !== "transitional" && dialect !== "strict")
   throw RangeError("Choose transitional or strict");
 const label = dialect === "strict" ? "Strict" : "Transitional";
+const archive = values.archive;
+if (archive !== undefined && archive !== "zip32" && archive !== "zip64")
+  throw RangeError("Choose zip32 or zip64 for --archive");
 const rows = Number(values.rows ?? 50000);
 const buffer = Buffer.from(
-  largeFixture(rows, office ? "office" : rowHints ? "unknown" : "plain"),
+  largeFixture(
+    rows,
+    office ? "office" : rowHints ? "unknown" : "plain",
+    archive,
+  ),
 );
 const server = await preview({
   root: "apps/playground",
@@ -101,6 +109,30 @@ try {
       });
     await jump();
     assert.equal(await active.innerText(), "-7");
+    // Keep ordinary runs free of the optional inspection worker. When
+    // comparing archives, inspect only after the edit and scroll timings.
+    let inspected: { inspectMs: number; inspectDeliveryMs: number } | undefined;
+    if (archive) {
+      await button("Inspect file").click();
+      const dialog = page.getByRole("dialog", { name: "File contents" });
+      const storage =
+        archive === "zip64" ? "ZIP64 (directory and 1 entry)" : "ZIP32";
+      await dialog.getByText(storage, { exact: true }).waitFor();
+      assert.equal(
+        await dialog
+          .locator("[data-inspect-ms]")
+          .getAttribute("data-inspect-status"),
+        "indexed",
+      );
+      inspected = await dialog.locator("[data-inspect-ms]").evaluate((el) => ({
+        inspectMs: Number((el as HTMLElement).dataset.inspectMs),
+        inspectDeliveryMs: Number(
+          (el as HTMLElement).dataset.inspectDeliveryMs,
+        ),
+      }));
+      await button("Close file contents").click();
+      await dialog.waitFor({ state: "detached" });
+    }
     let exportMs: number | undefined;
     if (rowHints || office) {
       const source = page.getByRole("group", { name: "Source workbook" });
@@ -119,6 +151,8 @@ try {
       );
       if (office)
         await page.getByText(/Data-only copies omit Office metadata/).waitFor();
+    }
+    if (rowHints || office || archive) {
       const [original] = await Promise.all([
         page.waitForEvent("download"),
         button("Download original").click(),
@@ -171,6 +205,7 @@ try {
       firstGridMs: Number(timings.firstGridMs),
       editFrameMs,
       scrollFrameMs,
+      ...inspected,
       ...(exportMs === undefined ? {} : { exportMs }),
     };
     for (const value of Object.values(measurements))
@@ -206,6 +241,7 @@ try {
           populatedColumns: 4,
           populatedCells: rows * 4 + 3,
           fileBytes: buffer.length,
+          ...(archive ? { inputArchive: archive } : {}),
           mounted,
           peakMemoryBytes: null,
           ...measurements,
