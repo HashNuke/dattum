@@ -1,15 +1,17 @@
-import { useLayoutEffect, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type {
   FeedbackMessage,
   MergeSummary,
   WorkbookPresenter,
 } from "@dattam/core";
-import { X } from "lucide-react";
+import { CircleAlert, TriangleAlert, X } from "lucide-react";
 import "./worksheet-notice.css";
 
 /** Keep an action tied to the exact edit it describes, even if the user
  * changes sheets or makes another edit before React paints the notice. */
 export type Notice = Readonly<{
+  /** A repeat of the same message still needs a fresh live-region update. */
+  occurrence: number;
   message: FeedbackMessage;
   sheetId: string;
   revision: number;
@@ -44,15 +46,34 @@ export function WorksheetNotice({
   useLayoutEffect(() => {
     if (stale) dismiss(false);
   }, [stale, dismiss]);
+  const region = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // An expanded formula bar can push the notice below a short screen.
+    // Reveal only a fresh correction and leave keyboard focus in the grid.
+    if (notice.message.severity !== "info")
+      region.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [notice]);
   if (stale) return null;
   return (
-    <div className="worksheet-notice" data-severity={message.severity}>
+    <div
+      ref={region}
+      className="worksheet-notice"
+      data-severity={message.severity}
+    >
+      {message.severity === "warning" && (
+        <TriangleAlert size={18} role="img" aria-label="Warning" />
+      )}
+      {message.severity === "error" && (
+        <CircleAlert size={18} role="img" aria-label="Error" />
+      )}
       <span
         role={message.severity === "error" ? "alert" : "status"}
         aria-atomic="true"
       >
-        {message.summary}
-        {message.detail && " " + message.detail}
+        <span key={notice.occurrence}>
+          {message.summary}
+          {message.detail && " " + message.detail}
+        </span>
       </span>
       {undoable(snapshot) && (
         <button

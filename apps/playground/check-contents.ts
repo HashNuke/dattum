@@ -1,3 +1,4 @@
+import { exerciseAutoSumWarnings } from "./sum-scenario.js";
 import { exerciseMerges } from "./merge-scenario.js";
 import { exerciseSheets } from "./sheet-scenario.js";
 import { exerciseFormulaBar } from "./formula-bar-scenario.js";
@@ -41,6 +42,7 @@ try {
     await exerciseToolbar(browser, base);
     await exerciseFormulaBar(browser, base);
     await exerciseMerges(browser, base);
+    await exerciseAutoSumWarnings(browser, base);
     await exerciseSheets(browser, base);
     await exerciseViews(browser, base);
     await p.goto(base);
