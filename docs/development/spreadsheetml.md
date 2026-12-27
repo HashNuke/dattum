@@ -64,13 +64,14 @@ These steps describe the synthetic pair. Other packages can include many additio
 
 ## Check ordinary worksheet exports
 
-Run `npm run build:packages` first. The following command generates eight synthetic files in a **new** temporary directory. It checks each part against an independent list of expected namespaces, MIME types and relationship targets. ZIP timestamps vary. The default writer's decompressed part hashes are pinned by `writer-baseline.test.ts`.
+Run `npm run build:packages` first. The following command generates ten synthetic files in a **new** temporary directory. Eight use ordinary worksheets and two include named tables. It checks each part against an independent list of expected namespaces, MIME types and relationship targets. ZIP timestamps vary. The default writer's decompressed part hashes are pinned by `writer-baseline.test.ts`.
 
 ```sh
 node --import tsx --input-type=module <<'JS'
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { tableSample } from "./packages/xlsx/table-sample.ts";
 import { writerSample } from "./packages/xlsx/writer-sample.ts";
 import { checkWriterDialect } from "./packages/xlsx/writer-contract.ts";
 import { encodeXlsx } from "./packages/xlsx/src/export.ts";
@@ -86,11 +87,16 @@ for (const epoch of [1900, 1904]) {
     }
   }
 }
+for (const dialect of ["strict", "transitional"]) {
+  const bytes = encodeXlsx(tableSample(), "formatted", undefined, dialect);
+  checkWriterDialect(bytes, dialect);
+  writeFileSync(join(output, dialect + "-tables.xlsx"), bytes);
+}
 console.log(output);
 JS
 ```
 
-Apply the raw schema and SDK steps above. Each data-only package contains six parts. Each formatted package adds styles. Verify the following in a separate spreadsheet application. Open each original, check for repair prompts, recalculate and edit B1. Record the application version and any discrepancies.
+Apply the raw schema and SDK steps above. Start with the eight ordinary samples. Each data-only package contains six parts. Each formatted package adds styles. Verify the following in a separate spreadsheet application. Open each original, check for repair prompts, recalculate and edit B1. Record the application version and any discrepancies.
 
 | Check on Tea 茶 | Expected result                                                                                                                                        |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -104,6 +110,17 @@ Apply the raw schema and SDK steps above. Each data-only package contains six pa
 The supported border has identical edges. Strict uses `start` and `end` for the two direction-relative sides. Transitional keeps `left` and `right`. These files also exercise padded string values. Part 1 §18.4.12 discusses `xml:space`, but lxml 6.2.1 rejected that attribute on the sample's `t` element under both raw schemas. The samples omit it. Calc 26.2.7.3 preserved the whitespace. Check each application separately.
 
 Calc opened the eight samples and passed these checks. **Calc Office Open XML** saved all eight as Transitional. Inspect the new package after saving. A reader that opens a Strict input may produce another dialect.
+
+### Check both table samples
+
+Validate all eleven parts per package. Trace the worksheet relationships to two table definitions. Check each definition's range, column labels, filter range and any calculated-column expression against the cells. Reopen each file and inspect the actual database ranges in Calc or the tables in Excel.
+
+| Table     | Expected observations                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------- |
+| SalesData | Sales!B4:D6 including the appended row. The amounts are 9 and 13.5. Enter 5 in B6 and recalculate. D6 becomes 22.5. |
+| Inventory | Stock!A1:B3 with two spaces in the label `On  hand`. The table belongs to Stock.                                    |
+
+Calc 26.2.7.3 recognized both ranges, exposed filter buttons and passed the edit check in both dialects. It saved the samples as Transitional and omitted `calculatedColumnFormula`. The worksheet retained its formulas. Check the original and the resave separately. The [table benchmark](benchmarks.md#sort-lists-and-calculate-table-columns) checks the fresh Dattam export at larger sizes.
 
 ## Verify local package inspection
 

@@ -93,7 +93,7 @@ A report belongs to one source, presenter and revision. Refresh after any workbo
 
 The source limit is 100,000 data rows, 256 columns and one million cells including headers. Avoid merged cells, formula errors and imported caches. The report allows 4,096 row groups, 256 column groups and 65,536 intersections. The pane shows up to ten rows and six columns per page, with totals over the entire filtered source. Contributor pages hold up to twenty records and filter pages hold up to one hundred choices. Source rows are identified by their worksheet row number or by their named table record ID.
 
-**File → Download XLSX** saves the supported worksheet data and named tables. The local report lasts only while it is open. For a file that contains a PivotTable, see the [separate export example](#export-an-editable-pivottable).
+Both **File → Download XLSX** and **File → Download Strict XLSX** save the supported worksheet data and named tables. The local report lasts only while it is open. For a file that contains a PivotTable, see the [separate export example](#export-an-editable-pivottable).
 
 ## Use a table as a data source
 
@@ -159,11 +159,22 @@ as `C6*D6`. The table definition additionally describes the calculated
 column using qualified current-row references.
 
 Use `exportXlsx(book, { mode: "formatted", source: "new", blocked: [] })`
-for a newly authored table. The reader can bind simple worksheet tables
+for a newly authored table. Add `dialect: "strict"` to these options to
+write a Strict workbook. Try this on **Sales** in the main spreadsheet.
+
+1. Click C2, choose **Data → Create table** and check the range A1:E9.
+2. Enter **Orders** as the table name. Keep **Calculate last column** selected.
+3. Choose **Review table**, then **Create table**. The total in E10 sits outside the table.
+4. Choose **File → Download Strict XLSX**. Reopen the result and expand the table count in **Review import**. Check the name Orders, the sheet, the range and the calculated column.
+
+In either dialect the reader can bind simple worksheet tables
 with matching literal headers and this exact product form. Unsupported
 definitions can leave just the worksheet cells and a diagnostic. Check
 `blocked` before offering any save. Retain the original bytes for imported
-tables. Styles, filters, totals rows and general structured expressions
+tables. A consumer can keep the A1 formulas and omit the table's column
+rule on save. Dattam then opens that column as an ordinary field. An
+auto-filter with an unknown or mismatched range prevents binding the
+affected table. Table styles, filter criteria, totals rows and general structured expressions
 are outside this round-trip check.
 
 For `packages/xlsx/fixtures/sales-table.xlsx`, LibreOffice Calc 26.2.7.3

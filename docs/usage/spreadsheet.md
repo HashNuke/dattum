@@ -73,9 +73,9 @@ exercise in the current workbook.
 | [Inspect changes](changes.md)                                       | **Edit → Review changes**                                                                                                         | Markers and accepting a baseline are local. Neither saves a file or clears undo.                                                                                                  |
 | [Navigate and resize](worksheet-menus.md#change-the-worksheet-view) | **Go to → Go to cell**, **View**, or drag a heading divider                                                                       | Zoom, gridlines, toolbar layout, address and dragged sizes affect the display. They add no undo step or stored dimensions to XLSX.                                                |
 
-**File → Download XLSX** writes a Transitional file. For ordinary sheets,
+**File → Download XLSX** writes a Transitional file. For sheets with or without [named tables](tables.md#workbook-download),
 **File → Download Strict XLSX** uses the [Strict vocabulary](workbooks.md#choose-an-xlsx-download).
-Both use the current workbook revision. A refused download leaves the working copy available. Correct
+Both use the current workbook revision. If a local pivot view is open, the worksheet downloads include its source and omit the view. A refused download leaves the working copy available. Correct
 the reported issue or undo it before retrying. The spreadsheet stays in
 the browser. Load the optional file tools once before working offline.
 
