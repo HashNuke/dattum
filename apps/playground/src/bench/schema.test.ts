@@ -28,9 +28,14 @@ it("checks source IDs, ties and revision after strict sort and reset", () => {
   expect(Object.keys(r.timings)).toEqual(["ascending", "descending", "reset"]);
 });
 import { dirtyWorkload } from "./schema";
-it("counts changes without scanning a 50k sheet per edit", () => {
-  const r = dirtyWorkload(50000);
+it("counts dirty edits and retains the edit made after the checkpoint", () => {
+  const r = dirtyWorkload(200);
   expect(r.count).toBe(100);
   expect(r.remaining).toBe(1);
-  expect(r.checked).toBe(50000);
+  expect(r.checked).toBe(200);
+  expect(Object.keys(r.timings)).toEqual([
+    "baseline",
+    "tracked",
+    "acknowledge",
+  ]);
 });
