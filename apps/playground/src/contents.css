@@ -357,3 +357,31 @@ header:has(.steps-toggle) {
   border-color: #bdc9dc;
   margin-right: 8px;
 }
+.workspace-sheet .dattam-value-bar textarea[data-dattam-expanded],
+.workspace-import .formula-bar textarea[data-dattam-expanded] {
+  resize: none;
+  padding: 4px 7px;
+  line-height: 20px;
+  min-height: 30px;
+  border-radius: 0;
+}
+.workspace-sheet .dattam-value-bar,
+.workspace-import .formula-bar {
+  padding: 4px 6px;
+  gap: 6px;
+}
+/* Keep both draft actions below the field on phones. Wrapping individual
+   buttons can otherwise leave only a few characters visible for editing. */
+@media (max-width: 540px) {
+  .workspace-sheet .dattam-sheet:not([data-hidden-bar]) .dattam-value-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .workspace-sheet .dattam-value-bar > button:not(.dattam-bar-toggle) {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .workspace-sheet .dattam-value-bar > button:last-child {
+    grid-column: 3;
+  }
+}

@@ -7,7 +7,12 @@ import { save } from "./save";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
 import { inspectExpression, readStoredCell } from "@dattam/core";
 import { CopyPanel } from "./CopyPanel";
-import { bindCellEditing, bindGridCopy } from "@dattam/dom";
+import {
+  bindCellEditing,
+  bindGridCopy,
+  bindFormulaBar,
+  type FormulaBarBinding,
+} from "@dattam/dom";
 import { dimensions, useResizeHandles } from "./sizing";
 import { bindRangeDrag, handleLineBreak } from "@dattam/dom";
 import { FixtureEvidence } from "./FixtureEvidence";
@@ -223,6 +228,17 @@ export function WorkbookView({
     top: 0,
   });
   const compact = !!controls;
+  const formulaBar = useRef<FormulaBarBinding | null>(null);
+  useLayoutEffect(() => {
+    if (!compact) return;
+    const binding = bindFormulaBar(field.current!);
+    formulaBar.current = binding;
+    return () => {
+      formulaBar.current = null;
+      binding.dispose();
+    };
+  }, [compact]);
+  useLayoutEffect(() => formulaBar.current?.refresh());
   const axes = dimensions(session, sheetId, compact);
   const rows = Math.max(
     sheet.rows,
@@ -298,13 +314,30 @@ export function WorkbookView({
     node.scrollLeft = left;
     if (layout.restoreBottom && top > 0)
       session.scroll.set(sheetId, [left, node.scrollTop]);
-    const measure = () =>
+    let previousHeight = node.clientHeight;
+    const measure = () => {
+      // Expanding the formula bar can move the last visible row out of
+      // view. Scroll before windowing unmounts the active editor, without
+      // jumping back to a selection the user already scrolled away from.
+      if (compact && node.clientHeight < previousHeight) {
+        const cell = node.querySelector<HTMLElement>('td[tabindex="0"]');
+        if (cell) {
+          const bottom =
+            cell.getBoundingClientRect().bottom -
+            node.getBoundingClientRect().top;
+          if (bottom <= previousHeight + 1 && bottom > node.clientHeight) {
+            node.scrollTop += Math.ceil(bottom - node.clientHeight);
+          }
+        }
+      }
+      previousHeight = node.clientHeight;
       setFrame({
         width: node.clientWidth || 960,
         height: node.clientHeight || 540,
         left: node.scrollLeft,
         top: node.scrollTop,
       });
+    };
     measure();
     const observer =
       typeof ResizeObserver === "undefined"
@@ -315,7 +348,7 @@ export function WorkbookView({
     return () => {
       observer?.disconnect();
     };
-  }, [session, sheetId, layout.maxHeight, layout.restoreBottom]);
+  }, [session, sheetId, layout.maxHeight, layout.restoreBottom, compact]);
   useLayoutEffect(() => {
     if (reveal) requested.current = "reveal";
   }, [reveal]);
