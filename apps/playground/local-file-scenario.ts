@@ -158,6 +158,24 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
       await fileAction(page, "Close workbook");
       await page.getByRole("main", { name: "Sales workbook" }).waitFor();
       assert.equal(await cell("E10").innerText(), "$99.00");
+      await open("packages/xlsx/fixtures/dialect-strict.xlsx");
+      await page
+        .getByRole("main", { name: "dialect-strict.xlsx", exact: true })
+        .waitFor();
+      assert.equal(await cell("A1").innerText(), "Coffee");
+      assert.equal(await cell("E1").innerText(), "12.50%");
+      await fileAction(page, "Import details and downloads");
+      const sourceInfo = dialog.getByRole("group", { name: "Source workbook" });
+      await sourceInfo.getByText("XLSX Strict", { exact: true }).waitFor();
+      await sourceInfo.getByText("4 source parts", { exact: true }).click();
+      assert.match(await sourceInfo.innerText(), /xl\/worksheets\/sheet1.xml/);
+      assert(
+        await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      );
+      await button("Close").click();
+      page.once("dialog", (d) => d.accept());
+      await fileAction(page, "Close workbook");
+      await page.getByRole("main", { name: "Sales workbook" }).waitFor();
       if (!touch) await additionalImports(page, authored);
       assert.deepEqual(requests, [], "workbook operations must stay local");
       assert.deepEqual(errors, []);

@@ -11,6 +11,10 @@ function future<T>() {
 }
 function sample(name = "Stock") {
   return {
+    dialect: "transitional",
+    declaration: "undeclared",
+    edition: "unknown",
+    observedParts: [],
     workbook: createWorkbook([
       {
         name,

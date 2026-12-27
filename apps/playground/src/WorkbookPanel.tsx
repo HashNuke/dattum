@@ -1,3 +1,4 @@
+import { WorkbookSource } from "./WorkbookSource";
 import { parseDestination } from "./go-to";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { save } from "./save";
@@ -756,6 +757,7 @@ export function Downloads({ session }: { session: Session }) {
   }
   return (
     <div className="downloads" data-export-ms={exportMs}>
+      <WorkbookSource key={session.name} session={session} />
       <button onClick={() => save(session.original, "original.xlsx")}>
         Download original
       </button>
@@ -769,6 +771,9 @@ export function Downloads({ session }: { session: Session }) {
       {review && (
         <>
           <span>
+            {session.dialect === "strict"
+              ? "Converts Strict to Transitional. "
+              : "Creates a Transitional file. "}
             Styles, drawings and document metadata are omitted. The copy
             includes values, supported arithmetic and local SUM formulas with
             one bounded range. Cached results are removed.

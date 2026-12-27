@@ -1,0 +1,44 @@
+.workbook-source {
+  min-width: 0;
+  color: #495569;
+  font:
+    13px/1.5 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  margin-block: 2px 6px;
+}
+.workbook-source strong {
+  color: #1b2638;
+  font-size: 14px;
+}
+.workbook-source summary {
+  color: #204fb5;
+  cursor: pointer;
+  padding-block: 4px;
+}
+.workbook-source p {
+  margin: 3px 0 7px;
+  font: inherit;
+}
+.workbook-source ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  max-height: 26dvh;
+  overflow: auto;
+}
+.workbook-source li {
+  padding-block: 5px;
+  border-top: 1px solid #e1e6ee;
+  color: #1b2638;
+}
+.workbook-source li > bdi {
+  font:
+    12px/1.4 ui-monospace,
+    monospace;
+}
+.workbook-source small {
+  display: block;
+  color: #495569;
+  font-size: 12px;
+}

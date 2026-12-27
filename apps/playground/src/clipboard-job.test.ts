@@ -38,6 +38,10 @@ it("withholds formula source on import and supports source and raw output on an 
     inputLimit: 100,
     exportXlsx: vi.fn(),
     importXlsx: vi.fn().mockResolvedValue({
+      dialect: "transitional",
+      declaration: "undeclared",
+      edition: "unknown",
+      observedParts: [],
       workbook: createWorkbook([
         {
           name: "Items",

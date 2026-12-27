@@ -1,3 +1,5 @@
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -277,6 +279,64 @@ try {
       await readFile("packages/xlsx/fixtures/formulas.xlsx"),
     );
     await button("Return to sample").click();
+    const strictSource = "packages/xlsx/fixtures/dialect-strict.xlsx";
+    await open(strictSource);
+    const identity = page.getByRole("group", { name: "Source workbook" });
+    await identity.getByText("XLSX Strict", { exact: true }).waitFor();
+    assert.match(await identity.innerText(), /Edition unknown/);
+    await identity.getByText("4 source parts", { exact: true }).click();
+    for (const name of [
+      "xl/workbook.xml",
+      "xl/styles.xml",
+      "xl/sharedStrings.xml",
+      "xl/worksheets/sheet1.xml",
+    ])
+      assert.ok((await identity.innerText()).includes(name));
+    await inspect("5", "B1", "number");
+    await edit("14");
+    const broken = unzipSync(await readFile(strictSource));
+    const key = "xl/workbook.xml";
+    broken[key] = strToU8(
+      strFromU8(broken[key]).replace(
+        'conformance="strict"',
+        'conformance="transitional"',
+      ),
+    );
+    await page
+      .locator("input[type=file]")
+      .setInputFiles({
+        name: "mixed.xlsx",
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from(zipSync(broken)),
+      });
+    await page.getByText(/conformance disagrees/).waitFor();
+    await inspect("14", "B1", "number");
+    await button("Undo").click();
+    await inspect("5", "B1", "number");
+    await button("Redo").click();
+    assert.deepEqual(
+      await readFile(await download("Download original")),
+      await readFile(strictSource),
+    );
+    await button("Download data-only copy").click();
+    await page.getByText(/Converts Strict to Transitional/).waitFor();
+    const converted = await download("Confirm download");
+    if (process.env.DATTAM_OUTPUT)
+      await import("node:fs/promises").then((fs) =>
+        fs.copyFile(
+          converted,
+          join(process.env.DATTAM_OUTPUT!, "strict-copy.xlsx"),
+        ),
+      );
+    await open(converted);
+    await identity.getByText("XLSX Transitional", { exact: true }).waitFor();
+    await inspect("14", "B1", "number");
+    await inspect("=B1*2", "C1", "formula");
+    await inspect(
+      "http://purl.oclc.org/ooxml/spreadsheetml/main",
+      "A2",
+      "text",
+    );
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     console.log(
