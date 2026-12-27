@@ -1,3 +1,4 @@
+import { freeze, empty } from "./immutable.js";
 import { coversArea, validArea } from "./geometry.js";
 import { intersects } from "./layout.js";
 import {
@@ -20,7 +21,6 @@ export type FormatRange = WorksheetWindow &
     )
   >;
 export type Formats = readonly FormatRange[];
-export const emptyFormats: Formats = Object.freeze([]);
 type Region = WorksheetWindow & { sheetId: string };
 function contains(a: Region, b: Region) {
   return a.sheetId === b.sheetId && coversArea(a, b);
@@ -57,7 +57,7 @@ export function numericText(
 export function patchFormats(book: Workbook, patch: Formats): Formats {
   if (!Array.isArray(patch) || patch.length > 1024)
     throw RangeError("Invalid format batch");
-  let result = [...(book.formats ?? [])];
+  let result = [...(book.formats ?? empty)];
   const pool = new Map<string, CellAppearance>();
   for (const r of result)
     if (r.appearance) pool.set(JSON.stringify(r.appearance), r.appearance);
@@ -68,7 +68,7 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
     else if (code !== undefined) throw Error("Ambiguous format");
     if (!sheetById(book, sheetId) || !validArea(base))
       throw RangeError("Invalid format area");
-    const range: FormatRange = Object.freeze(
+    const range: FormatRange = freeze(
       appearance === undefined
         ? { ...base, code }
         : { ...base, appearance: internAppearance(appearance, pool) },
@@ -92,7 +92,7 @@ export function patchFormats(book: Workbook, patch: Formats): Formats {
       result.push(range);
   }
   if (result.length > 1024) throw RangeError("Too many format ranges");
-  return Object.freeze(result);
+  return freeze(result);
 }
 export function insertFormats(
   book: Workbook,
@@ -101,7 +101,7 @@ export function insertFormats(
 ) {
   const { axis, before, sheetId } = request,
     size = axis === "row" ? "rows" : "columns";
-  const result = (book.formats ?? []).map((r) => {
+  const result = (book.formats ?? empty).map((r) => {
     if (r.sheetId !== sheetId || before >= r[axis] + r[size]) return r;
     // An axis default already covers every position, including the new one.
     // Growing it or shifting its origin would exceed the worksheet bounds.

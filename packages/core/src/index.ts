@@ -1,3 +1,4 @@
+import { freeze } from "./immutable.js";
 import { validCount } from "./workbook.js";
 import { sameCell } from "./geometry.js";
 import { writable } from "./formatters.js";
@@ -97,7 +98,7 @@ export interface Command<T> {
 }
 /** Create one shared token for registration and dispatch. The name is diagnostic. */
 export function createCommand<T>(name: string): Command<T> {
-  return Object.freeze({ name });
+  return freeze({ name });
 }
 /** Select a valid position in either editor mode. */
 export const SELECT_CELL_COMMAND =
@@ -245,12 +246,10 @@ export function createDataGrid(
     createEditor(
       rows.length,
       columns.length,
-      Object.freeze({
+      freeze({
         kind: "table",
-        rows: Object.freeze(rows.map((row) => Object.freeze({ ...row }))),
-        columns: Object.freeze(
-          columns.map((column) => Object.freeze({ ...column })),
-        ),
+        rows: freeze(rows.map((row) => freeze({ ...row }))),
+        columns: freeze(columns.map((column) => freeze({ ...column }))),
       }),
     ),
   );
@@ -261,10 +260,10 @@ function createEditor(
   columns: number,
   data: EditorState["data"],
 ) {
-  let state: EditorState = Object.freeze({
+  let state: EditorState = freeze({
     rows,
     columns,
-    selection: Object.freeze({ row: 0, column: 0 }),
+    selection: freeze({ row: 0, column: 0 }),
     data,
   });
   const listeners = new Set<() => void>();
@@ -275,7 +274,7 @@ function createEditor(
     change: Partial<Pick<EditorState, "selection" | "data" | "sort">>,
     write?: ValueChange,
   ) {
-    state = Object.freeze({ ...state, ...change });
+    state = freeze({ ...state, ...change });
     if (write)
       feed.emit({ origin: "apply", revision: ++revision, changes: [write] });
     for (const listener of [...listeners]) listener();
@@ -296,7 +295,7 @@ function createEditor(
     if (!contains(row, column)) return false;
     const selection = { row, column };
     if (!sameCell(state.selection, selection))
-      publish({ selection: Object.freeze(selection) });
+      publish({ selection: freeze(selection) });
     return true;
   });
   return { editor, publish, contains };
@@ -327,8 +326,8 @@ function recordCommands({ editor, publish }: ReturnType<typeof createEditor>) {
     });
     publish(
       {
-        data: Object.freeze({ ...data, rows: Object.freeze(rows) }),
-        selection: Object.freeze({
+        data: freeze({ ...data, rows: freeze(rows) }),
+        selection: freeze({
           ...selection,
           row: rows.indexOf(selected),
         }),
@@ -346,7 +345,7 @@ function recordCommands({ editor, publish }: ReturnType<typeof createEditor>) {
     const { data } = read();
     if (data.kind !== "table" || !data.columns.some((c) => c.field === field))
       return false;
-    return ordered(data, Object.freeze({ field, descending }));
+    return ordered(data, freeze({ field, descending }));
   });
   editor.registerCommand(SET_FIELD_COMMAND, ({ id, field, value }) => {
     const { data, sort } = read();
@@ -359,14 +358,11 @@ function recordCommands({ editor, publish }: ReturnType<typeof createEditor>) {
     if (index === -1) return false;
     if (data.rows[index][field] !== value) {
       const next = [...data.rows];
-      next[index] = Object.freeze({ ...next[index], [field]: value });
+      next[index] = freeze({ ...next[index], [field]: value });
       const write = { id, field, previous: data.rows[index][field], value };
       if (sort?.field === field)
         return ordered({ ...data, rows: next }, sort, write);
-      publish(
-        { data: Object.freeze({ ...data, rows: Object.freeze(next) }) },
-        write,
-      );
+      publish({ data: freeze({ ...data, rows: freeze(next) }) }, write);
     }
     return true;
   });
@@ -374,9 +370,9 @@ function recordCommands({ editor, publish }: ReturnType<typeof createEditor>) {
 }
 
 function sheetData(cells: SheetData["cells"]): SheetData {
-  return Object.freeze({
+  return freeze({
     kind: "spreadsheet",
-    cells: Object.freeze(cells),
+    cells: freeze(cells),
   });
 }
 

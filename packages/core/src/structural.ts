@@ -1,3 +1,4 @@
+import { freeze } from "./immutable.js";
 import { insertLayout, type Layout } from "./layout.js";
 import { insertFormats, type Formats } from "./styles.js";
 import { parseFormula, type ReferencePoint } from "@dattum/formulas";
@@ -79,7 +80,7 @@ function id(c: FormulaCell) {
 }
 // A retained policy coordinate must never include a write's stored value.
 export function coordinate({ sheetId, row, column }: FormulaCell) {
-  return Object.freeze({ sheetId, row, column });
+  return freeze({ sheetId, row, column });
 }
 function point(book: Workbook, at: FormulaCell) {
   const pos = coordinate(at);
@@ -266,15 +267,15 @@ function transform(book: Workbook, request: Request, policy?: ReferencePolicy) {
         if (after !== parsed.source) {
           if (parseFormula(after).problem)
             throw Error("Unsupported transformed formula");
-          replacement = Object.freeze({ formula: after });
+          replacement = freeze({ formula: after });
         }
         if (moving || replacement !== value) {
           if (inserting && value.cached !== undefined)
             throw Error("Cannot move or rewrite a cached formula");
           formulas.push(
-            Object.freeze({
-              from: Object.freeze(from),
-              to: Object.freeze(to),
+            freeze({
+              from: freeze(from),
+              to: freeze(to),
               before: parsed.source,
               after,
             }),
@@ -291,7 +292,7 @@ function transform(book: Workbook, request: Request, policy?: ReferencePolicy) {
   if (selected.size) throw Error("Stale or non-static occurrence");
   return {
     writes: [...changes.values()],
-    formulas: Object.freeze(formulas),
+    formulas: freeze(formulas),
     moved,
     excluded,
   };
@@ -377,7 +378,7 @@ export function referenceActions(
           );
         },
       };
-      return Object.freeze({
+      return freeze({
         token,
         revision: request.revision,
         formulas,

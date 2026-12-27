@@ -1,3 +1,4 @@
+import { freeze, empty } from "./immutable.js";
 import { coversCell, validArea } from "./geometry.js";
 import {
   appearanceAt,
@@ -28,7 +29,6 @@ export type ConditionalRule = WorksheetWindow &
     stop?: boolean;
   }>;
 export type Conditions = readonly ConditionalRule[];
-export const emptyConditions: Conditions = Object.freeze([]);
 const parsed = new WeakMap<
   ConditionalRule,
   Extract<Expression, { kind: "binary" }>
@@ -90,7 +90,7 @@ export function checkConditions(book: Workbook, input: Conditions) {
       (stop !== undefined && typeof stop !== "boolean")
     )
       throw Error("Invalid conditional rule");
-    const rule = Object.freeze({
+    const rule = freeze({
       sheetId,
       row,
       column,
@@ -103,7 +103,7 @@ export function checkConditions(book: Workbook, input: Conditions) {
     comparison(rule);
     result.push(rule);
   }
-  return Object.freeze(result);
+  return freeze(result);
 }
 /**
  * Evaluate applicable rules at a stored cell. Returns the resolved appearance
@@ -117,7 +117,7 @@ export function conditionalStyle(book: Workbook, at: FormulaCell) {
   const sheet = sheetById(book, at.sheetId);
   if (!sheet) throw Error("Unknown sheet");
   readStoredCell(sheet, at);
-  for (const [index, r] of (book.conditions ?? emptyConditions).entries()) {
+  for (const [index, r] of (book.conditions ?? empty).entries()) {
     if (!coversCell(r, at.sheetId, at.row, at.column)) continue;
     const tree = comparison(r);
     const operand = (node: Expression) => {
@@ -140,7 +140,7 @@ export function conditionalStyle(book: Workbook, at: FormulaCell) {
     const combined = { ...appearance };
     for (let i = matches.length - 1; i >= 0; i--)
       Object.assign(combined, book.conditions![matches[i]].appearance);
-    appearance = Object.freeze(combined);
+    appearance = freeze(combined);
   }
   return { matches, errors, appearance };
 }

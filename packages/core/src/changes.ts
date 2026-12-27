@@ -1,3 +1,4 @@
+import { freeze } from "./immutable.js";
 import type { StoredValue } from "./workbook.js";
 import type { Cell, Field } from "./index.js";
 import type { StrictColumn } from "./schema.js";
@@ -99,10 +100,10 @@ export function changeFeed(
   }
   function emit(batch: ChangeSet) {
     if (!listeners.size && !batch.sheet) return;
-    const event = Object.freeze({
+    const event = freeze({
       ...batch,
-      changes: Object.freeze(batch.changes.map((c) => Object.freeze(c))),
-      schema: batch.schema && Object.freeze(batch.schema),
+      changes: freeze(batch.changes.map((c) => freeze(c))),
+      schema: batch.schema && freeze(batch.schema),
     });
     queue.push({ event, targets: new Set(listeners) });
     const nested = delivering;

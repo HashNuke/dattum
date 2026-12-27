@@ -1,3 +1,4 @@
+import { freeze } from "./immutable.js";
 import { restoreTables, type Tables } from "./tables.js";
 import { checkConditions, type Conditions } from "./conditions.js";
 import { patchLayout, type Layout } from "./layout.js";
@@ -184,7 +185,7 @@ export function createWorkbook(
   const base: Workbook = {
     revision: 0,
     dateSystem,
-    sheets: Object.freeze(sheets),
+    sheets: freeze(sheets),
   };
   if (formats === undefined) return sealWorkbook(base);
   const checked = patchFormats(base, formats);
@@ -210,7 +211,7 @@ export function sealWorkbook(book: Workbook) {
   }
   if (!visible) throw Error("A workbook requires a visible worksheet");
   owned.add(book);
-  return Object.freeze(book);
+  return freeze(book);
 }
 export function ownWorkbook(book: Workbook) {
   if (owned.has(book)) return book;
@@ -297,16 +298,16 @@ export function writeSheet(
         rows = Math.max(rows, Number(key) + 1);
         columns = Math.max(columns, Number(Object.keys(line).at(-1)) + 1);
       }
-      Object.freeze(line);
+      freeze(line);
     }
     if (!initial && !Object.isFrozen(group) && !Object.keys(group).length)
       delete blocks[index];
-    Object.freeze(group);
+    freeze(group);
   }
-  return Object.freeze({
+  return freeze({
     ...sheet,
     rows,
     columns,
-    blocks: Object.freeze(blocks),
+    blocks: freeze(blocks),
   });
 }

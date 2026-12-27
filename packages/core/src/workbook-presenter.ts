@@ -1,3 +1,4 @@
+import { freeze } from "./immutable.js";
 import type { ActiveDrafts } from "./name-box.js";
 import type { WorksheetDestination } from "./destination.js";
 import { listen, type SheetDelta } from "./changes.js";
@@ -150,12 +151,10 @@ export function createWorkbookPresenter(
     }
     const anchor = (at: Cell) => {
       const m = mergeAt(book, { ...at, sheetId });
-      return m ? Object.freeze({ row: m.row, column: m.column }) : at;
+      return m ? freeze({ row: m.row, column: m.column }) : at;
     };
     const previous = cursor();
-    const selection = anchor(
-      previous?.anchor ?? Object.freeze({ row: 0, column: 0 }),
-    );
+    const selection = anchor(previous?.anchor ?? freeze({ row: 0, column: 0 }));
     let extent = previous?.extent && anchor(previous.extent);
     let header = previous?.header;
     // A reference to either end of a merge can resolve to its one anchor.
@@ -196,7 +195,7 @@ export function createWorkbookPresenter(
       value.cached === undefined &&
       !!session?.canEditFormula(book, sheetId, selection);
     const readOnly = !!whole || (typeof value === "object" && !editFormula);
-    return Object.freeze({
+    return freeze({
       sheetId,
       format: formats.format,
       /** Read the live scalar for a trusted formula at this revision. Throws on stale reads or disposal. */
@@ -390,8 +389,8 @@ export function createWorkbookPresenter(
       return false;
     }
     cursors.set(sheetId, {
-      anchor: Object.freeze({ ...end, [axis]: first }),
-      extent: Object.freeze(end),
+      anchor: freeze({ ...end, [axis]: first }),
+      extent: freeze(end),
       header: { axis, band, focus },
     });
     cancel();
@@ -411,7 +410,7 @@ export function createWorkbookPresenter(
     const { row, column } = position;
     active();
     if (before !== state) throw Error("Selection changed");
-    const value = Object.freeze({ row, column });
+    const value = freeze({ row, column });
     checkPosition(value);
     return value;
   }
