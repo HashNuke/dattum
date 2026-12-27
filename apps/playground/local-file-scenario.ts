@@ -66,7 +66,7 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
         mimeType: "application/octet-stream",
         buffer: Buffer.from("broken"),
       });
-      await page.getByText(/Expected an unencrypted/).waitFor();
+      await page.getByText(/Could not read this XLSX file/).waitFor();
       assert.equal(await cell("E10").innerText(), "$99.00");
       await button("Dismiss").press("Enter");
       assert(await cell("C3").evaluate((el) => el === document.activeElement));

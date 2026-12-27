@@ -108,6 +108,15 @@ export async function exerciseNameBox(browser: Browser, base: string) {
         await p.getByLabel("Go to cell", { exact: true }).count(),
         0,
       );
+      // A first click one cell back from a new bottom-right corner must
+      // not move the grid under the pointer before the second click.
+      await jump("AD101", "AD101", 100, 29);
+      const nearCorner = p.locator('td[data-row="99"][data-column="28"]');
+      await nearCorner.dblclick();
+      await p.locator("td textarea:focus").waitFor();
+      assert.equal(await box.inputValue(), "AC100");
+      assert(await nearCorner.locator("textarea:focus").count());
+      await p.keyboard.press("Escape");
       await jump("Orders!A1:AB50000", "A1:AB50000", 49999, 27);
       await invalid();
       await jump("'Empty'!XFD1048576", "XFD1048576", 1048575, 16383);

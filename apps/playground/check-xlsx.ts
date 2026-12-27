@@ -239,7 +239,7 @@ try {
       mimeType: "application/octet-stream",
       buffer: Buffer.from("broken"),
     });
-    await page.getByText(/Expected an unencrypted/).waitFor();
+    await page.getByText(/Could not read this XLSX file/).waitFor();
     await page.getByRole("gridcell", { name: "17", exact: true }).waitFor();
     await open("packages/xlsx/fixtures/typed-calc.xlsx");
     await inspect("Café", "A1", "text");
@@ -361,7 +361,9 @@ try {
       mimeType: "application/octet-stream",
       buffer: Buffer.from(zipSync(broken)),
     });
-    await page.getByText(/conformance disagrees/).waitFor();
+    await page
+      .getByText(/declared XLSX format conflicts.+Strict or Transitional/)
+      .waitFor();
     await inspect("14", "B1", "number");
     await button("Undo").click();
     await inspect("5", "B1", "number");

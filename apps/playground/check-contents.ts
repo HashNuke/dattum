@@ -1,3 +1,4 @@
+import { exerciseRecovery } from "./recovery-scenario.js";
 import { exerciseNameBox, exerciseAddressImport } from "./name-scenario.js";
 import { exerciseAutoSumWarnings } from "./sum-scenario.js";
 import { exerciseMerges } from "./merge-scenario.js";
@@ -34,6 +35,7 @@ try {
     p.on("pageerror", (e) => errors.push(e));
     const base = process.env.DATTAM_URL ?? server.resolvedUrls!.local[0];
     await exerciseLocalXlsx(browser, base);
+    await exerciseRecovery(browser, base);
     await exerciseClipboardAndJump(browser, base);
     await exerciseChanges(browser, base);
     await exerciseConditionalFormatting(browser, base);

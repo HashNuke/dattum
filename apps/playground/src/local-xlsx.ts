@@ -4,7 +4,7 @@ import {
   type WorkbookPresenter,
   type WorksheetChangeSource,
 } from "@dattam/core";
-import type { XlsxImport } from "@dattam/xlsx";
+import type { XlsxError, XlsxImport } from "@dattam/xlsx";
 
 /** Lazy codec boundary shared by the standalone example and the worksheet. */
 export type Codec = Pick<
@@ -26,6 +26,92 @@ export type ImportedSession = SheetSession &
     inspect?: Codec["inspectXlsx"];
   };
 
+const messages = {
+  load: "Could not load XLSX support. Reload to retry.",
+  size: "Choose an XLSX file up to 32 MiB.",
+  read: "Could not read the local file. Select it again.",
+  open: "Could not open this workbook. Try another XLSX file.",
+  cancelled: "Import cancelled.",
+  invalid: "Choose a valid XLSX file.",
+  corrupt: "Could not read this XLSX file. Try a fresh copy.",
+  conflict:
+    "This workbook contains conflicting file information. Try a newly saved copy.",
+  protected: "Choose an unprotected XLSX copy.",
+  unsupported:
+    "Dattam does not support a feature in this workbook. Try a simplified XLSX copy.",
+  limit:
+    "This workbook exceeds the local import limits. Try a smaller workbook.",
+  timeout:
+    "Opening the workbook timed out. Try again or choose a smaller file.",
+  worker: "The XLSX worker could not finish. Retry opening the file.",
+} satisfies Record<
+  XlsxError["code"] | "load" | "size" | "read" | "open",
+  string
+>;
+
+class LocalIssue extends Error {
+  constructor(readonly code: "size" | "read" | "load") {
+    super(messages[code]);
+  }
+}
+
+/** Translate a browser or worker failure without loading the codec at startup.
+ * Never report raw decoder details or infer that the original file is damaged. */
+export function fileProblem(error: unknown) {
+  // Decoders can come from the embedding host. Ignore getters and retain
+  // a generic fallback when the error does not expose plain diagnostics.
+  try {
+    if (error instanceof Error) {
+      const hint: unknown = Object.getOwnPropertyDescriptor(
+        error,
+        "code",
+      )?.value;
+      if (typeof hint === "string" && Object.hasOwn(messages, hint)) {
+        const code = hint as keyof typeof messages;
+        if (
+          code === "conflict" &&
+          Object.getOwnPropertyDescriptor(error, "message")?.value ===
+            "Workbook conformance disagrees with its dialect"
+        )
+          return {
+            code,
+            message:
+              "The declared XLSX format conflicts with the file. Try a new Strict or Transitional copy.",
+          };
+        return { code, message: messages[code] };
+      }
+    }
+  } catch {
+    // Even reading the descriptor of an error supplied by a host can fail.
+  }
+  return { code: "open" as const, message: messages.open };
+}
+
+/** Stop waiting for the module, browser read or decoder on cancellation.
+ * The underlying module load and file read cannot be stopped. Observe both
+ * outcomes even after abort, so a late rejection never escapes the caller.
+ * Only use for results that do not need explicit disposal.
+ */
+export function untilCancelled<T>(
+  signal: AbortSignal,
+  start: () => Promise<T>,
+  failure?: "load" | "read",
+) {
+  signal.throwIfAborted();
+  let cancel: () => void;
+  return new Promise<T>((resolve, reject) => {
+    cancel = () => reject(signal.reason);
+    signal.addEventListener("abort", cancel, { once: true });
+    const fail = (error: unknown) =>
+      reject(failure ? new LocalIssue(failure) : error);
+    try {
+      start().then(resolve, fail);
+    } catch (error) {
+      fail(error);
+    }
+  }).finally(() => signal.removeEventListener("abort", cancel));
+}
+
 /** Read the user's local file once. Retain the exact source even after edits.
  * File.arrayBuffer cannot be interrupted. Drop its result on cancellation.
  * The caller owns a returned session and must dispose its presenter on close.
@@ -38,13 +124,17 @@ export async function readLocalXlsx(
 ): Promise<ImportedSession> {
   const started = performance.now();
   signal.throwIfAborted();
-  if (file.size > codec.inputLimit)
-    throw Error("Choose an XLSX file up to 32 MiB.");
-  const original = await file.arrayBuffer();
+  if (file.size > codec.inputLimit) throw new LocalIssue("size");
+  const original = await untilCancelled(
+    signal,
+    () => file.arrayBuffer(),
+    "read",
+  );
   signal.throwIfAborted();
   opening();
-  signal.throwIfAborted();
-  const result = await codec.importXlsx(original, { signal });
+  const result = await untilCancelled(signal, () =>
+    codec.importXlsx(original, { signal }),
+  );
   signal.throwIfAborted();
   const editor = createWorkbookEditor(result.workbook);
   return {

@@ -1,6 +1,7 @@
 import { checkSheets } from "./packed-sheets.js";
 import { checkHomeIcons } from "./packed-icons.js";
 import { checkInspection } from "./packed-inspection.js";
+import { checkRecovery } from "./packed-recovery.js";
 import { checkWorkbookHosts } from "./packed-workbook.js";
 import { checkView } from "./packed-view.js";
 import { checkDensity } from "./packed-density.js";
@@ -461,7 +462,10 @@ try {
       const dir = join(root, "consumer-" + major);
       install(dir, major, tarballs);
       instance(dir);
-      if (major === 19) await checkInspection(browser, dir);
+      if (major === 19) {
+        await checkInspection(browser, dir);
+        await checkRecovery(browser, dir);
+      }
       await checkCommands(dir);
       await checkHighlights(browser, dir);
       await checkToolbar(browser, dir);
