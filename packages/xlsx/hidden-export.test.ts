@@ -88,3 +88,29 @@ it("accepts explicit visible on a structurally typed worksheet", async () => {
     status: "unchanged",
   });
 });
+
+it("blocks every copy path for a visible snapshot carrying hidden source counts", async () => {
+  const snapshot = {
+    ...workbook,
+    sourceHiddenSheets: { hidden: 1, veryHidden: 0 },
+  };
+  for (const book of [
+    snapshot,
+    structuredClone(snapshot),
+    Object.create(snapshot) as Workbook,
+  ]) {
+    for (const mode of ["data-only", "formatted"] as const) {
+      expect(() => encodeXlsx(book, mode)).toThrow(
+        expect.objectContaining({ code: "unsupported" }),
+      );
+      await expect(
+        exportXlsx(book, { mode, blocked: [], source: "new" }),
+      ).rejects.toMatchObject({ code: "unsupported" });
+    }
+    expect(preservedChanges(workbook, book)).toBeUndefined();
+    expect(preservedChanges(book, workbook)).toBeUndefined();
+    await expect(
+      preparePreservedXlsx(original.buffer, book),
+    ).resolves.toMatchObject({ status: "refused", reason: "edit" });
+  }
+});

@@ -388,7 +388,8 @@ function readWorkbook(
   const sources: SheetSource[] = [];
   const used = new Set<string>();
   const budget = { cells: 0, text: 0, blocked, protected: false };
-  let hidden = 0;
+  let hidden = 0,
+    veryHidden = 0;
   let dateSystem: 1900 | 1904 = 1900;
   let declaration: Vocabulary["dialect"] | "undeclared" = "undeclared";
   scan(parts, main.path, sheetNS, "workbook", (path, tag) => {
@@ -452,6 +453,7 @@ function readWorkbook(
       )
         throw new InputIssue("unsupported", "Unsupported worksheet visibility");
       hidden++;
+      if (visibility === "veryHidden") veryHidden++;
     }
     const ref = Object.values(tag.attributes).find(
       (a) => a.uri === relNS && a.local === "id",
@@ -577,7 +579,15 @@ function readWorkbook(
     }
   }
   return {
-    workbook,
+    workbook: hidden
+      ? Object.freeze({
+          ...workbook,
+          sourceHiddenSheets: Object.freeze({
+            hidden: hidden - veryHidden,
+            veryHidden,
+          }),
+        })
+      : workbook,
     ...view.resolve(workbook, warnings),
     pivot,
     dialect,

@@ -131,13 +131,16 @@ function apply(editor: WorkbookEditor, edit: SharedEdit) {
 // snapshot so a structured clone and an in-realm workbook follow one rule.
 function roomBook(workbook: Workbook) {
   const snapshot = ownWorkbook(workbook);
-  check(snapshot.sheets.every((sheet) => sheet.visibility === undefined));
+  check(
+    !snapshot.sourceHiddenSheets &&
+      snapshot.sheets.every((sheet) => sheet.visibility === undefined),
+  );
   return snapshot;
 }
 
 /** Create an in-memory authority for one authorized workbook. Authenticate the
  * sender separately from the message and gate full-document reads in the host.
- * Version 1 accepts only workbooks with all sheets visible.
+ * Version 1 requires all sheets visible and no imported hidden-sheet history.
  * Keep one authority per epoch. Submit synchronously, broadcast after return.
  */
 export function createWorkbookAuthority(

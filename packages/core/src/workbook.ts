@@ -46,6 +46,11 @@ export type Workbook = Readonly<{
    * @example const lastEdit = book.contentRevision ?? book.revision;
    */
   contentRevision?: number | undefined;
+  /** Counts in the original imported file, even after showing hidden sheets.
+   * Keep these on save and restore. This disclosure does not grant permission
+   * to change visibility. Omit for new workbooks and all-visible imports. */
+  sourceHiddenSheets?:
+    Readonly<{ hidden: number; veryHidden: number }> | undefined;
   sheets: readonly Worksheet[];
   dateSystem: 1900 | 1904;
   formats?: Formats;
@@ -215,7 +220,7 @@ export function sealWorkbook(book: Workbook) {
 }
 export function ownWorkbook(book: Workbook) {
   if (owned.has(book)) return book;
-  const { revision, contentRevision = revision } = book;
+  const { revision, contentRevision = revision, sourceHiddenSheets } = book;
   if (!validCount(contentRevision, revision)) throw Error("Invalid revision");
   const copy = createWorkbook(
     book.sheets.map((s) => ({
@@ -226,6 +231,19 @@ export function ownWorkbook(book: Workbook) {
     })),
     book.dateSystem,
   );
+  let original;
+  if (sourceHiddenSheets !== undefined) {
+    const { hidden, veryHidden } = sourceHiddenSheets;
+    const total = hidden + veryHidden;
+    if (
+      !validCount(hidden) ||
+      !validCount(veryHidden) ||
+      !total ||
+      total >= copy.sheets.length
+    )
+      throw Error("Invalid hidden worksheet counts");
+    original = freeze({ hidden, veryHidden });
+  }
   const layout =
     book.layout === undefined
       ? undefined
@@ -237,6 +255,7 @@ export function ownWorkbook(book: Workbook) {
     }),
     revision,
     ...(contentRevision !== revision && { contentRevision }),
+    ...(original && { sourceHiddenSheets: original }),
     ...(book.conditions !== undefined && {
       conditions: checkConditions(copy, book.conditions),
     }),

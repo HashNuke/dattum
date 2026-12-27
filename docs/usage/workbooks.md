@@ -104,8 +104,9 @@ async function openWithHiddenSheets(file: File) {
 
 - Keep the complete workbook in file order. The first tab is position zero. A hidden tab still counts when resolving the saved position. If the file selects a hidden tab, `openingIssue` is `"hidden"` and the presenter starts on the first visible tab. An omitted position uses that same default.
 - Display `result.blocked` and `result.warnings` before any download. Explain that **anyone with the original file can read hidden data**. Offer its exact bytes only after a deliberate action. Visible formulas can show names and cached results from hidden cells. A hidden worksheet provides no access control.
-- Preserve the workbook for the lifetime of the view and call `presenter.dispose()` on close. Local edits make cached formula results stale. The editor keeps stored report cells when either end of a PivotTable is hidden. It skips reconstructing that report.
-- The current writers refuse workbooks containing hidden sheets. Removing hidden sheets can break references and discard data. Keep the original instead.
+- Preserve the workbook for the lifetime of the view and call `presenter.dispose()` on close. Use `book.contentRevision ?? book.revision` to check cache status. A visibility change alone leaves a saved result unverified or stale as before. Subsequent content edits make saved results stale, including after undo. The editor keeps stored report cells when either end of a PivotTable is hidden. It skips reconstructing that report.
+- Read `result.workbook.sourceHiddenSheets` for separate `hidden` and `veryHidden` counts in the original file. The field is absent if all sheets were visible. Keep it when storing or restoring a snapshot. Use `visibleSheets(book)` for the current tabs. The original counts never change with edits or history.
+- The current writers refuse a workbook if it has hidden sheets or carries those original counts. Showing every sheet does not make an imported file safe to share as a new copy. Removing sheets can break references and discard data. Keep the original instead.
 - An all-hidden workbook, unknown visibility token or hidden row or column prevents import. For files with hidden sheets, active or unrecognized workbook locks and worksheet protection flags also stop import. These checks cover a subset of protection settings.
 
 ### Recover from an interrupted open

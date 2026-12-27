@@ -110,6 +110,18 @@ async function checkHidden(page: Page) {
         ...workbook,
         sheets: workbook.sheets.map((s) => ({ ...s, visibility: undefined })),
       };
+      const counts = flattened.sourceHiddenSheets;
+      const exposed = await check.refusal(
+        exportXlsx(flattened, {
+          mode: "formatted",
+          source: "new",
+          blocked: [],
+        }),
+      );
+      const shown = await preparePreservedXlsx(source, flattened);
+      // A caller can reconstruct a snapshot. Still reject based on the
+      // original XLSX even if they discard both kinds of visibility metadata.
+      delete flattened.sourceHiddenSheets;
       const altered = await check.refusal(
         preparePreservedXlsx(source, flattened),
       );
@@ -121,6 +133,9 @@ async function checkHidden(page: Page) {
         blocked: blocked.some((s) => s.includes("2 hidden worksheets")),
         fresh,
         review: review.status,
+        counts,
+        exposed,
+        shown: shown.status,
         altered,
         intact:
           before.length === after.length &&
@@ -134,6 +149,9 @@ async function checkHidden(page: Page) {
       blocked: true,
       fresh: "unsupported",
       review: "refused",
+      counts: { hidden: 1, veryHidden: 1 },
+      exposed: "unsupported",
+      shown: "refused",
       altered: "unsupported",
       intact: true,
     });

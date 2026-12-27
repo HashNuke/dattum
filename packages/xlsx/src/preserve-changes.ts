@@ -45,7 +45,10 @@ const workbookFields = {
   layout: true,
   conditions: true,
   tables: true,
-} satisfies Record<Exclude<keyof Workbook, "contentRevision">, true>;
+} satisfies Record<
+  Exclude<keyof Workbook, "contentRevision" | "sourceHiddenSheets">,
+  true
+>;
 const sheetFields = {
   id: true,
   name: true,

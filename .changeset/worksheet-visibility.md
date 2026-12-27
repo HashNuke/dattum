@@ -1,8 +1,11 @@
 ---
 "@dattum/core": minor
 "@dattum/dom": patch
+"@dattum/xlsx": minor
 ---
 
 Keep a separate content revision when worksheet visibility changes. Use the document revision to validate an action and the content revision to inspect saved formula results.
 
 Stop selection and resizing gestures when a grid loses capture during a worksheet change.
+
+Keep original hidden worksheet counts through XLSX imports and snapshot restoration. Current writers and version 1 rooms refuse these snapshots even after all sheets become visible.

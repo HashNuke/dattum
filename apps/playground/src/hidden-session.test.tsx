@@ -151,16 +151,27 @@ it("shows only visible worksheet buttons and discloses hidden data before a deli
   }
 });
 
-it.each(["source", "current"])(
-  "refuses direct edited-copy checks if only the %s workbook has hidden data",
-  async (which) => {
+it.each([
+  ["source", sample()],
+  ["current", sample()],
+  [
+    "source",
+    { ...tableSample(), sourceHiddenSheets: { hidden: 1, veryHidden: 0 } },
+  ],
+  [
+    "current",
+    { ...tableSample(), sourceHiddenSheets: { hidden: 1, veryHidden: 0 } },
+  ],
+] as const)(
+  "refuses edited-copy checks if only the %s workbook has hidden data or original counts (case %#)",
+  async (which, hidden) => {
     const session = await open(
       undefined,
-      which === "source" ? tableSample() : sample(),
+      which === "source" ? tableSample() : hidden,
     );
     const altered = {
       ...session,
-      workbook: which === "source" ? sample() : tableSample(),
+      workbook: which === "source" ? hidden : tableSample(),
     };
     const review = createCopyReview(altered);
     const stop = review.subscribe(() => {});
@@ -169,6 +180,10 @@ it.each(["source", "current"])(
       expect(session.preserve).not.toHaveBeenCalled();
       expect(review.getSnapshot().status).toBe("idle");
       const html = renderToStaticMarkup(<Downloads session={altered} />);
+      if (which === "source") {
+        expect(html).toContain("The original contains 1 hidden worksheet");
+        expect(html).not.toContain("PrivatePath");
+      }
       expect(html).not.toContain("Check edited copy");
       expect(html).toMatch(/disabled=""[^>]*>Download data-only copy/);
     } finally {

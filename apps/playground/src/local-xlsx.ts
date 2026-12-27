@@ -37,17 +37,21 @@ export type ImportedSession = SheetSession &
     getDraftRevision: () => number;
   };
 
-/** Use the full roster for file operations, even when the host only shows
- * visible tabs. A later visibility change cannot alter the original bytes. */
-export function hiddenCount(book: Workbook) {
-  return book.sheets.length - visibleSheets(book).length;
+/** Show counts from the original file even after the host has restored
+ * a snapshot with different visible tabs. Older loaders have only a roster. */
+export function originalHiddenCount(book: Workbook) {
+  const counts = book.sourceHiddenSheets;
+  return counts
+    ? counts.hidden + counts.veryHidden
+    : book.sheets.length - visibleSheets(book).length;
 }
 
-/** Recheck the live document independently of the import's warning list. */
+/** Check both snapshots independently of the warning array. An all-visible
+ * copy can still originate in a file with hidden data. */
 export function hiddenCopyRisk(session: ImportedSession, live: Workbook) {
   return (
-    hiddenCount(session.workbook) > 0 ||
-    (live !== session.workbook && hiddenCount(live) > 0)
+    originalHiddenCount(session.workbook) > 0 ||
+    (live !== session.workbook && originalHiddenCount(live) > 0)
   );
 }
 

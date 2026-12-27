@@ -7,12 +7,7 @@ export type {
 } from "./part-types.js";
 import type { ImportedPivot, PivotExport } from "./pivot-types.js";
 export type { ImportedPivot, PivotExport } from "./pivot-types.js";
-import {
-  createWorkbookEditor,
-  createWorkbook,
-  storedCells,
-  type Workbook,
-} from "@dattum/core";
+import { createWorkbookEditor, type Workbook } from "@dattum/core";
 export { inputLimit, pivotSourceCellLimit } from "./limit.js";
 declare const __DATTUM_WORKER__: string;
 // Both operations must refer to one bundled worker program.
@@ -53,7 +48,9 @@ export type XlsxImport = Readonly<{
    * content. Other consumers with different capabilities can show different
    * values. Keep the original file to retain all representations. */
   compatibility?: XlsxCompatibility;
-  /** The full roster in file order. Do not remove hidden sheets to create a copy. */
+  /** The full roster in file order. When the original has hidden sheets,
+   * sourceHiddenSheets records their counts by visibility state. Retain
+   * these counts when saving a snapshot, even after showing all tabs. */
   workbook: Workbook;
   /** Opening worksheet from the first workbook window, resolved to a local
    * ID in this workbook. If omitted, start on its first visible sheet. Translate
@@ -134,16 +131,9 @@ export async function importXlsx(
       }),
     warnings: Object.freeze(result.warnings),
     blocked: Object.freeze(result.blocked),
-    workbook: workbook.tables?.length
-      ? createWorkbookEditor(workbook).getWorkbook()
-      : createWorkbook(
-          workbook.sheets.map((sheet) => ({
-            ...sheet,
-            cells: storedCells(sheet),
-          })),
-          workbook.dateSystem,
-          workbook.formats,
-        ),
+    // A worker transfer loses object identity and freezes. Use the same
+    // ownership boundary for tables, source counts and ordinary snapshots.
+    workbook: createWorkbookEditor(workbook).getWorkbook(),
   });
 }
 
