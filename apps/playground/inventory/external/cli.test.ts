@@ -76,3 +76,24 @@ it.skipIf(!process.env.DATTAM_GRID_DIR)(
   },
   60000,
 );
+
+it.skipIf(!process.env.DATTAM_GRID_DIR)(
+  "prints only exact original paths for an explicit sparse checkout",
+  () => {
+    const result = command("paths", "gnumeric");
+    expect(result.status).toEqual(0);
+    expect(result.stdout.trim().split("\n")).toHaveLength(14);
+    expect(
+      result.stdout
+        .trim()
+        .split("\n")
+        .every((s) => /^\/samples\/excel(12)?\/[\w.-]+\.xlsx?$/.test(s)),
+    ).toBe(true);
+    for (const args of [[], ["ironcalc-unit"], ["poi", "gnumeric"]]) {
+      const bad = command("paths", ...args);
+      expect(bad.status).toBe(1);
+      expect(bad.stdout).toBe("");
+    }
+  },
+  20000,
+);

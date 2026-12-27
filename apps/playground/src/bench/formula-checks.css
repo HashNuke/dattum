@@ -114,3 +114,25 @@
   display: grid;
   gap: 6px;
 }
+.source-files small {
+  display: block;
+  color: #566982;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.formula-checks li {
+  margin-block: 8px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  .formula-checks .source-files :is(td, th) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .source-files th:first-child {
+    width: 27%;
+  }
+  .formula-checks .source-files th:last-child {
+    white-space: nowrap;
+  }
+}
