@@ -1,3 +1,5 @@
+import { NC_NAME_RE } from "xmlchars/xmlns/1.0/ed3.js";
+import { InputIssue } from "./input-issue.js";
 import { SaxesParser, type SaxesTagNS } from "saxes";
 
 export const sheetNS =
@@ -66,23 +68,49 @@ export function scan(
   parser.write(decoder.decode()).close();
 }
 
-export function relationships(parts: Parts, file: string) {
+/** These package streams do not share the spreadsheet extension rules.
+ * The manifest has no compatibility processing. Be conservative about
+ * relationship extensions until the package processor can select them. */
+export function packageAttributes(tag: SaxesTagNS, ...allowed: string[]) {
+  for (const a of Object.values(tag.attributes)) {
+    if (
+      a.uri !== "http://www.w3.org/2000/xmlns/" &&
+      (a.uri || !allowed.includes(a.local))
+    )
+      throw new InputIssue(
+        "unsupported",
+        "Unsupported package XML attribute on " + tag.local,
+      );
+  }
+}
+
+export function relationships(parts: Parts, file: string, remaining = 65536) {
   const map = new Map<string, { type: string; target: string }>();
   scan(parts, file, pkgNS, "Relationships", (path, tag) => {
-    if (path === "Relationships") return;
+    if (path === "Relationships") return packageAttributes(tag);
+    packageAttributes(tag, "Id", "Target", "TargetMode", "Type");
     if (path !== "Relationships/Relationship")
       throw Error("Unsupported relationship");
+    if (map.size >= remaining)
+      throw new InputIssue("limit", "Too many package relationships");
     const id = attribute(tag, "Id"),
       type = attribute(tag, "Type"),
       target = attribute(tag, "Target");
+    if (!NC_NAME_RE.test(id) || map.has(id))
+      throw new InputIssue(
+        "corrupt",
+        "Invalid or duplicate relationship identifier",
+      );
     if (
-      map.has(id) ||
       (tag.attributes.TargetMode &&
         tag.attributes.TargetMode.value !== "Internal") ||
       /[:\\?#]/.test(target) ||
       target.startsWith("//")
     )
-      throw Error("External or ambiguous relationships are unsupported");
+      throw new InputIssue(
+        "unsupported",
+        "External or ambiguous relationships are unsupported",
+      );
     map.set(id, { type, target });
   });
   return map;
