@@ -1,3 +1,9 @@
+import type { XlsxSheetDimension } from "./dimensions.js";
+export type {
+  XlsxDimensionDeclaration,
+  XlsxSheetDimension,
+} from "./dimensions.js";
+import { restoreDimensions } from "./restore-dimensions.js";
 import {
   checkImportRoster,
   hiddenChoice,
@@ -63,6 +69,17 @@ export type XlsxImport = Readonly<{
    * For example, the workbook and report reference the same cache.
    * Identify each relationship by owner and id. */
   observedParts: readonly XlsxObservedPart[];
+  /** Original saved ranges and explicit cell bounds in worksheet order.
+   * Includes the coordinates of hidden worksheets. Match by ID and present
+   * only the active visible sheet. Older adapters may omit the report.
+   * Never size a grid from this hint or treat it as a live selection.
+   * @example
+   * ```ts
+   * const report = result.sheetDimensions?.find(item => item.sheetId === visibleSheetId);
+   * if (report?.outside) console.log(report.outside.address);
+   * ```
+   */
+  sheetDimensions?: readonly XlsxSheetDimension[];
   /** A bounded summary when the reader chose or omitted compatibility
    * content. Other consumers with different capabilities can show different
    * values. Keep the original file to retain all representations. */
@@ -133,6 +150,7 @@ export async function importXlsx(
       "invalid",
       "Workbook conformance disagrees with its dialect",
     );
+  const restored = restoreWorkbook(workbook);
   const opened: XlsxImport = Object.freeze({
     ...result,
     dialect: checkedDialect(result.dialect),
@@ -157,7 +175,10 @@ export async function importXlsx(
     blocked: Object.freeze(result.blocked),
     // A worker transfer loses object identity and freezes. Use the same
     // ownership boundary for tables, source counts and ordinary snapshots.
-    workbook: restoreWorkbook(workbook),
+    workbook: restored,
+    ...(result.sheetDimensions !== undefined && {
+      sheetDimensions: restoreDimensions(result.sheetDimensions, restored),
+    }),
   });
   if (includeHiddenSheets) restorable.add(opened);
   return opened;

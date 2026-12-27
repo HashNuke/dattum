@@ -12,6 +12,7 @@ import { save } from "./save";
 import metadataUrl from "../../../packages/xlsx/fixtures/metadata-transitional.xlsx?url&inline";
 import productUrl from "../../../packages/xlsx/fixtures/labels-transitional.xlsx?url&inline";
 import openingUrl from "../../../packages/xlsx/fixtures/opening-transitional.xlsx?url&inline";
+import dimensionsUrl from "../../../packages/xlsx/fixtures/dimensions-transitional.xlsx?url&inline";
 import hiddenUrl from "../../../packages/xlsx/fixtures/hidden-links-transitional.xlsx?url&inline";
 import zip64Url from "../../../packages/xlsx/fixtures/zip64/Always-stream.xlsx?url&inline";
 import alternateUrl from "../../../packages/xlsx/fixtures/alternate-transitional.xlsx?url&inline";
@@ -197,6 +198,13 @@ export function WorkbookPanel({
                 label: "Open saved tab sample",
                 loaded:
                   "This file opens on Catalog. Switch to Orders, then choose Go to Catalog in the workbook details.",
+              },
+              {
+                url: dimensionsUrl,
+                name: "Catalog range.xlsx",
+                label: "Open saved range sample",
+                loaded:
+                  "Catalog lists A1 as its saved range. Choose Go to F9 in the workbook details to find Water.",
               },
               {
                 url: zip64Url,

@@ -175,6 +175,7 @@ export async function readLocalXlsx(
   const {
     workbook: imported,
     activeSheetId: openingId,
+    sheetDimensions,
     openingIssue,
     compatibility,
     pivot,
@@ -189,6 +190,7 @@ export async function readLocalXlsx(
     decodeMs: result.decodeMs,
     deliveryMs: result.deliveryMs,
     ...(openingId !== undefined && { activeSheetId: openingId }),
+    ...(sheetDimensions !== undefined && { sheetDimensions }),
     ...(openingIssue !== undefined && { openingIssue }),
     ...(compatibility !== undefined && { compatibility }),
     ...(pivot !== undefined && { pivot }),

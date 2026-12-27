@@ -159,3 +159,14 @@ The independent **hidden-calc.xlsx** was created in LibreOffice Calc 26.2.7.3. A
 | hidden-links-transitional.xlsx | 87263cbb8ba140cb607f4e6371ad5a3492672727f734e6da2878efe28e03fe6b |
 | hidden-strict.xlsx             | 1864e66a305781b39bb8dd1cd8f8b047220c6440a0b026be851aad7e6efc9b59 |
 | hidden-transitional.xlsx       | c5752d56e475a2c78f4b92deb053387423693243191b60ba5565d621a1da023f |
+
+### Saved worksheet ranges
+
+Run `python3 packages/xlsx/fixtures/dimensions.py` after rebuilding the two opening-tab inputs. These are deliberately inconsistent examples. Catalog declares A1 and contains Cocoa at A1, a formatted blank at B3 and Water at F9. Orders correctly declares A1:E3. The second tab opens first. Its ID is 19.
+
+Both files passed the applicable schemas and Open XML SDK checks. Those checks do not prove that the declared range contains all cells. LibreOffice Calc 26.2.7.3 loaded Water and saved the range as A1:F9 in both files. This is separate from checking the original declaration.
+
+| Input                        | SHA-256                                                          |
+| ---------------------------- | ---------------------------------------------------------------- |
+| dimensions-strict.xlsx       | fe962d28bbc28c4e3ddb565a29ec932cf8bc15e4e82ef8e92a055c2868e0aa2c |
+| dimensions-transitional.xlsx | 4a214f82c6d693745c82cc21f9c40bb1b60676ceae1378db93a476fac4efdb1c |

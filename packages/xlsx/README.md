@@ -42,6 +42,25 @@ In a build that includes opening tabs, `importXlsx` returns the optional `active
 
 To select a sheet in a new data-only or formatted file, pass the worksheet ID as `activeSheetId` to `exportXlsx`. Use the same snapshot for the workbook and the ID. Omit the option for the previous writer behavior. A reviewed copy keeps the original tab even if you have switched sheets. Grouped selections, multiple windows and richer view settings can prevent a reviewed copy.
 
+## Compare a saved worksheet range with its cells
+
+Use a checkout build or a release that includes `sheetDimensions`. The 0.0.1 release predates these reports. A file can declare a range of A1 yet store content at F9. The reader retains the cell. The declaration controls neither loading nor the size of the editor.
+
+```ts
+import type { XlsxImport } from "@dattum/xlsx";
+import { visibleSheets } from "@dattum/core";
+
+export function originalRange(result: XlsxImport, activeId: string) {
+  if (!visibleSheets(result.workbook).some((s) => s.id === activeId)) return;
+  return result.sheetDimensions?.find((item) => item.sheetId === activeId);
+}
+```
+
+- A missing report means the adapter supplied no evidence. The native reader returns one report per worksheet in file order. **Hosts receive coordinates for hidden sheets too.** Recheck visibility in the current workbook before rendering any details.
+- A valid `declaration` contains a local A1 reference. An absent declaration and an invalid one have separate statuses. Invalid text is omitted.
+- `cellRecords` gives the bounds of explicit cell records, including formatted blanks and formulas without a cached result. It is null if there are no records. Formatting may extend outside this rectangle.
+- `outside` points to the first content cell outside the declaration, falling back to an explicit blank. The original coordinates never move with later edits. Only navigate when the sheet and coordinates still match the active document.
+
 ## Read hidden worksheets
 
 Use matching builds of `@dattum/core` and `@dattum/xlsx` from this checkout or a release that includes `visibleSheets` and `includeHiddenSheets`. Version 0.0.1 lacks these APIs.
