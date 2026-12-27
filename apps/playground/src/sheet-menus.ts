@@ -92,16 +92,36 @@ export function sheetMenus(
     return {
       id: strict ? "sheet:downloadStrict" : "sheet:download",
       label: strict ? "Download Strict XLSX" : "Download XLSX",
-      async run({ snapshot }) {
+      async run({ snapshot, closed }) {
+        // A tab switch leaves the captured workbook intact. An edit or
+        // Undo can remove the chosen sheet while the codec is loading.
+        function current() {
+          if (signal.aborted || closed?.() || doc.presenter.isDisposed())
+            return false;
+          if (
+            doc.editor.getChangeRevision() === snapshot.revision &&
+            doc.editor.getWorkbook() === snapshot.book &&
+            doc.presenter.getSnapshot().mode === "navigate"
+          )
+            return true;
+          feedback.notify({
+            severity: "warning",
+            summary:
+              "Workbook changed. Check the active sheet and download again.",
+          });
+          return false;
+        }
         const { exportXlsx } = await import("./workbook-codec.js");
+        if (!current()) return;
         const bytes = await exportXlsx(snapshot.book, {
           mode: "formatted",
           source: "new",
+          activeSheetId: snapshot.sheetId,
           blocked: [],
           dialect,
           signal,
         });
-        if (!signal.aborted)
+        if (current())
           save(bytes, strict ? "Spreadsheet-strict.xlsx" : "Spreadsheet.xlsx");
       },
     };

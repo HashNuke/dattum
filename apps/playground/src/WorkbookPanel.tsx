@@ -7,6 +7,7 @@ import { DeveloperDetails } from "./DeveloperDetails";
 import { save } from "./save";
 import metadataUrl from "../../../packages/xlsx/fixtures/metadata-transitional.xlsx?url&inline";
 import productUrl from "../../../packages/xlsx/fixtures/labels-transitional.xlsx?url&inline";
+import openingUrl from "../../../packages/xlsx/fixtures/opening-transitional.xlsx?url&inline";
 import zip64Url from "../../../packages/xlsx/fixtures/zip64/Always-stream.xlsx?url&inline";
 import alternateUrl from "../../../packages/xlsx/fixtures/alternate-transitional.xlsx?url&inline";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
@@ -37,6 +38,7 @@ import { windowAt, jumpTo } from "./window";
 import {
   readLocalXlsx,
   fileProblem,
+  untilCancelled,
   type Codec,
   type ImportedSession as Session,
   type SheetSession,
@@ -147,56 +149,70 @@ export function WorkbookPanel({
         <button disabled={!model.ready} onClick={() => picker.current?.click()}>
           Open XLSX
         </button>
-        {!session &&
-          [
-            {
-              url: sampleUrl,
-              name: "formulas.xlsx",
-              label: "Open formula sample",
-            },
-            {
-              url: alternateUrl,
-              name: "alternate-transitional.xlsx",
-              label: "Open compatibility sample",
-              // Only this exact bundled sample has an independent Calc check.
-              loaded:
-                "B1 opened as 5 here and 37 in LibreOffice Calc 26.2.7.3. Calc used the fallback value.",
-            },
-            {
-              url: metadataUrl,
-              name: "metadata-transitional.xlsx",
-              label: "Open metadata sample",
-              loaded:
-                "Change A2 to Tea and B1 to 8. Choose Check edited copy to review both changes and keep the formatting.",
-            },
-            {
-              url: productUrl,
-              name: "Products.xlsx",
-              label: "Open product sample",
-              loaded:
-                "Change A1 to Mocha. A2 and Catalog!A3 should still say Coffee. Choose Check edited copy.",
-            },
-            {
-              url: zip64Url,
-              name: "Orders-ZIP64.xlsx",
-              label: "Open ZIP64 sample",
-              loaded:
-                "Choose Inspect file to see the ZIP64 entries. Change B1 from 5 to 8, then choose Check edited copy.",
-            },
-          ].map(({ url, name, label, loaded }) => (
-            <button
-              key={name}
-              disabled={!model.ready || model.busy}
-              onClick={() => {
-                const bytes = Uint8Array.from(atob(url.split(",")[1]), (c) =>
-                  c.charCodeAt(0),
-                );
-                void model.open(new File([bytes], name), loaded);
-              }}
-            >
-              {label}
-            </button>
-          ))}
+        {!session && (
+          <div
+            className="file-samples"
+            role="group"
+            aria-label="Sample workbooks"
+          >
+            {[
+              {
+                url: sampleUrl,
+                name: "formulas.xlsx",
+                label: "Open formula sample",
+              },
+              {
+                url: alternateUrl,
+                name: "alternate-transitional.xlsx",
+                label: "Open compatibility sample",
+                // Only this exact bundled sample has an independent Calc check.
+                loaded:
+                  "B1 opened as 5 here and 37 in LibreOffice Calc 26.2.7.3. Calc used the fallback value.",
+              },
+              {
+                url: metadataUrl,
+                name: "metadata-transitional.xlsx",
+                label: "Open metadata sample",
+                loaded:
+                  "Change A2 to Tea and B1 to 8. Choose Check edited copy to review both changes and keep the formatting.",
+              },
+              {
+                url: productUrl,
+                name: "Products.xlsx",
+                label: "Open product sample",
+                loaded:
+                  "Change A1 to Mocha. A2 and Catalog!A3 should still say Coffee. Choose Check edited copy.",
+              },
+              {
+                url: openingUrl,
+                name: "Catalog.xlsx",
+                label: "Open saved tab sample",
+                loaded:
+                  "This file opens on Catalog. Switch to Orders, then choose Go to Catalog in the workbook details.",
+              },
+              {
+                url: zip64Url,
+                name: "Orders-ZIP64.xlsx",
+                label: "Open ZIP64 sample",
+                loaded:
+                  "Choose Inspect file to see the ZIP64 entries. Change B1 from 5 to 8, then choose Check edited copy.",
+              },
+            ].map(({ url, name, label, loaded }) => (
+              <button
+                key={name}
+                disabled={!model.ready || model.busy}
+                onClick={() => {
+                  const bytes = Uint8Array.from(atob(url.split(",")[1]), (c) =>
+                    c.charCodeAt(0),
+                  );
+                  void model.open(new File([bytes], name), loaded);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         {model.busy ? (
           <button onClick={model.cancel}>Cancel import</button>
         ) : (
@@ -853,7 +869,8 @@ export function Downloads({
   const [dialect, setDialect] = useState<XlsxDialect>();
   const radioGroup = useId();
   const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [writingTab, setWritingTab] = useState<string>();
+  const busy = writingTab !== undefined;
   const pending = useRef<AbortController | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const submit = useRef<HTMLButtonElement>(null);
@@ -871,11 +888,20 @@ export function Downloads({
       opener.current?.focus();
     }
   }, [dialect]);
-  const { book, dirty } = session.presenter.getSnapshot();
-  useEffect(() => {
+  const { presenter } = session;
+  const frame = useSyncExternalStore(
+    presenter.subscribe,
+    presenter.getSnapshot,
+    presenter.getSnapshot,
+  );
+  const { book, sheetId } = frame;
+  const dirty = frame.mode !== "navigate";
+  const tab = () =>
+    sheetLabels(book.sheets)(book.sheets.find((s) => s.id === sheetId)!);
+  useLayoutEffect(() => {
     setDialect(undefined);
     setExportMs(undefined);
-    setBusy(false);
+    setWritingTab(undefined);
     setStatus("");
     return () => {
       pending.current?.abort();
@@ -883,21 +909,44 @@ export function Downloads({
     };
   }, [session]);
   async function write() {
-    if (!dialect || pending.current || dirty || session.blocked.length) return;
+    if (
+      !dialect ||
+      pending.current ||
+      dirty ||
+      session.blocked.length ||
+      presenter.isDisposed() ||
+      presenter.getSnapshot() !== frame
+    )
+      return;
+    // Freeze the tab and the revision together. Navigation is harmless,
+    // but an edit followed by Undo or a dismissed draft needs fresh consent.
+    const drafts = session.getDraftRevision();
     const job = new AbortController();
     pending.current = job;
-    setBusy(true);
+    setWritingTab(tab());
     setExportMs(undefined);
     setStatus("Writing copy…");
     try {
       const start = performance.now();
-      const bytes = await session.write(book, {
-        mode: "data-only",
-        dialect,
-        blocked: session.blocked,
-        signal: job.signal,
-      });
-      if (job.signal.aborted) return;
+      const bytes = await untilCancelled(job.signal, () =>
+        session.write(book, {
+          mode: "data-only",
+          dialect,
+          activeSheetId: sheetId,
+          blocked: session.blocked,
+          signal: job.signal,
+        }),
+      );
+      if (pending.current !== job || presenter.isDisposed()) return;
+      job.signal.throwIfAborted();
+      if (
+        session.source.getWorkbook() !== book ||
+        session.source.getChangeRevision() !== frame.revision ||
+        session.getDraftRevision() !== drafts
+      ) {
+        setStatus("Workbook changed. Review the copy and confirm again.");
+        return;
+      }
       setExportMs(performance.now() - start);
       save(
         bytes,
@@ -919,13 +968,17 @@ export function Downloads({
     } finally {
       if (pending.current === job) {
         pending.current = null;
-        setBusy(false);
+        setWritingTab(undefined);
       }
     }
   }
   return (
     <div className="downloads" data-export-ms={exportMs}>
-      <WorkbookSource key={session.name} session={session} />
+      <WorkbookSource
+        key={session.name}
+        session={session}
+        onLocate={onLocate}
+      />
       <button onClick={() => save(session.original, "original.xlsx")}>
         Download original
       </button>
@@ -964,6 +1017,9 @@ export function Downloads({
             ))}
           </fieldset>
           <div className="copy-loss">
+            <p>
+              The copy opens on <bdi>{writingTab ?? tab()}</bdi>.
+            </p>
             <strong aria-live="polite">
               {dialect === session.dialect
                 ? dialect === "strict"

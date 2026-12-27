@@ -36,6 +36,12 @@ export async function makeCopy(file) {
 
 Handle rejections in your UI and allow the user to keep the original. Pass an `AbortSignal` as `signal` or set `timeoutMs` in the options to control a job. Import `inspectXlsx` from `@dattum/xlsx/inspect` to examine the package inventory separately. A readable inventory does not guarantee a successful import.
 
+## Open on a particular worksheet
+
+In a build that includes opening tabs, `importXlsx` returns the optional `activeSheetId` for the first workbook window. Use it with that workbook's presenter before showing the grid. Without an explicit target, open the first sheet. Show the warnings if `openingIssue` is present.
+
+To select a sheet in a new data-only or formatted file, pass the worksheet ID as `activeSheetId` to `exportXlsx`. Use the same snapshot for the workbook and the ID. Omit the option for the previous writer behavior. A reviewed copy keeps the original tab even if you have switched sheets. Grouped selections, multiple windows and richer view settings can prevent a reviewed copy.
+
 ## Prepare a copy that keeps workbook parts
 
 Use a build from this checkout or a release that exports `@dattum/xlsx/preserve`. The published 0.0.1 package predates this entry.

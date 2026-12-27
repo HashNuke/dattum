@@ -11,7 +11,7 @@ declare const __DATTUM_PRESERVE_WORKER__: string;
  *
  * - `edit` covers changes other than editing eligible existing literals in kind.
  * - `package` covers unreviewed parts, relationships, styles or shared strings.
- * - `workbook` covers unsupported workbook options, including manual calculation.
+ * - `workbook` covers unsupported options such as manual calculation or conflicting tab selections.
  * - `worksheet` covers ambiguous values or unsupported worksheet features.
  * - `formula` covers unsupported formula source, storage or saved results.
  * - `xml` covers markup or encoding outside the physical editing profile.
@@ -120,6 +120,10 @@ export type XlsxPreservationResult = (
  * revision or draft changes. Confirm retained metadata with the user.
  * Formula text stays in the file. The worker clears supported cached results
  * and requests recalculation on open. It does not evaluate formulas.
+ * The original opening tab is retained even after navigating elsewhere.
+ * A single window may specify in-range activeTab and firstSheet positions.
+ * Matching worksheet views may reference window zero and set tabSelected.
+ * Conflicting or grouped selections and richer view settings are refused.
  * Requires blob workers. No server, file upload or external lookup is used.
  *
  * @param original - The exact ArrayBuffer used to import this workbook.

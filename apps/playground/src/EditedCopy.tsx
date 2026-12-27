@@ -5,7 +5,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { address } from "@dattum/core";
+import { address, sheetLabels } from "@dattum/core";
 import type {
   XlsxTextIssue,
   XlsxPreservationReason,
@@ -180,6 +180,14 @@ export function EditedCopy({
     : "";
   const ready = state.status === "ready",
     checking = state.status === "checking";
+  // This kind of copy keeps the source view even if the host visits
+  // another worksheet before approving the download.
+  const { sheets } = session.workbook;
+  const opening =
+    ready &&
+    (session.activeSheetId === undefined
+      ? sheets[0]
+      : sheets.find((s) => s.id === session.activeSheetId));
   return (
     <div className="edited-copy" role="group" aria-label="Edited copy">
       <button
@@ -200,6 +208,11 @@ export function EditedCopy({
             : "Check edited copy"}
       </button>
       <div role="status" id={status} aria-atomic="true">
+        {opening && (
+          <p>
+            The edited copy opens on <bdi>{sheetLabels(sheets)(opening)}</bdi>.
+          </p>
+        )}
         <Notice
           state={state}
           dataOnly={session.blocked.length === 0}

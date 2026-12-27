@@ -1,4 +1,4 @@
-import { exportDialect, exportPivot } from "./export-policy.js";
+import { exportDialect, exportPivot, exportTab } from "./export-policy.js";
 import type { XlsxCompatibility, XlsxObservedPart } from "./part-types.js";
 export type {
   XlsxCompatibility,
@@ -43,6 +43,14 @@ export type XlsxImport = Readonly<{
    * values. Keep the original file to retain all representations. */
   compatibility?: XlsxCompatibility;
   workbook: Workbook;
+  /** Opening worksheet from the first workbook window, resolved to a local
+   * ID in this workbook. If omitted, start on its first sheet. Translate
+   * this ID if you assign new identities. Activation is a view operation. */
+  activeSheetId?: string;
+  /** Primary limitation of the saved view. Invalid positions
+   * fall back to the first sheet. Only one window and one selected tab are
+   * displayed. See warnings for all applicable messages. */
+  openingIssue?: "invalid" | "multiple" | "selection";
   /** Verified local sum report, if available. */
   pivot?: ImportedPivot;
   /** Human-readable limitations, including Office metadata omitted from
@@ -64,8 +72,11 @@ export type XlsxImport = Readonly<{
  * @throws RangeError for a timeout outside 1 through 2147483647 milliseconds.
  * @example
  * ```ts
+ * import { createWorkbookEditor, createWorkbookPresenter } from "@dattum/core";
  * const result = await importXlsx(await file.arrayBuffer(), { signal });
- * console.log(result.dialect, result.workbook.sheets.map(sheet => sheet.name));
+ * const presenter = createWorkbookPresenter(createWorkbookEditor(result.workbook));
+ * if (result.activeSheetId !== undefined) presenter.activate(result.activeSheetId);
+ * // Mount the view here. Dispose the presenter when the view is released.
  * ```
  */
 export async function importXlsx(
@@ -116,6 +127,10 @@ export async function importXlsx(
 
 /** Pass importXlsx blocked reasons for data-only copies. Formatted export requires an explicit declaration of a newly authored source. */
 export type ExportOptions = XlsxOptions & {
+  /** Worksheet to select when the new file opens. Capture the ID and
+   * workbook from the same presenter snapshot. Omit for a default view.
+   * An ID that does not identify exactly one sheet rejects with "invalid". */
+  activeSheetId?: string | undefined;
   /** Target vocabulary. Defaults to Transitional. Both targets support
    * the local table and pivot subset. A failed request never changes dialect. */
   dialect?: XlsxDialect;
@@ -138,7 +153,8 @@ export type ExportOptions = XlsxOptions & {
  * @example
  * ```ts
  * const bytes = await exportXlsx(editor.getWorkbook(), {
- *   mode: "data-only", dialect: "strict", blocked: imported.blocked
+ *   mode: "data-only", dialect: "strict", blocked: imported.blocked,
+ *   activeSheetId: imported.activeSheetId
  * });
  * ```
  */
@@ -161,9 +177,11 @@ export async function exportXlsx(
     "pivot" in options ? options.pivot : undefined,
   );
   const dialect = exportDialect(options.dialect, workbook, mode);
+  const activeSheetId = options.activeSheetId;
+  exportTab(workbook, activeSheetId);
   return runJob<ArrayBuffer>(
     codecSource,
-    { workbook, mode, pivot, dialect },
+    { workbook, mode, pivot, dialect, activeSheetId },
     options,
   );
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { build } from "esbuild";
-import type { Browser } from "playwright";
+import type { Browser, Page } from "playwright";
 
 type Consumer = Pick<
   typeof import("@dattum/core"),
@@ -9,9 +9,62 @@ type Consumer = Pick<
 > &
   Pick<
     typeof import("@dattum/xlsx"),
-    "importXlsx" | "inputLimit" | "XlsxError"
+    "exportXlsx" | "importXlsx" | "inputLimit" | "XlsxError"
   > &
   Pick<typeof import("@dattum/xlsx/preserve"), "preparePreservedXlsx">;
+
+/** Resolve the opening ID inside each file. A fresh export assigns new IDs,
+ * whereas the edited copy is tied to the exact original roster. */
+async function checkOpening(page: Page) {
+  for (const dialect of ["strict", "transitional"] as const) {
+    const name = "opening-" + dialect + ".xlsx";
+    await page.locator("input").setInputFiles({
+      name,
+      mimeType: "application/octet-stream",
+      buffer: readFileSync(
+        new URL("../../packages/xlsx/fixtures/" + name, import.meta.url),
+      ),
+    });
+    const result = await page.evaluate(async () => {
+      const {
+        importXlsx,
+        exportXlsx,
+        preparePreservedXlsx,
+        createWorkbookEditor,
+      } = (window as unknown as { workbooks: Consumer }).workbooks;
+      const source = await document
+        .querySelector("input")!
+        .files![0].arrayBuffer();
+      const file = await importXlsx(source);
+      const editor = createWorkbookEditor(file.workbook);
+      const first = file.workbook.sheets[0].id;
+      editor.apply(0, [{ sheetId: first, row: 0, column: 1, value: 8 }]);
+      const book = editor.getWorkbook();
+      const copy = await preparePreservedXlsx(source, book);
+      if (copy.status !== "ready") throw Error(copy.status);
+      const fresh = await exportXlsx(book, {
+        mode: "data-only",
+        dialect: file.dialect,
+        blocked: file.blocked,
+        activeSheetId: first,
+      });
+      const opened = [
+        file,
+        await importXlsx(copy.bytes),
+        await importXlsx(fresh),
+      ];
+      return opened.map((view) => [
+        view.dialect,
+        view.workbook.sheets.find((s) => s.id === view.activeSheetId)?.name,
+      ]);
+    });
+    assert.deepEqual(result, [
+      [dialect, "Catalog"],
+      [dialect, "Catalog"],
+      [dialect, "Orders"],
+    ]);
+  }
+}
 
 /** Exercise the installed entry, including cancellation after dispatch and
  * the shared error class. Only an explicit edit can produce new bytes. */
@@ -24,7 +77,7 @@ export async function checkPreservation(
     stdin: {
       resolveDir: dir,
       contents: `
-    export { importXlsx, inputLimit, XlsxError } from "@dattum/xlsx";
+    export { exportXlsx, importXlsx, inputLimit, XlsxError } from "@dattum/xlsx";
     export { preparePreservedXlsx } from "@dattum/xlsx/preserve";
     export { createWorkbookEditor,readStoredCell } from "@dattum/core";`,
     },
@@ -154,6 +207,7 @@ export async function checkPreservation(
         window.Worker = Native;
       }
     });
+    await checkOpening(page);
     assert.deepEqual(errors, []);
     assert(Number.isFinite(report.durationMs) && report.durationMs >= 0);
     const { durationMs, ...facts } = report;

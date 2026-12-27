@@ -245,10 +245,15 @@ try {
         kind,
       );
     }
-    await inspect("Coffee", "A1", "text");
-    await button("Orders").click();
+    // The source has no saved tab. Wait for the new file before checking
+    // the same Orders sheet that was active when the copy was confirmed.
+    await page.getByText("Original opens on Orders", { exact: true }).waitFor();
+    assert.equal(await button("Orders").getAttribute("aria-pressed"), "true");
     await inspect("17", "B2", "number");
     await inspect("=B2*2", "C2", "formula");
+    await button("Stock").click();
+    await inspect("Coffee", "A1", "text");
+    await button("Orders").click();
     await page.locator("input[type=file]").setInputFiles({
       name: "broken.xlsx",
       mimeType: "application/octet-stream",

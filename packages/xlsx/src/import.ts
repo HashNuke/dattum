@@ -19,6 +19,7 @@ import { scan, attribute, type Parts } from "./xml.js";
 import { openPackage } from "./opc.js";
 import { strict, type Vocabulary } from "./vocabulary.js";
 import { InputIssue } from "./input-issue.js";
+import { openingView } from "./opening.js";
 import { decodeText } from "./text.js";
 import { expandedTextLimit, cellLimit } from "./limit.js";
 
@@ -107,6 +108,7 @@ function worksheet(
   styles: ReturnType<typeof numericStyles>,
   refs: string[],
   budget: { cells: number; text: number; blocked: Set<string> },
+  view: ReturnType<typeof openingView>,
 ) {
   const cells: StoredCell[] = [];
   const columns = new Set<number>();
@@ -124,6 +126,7 @@ function worksheet(
     sheetNS,
     "worksheet",
     (path, tag) => {
+      if (path === "worksheet/sheetViews/sheetView") view.sheet(sheetId, tag);
       if (path === "worksheet/hyperlinks")
         warnings.add("Worksheet hyperlinks are omitted.");
       if (path === "worksheet/tableParts") {
@@ -294,10 +297,16 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
 export function decodeParts(parts: Parts) {
   parts.compatibility = new Map();
   const pkg = openPackage(parts);
-  return { pkg, document: readWorkbook(parts, pkg) };
+  const view = openingView();
+  const document = readWorkbook(parts, pkg, view);
+  return { pkg, document, view };
 }
 
-function readWorkbook(parts: Parts, pkg: ReturnType<typeof openPackage>) {
+function readWorkbook(
+  parts: Parts,
+  pkg: ReturnType<typeof openPackage>,
+  view: ReturnType<typeof openingView>,
+) {
   const warnings = new Set<string>();
   const blocked = new Set<string>();
   const preserveTable =
@@ -350,6 +359,7 @@ function readWorkbook(parts: Parts, pkg: ReturnType<typeof openPackage>) {
   let dateSystem: 1900 | 1904 = 1900;
   let declaration: Vocabulary["dialect"] | "undeclared" = "undeclared";
   scan(parts, main.path, sheetNS, "workbook", (path, tag) => {
+    view.workbook(path, tag);
     if (path === "workbook") {
       const value = tag.attributes.conformance?.value;
       if (value !== undefined) {
@@ -418,6 +428,7 @@ function readWorkbook(parts: Parts, pkg: ReturnType<typeof openPackage>) {
         styles,
         refs,
         budget,
+        view,
       ),
     });
     if (refs.length) {
@@ -505,6 +516,7 @@ function readWorkbook(parts: Parts, pkg: ReturnType<typeof openPackage>) {
   }
   return {
     workbook,
+    ...view.resolve(workbook, warnings),
     pivot,
     dialect,
     declaration,

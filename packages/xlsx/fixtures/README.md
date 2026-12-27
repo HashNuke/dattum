@@ -122,3 +122,17 @@ Rebuild the dialect pair first, then run `python3 packages/xlsx/fixtures/shared_
 | labels-transitional.xlsx | e63dee67e54a80fe207c2c5709f8bd3b2b17b3e05227b5ea29205c29a47bcbc4 |
 
 Both eight-part controls passed the applicable ECMA-376 markup and package schema checks and Open XML SDK 3.5.1 validation. LibreOffice Calc 26.2.7.3 read the six labels above and the five saved results. Orders C1 through C3 were 10, 16 and 12. Catalog C1 and D1 were 6 and 8. The same results appeared after full recalculation. These are source observations. Desktop Excel verification is pending.
+
+## Opening worksheet
+
+Run `python3 packages/xlsx/fixtures/opening_tabs.py` after rebuilding the product labels above. Both derived files list Orders (sheet ID 74) before Catalog (19). The workbook relationships list Catalog first. The opening tab is position 1, Catalog, and the leftmost tab is position 0, Orders. Only Catalog has a selected tab flag. The order and values of the six labels are unchanged.
+
+For an independent producer, use LibreOffice Calc 26.2.7.3. Name the first sheet Orders and set A1 to Coffee. Add Catalog, put Cocoa in its A1, select Catalog and save using the Calc Office Open XML filter. The checked-in result came from UNO with `setActiveSheet` and `storeAsURL`. Verify the stored index, both labels and the selected sheet after reopening. Timestamps can vary on regeneration.
+
+| Input                     | SHA-256                                                          |
+| ------------------------- | ---------------------------------------------------------------- |
+| opening-calc.xlsx         | 7a5e092060707f3a5af5fd45726a7e1d6e0e54cb64cc0083a3887c75ebd01c75 |
+| opening-strict.xlsx       | f247554a2195a058a34a8828ae1f5767bebc4daa14d413de3901de34734f7e35 |
+| opening-transitional.xlsx | 1669927ca43d9efaac6b8260905b01d3bd14bc465f8b213a001ef3bf91271a37 |
+
+Calc opened all three files on Catalog. Open XML SDK 3.5.1 accepted all three in both validation modes. All eight parts in each synthetic workbook passed the applicable schemas. The Calc workbook, worksheets and styles passed the raw Transitional schema. Calc wrote `xml:space` on shared text, which the raw schema rejected. Keep this producer case separate from the schema-positive pair.

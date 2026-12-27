@@ -218,6 +218,10 @@ function install(dir: string, major: number, tarballs: string[]) {
     `import {importXlsx,exportXlsx,type ExportOptions,type XlsxDialect} from "@dattum/xlsx";
     export const target:XlsxDialect="strict";
     export const copy:ExportOptions={mode:"data-only",blocked:[],dialect:target};
+    export const opening=(data: Awaited<ReturnType<typeof importXlsx>>)=>
+      exportXlsx(data.workbook,{mode:"data-only",blocked:data.blocked,activeSheetId:data.activeSheetId});
+    // @ts-expect-error Use a worksheet ID, never a numeric position.
+    export const position:ExportOptions={mode:"data-only",blocked:[],activeSheetId:1};
     export const fresh:ExportOptions={mode:"formatted",source:"new",blocked:[],dialect:"transitional"};
     // @ts-expect-error Only the two supported target vocabularies are accepted.
     export const invalid:ExportOptions={mode:"data-only",blocked:[],dialect:"default"};
@@ -247,6 +251,7 @@ function install(dir: string, major: number, tarballs: string[]) {
     const config = {
       compilerOptions: {
         strict: true,
+        exactOptionalPropertyTypes: true,
         allowJs: true,
         checkJs: true,
         noEmit: true,

@@ -11,6 +11,62 @@ The file stays on this device. The app loads its optional XLSX worker code over 
 
 Each open import retains its original bytes (up to 32 MiB), parsed sheets and edit history in memory. Close unused files. A reload clears all local sessions. Imports use a scrolling window, with direct address entry, resize handles, worksheet tabs, history and copy commands. Adjust a heading edge with the pointer or focus its handle and use the arrow keys. Home resets the size. These view changes stay local. The initial density for each sheet follows the screen size when first displayed. On exceptionally large displays the scroll area stops growing to keep the mounted window within 10,000 cells. All addresses remain reachable. The authoring toolbar, formula entry and formatted download belong to Sales and new workbooks.
 
+### Return to the original opening sheet
+
+In **Open an XLSX file**, choose **Open saved tab sample**. In Spreadsheet choose **File → Open XLSX** with the [Strict](../../packages/xlsx/fixtures/opening-strict.xlsx), [Transitional](../../packages/xlsx/fixtures/opening-transitional.xlsx) or [LibreOffice Calc](../../packages/xlsx/fixtures/opening-calc.xlsx) example. Catalog opens on Cocoa in A1. Orders is still first in the tab list.
+
+In either synthetic example, select A3 on Catalog. In Spreadsheet you can type `Catalog!A3` in the name box. Switch to Orders and check that A1 shows Coffee. Open **Review import** in Spreadsheet or use the details beside the grid in the file demo. Choose **Go to Catalog**. The cursor returns to A3. This navigation leaves Undo disabled until you make an edit.
+
+Switch back to Orders. Change B1 from 5 to 8. In Spreadsheet reopen **Review import**. Choose **Download data-only copy** and check the sheet name before confirming. Keep the edited workbook open for the next download.
+
+The new copy uses the tab selected when you confirm. In Spreadsheet, keep the review dialog open until the download starts. Closing it cancels preparation. In the file demo you can visit a different sheet while the copy is being prepared. If you start an edit, review and confirm the copy again.
+
+Now choose **Check edited copy**. Review the changes and choose **Download edited copy**. Open the two downloads in turn. The data-only copy opens on Orders and the edited copy opens on Catalog. Orders B1 reads 8 in both. The original still opens on Catalog and its Orders B1 still reads 5.
+
+The edited copy supports a single window with a valid opening position, a valid leftmost tab and simple matching worksheet selections. Extra windows, grouped tabs, panes and zoom settings can prevent a reviewed download. The original remains available.
+
+### Use the saved opening tab in a host
+
+The [Catalog example](../../packages/xlsx/fixtures/opening-strict.xlsx) lists Orders first, but opens on Catalog. The optional `activeSheetId` belongs to the returned workbook. Resolve it before mounting your view. If your host assigns new worksheet IDs, map this one too.
+
+```ts
+import { createWorkbookEditor, createWorkbookPresenter } from "@dattum/core";
+import { importXlsx } from "@dattum/xlsx";
+
+async function openFile(file: File) {
+  const result = await importXlsx(await file.arrayBuffer());
+  const presenter = createWorkbookPresenter(
+    createWorkbookEditor(result.workbook),
+  );
+  if (result.activeSheetId !== undefined)
+    presenter.activate(result.activeSheetId);
+  return { presenter, result };
+}
+```
+
+Show `result.warnings` and call `presenter.dispose()` when releasing the view. Without an explicit tab the first sheet opens. Check `openingIssue` for `invalid` when an unusable position or container causes a fallback, `multiple` for extra windows, or `selection` when the selected tabs conflict with the opening tab. Editing applies to one worksheet at a time. Hidden worksheets and a hidden first workbook window currently prevent import.
+
+To choose the opening tab of a new file, pass `activeSheetId` with the workbook captured at the same time. This works for data-only copies and formatted exports from newly authored workbooks. Use these options in a build from this checkout or a release containing the new API. Version 0.0.1 predates them.
+
+```ts
+import { exportXlsx } from "@dattum/xlsx";
+
+const { presenter, result } = await openFile(file);
+try {
+  const { book, sheetId } = presenter.getSnapshot();
+  const bytes = await exportXlsx(book, {
+    mode: "data-only",
+    blocked: result.blocked,
+    activeSheetId: sheetId,
+  });
+  // Offer bytes only if this document and revision are still current.
+} finally {
+  presenter.dispose();
+}
+```
+
+Omit the option for the default first sheet. An empty, unknown or ambiguous ID fails with `XlsxError` code `invalid`. The ID refers to the current workbook. Its position and file-local number can change on export.
+
 ### Recover from an interrupted open
 
 Choose **Cancel import** to keep working in the current workbook. **Dismiss** returns focus to the cell or its editor. If a valid file finishes while you are typing, **Switch workbook** opens it and keeps the previous draft available under **File**. A file that fails to open never joins that menu.
@@ -149,6 +205,8 @@ For a data-only copy, check the complete `blocked` list even when the visible en
 ## Choose an XLSX download
 
 On **Sales**, enter 4 in C2. Check that the total in E10 changes to $99.00. Use **File → Download XLSX** for Transitional or **File → Download Strict XLSX** for Strict. Both actions work on **File → New blank workbook** too. They write a new file from the current revision. Reopen the result and choose **Review import** to see its dialect.
+
+The sheet you selected when you chose Download is active on reopening. To try it in a blank workbook, add two sheets with **+** and leave **Sheet 3** selected. Download in either format, then open the file with **File → Open XLSX**. Sheet 3 opens first and Sheet 1 stays at the start of the tab strip. If you change the workbook during the export, check the selected tab and download again.
 
 | Source                                  | Available downloads                                                                                                                                                                                                                                                                                      |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

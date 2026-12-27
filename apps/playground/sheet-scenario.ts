@@ -194,9 +194,15 @@ async function roundTrip(p: Page, blank: string) {
       await download.saveAs(process.env.DATTUM_OUTPUT + "/" + name);
     checkWriterDialect(buffer, profile);
     const files = unzipSync(buffer);
+    assert.match(strFromU8(files["xl/workbook.xml"]), /activeTab="2"/);
+    for (const i of [1, 2, 3]) {
+      const sheet = strFromU8(files["xl/worksheets/sheet" + i + ".xml"]);
+      assert.equal(sheet.includes('tabSelected="1"'), i === 3);
+    }
     assert.match(strFromU8(files["xl/worksheets/sheet2.xml"]), /<f>A1\*2<\/f>/);
     assert(!strFromU8(files["xl/worksheets/sheet3.xml"]).includes("<c "));
-    const { workbook } = await decodeXlsx(buffer);
+    const { workbook, activeSheetId } = await decodeXlsx(buffer);
+    assert.equal(activeSheetId, workbook.sheets[2].id);
     assert.deepEqual(
       workbook.sheets.map((s) => s.name),
       ["Sheet 1", "Sheet 2", "Sheet 3"],
@@ -212,7 +218,7 @@ async function roundTrip(p: Page, blank: string) {
       mimeType: "application/octet-stream",
     });
     await p.getByRole("main", { name, exact: true }).waitFor();
-    await active("Sheet 1");
+    await active("Sheet 3");
     assert(await plus.isDisabled());
     await p.getByText(/Sheet structure is read-only/).waitFor();
     await list.click();

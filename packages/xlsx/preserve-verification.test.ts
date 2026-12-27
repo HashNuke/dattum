@@ -38,6 +38,45 @@ function replace(
   expect(value).not.toEqual(bytes);
   bytes.set(value);
 }
+for (const dialect of ["strict", "transitional"])
+  it.each(["opening sheet", "selection", "leftmost tab", "window"])(
+    "catches an altered %s even with identical " + dialect + " cells",
+    async (kind) => {
+      const bytes = new Uint8Array(
+        readFileSync(
+          new URL("./fixtures/opening-" + dialect + ".xlsx", import.meta.url),
+        ),
+      );
+      const { workbook } = await decodeXlsx(bytes);
+      const editor = createWorkbookEditor(workbook);
+      editor.apply(0, [
+        { sheetId: workbook.sheets[0].id, row: 0, column: 1, value: 8 },
+      ]);
+      const inject = vi.fn((parts: Record<string, Uint8Array>) => {
+        if (kind === "window") {
+          replace(parts, catalog, (xml) =>
+            xml.replace('workbookViewId="0"', 'workbookViewId="1"'),
+          );
+          return;
+        }
+        if (kind !== "leftmost tab")
+          replace(parts, catalog, (xml) =>
+            xml.replace('tabSelected="1"', 'tabSelected="0"'),
+          );
+        if (kind !== "selection")
+          replace(parts, "xl/workbook.xml", (xml) =>
+            kind === "opening sheet"
+              ? xml.replace('activeTab="1"', 'activeTab="0"')
+              : xml.replace('firstSheet="0"', 'firstSheet="1"'),
+          );
+      });
+      fault.inject = inject;
+      const result = await preservedXlsx(bytes, editor.getWorkbook());
+      expect(inject).toHaveBeenCalledOnce();
+      expect(result).toEqual({ status: "refused", reason: "verification" });
+    },
+  );
+
 it.each(["count", "missing counters", "slots", "storage"] as const)(
   "checks %s even with identical logical values",
   async (problem) => {

@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from "fflate";
 import { expect, it, vi, afterEach } from "vitest";
 import { exportXlsx, type ExportOptions } from "./src/index.js";
 import { writerSample } from "./writer-sample.js";
@@ -36,7 +37,14 @@ it("honors the dialect in both export paths across structured clone", async () =
   await import("./src/worker.js");
   for (const options of [dataOnly, formatted]) {
     for (const dialect of ["strict", "transitional", undefined] as const) {
-      const out = await exportXlsx(book, { ...options, dialect });
+      const out = await exportXlsx(book, {
+        ...options,
+        dialect,
+        activeSheetId: "two",
+      });
+      expect(
+        strFromU8(unzipSync(new Uint8Array(out))["xl/workbook.xml"]),
+      ).toContain('activeTab="1"');
       checkWriterDialect(new Uint8Array(out), dialect ?? "transitional");
     }
   }
@@ -111,6 +119,9 @@ it("checks permission and requested vocabulary before worker allocation", async 
     { ...dataOnly, dialect: "other" },
     { ...dataOnly, dialect: null },
     { ...formatted, dialect: false },
+    { ...formatted, activeSheetId: "" },
+    { ...dataOnly, activeSheetId: "not-a-sheet" },
+    { ...dataOnly, activeSheetId: null },
     { ...formatted, dialect: "strict", source: "import" },
     { ...formatted, dialect: "strict", blocked: ["signed"] },
     { ...dataOnly, dialect: "strict", blocked: ["images"] },

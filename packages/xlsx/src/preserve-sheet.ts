@@ -18,6 +18,7 @@ import {
 } from "./preserve-attributes.js";
 import { changeXml, requireProfile, type EditBudget } from "./preserve-xml.js";
 import type { Vocabulary } from "./vocabulary.js";
+import { tabIndex } from "./opening.js";
 
 const sheet = "worksheet",
   data = sheet + "/sheetData",
@@ -56,6 +57,8 @@ export function preserveSheet(
   edits?: ReadonlyMap<string, LiteralEdit>,
 ) {
   const stored = storedCells(source);
+  // One container with exactly one view of the first workbook window.
+  let views = 0;
   let rows = false,
     metrics = false,
     identifiers = false;
@@ -90,6 +93,20 @@ export function preserveSheet(
             identifiers = true;
             return true;
           });
+          break;
+        case sheet + "/sheetViews":
+          check(!views && !metrics && !rows);
+          checkAttributes(tag, [], "worksheet");
+          views++;
+          break;
+        case sheet + "/sheetViews/sheetView":
+          checkAttributes(tag, ["workbookViewId", "tabSelected"], "worksheet");
+          check(views === 1 && tabIndex(attrs.workbookViewId?.value) === 0);
+          check(
+            !attrs.tabSelected ||
+              /^(?:0|1|false|true)$/.test(attrs.tabSelected.value),
+          );
+          views++;
           break;
         case sheet + "/sheetFormatPr":
           check(!metrics && !rows);
@@ -287,6 +304,15 @@ export function preserveSheet(
       }
     },
   });
-  check(rows && stored.next().done && changed === (edits?.size ?? 0));
-  return { bytes: output, formulas, caches, identifiers, reindexed };
+  check(
+    views !== 1 && rows && stored.next().done && changed === (edits?.size ?? 0),
+  );
+  return {
+    bytes: output,
+    formulas,
+    caches,
+    identifiers,
+    reindexed,
+    hasView: views === 2,
+  };
 }
