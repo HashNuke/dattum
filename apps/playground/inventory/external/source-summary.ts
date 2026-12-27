@@ -4,7 +4,7 @@ import { origins } from "./origins.js";
 import reference from "./reference.json" with { type: "json" };
 import { buildSchema, loadingSchema, metadata } from "./summary.js";
 
-const kinds = z.enum(["xlsx", "xls", "fods", "generated"]);
+import { assertions, kinds, validateAssertions } from "./assertions.js";
 const result = z.enum([
   ...loadingSchema.options,
   "warnings",
@@ -27,8 +27,10 @@ const suite = z
     upstream: z.string().regex(/^[0-9a-f]{40}$/),
     noEligible: z.int().nonnegative(),
     pairs: z.array(group).min(1),
+    assertions: assertions.optional(),
   })
-  .refine(({ name, upstream, noEligible, pairs }) => {
+  .refine(({ name, upstream, noEligible, pairs, assertions }) => {
+    if (assertions && !validateAssertions(name, assertions)) return false;
     const pin = reference.suites[name];
     if (upstream !== pin.upstream || noEligible !== pin.withoutEligible)
       return false;
@@ -76,7 +78,11 @@ const schema = z.strictObject({
     .array(suite)
     .min(1)
     .max(8)
-    .refine((rows) => new Set(rows.map((r) => r.name)).size === rows.length),
+    .refine(
+      (rows) =>
+        new Set(rows.map((r) => r.name)).size === rows.length &&
+        rows.every((r) => !!r.assertions === !!rows[0].assertions),
+    ),
 });
 export type SourceReport = z.infer<typeof schema>;
 
