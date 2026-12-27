@@ -4,6 +4,7 @@
 
 ### Added
 
+- Pair `chooseHiddenSheet` with the core visibility commands. Search ordinary hidden sheets, use Page Up and Page Down to move through results, and cancel with Escape or a host abort signal.
 - Use `bindSheetStrip` with workbooks that have hidden sheets. The tabs and the searchable All sheets list show only visible worksheets and keep selection aligned when hidden sheets occur between tabs.
 
 ### Fixed

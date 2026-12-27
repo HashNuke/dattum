@@ -1,6 +1,6 @@
 ---
 "@dattum/core": minor
-"@dattum/dom": patch
+"@dattum/dom": minor
 "@dattum/xlsx": minor
 ---
 
@@ -13,3 +13,5 @@ Keep original hidden worksheet counts through XLSX imports and snapshot restorat
 Opt into Hide and Show on newly authored workbooks. Use the original revision and worksheet ID for the choice. Review changes to visibility separately from edits on hidden worksheets.
 
 Use `createRestorableXlsx` for one Show-only session per original opt-in XLSX import. Custom file readers can explicitly verify their own files before calling `createRestorableWorkbook` in core.
+
+Use `sheetVisibilityCommands` with `chooseHiddenSheet` for an accessible, searchable list of ordinary hidden worksheets.

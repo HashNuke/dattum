@@ -175,3 +175,40 @@
     font-size: 16px;
   }
 }
+
+.dattum-hidden-picker {
+  inset: 0;
+  width: min(21rem, calc(100vw - 24px));
+  height: fit-content;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+}
+.dattum-hidden-picker::backdrop {
+  background: rgb(19 34 56 / 25%);
+}
+.dattum-hidden-picker p {
+  margin: 0;
+  padding: 10px 14px 6px;
+  color: #475b78;
+  font-size: 13px;
+}
+.dattum-hidden-picker [role="option"] {
+  padding-inline-start: 14px;
+}
+.dattum-hidden-picker footer:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #d6deea;
+  padding: 2px 6px;
+}
+.dattum-hidden-picker footer [role="status"] {
+  padding: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.dattum-hidden-picker button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

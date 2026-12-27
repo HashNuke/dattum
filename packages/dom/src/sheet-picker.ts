@@ -1,5 +1,9 @@
-import { Check, Search, X } from "lucide";
-import { worksheetTabs, type WorkbookPresenter } from "@dattum/core";
+import { Check, ChevronLeft, ChevronRight, Search, X } from "lucide";
+import {
+  worksheetTabs,
+  type HiddenSheetSearch,
+  type WorkbookPresenter,
+} from "@dattum/core";
 import { artwork } from "./artwork.js";
 
 let serial = 0;
@@ -8,8 +12,8 @@ let serial = 0;
  * while the search input points at the highlighted candidate. The owner
  * dismisses this particular instance when its captured view changes. */
 export function sheetPicker(
-  anchor: HTMLButtonElement,
-  snapshot: ReturnType<WorkbookPresenter["getSnapshot"]>,
+  anchor: HTMLElement,
+  snapshot: ReturnType<WorkbookPresenter["getSnapshot"]> | HiddenSheetSearch,
   finish: (id?: string) => void,
 ) {
   const doc = anchor.ownerDocument,
@@ -21,11 +25,13 @@ export function sheetPicker(
     empty = doc.createElement("div"),
     close = doc.createElement("button");
   const uid = "dattum-picker-" + ++serial;
+  const restoring = typeof snapshot === "function";
   dialog.className = "dattum-picker";
-  dialog.setAttribute("aria-label", "All sheets");
+  if (restoring) dialog.classList.add("dattum-hidden-picker");
+  dialog.setAttribute("aria-label", restoring ? "Hidden sheets" : "All sheets");
   input.type = "search";
   input.autocomplete = "off";
-  input.placeholder = "Search sheets";
+  input.placeholder = restoring ? "Search hidden sheets" : "Search sheets";
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-label", input.placeholder);
   input.setAttribute("aria-autocomplete", "list");
@@ -33,7 +39,10 @@ export function sheetPicker(
   input.setAttribute("aria-controls", uid);
   list.id = uid;
   list.setAttribute("role", "listbox");
-  list.setAttribute("aria-label", "Worksheets");
+  list.setAttribute(
+    "aria-label",
+    restoring ? "Hidden worksheets" : "Worksheets",
+  );
   empty.setAttribute("role", "status");
   close.type = "button";
   close.setAttribute("aria-label", "Close sheet list");
@@ -42,8 +51,47 @@ export function sheetPicker(
   head.append(artwork(doc, Search), input, close);
   dialog.append(head, list, empty);
 
-  let matches: ReturnType<typeof worksheetTabs>,
-    index = -1;
+  let matches: readonly { id: string; label: string; selected?: boolean }[] =
+      [],
+    index = -1,
+    offset = 0,
+    more = false;
+  const paging = restoring ? pages() : undefined;
+  function pages() {
+    const note = doc.createElement("p");
+    note.id = uid + "-help";
+    note.textContent = "Choose a sheet to show it.";
+    input.setAttribute("aria-describedby", note.id);
+    list.before(note);
+    const bar = doc.createElement("footer"),
+      previous = doc.createElement("button"),
+      next = doc.createElement("button"),
+      summary = doc.createElement("span");
+    previous.type = next.type = "button";
+    previous.setAttribute("aria-label", "Previous hidden sheets");
+    next.setAttribute("aria-label", "Next hidden sheets");
+    previous.append(artwork(doc, ChevronLeft));
+    next.append(artwork(doc, ChevronRight));
+    previous.onclick = () => page(false);
+    next.onclick = () => page(true);
+    summary.setAttribute("role", "status");
+    bar.append(previous, summary, next);
+    dialog.append(bar);
+    return () => {
+      previous.disabled = offset === 0;
+      next.disabled = !more;
+      bar.hidden = !offset && !more;
+      summary.textContent = matches.length
+        ? "Sheets " + (offset + 1) + "–" + (offset + matches.length)
+        : "";
+    };
+  }
+  function page(forward: boolean) {
+    if (forward ? !more : !offset) return;
+    offset = forward ? offset + matches.length : Math.max(0, offset - 50);
+    filter();
+    input.focus({ preventScroll: true });
+  }
   function highlight(next: number) {
     const previous = list.children[index];
     previous?.removeAttribute("data-highlighted");
@@ -60,8 +108,18 @@ export function sheetPicker(
     if (top < bounds.top) list.scrollTop += top - bounds.top;
     else if (bottom > bounds.bottom) list.scrollTop += bottom - bounds.bottom;
   }
+  // Native close removes the open flag synchronously and delivers the
+  // close event later. Ignore a retained row or key event in between.
+  function choose(id: string) {
+    finish(dialog.open && dialog.isConnected ? id : undefined);
+  }
   function filter() {
-    matches = worksheetTabs(snapshot, input.value);
+    if (typeof snapshot === "function") {
+      const result = snapshot(input.value, offset);
+      matches = result.matches;
+      more = result.more;
+      paging!();
+    } else matches = worksheetTabs(snapshot, input.value);
     empty.hidden = matches.length !== 0;
     empty.textContent = matches.length ? "" : "No matching sheets";
     list.replaceChildren(
@@ -69,12 +127,12 @@ export function sheetPicker(
         const row = doc.createElement("div");
         row.id = uid + "-" + i;
         row.setAttribute("role", "option");
-        row.setAttribute("aria-selected", String(selected));
+        row.setAttribute("aria-selected", String(!!selected));
         row.textContent = label;
         if (selected) row.prepend(artwork(doc, Check));
         row.onmousedown = (e) => e.preventDefault();
         row.onclick = () => {
-          if (row.parentNode === list) finish(id);
+          if (row.parentNode === list) choose(id);
         };
         return row;
       }),
@@ -82,14 +140,22 @@ export function sheetPicker(
     const current = matches.findIndex((item) => item.selected);
     highlight(matches.length ? Math.max(0, current) : -1);
   }
-  input.oninput = filter;
+  input.oninput = () => {
+    offset = 0;
+    filter();
+  };
   input.onkeydown = (e) => {
     if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)
       return;
+    if (restoring && (e.key === "PageUp" || e.key === "PageDown")) {
+      e.preventDefault();
+      page(e.key === "PageDown");
+      return;
+    }
     const n = matches.length;
     if (e.key === "Enter") {
       e.preventDefault();
-      if (index >= 0) finish(matches[index].id);
+      if (index >= 0) choose(matches[index].id);
       return;
     }
     if (!n) return;
@@ -125,6 +191,12 @@ export function sheetPicker(
       finish();
   };
   function position() {
+    if (restoring) {
+      // Centering is handled by CSS. A rotation can still clip the row
+      // targeted by Enter, so restore it inside the resized list.
+      if (index >= 0) highlight(index);
+      return;
+    }
     const { left, top } = anchor.getBoundingClientRect();
     const bottom = Math.max(
       8,
@@ -144,6 +216,7 @@ export function sheetPicker(
       if (!dialog.open) return;
       position();
       filter();
+      if (!dialog.open) return;
       win.addEventListener("resize", position);
       input.focus({ preventScroll: true });
     },
@@ -151,8 +224,54 @@ export function sheetPicker(
     dispose() {
       win.removeEventListener("resize", position);
       dialog.onclose = null;
-      dialog.close();
+      if (dialog.open) dialog.close();
       dialog.remove();
     },
   };
+}
+
+/** Ask which normally hidden worksheet to restore. Use the search function
+ * supplied to `sheetVisibilityCommands`. The user can search, page, or cancel
+ * with Escape. Import `@dattum/dom/sheets.css` for the responsive dialog.
+ * Abort when its view changes or unmounts. Cancellation resolves to undefined.
+ * Only the owning command may apply the choice to the workbook.
+ *
+ * @example
+ * ```ts
+ * const lifetime = new AbortController();
+ * const commands = sheetVisibilityCommands(visibility,presenter,
+ *   search=>chooseHiddenSheet(host,search,lifetime.signal));
+ * // On unmount, close any active picker.
+ * lifetime.abort();
+ * ```
+ */
+export function chooseHiddenSheet(
+  host: HTMLElement,
+  search: HiddenSheetSearch,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted || !host.isConnected) {
+      resolve(undefined);
+      return;
+    }
+    let open = true;
+    const picker = sheetPicker(host, search, finish);
+    const abort = () => finish();
+    function finish(id?: string) {
+      if (!open) return;
+      open = false;
+      signal?.removeEventListener("abort", abort);
+      picker.dispose();
+      resolve(signal?.aborted ? undefined : id);
+    }
+    signal?.addEventListener("abort", abort, { once: true });
+    try {
+      host.append(picker.dialog);
+      picker.show();
+    } catch (error) {
+      reject(error);
+      finish();
+    }
+  });
 }
