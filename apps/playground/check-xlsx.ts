@@ -302,13 +302,11 @@ try {
         'conformance="transitional"',
       ),
     );
-    await page
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: "mixed.xlsx",
-        mimeType: "application/octet-stream",
-        buffer: Buffer.from(zipSync(broken)),
-      });
+    await page.locator("input[type=file]").setInputFiles({
+      name: "mixed.xlsx",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from(zipSync(broken)),
+    });
     await page.getByText(/conformance disagrees/).waitFor();
     await inspect("14", "B1", "number");
     await button("Undo").click();
