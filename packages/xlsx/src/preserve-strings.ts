@@ -84,10 +84,10 @@ export function stringTable(
         check(hasText);
         if (use) {
           // A dropped item must never take comments or CDATA with it.
-          const decoded = decodeText(value);
+          const decoded = use.source.get(count);
           check(
-            decoded.length &&
-              decoded === use.source.get(count) &&
+            decoded &&
+              decoded === decodeText(value) &&
               !edit.source.slice(start, node.end).includes("<!"),
           );
           labels.push(decoded);
@@ -151,5 +151,5 @@ export function stringTable(
         edit.replace(items[i].start, items[i].end, "");
     },
   });
-  return { count, bytes: output, positions };
+  return { count, bytes: output, positions, counted: unique !== undefined };
 }

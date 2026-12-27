@@ -216,6 +216,14 @@ it("reports an unchanged document after undo and rechecks every change after red
   editor.apply(editor.getWorkbook().revision, [
     { sheetId: "1", row: 0, column: 0, value: "Tea" },
   ]);
+  expect(await prepare()).toMatchObject({
+    status: "ready",
+    changedCells: 2,
+    sharedStrings: { references: 1, entries: 1 },
+  });
+  editor.apply(editor.getWorkbook().revision, [
+    { sheetId: "1", row: 2, column: 1, value: "New cell" },
+  ]);
   expect(await prepare()).toEqual({ status: "refused", reason: "edit" });
   editor.undo();
   expect(await prepare()).toMatchObject({ status: "ready" });

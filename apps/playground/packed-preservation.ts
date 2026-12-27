@@ -88,6 +88,7 @@ export async function checkPreservation(
         const textCell = { ...label, sheetId: target.sheetId };
         editor.apply(0, [
           { ...target, value: 8 },
+          { ...textCell, row: 0, value: "Tea" },
           { ...textCell, value: "Café & <Tea> 🫖" },
         ]);
         const snapshot = editor.getWorkbook();
@@ -121,6 +122,11 @@ export async function checkPreservation(
           dialect: copy.dialect,
           original: readStoredCell(workbook.sheets[0], cell),
           reopened: readStoredCell(copy.workbook.sheets[0], cell),
+          sharedLabel: readStoredCell(copy.workbook.sheets[0], {
+            row: 0,
+            column: 0,
+          }),
+          sharedStrings: result.sharedStrings,
           label: readStoredCell(copy.workbook.sheets[0], label),
           issue: refused.status === "refused" ? refused.textIssue : undefined,
           formula: readStoredCell(copy.workbook.sheets[0], {
@@ -155,6 +161,14 @@ export async function checkPreservation(
       dialect: "strict",
       original: 5,
       reopened: 8,
+      sharedLabel: "Tea",
+      sharedStrings: {
+        references: 1,
+        originalEntries: 1,
+        entries: 1,
+        reindexedCells: 0,
+        tableChanged: true,
+      },
       label: "Café & <Tea> 🫖",
       issue: { row: 1, column: 0, sheetIndex: 0, kind: "edgeSpace" },
       formula: { formula: "B1*2" },

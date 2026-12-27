@@ -154,15 +154,17 @@ it.each([
     });
   },
 );
-it("keeps a shared string edit out of the inline-only profile", async () => {
+it("changes shared and inline cells without mixing their storage", async () => {
   const bytes = input();
   const { workbook } = await decodeXlsx(bytes);
   const editor = createWorkbookEditor(workbook);
   editor.apply(0, [
     { sheetId: workbook.sheets[0].id, row: 0, column: 0, value: "Tea" },
+    { sheetId: workbook.sheets[0].id, row: 1, column: 0, value: "Coffee" },
   ]);
-  expect(await preservedXlsx(bytes, editor.getWorkbook())).toEqual({
-    status: "refused",
-    reason: "edit",
+  expect(await preservedXlsx(bytes, editor.getWorkbook())).toMatchObject({
+    status: "ready",
+    changedCells: 2,
+    sharedStrings: { entries: 1, reindexedCells: 0, tableChanged: true },
   });
 });

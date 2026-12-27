@@ -41,7 +41,15 @@ function plainNumber(text: string) {
  * be selected for an edit. Remove every numeric formula cache, even when
  * all changed literals belong to a different sheet. */
 export function preserveSheet(
-  indexes: { styles: number; strings: number; budget?: EditBudget },
+  indexes: {
+    styles: number;
+    strings: number;
+    budget?: EditBudget;
+    /** A read-only pass records the storage of each text cell in source order. */
+    observe?: (index: number | undefined, value: string, next?: string) => void;
+    /** Final shared indices. Unedited cells may still need a physical repair. */
+    positions?: ReadonlyMap<string, number>;
+  },
   bytes: Uint8Array,
   profile: Vocabulary,
   source: Worksheet,
@@ -58,7 +66,9 @@ export function preserveSheet(
   let current: StoredCell;
   let inline = "";
   let selected: Set<string>;
-  let changed = 0,
+  const observe = indexes.observe;
+  let reindexed = 0,
+    changed = 0,
     formulas = 0,
     caches = 0;
   const output = changeXml(bytes, {
@@ -171,6 +181,8 @@ export function preserveSheet(
       switch (node.path) {
         case cell + "/is/t": {
           const change = edits?.get(ref);
+          if (observe && typeof current.value === "string")
+            observe(undefined, current.value);
           if (change === undefined) break;
           // Even a plain projected string may have hidden comments or CDATA.
           // Replacing that span would also delete the original markup.
@@ -181,7 +193,8 @@ export function preserveSheet(
               !edit.source.slice(node.content, node.close).includes("<") &&
               decodeText(inline) === current.value,
           );
-          edit.replace(node.content, node.close, encodeText(change));
+          if (!observe)
+            edit.replace(node.content, node.close, encodeText(change));
           changed++;
           break;
         }
@@ -209,7 +222,7 @@ export function preserveSheet(
                 plainNumber(raw) === value.cached,
               "formula",
             );
-            edit.replace(node.start, node.end, "");
+            if (!observe) edit.replace(node.start, node.end, "");
             caches++;
           } else {
             if (type === "n") check(plainNumber(raw) === value);
@@ -218,27 +231,38 @@ export function preserveSheet(
                 (raw === "0" && value === false) ||
                   (raw === "1" && value === true),
               );
-            else
+            const change = edits?.get(ref);
+            if (type !== "n" && type !== "b") {
               check(
                 type === "s" &&
                   /^\d{1,10}$/.test(raw) &&
                   Number(raw) < indexes.strings &&
-                  typeof value === "string",
+                  typeof value === "string" &&
+                  (change === undefined || typeof change === "string"),
               );
-            const change = edits?.get(ref);
-            if (change !== undefined) {
-              requireProfile(type !== "s", "edit");
+              observe?.(Number(raw), value, change);
+              if (indexes.positions) {
+                const slot = indexes.positions.get(change ?? value);
+                check(slot !== undefined);
+                if (slot !== Number(raw)) {
+                  edit.replace(node.content, node.close, String(slot));
+                  reindexed++;
+                }
+              } else requireProfile(observe || change === undefined, "edit");
+              if (change !== undefined) changed++;
+            } else if (change !== undefined) {
               check(
                 (type === "b" && typeof change === "boolean") ||
                   (type === "n" && Number.isFinite(change)),
               );
-              edit.replace(
-                node.content,
-                node.close,
-                typeof change === "boolean"
-                  ? String(Number(change))
-                  : String(change),
-              );
+              if (!observe)
+                edit.replace(
+                  node.content,
+                  node.close,
+                  typeof change === "boolean"
+                    ? String(Number(change))
+                    : String(change),
+                );
               changed++;
             }
           }
@@ -264,5 +288,5 @@ export function preserveSheet(
     },
   });
   check(rows && stored.next().done && changed === (edits?.size ?? 0));
-  return { bytes: output, formulas, caches, identifiers };
+  return { bytes: output, formulas, caches, identifiers, reindexed };
 }
