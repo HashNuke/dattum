@@ -11,7 +11,10 @@ export type TableFileCodec = {
   importXlsx(
     buffer: ArrayBuffer,
   ): Promise<
-    Pick<XlsxImport, "workbook" | "dialect" | "observedParts" | "blocked">
+    Pick<
+      XlsxImport,
+      "workbook" | "dialect" | "observedParts" | "blocked" | "pivot"
+    >
   >;
 };
 

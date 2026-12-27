@@ -1,3 +1,4 @@
+import { pivotCells } from "./pivot-input";
 import {
   createAuthoredWorkbook,
   createWorkbook,
@@ -5,7 +6,6 @@ import {
   createWorksheetPivot,
   type PivotDefinition,
   type PivotReport,
-  type StoredCell,
   type WorksheetPivot,
 } from "@dattam/core";
 
@@ -23,31 +23,6 @@ function references(report: PivotReport) {
 /** Measure the actual worksheet controller in a disposable worker. Source
  * amounts are calculated rows. Unrelated format patches exercise clipping. */
 export function worksheetPivotWorkload(rows: 200 | 50000 | 100000) {
-  function* cells(): Generator<StoredCell> {
-    for (const [column, value] of [
-      "Region",
-      "Product",
-      "Units",
-      "Price",
-      "Amount",
-    ].entries())
-      yield { row: 0, column, value };
-    for (let row = 1; row <= rows; row++) {
-      yield {
-        row,
-        column: 0,
-        value: "Region " + (Math.floor((row - 1) / 2) % 32),
-      };
-      yield { row, column: 1, value: row % 2 ? "Coffee" : "Tea" };
-      yield { row, column: 2, value: 2 };
-      yield { row, column: 3, value: 3 };
-      yield {
-        row,
-        column: 4,
-        value: { formula: "C" + (row + 1) + "*D" + (row + 1) },
-      };
-    }
-  }
   const start = performance.now();
   const formats = Array.from({ length: 1024 }, (_, row) => ({
     sheetId: "s",
@@ -61,7 +36,7 @@ export function worksheetPivotWorkload(rows: 200 | 50000 | 100000) {
     source: "new",
     formulas: true,
     workbook: createWorkbook(
-      [{ id: "s", name: "Sales", cells: cells() }],
+      [{ id: "s", name: "Sales", cells: pivotCells(rows) }],
       1900,
       formats,
     ),
