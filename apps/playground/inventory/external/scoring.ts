@@ -199,13 +199,88 @@ function identicalInputs(
   );
 }
 
+type Imports = [] | [Workbook, Workbook];
+type Unavailable =
+  | "array"
+  | "spill"
+  | "missing"
+  | "formula"
+  | "inputs"
+  | "dependency"
+  | NonNullable<ReturnType<typeof problem>>;
+export type Reading =
+  | { state: "value"; value: Scalar }
+  | { state: "unverified"; reason: Unavailable };
+const unavailable = (reason: Unavailable): Reading => ({
+  state: "unverified",
+  reason,
+});
+
+/** Evaluate two copies, including the independent changed-cache control.
+ * No comparison is possible until a specific address produced a typed value. */
+function measurements(
+  view: Projection,
+  cases: Scenario[],
+  reference: Reference,
+  imports: Imports,
+) {
+  const source = imports[0] ?? workbook(view);
+  const control = imports[1] ?? workbook(view, true);
+  const original = calculate(source, reference, cases);
+  const alternate = calculate(control, reference, cases);
+  const same = identicalInputs(source, reference, view.dateSystem);
+  if (
+    !isDeepStrictEqual(original, alternate) ||
+    same !== identicalInputs(control, reference, view.dateSystem)
+  )
+    throw Error("Control affected calculation inputs or answers");
+  return cases.map(({ sheet, ref }, i): Reading => {
+    const expected = reference.get(sheet);
+    if (expected?.spill.has(ref)) return unavailable("spill");
+    if (expected?.outputs.has(ref)) return unavailable("array");
+    const target = expected?.cells.get(ref);
+    if (!formula(target)) return unavailable("missing");
+    const loaded = source.sheets.find((s) => s.name === sheet);
+    const value = loaded && readStoredCell(loaded, parseAddress(ref));
+    if (!formula(value)) return unavailable("missing");
+    if (value.formula !== target.formula) return unavailable("formula");
+    if (!same) return unavailable("inputs");
+    const why = problem(value.formula);
+    if (why) return unavailable(why);
+    const answer = original.values[i];
+    if (answer === undefined) return unavailable("missing");
+    if (typeof answer === "object" && answer.error === blocked.error)
+      return unavailable("dependency");
+    return { state: "value", value: answer };
+  });
+}
+
+/** Independent diagnostics for selected addresses, without consulting any
+ * saved answers. A spill child present in only one projection must not turn
+ * into an ordinary blank or literal in the other calculation. */
+export function observe(
+  view: Projection,
+  rows: Scenario[],
+  other?: Projection,
+) {
+  const reference = new Map(view.sheets.map((s) => [s.name, index(s)]));
+  for (const sheet of other?.sheets ?? []) {
+    const match = reference.get(sheet.name);
+    if (!match) continue;
+    const foreign = index(sheet);
+    for (const output of foreign.outputs) match.outputs.add(output);
+    for (const cell of foreign.spill) match.spill.add(cell);
+  }
+  return measurements(view, rows, reference, []);
+}
+
 /** Score eligible addresses only. The optional pair of workbooks is the
  * actual reader route. Otherwise both inputs are reconstructed independently.
  * Refuse a measurement if changed stored answers affect calculated values. */
 export function assess(
   view: Projection,
   rows: Scenario[],
-  ...imports: [] | [Workbook, Workbook]
+  ...imports: Imports
 ) {
   const reference = new Map(view.sheets.map((s) => [s.name, index(s)]));
   for (const row of rows)
@@ -215,17 +290,8 @@ export function assess(
         !reference.get(row.sheet)?.ranges.has(row.spill.excelRange))
     )
       throw Error("Spill range disagrees with the reference");
-  const source = imports[0] ?? workbook(view);
-  const control = imports[1] ?? workbook(view, true);
   const cases = rows.filter((c) => !c.skip);
-  const original = calculate(source, reference, cases);
-  const alternate = calculate(control, reference, cases);
-  const same = identicalInputs(source, reference, view.dateSystem);
-  if (
-    !isDeepStrictEqual(original, alternate) ||
-    same !== identicalInputs(control, reference, view.dateSystem)
-  )
-    throw Error("Control affected calculation inputs or answers");
+  const readings = measurements(view, cases, reference, imports);
   return cases.map(({ sheet, ref, excelValue }, i) => {
     const expected = reference.get(sheet);
     if (expected?.spill.has(ref)) return "spill";
@@ -240,17 +306,10 @@ export function assess(
       excelValue ?? undefined,
     );
     if (agreement !== "exact") return "reference";
-    const loaded = source.sheets.find((s) => s.name === sheet);
-    const value = loaded && readStoredCell(loaded, parseAddress(ref));
-    if (!formula(value)) return "missing";
-    if (value.formula !== target.formula) return "formula";
-    if (!same) return "inputs";
-    const why = problem(value.formula);
-    if (why) return why;
-    const answer = original.values[i];
-    if (typeof answer === "object" && answer.error === blocked.error)
-      return "dependency";
-    return compare(answer, cache);
+    const reading = readings[i];
+    return reading.state === "value"
+      ? compare(reading.value, cache)
+      : reading.reason;
   });
 }
 export type Outcome = ReturnType<typeof assess>[number];

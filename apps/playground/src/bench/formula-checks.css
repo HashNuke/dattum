@@ -136,3 +136,27 @@
     white-space: nowrap;
   }
 }
+.formula-evidence {
+  border-top: 1px solid #dbe0e9;
+  margin: 20px 0;
+  padding-top: 16px;
+}
+.formula-evidence h2 {
+  padding: 0;
+  height: auto;
+  border: none;
+  font-size: 18px;
+  margin: 0;
+}
+.formula-evidence .formula-routes select {
+  max-width: 100%;
+}
+@media (max-width: 650px) {
+  .formula-evidence .source-files th:first-child {
+    width: 24%;
+  }
+  .formula-checks .formula-evidence .source-files :is(td, th) {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+}

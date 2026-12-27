@@ -1,13 +1,19 @@
+import { planAssertions } from "./assertion-run.js";
 import { prepareLoads, replayLoads, type InputSuite } from "./load.js";
 import { originals } from "./originals.js";
 import { classify, summarizePairs } from "./source-summary.js";
 
 /** Only native XLSX bytes are eligible for the product decoder. Never send
  * unsupported originals through a converter and credit that as a native load. */
-export async function inspectSources(directory: string, suite: InputSuite) {
+export async function inspectSources(
+  directory: string,
+  suite: InputSuite,
+  withAssertions = false,
+) {
   const name = suite.name;
   const saved = prepareLoads(suite);
   const inputs = originals(directory, suite);
+  const plan = withAssertions ? planAssertions(suite, inputs) : undefined;
   const native =
     inputs?.flatMap(({ book, source, kind }) =>
       kind === "xlsx" ? [{ ...book, source }] : [],
@@ -17,7 +23,7 @@ export async function inspectSources(directory: string, suite: InputSuite) {
     : [];
   const after = await saved();
   let index = 0;
-  return summarizePairs(
+  const summary = summarizePairs(
     name,
     after.map((outcome, i) => {
       const kind = inputs?.[i].kind ?? "generated";
@@ -29,4 +35,5 @@ export async function inspectSources(directory: string, suite: InputSuite) {
       };
     }),
   );
+  return plan ? { ...summary, assertions: await plan() } : summary;
 }

@@ -236,6 +236,7 @@ export function FormulaChecks() {
       )}
       {report?.mode === "sources" ? (
         <SourceResults
+          key={version}
           report={report}
           filter={filter}
           labels={labels}
@@ -334,6 +335,9 @@ export function FormulaChecks() {
           {rows.length === baseline.length
             ? ""
             : " " + rows.map((s) => s.name).join(" ")}
+          {report?.mode === "sources" && report.suites[0].assertions
+            ? " --assertions"
+            : ""}
         </code>
       </details>
       <footer>
