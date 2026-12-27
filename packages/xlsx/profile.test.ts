@@ -209,9 +209,13 @@ it("allows opaque extensions and non-grid absPath choices without consuming them
   );
   expect((await read()).workbook).toEqual((await example().read()).workbook);
 });
-it.each(['m:MustUnderstand="z"', 'm:ProcessContent="z:wrap"'])(
-  "refuses unhandled compatibility directives %s",
-  async (directive) => {
+it.each([
+  ['m:MustUnderstand="z"', "unsupported"],
+  ['m:ProcessContent="z:wrap"', "corrupt"],
+  ['m:Ignorable="m"', "corrupt"],
+])(
+  "distinguishes a capability mismatch from a malformed declaration in %s",
+  async (directive, code) => {
     const { change, read } = example();
     change(
       worksheet,
@@ -222,7 +226,7 @@ it.each(['m:MustUnderstand="z"', 'm:ProcessContent="z:wrap"'])(
         directive +
         " ",
     );
-    await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+    await expect(read()).rejects.toMatchObject({ code });
   },
 );
 it("cannot silently drop a row in an unsupported compatibility choice", async () => {
@@ -266,7 +270,7 @@ it("rejects unresolved compatibility prefixes even when the branch is otherwise 
     "<worksheet ",
     '<worksheet xmlns:mc="' + MC + '" mc:Ignorable="bogus" ',
   );
-  await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+  await expect(read()).rejects.toMatchObject({ code: "corrupt" });
 });
 it("accepts a known MustUnderstand prefix and scoped unused extensions", async () => {
   const { change, read } = example();
@@ -294,25 +298,6 @@ it.each([
   [worksheet, 't="s"', 'xmlns:x="' + S + '" x:t="s"'],
   [worksheet, 't="b"', 'xmlns:x="urn:required" x:t="b"'],
   [worksheet, 't="b"', 'xmlns:x="' + SR + '" x:t="b"'],
-  [
-    worksheet,
-    "<worksheet ",
-    '<worksheet xmlns:m="' + MC + '" m:Ignorable="m" ',
-  ],
-  [
-    workbook,
-    "<sheets>",
-    '<m:AlternateContent xmlns:m="' +
-      MC +
-      '"><m:Choice Requires="m"/></m:AlternateContent><sheets>',
-  ],
-  [
-    workbook,
-    "<sheets>",
-    '<m:AlternateContent xmlns:m="' +
-      MC +
-      '"><m:Choice Requires=" "/></m:AlternateContent><sheets>',
-  ],
 ] as const)(
   "never drops content inside unknown required elements or confuses namespaced attributes with valid ones in %s (%#)",
   async (file, before, after) => {
@@ -383,3 +368,66 @@ it("does not mistake an extra child of an alternative for a workbook extension",
   );
   await expect(read()).rejects.toMatchObject({ code: "unsupported" });
 });
+
+it.each(["strict", "transitional"])(
+  "keeps projected %s cell values but refuses an edited copy when a wrapper was lost",
+  async (dialect) => {
+    const { change, read } = example(dialect);
+    change(
+      worksheet,
+      /<row r="2">[\s\S]*?<\/row>/,
+      '<q:content xmlns:mc="' +
+        MC +
+        '" xmlns:q="urn:wrap" mc:Ignorable="q" mc:ProcessContent="q:content">$&</q:content>',
+    );
+    const result = await read();
+    expect(result.workbook).toEqual((await example(dialect).read()).workbook);
+    expect(result.blocked.join()).toMatch(/compatibility markup/i);
+  },
+);
+
+it.each(["m", " "])(
+  "rejects a malformed Choice requirement %j",
+  async (name) => {
+    const { change, read } = example();
+    change(
+      workbook,
+      "<sheets>",
+      '<m:AlternateContent xmlns:m="' +
+        MC +
+        '"><m:Choice Requires="' +
+        name +
+        '"/></m:AlternateContent><sheets>',
+    );
+    await expect(read()).rejects.toMatchObject({ code: "corrupt" });
+  },
+);
+
+it.each(['x:q="1" z:id="1"', 'z:id="1" x:q="1"'])(
+  "detects a surviving dialect conflict regardless of other unsupported attributes (%s)",
+  async (attrs) => {
+    function check(ignored: string) {
+      const { change, read } = example();
+      change(
+        worksheet,
+        "<worksheet ",
+        '<worksheet xmlns:m="' +
+          MC +
+          '" xmlns:x="urn:optional" xmlns:z="' +
+          R +
+          '" m:Ignorable="' +
+          ignored +
+          '" ' +
+          attrs +
+          " ",
+      );
+      return read();
+    }
+    await expect(check("")).rejects.toMatchObject({ code: "conflict" });
+    await expect(check("x")).rejects.toMatchObject({ code: "conflict" });
+    await expect(check("z")).rejects.toMatchObject({ code: "unsupported" });
+    expect((await check("x z")).blocked.join()).toMatch(
+      /compatibility markup/i,
+    );
+  },
+);

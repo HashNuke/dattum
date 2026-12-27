@@ -425,6 +425,7 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       file !== main.path ||
       change.ignoredElements ||
       change.ignoredAttributes ||
+      change.promoted ||
       change.alternatives
     )
       blocked.add(
