@@ -24,13 +24,39 @@ The generator checks the SHA-256 of every volume before opening it. A missing fi
 
 ## Read a definition
 
-The report has three collections.
+The report has four collections.
 
 - `sources` identifies the volume, byte hash and independent counts.
 - `schemas` contains files with a target namespace and structural nodes. Each node ID incorporates the volume digest, part, file, namespace and path. Sibling positions distinguish anonymous declarations and repeated local names. Follow `parent` to see enclosing choices and cardinality. A constraint on a child alone cannot describe every permitted occurrence.
 - `references` links the declaring node to a target by expanded name and symbol category. `builtin` denotes the XML Schema namespace. `unresolved` means the target is outside the indexed declarations. The current report has 15,087 references including 14 unresolved XML and Dublin Core references. The command performs no network lookup.
+- `extensions` associates each qualified SpreadsheetML extension-list declaration with its owning type, node ID and source path.
 
 For example, find the global `CT_Sheet` complex type in Part 4 `sml.xsd`. Its required `r:id` refers to an attribute named `id` in the relationships vocabulary. Following that reference yields the type `ST_RelationshipId`. Inspect the file's namespace before comparing that name to Part 1.
+
+## Review compatibility requirements
+
+Start with the same four ZIPs. These local developer tools use Python 3.11 or later and uv. Python and the standards files stay out of the workbook reader and writer. The first run may download the two pinned PDF engines. Add `--offline` to `uv run` once they are cached.
+
+```sh
+tools=apps/playground/inventory/prose
+export PYTHONDONTWRITEBYTECODE=1
+uv run --with pypdfium2==5.16.1 --with pypdf==7.4.2 python -m unittest discover -s "$tools"
+uv run --script "$tools/ledger.py" "$DATTAM_XSD_DIR" > "$DATTAM_XSD_DIR/pages.jsonl"
+uv run --script "$tools/part_three.py" "$DATTAM_XSD_DIR" > "$DATTAM_XSD_DIR/clauses.json"
+uv run --script "$tools/requirements.py" "$DATTAM_XSD_DIR" > "$DATTAM_XSD_DIR/decisions.json"
+```
+
+`ledger.py` compares physical page counts independently with PDFium and pypdf. It checks every archive and PDF digest, the embedded supplement inventory and bookmark targets before printing the complete report. Pass `--check` to omit output. Page IDs include the archive and document digests. The 6,730 page records include ten with no extracted text. The 5,456 bookmark targets can share pages. Cues such as a modal verb help find text to read. A count of cues says nothing about feature coverage.
+
+Part 3 has no PDF bookmarks. `part_three.py` checks both extractions against the printed contents and [manual locations](../../apps/playground/inventory/prose/part-three.json). There are 41 printed entries and seven additional numbered terms. `page` counts physical PDF pages starting at one. `folio` identifies the printed page. The two line numbers count the raw lines from the corresponding extractor, including blank lines.
+
+`requirements.py` checks the [review catalog](../../apps/playground/inventory/prose/review.json) against that same source. Each entry has the start page, clause and a permanent key. Its line range is inclusive. Local spans use one-based PDFium lines and zero-based, half-open character offsets. Within a page, follow the spans in order. A shared `block` connects an example, note or other explanation across lines and pages. An empty `rules` list leaves the text locatable for review. The checker rejects missing reviewed occurrences, a rule starting in a heading, boundaries that move between clauses, unassigned normative body text and changed extraction output. Keep the full reports in your local source directory.
+
+For example, find `MCE-050` in the decisions file. Part 3 §9.4 starts on physical page 27. The entry points to page 28, lines 3–5. It distinguishes a requirement on an active alternative from one in a branch the processor discarded. Compare the proposed positive and negative inputs with the actual behavior of the consumer. Each entry is an interpretation with a role, a scope and a planned pair of cases. A deferred entry still needs executable evidence. Editorial conventions, definitions, advice and processing requirements have distinct classifications.
+
+Part 1 §10 designates `extLst` as an extension point. The schema report's `extensions` field links 68 local declarations in each dialect of SpreadsheetML to an owner, a path and a node ID. The join uses the qualified element name and qualified extension-list type. Inspect the permitted parent and child sequence separately. The Part 3 §8 example in the browser shows the worksheet declaration. These links establish where to look for extension content. They do not prove that editing preserves it.
+
+The remaining volumes have a page inventory only. Comparisons with later ISO editions need their own source pins, review and tests. Never carry a passed check across source or artifact hashes.
 
 ## Update an example
 
