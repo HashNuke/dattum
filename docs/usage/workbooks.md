@@ -190,6 +190,7 @@ The review runs in a worker, checks the worksheet list, stored cell budgets and 
 - Supply the complete immutable snapshot and a visible sheet ID from it. Leave out `activeSheetId` to open the first visible tab. Both hidden states keep their original positions. Hidden, missing or ambiguous opening choices stop the export.
 - Both data-only and formatted downloads require the explicit opt-in for hidden sheets. Both keep supported local formulas, omit saved results and request calculation on open. Data-only drops styles, merges and column widths and cannot write tables. PivotTable generation requires all sheets to be visible.
 - Keep the reviewed snapshot and workbook session together. Dismiss a pending confirmation if the author switches tabs. Abort and discard stale results on edits, pending drafts, paste or replacement. Never retry by removing sheets, hiding a warning or switching the export mode.
+- To check the sample download, open it in Spreadsheet, choose **View → Hidden sheets**, and show **Sales**. Inventory stays active. Select the restored **Sales** tab and then E2. C2 still contains 2. The import viewer displays `=C2*D2` because the file contains no saved result. A spreadsheet application that recalculates on open should show 9.
 - Reopening the downloaded file requires the import opt-in. The original counts then block new and edited copies, even after showing the sheets. Keep the exact original for download. An app that needs further edits should retain the authored workbook separately.
 
 ### Recover from an interrupted open

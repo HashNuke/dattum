@@ -2,6 +2,10 @@ import { exercisePreservationBenchmark } from "./preserve-benchmark-scenario.js"
 import { exerciseZip64 } from "./zip64-scenario.js";
 import { exerciseShared } from "./shared-scenario.js";
 import { exerciseOpening } from "./opening-scenario.js";
+import {
+  exerciseApprovedDownloads,
+  exerciseHiddenFailure,
+} from "./approved-download-scenario.js";
 import { exerciseHiddenOutput } from "./hidden-output-scenario.js";
 import { exerciseHidden } from "./hidden-scenario.js";
 import {
@@ -58,6 +62,8 @@ try {
     await exerciseHidden(browser, base);
     await exerciseVisibility(browser, base);
     await exerciseHiddenOutput(browser, base);
+    await exerciseApprovedDownloads(browser, base);
+    await exerciseHiddenFailure(browser, base);
     await exerciseFileVisibility(browser, base);
     await exercisePreservationBenchmark(browser, base, 200, "formulas", true);
     await exerciseClipboardAndJump(browser, base);
