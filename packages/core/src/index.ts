@@ -534,7 +534,7 @@ export type {
   DependencyMatch,
   DependencyPage,
   DependencyUpdate,
-} from "./dependencies.js";
+} from "@dattum/formulas";
 export type {
   Insertion,
   Retarget,

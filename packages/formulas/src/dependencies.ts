@@ -1,9 +1,11 @@
-import { parseFormula, type ParsedFormula } from "@dattum/formulas";
-import { dynamicCalls, resolve, type Area } from "@dattum/formulas/operations";
-import type { FormulaCell } from "@dattum/formulas";
+import {
+  parseFormula,
+  dynamicCalls,
+  type ParsedFormula,
+} from "./expression.js";
+import { resolve, type Area, type FormulaCell } from "./references.js";
 import { spatial } from "./spatial.js";
-import type { Workbook } from "./workbook.js";
-import type { WorkbookEditor } from "./transactions.js";
+import type { FormulaSnapshot } from "./source.js";
 
 export type Owner = { at: FormulaCell; parsed: ParsedFormula; runtime: Area[] };
 /** A compact inclusive rectangle. Permission callbacks must authorize every cell of the rectangle. */
@@ -52,6 +54,7 @@ export type DependencyUpdate = Readonly<{
   removed: readonly DependencyMatch[];
 }>;
 type Entry = Omit<DependencyMatch, "path">;
+/** Represent a cell as an inclusive dependency rectangle. */
 export function cellArea(c: FormulaCell): Area {
   return {
     sheetId: c.sheetId,
@@ -82,7 +85,7 @@ function contains(a: Area, b: Area) {
 function identity(c: FormulaCell) {
   return JSON.stringify([c.sheetId, c.row, c.column]);
 }
-function entries(book: Workbook, owner: Owner) {
+function entries(book: FormulaSnapshot, owner: Owner) {
   const list: Entry[] = [];
   const { parsed, runtime } = owner,
     at = Object.freeze({ ...owner.at });
@@ -116,15 +119,26 @@ function unresolved(owner: Owner, count: number) {
     return true;
   return dynamicCalls(parsed) > runtime.length;
 }
-function build(book: Workbook, owners: Map<string, Owner>) {
+function build(book: FormulaSnapshot, owners: Map<string, Owner>) {
   const items: Entry[] = [];
-  let incomplete = !!book.conditions?.length;
+  let incomplete = !!book.externalDependencies;
   for (const owner of owners.values()) {
     const list = entries(book, owner);
     items.push(...list);
     if (unresolved(owner, list.length)) incomplete = true;
   }
-  return { find: spatial(items), incomplete, book };
+  // Editing an owner moves it to the end of the map. A tied reference
+  // must still use the same path as a fresh scan, or a watcher can report
+  // a removed dependency and a new one when only a literal changed.
+  const order = new Map(book.sheets.map((sheet, i) => [sheet.id, i]));
+  const find = spatial(
+    items,
+    ({ owner: a }, { owner: b }) =>
+      order.get(a.sheetId)! - order.get(b.sheetId)! ||
+      a.row - b.row ||
+      a.column - b.column,
+  );
+  return { find, incomplete };
 }
 type Index = ReturnType<typeof build>;
 type Progress = { cycle: boolean; incomplete: boolean };
@@ -191,10 +205,9 @@ function* traverse(
 }
 type Watch = Omit<DependencyQuery, "cursor" | "revision">;
 export function dependencyTools(
-  editor: WorkbookEditor,
   owners: Map<string, Owner>,
-  snapshot: () => Workbook,
-  watchers: Set<() => void>,
+  snapshot: () => FormulaSnapshot,
+  watch: (listener: (active: () => boolean) => void) => () => void,
   access?: DependencyAccess,
 ) {
   if (
@@ -204,14 +217,18 @@ export function dependencyTools(
       typeof access.version !== "function")
   )
     throw TypeError("Invalid dependency policy");
-  let index: Index | undefined;
   type Session = {
     signature: string;
     iterator: Generator<DependencyMatch>;
     status: Progress;
     next?: DependencyMatch;
   };
-  const cursors = new Map<symbol, Session>();
+  // An inspector can outlive the source. Scope its index and unfinished
+  // cursors to a weak snapshot key so disposal releases the document.
+  const indexes = new WeakMap<
+    FormulaSnapshot,
+    { index: Index; cursors: Map<symbol, Session> }
+  >();
   function version() {
     if (access === undefined) return 0;
     const v = access.version();
@@ -250,10 +267,12 @@ export function dependencyTools(
       downstream,
       limit,
     ]);
-    if (index?.book !== book) {
-      index = build(book, owners);
-      cursors.clear();
+    let cached = indexes.get(book);
+    if (!cached) {
+      cached = { index: build(book, owners), cursors: new Map() };
+      indexes.set(book, cached);
     }
+    const { index, cursors } = cached;
     let session: Session;
     if (cursor !== undefined) {
       const previous = cursors.get(cursor);
@@ -345,12 +364,8 @@ export function dependencyTools(
       let previous = read();
       const key = (m: DependencyMatch) =>
         JSON.stringify([m.id, m.area, m.token, m.path]);
-      const stop = editor.subscribe(() => {
-        if (
-          !watchers.has(stop) ||
-          previous.revision === snapshot().revision ||
-          version() !== scope
-        )
+      return watch((active) => {
+        if (previous.revision === snapshot().revision || version() !== scope)
           return;
         const page = read(),
           old = new Set(previous.matches.map(key)),
@@ -360,14 +375,11 @@ export function dependencyTools(
           added: page.matches.filter((m) => !old.has(key(m))),
           removed: previous.matches.filter((m) => !current.has(key(m))),
         };
+        // Authorization callbacks may cancel this watch while paging.
+        if (!active()) return;
         previous = page;
         listener(update);
       });
-      watchers.add(stop);
-      return () => {
-        watchers.delete(stop);
-        stop();
-      };
     },
   };
 }

@@ -1,39 +1,8 @@
-import { parseFormula, type Expression } from "@dattum/formulas";
-import { resolve, type Area } from "@dattum/formulas/operations";
-import type { FormulaCell } from "@dattum/formulas";
-import {
-  type Scalar,
-  type Workbook,
-  type Worksheet,
-  blockIndex,
-} from "./workbook.js";
+import { parseFormula, type Expression } from "./expression.js";
+import { resolve, type Area, type FormulaCell } from "./references.js";
+import type { Scalar } from "./values.js";
+import type { FormulaSnapshot } from "./source.js";
 
-// Read narrow rectangles directly. For broad/open ranges walk only populated
-// rows and columns, skipping entire sparse blocks outside the requested span.
-function* populated(sheet: Worksheet, { top, left, right, bottom }: Area) {
-  const first = blockIndex(top),
-    last = blockIndex(bottom);
-  for (let i = first; i <= last; i++) {
-    const block = sheet.blocks[i];
-    if (!block) continue;
-    const rows =
-      bottom - top < 32
-        ? Array.from({ length: bottom - top + 1 }, (_, j) => top + j)
-        : Object.keys(block).map(Number);
-    for (const row of rows) {
-      if (row < top || row > bottom || !block[row]) continue;
-      const line = block[row];
-      if (right - left < 32) {
-        for (let column = left; column <= right; column++)
-          if (line[column] !== undefined) yield { row, column };
-      } else
-        for (const c in line) {
-          const column = Number(c);
-          if (column >= left && column <= right) yield { row, column };
-        }
-    }
-  }
-}
 export type Value = Scalar | undefined;
 export function error(error: string) {
   return Object.freeze({ error });
@@ -54,11 +23,11 @@ function finite(n: number) {
 function string(v: Value) {
   return typeof v === "boolean" ? String(v).toUpperCase() : String(v ?? "");
 }
+/** Recognize comparison operators shared with the conditional formatting adapter. */
 export function isComparison(op: string) {
   return ["=", "<>", "<", ">", "<=", ">="].includes(op);
 }
-// Conditional formatting needs comparison semantics without the arithmetic
-// evaluator. Call only with an operator accepted by isComparison().
+/** Compare two calculated values with an operator recognized by isComparison(). */
 export function compare(op: string, a: Value, b: Value) {
   if (typeof a === "object") return a;
   if (typeof b === "object") return b;
@@ -119,7 +88,7 @@ export function binary(op: string, a: Value, b: Value): Scalar {
   );
 }
 type Context = {
-  book: Workbook;
+  book: FormulaSnapshot;
   sheetId: string;
   runtime: (area: Area) => void;
   remaining: number;
@@ -190,7 +159,7 @@ export function* evaluate(
         if (typeof v === "number") total += v;
       } else {
         // Enumerate only stored coordinates for open rows and columns.
-        for (const { row, column } of populated(sheet, area)) {
+        for (const { row, column } of sheet.range(area)) {
           if (--ctx.remaining < 0) return error("#LIMIT!");
 
           const v = yield { sheetId, row, column };

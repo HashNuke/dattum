@@ -24,3 +24,17 @@ export {
   type FormulaSheet,
   type FormulaRange,
 } from "./sheet.js";
+export { createFormulaEngine, type Calculation } from "./calculation.js";
+export type {
+  FormulaSource,
+  FormulaChange,
+  FormulaSnapshot,
+} from "./source.js";
+export type {
+  DependencyArea,
+  DependencyAccess,
+  DependencyQuery,
+  DependencyMatch,
+  DependencyPage,
+  DependencyUpdate,
+} from "./dependencies.js";

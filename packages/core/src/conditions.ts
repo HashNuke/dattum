@@ -9,7 +9,7 @@ import {
   type Expression,
   type ReferencePoint,
 } from "@dattum/formulas";
-import { compare, isComparison } from "./evaluate.js";
+import { compare, isComparison } from "@dattum/formulas/operations";
 import type { FormulaCell } from "@dattum/formulas";
 import {
   sheetById,
