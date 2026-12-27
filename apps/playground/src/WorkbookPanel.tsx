@@ -4,6 +4,7 @@ import { WorkbookSource } from "./WorkbookSource";
 import { parseDestination } from "./go-to";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { save } from "./save";
+import alternateUrl from "../../../packages/xlsx/fixtures/alternate-transitional.xlsx?url&inline";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
 import { inspectExpression, readStoredCell } from "@dattam/core";
 import { CopyPanel } from "./CopyPanel";
@@ -68,7 +69,7 @@ function useFile(codec?: Codec) {
     setBusy(false);
     setStatus("Import cancelled");
   }
-  async function open(file: File) {
+  async function open(file: File, loaded = "Opened locally") {
     if (!ready) return;
     pending.current?.abort();
     const job = new AbortController();
@@ -84,7 +85,7 @@ function useFile(codec?: Codec) {
         return;
       }
       setSession(opened);
-      setStatus("Opened locally");
+      setStatus(loaded);
     } catch (error) {
       if (pending.current !== job) return;
       const problem = fileProblem(error);
@@ -142,20 +143,35 @@ export function WorkbookPanel({
         <button disabled={!model.ready} onClick={() => picker.current?.click()}>
           Open XLSX
         </button>
-        {!session && (
-          <button
-            disabled={!model.ready || model.busy}
-            onClick={() => {
-              const bytes = Uint8Array.from(
-                atob(sampleUrl.split(",")[1]),
-                (c) => c.charCodeAt(0),
-              );
-              void model.open(new File([bytes], "formulas.xlsx"));
-            }}
-          >
-            Open formula sample
-          </button>
-        )}
+        {!session &&
+          [
+            {
+              url: sampleUrl,
+              name: "formulas.xlsx",
+              label: "Open formula sample",
+            },
+            {
+              url: alternateUrl,
+              name: "alternate-transitional.xlsx",
+              label: "Open compatibility sample",
+              // Only this exact bundled sample has an independent Calc check.
+              loaded:
+                "B1 opened as 5 here and 37 in LibreOffice Calc 26.2.7.3. Calc used the fallback value.",
+            },
+          ].map(({ url, name, label, loaded }) => (
+            <button
+              key={name}
+              disabled={!model.ready || model.busy}
+              onClick={() => {
+                const bytes = Uint8Array.from(atob(url.split(",")[1]), (c) =>
+                  c.charCodeAt(0),
+                );
+                void model.open(new File([bytes], name), loaded);
+              }}
+            >
+              {label}
+            </button>
+          ))}
         {model.busy ? (
           <button onClick={model.cancel}>Cancel import</button>
         ) : (
