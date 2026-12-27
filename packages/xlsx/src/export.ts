@@ -147,7 +147,7 @@ export function encodeXlsx(
   requestedPivot?: PivotExport,
   dialect?: Vocabulary["dialect"],
 ) {
-  const pivot = exportPivot(mode, requestedPivot);
+  const pivot = exportPivot(book, mode, requestedPivot);
   const profile =
     exportDialect(dialect, book, mode) === "strict" ? strict : transitional;
   const { sheetNS, relNS } = profile;

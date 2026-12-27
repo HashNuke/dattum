@@ -1,3 +1,4 @@
+import { pivotSourceCellLimit } from "./limit.js";
 import type { PivotExport } from "./pivot-types.js";
 import {
   address,
@@ -53,7 +54,8 @@ export function pivotParts(
   )
     throw Error("Pivot requires an empty destination");
   const binding = book.tables?.find((t) => t.name === spec.source);
-  if (!binding || (binding.rows - 1) * binding.columns > 50000) unsupported();
+  if (!binding || (binding.rows - 1) * binding.columns > pivotSourceCellLimit)
+    unsupported();
   const source = createTableSource(
     createSpreadsheet({ workbook: book }),
     spec.source,

@@ -9,7 +9,7 @@ import {
   storedCells,
   type Workbook,
 } from "@dattam/core";
-export { inputLimit } from "./limit.js";
+export { inputLimit, pivotSourceCellLimit } from "./limit.js";
 declare const __DATTAM_WORKER__: string;
 // Both operations must refer to one bundled worker program.
 const codecSource = () => __DATTAM_WORKER__;
@@ -136,6 +136,7 @@ export async function exportXlsx(
   )
     throw new XlsxError("invalid", "Export must be explicitly permitted");
   const pivot = exportPivot(
+    workbook,
     mode,
     "pivot" in options ? options.pivot : undefined,
   );

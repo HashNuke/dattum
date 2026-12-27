@@ -1,3 +1,4 @@
+import { pivotSourceCellLimit } from "./limit.js";
 import type { ImportedPivot } from "./pivot-types.js";
 import {
   createSpreadsheet,
@@ -158,7 +159,9 @@ export function readPivot(
   const [a, b] = range.split(":").map(parseAddress);
   const rows = b.row - a.row + 1,
     columns = b.column - a.column + 1;
-  check(rows > 1 && columns > 2 && (rows - 1) * columns <= 50000);
+  check(
+    rows > 1 && columns > 2 && (rows - 1) * columns <= pivotSourceCellLimit,
+  );
   const sheets = book.sheets.slice();
   sheets[target] = createWorkbook([{ id: dest.id, name: dest.name }]).sheets[0];
   const editor = createSpreadsheet({
