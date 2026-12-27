@@ -20,6 +20,8 @@ import { openPackage } from "./opc.js";
 import { strict, type Vocabulary } from "./vocabulary.js";
 import { InputIssue } from "./input-issue.js";
 
+const phonetic = "Phonetic annotations are omitted.";
+const heights = "Stored row heights are omitted.";
 const rich = "Rich text becomes plain text.";
 const formulaWarning =
   "Formulas use unverified cached values and are read-only.";
@@ -58,6 +60,7 @@ function strings(
       (path) => {
         if (path === "sst/si") current = "";
         if (path === "sst/si/r") warnings.add(rich);
+        if (path === "sst/si/rPh") warnings.add(phonetic);
       },
       (path, text) => {
         if (path === "sst/si/t" || path === "sst/si/r/t")
@@ -142,7 +145,18 @@ function worksheet(
         if (hasData) throw Error("Duplicate worksheet data");
         hasData = true;
       }
+      if (path === "worksheet/sheetFormatPr") {
+        // zeroHeight is the sheet-wide hidden default, not a row metric.
+        if (
+          !["false", "0"].includes(
+            tag.attributes.zeroHeight?.value.trim() ?? "0",
+          )
+        )
+          throw new InputIssue("unsupported", "Hidden rows are unsupported");
+        if (tag.attributes.defaultRowHeight) warnings.add(heights);
+      }
       if (path === "worksheet/sheetData/row") {
+        if (tag.attributes.ht) warnings.add(heights);
         const index = Number(attribute(tag, "r")) - 1;
         if (!Number.isInteger(index) || index <= row || index >= 1048576)
           throw Error("Invalid row index");
@@ -193,6 +207,10 @@ function worksheet(
           styles.column(sheetId, first - 1, last - first + 1, style);
       }
       if (path === cellPath) {
+        // Part 1 §18.3.1.4. Index zero can refer to an actual record.
+        // A displayed scalar cannot carry the referenced cell or value data.
+        if (tag.attributes.vm || tag.attributes.cm)
+          budget.blocked.add("Cell metadata requires the original file.");
         if (++budget.cells > limit)
           throw new InputIssue("limit", "Too many cells");
         position = parseAddress(attribute(tag, "r"));
@@ -223,6 +241,7 @@ function worksheet(
           throw Error("Invalid inline string");
         raw = "";
       } else if (path === cellPath + "/is/r") warnings.add(rich);
+      else if (path === cellPath + "/is/rPh") warnings.add(phonetic);
     },
     (path, text) => {
       if (path === cellPath + "/v") {
@@ -351,6 +370,16 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       if (["1", "true"].includes(tag.attributes.date1904?.value))
         dateSystem = 1904;
     }
+    // A data-only file drops display formats and requests recalculation.
+    // Even ordinary arithmetic can change under these nondefault settings.
+    if (
+      path === "workbook/calcPr" &&
+      (!["true", "1"].includes(
+        tag.attributes.fullPrecision?.value.trim() ?? "1",
+      ) ||
+        !["false", "0"].includes(tag.attributes.iterate?.value.trim() ?? "0"))
+    )
+      blocked.add("Calculation settings require the original file.");
     if (path === "workbook/pivotCaches") blocked.add(preservePivot);
     if (path === "workbook/definedNames/definedName")
       blocked.add("Defined names cannot be saved safely.");
