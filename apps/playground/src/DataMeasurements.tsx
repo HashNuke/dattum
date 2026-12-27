@@ -1,3 +1,4 @@
+import type { sheetWorkload } from "./bench/worksheet-sheets";
 import type { mergeWorkload } from "./bench/worksheet-merge";
 import type { pivotFileWorkload } from "./bench/pivot-files";
 import type { XlsxDialect } from "@dattam/xlsx";
@@ -13,6 +14,7 @@ import type { tableWorkload } from "./bench/named-tables";
 type Report = Awaited<
   ReturnType<
     | typeof reviewWorkload
+    | typeof sheetWorkload
     | typeof mergeWorkload
     | typeof clearWorkload
     | typeof listWorkload
@@ -29,7 +31,7 @@ type Report = Awaited<
 export function DataMeasurements({
   kind,
 }: {
-  kind: "list" | "table" | "pivot" | "clear" | "merge" | "changes";
+  kind: "list" | "table" | "pivot" | "clear" | "sheets" | "merge" | "changes";
 }) {
   const worker = useRef<Worker | null>(null);
   const [report, setReport] = useState<Report>();
@@ -84,13 +86,22 @@ export function DataMeasurements({
       <h2>
         {kind === "changes"
           ? "Measure change tracking"
-          : "Measure a worksheet " + kind}
+          : kind === "sheets"
+            ? "Measure sheet creation and navigation"
+            : "Measure a worksheet " + kind}
       </h2>
       {kind === "changes" ? (
         <p>
           Change every row and apply 20 formats with and without tracking in a
           worker. Read 100 changes at a time, jump to a second sheet, then check
           undo and redo across a new baseline. Times exclude rendering.
+        </p>
+      ) : kind === "sheets" ? (
+        <p>
+          Switch between Sales and Summary 100 times before and after adding a
+          sheet. Check a formula that refers to the new sheet through undo and
+          redo. Times include calculation and change tracking in a worker and
+          exclude rendering.
         </p>
       ) : kind === "merge" ? (
         <p>
@@ -211,6 +222,18 @@ function summary(report: Report) {
         report.found +
         " · undo and redo verified"
       );
+    case "worksheet.sheets":
+      return (
+        report.switches +
+        " switches per run · " +
+        report.added +
+        " · " +
+        report.steps +
+        " undo step · " +
+        report.selected +
+        " restored · " +
+        report.formulaResults.join(" → ")
+      );
     case "worksheet.merge":
       return (
         report.range +
@@ -314,6 +337,15 @@ function timings(report: Report): [string, number][] {
         ["20 reads", report.readMs],
         ["Jump", report.jumpMs],
         ["New baseline", report.acceptMs],
+      ];
+    case "worksheet.sheets":
+      return [
+        ["Setup", report.setupMs],
+        ["Switch before", report.beforeMs],
+        ["Add sheet", report.addMs],
+        ["Undo", report.undoMs],
+        ["Redo", report.redoMs],
+        ["Switch after", report.afterMs],
       ];
     case "worksheet.merge":
       return [

@@ -196,6 +196,28 @@ try {
       console.log(JSON.stringify(data));
     }
     for (const rows of [50000, 100000]) {
+      await b("Measure sheets with " + rows + " rows").click();
+      const panel = p.getByLabel("Worksheet sheets measurements");
+      await panel
+        .getByText("100 switches", { exact: false })
+        .waitFor({ timeout: 40000 });
+      const [download] = await Promise.all([
+        p.waitForEvent("download"),
+        b("Download sheets report").click(),
+      ]);
+      const fs = await import("node:fs/promises");
+      const data = JSON.parse(await fs.readFile(await download.path(), "utf8"));
+      assert.equal(data.scenario, "worksheet.sheets");
+      assert.equal(data.rows, rows);
+      assert.equal(data.steps, 1);
+      assert.equal(data.sheets, 3);
+      assert.equal(data.selected, "A" + rows);
+      assert.equal(data.switches, 100);
+      assert.deepEqual(data.formulaResults, ["#REF!", 1, "#REF!", 1]);
+      assert.equal(data.environment.target, "browser");
+      console.log(JSON.stringify(data));
+    }
+    for (const rows of [50000, 100000]) {
       await b("Measure changes with " + rows + " rows").click();
       const panel = p.getByLabel("Worksheet changes measurements");
       await panel
