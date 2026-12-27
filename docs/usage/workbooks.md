@@ -50,6 +50,48 @@ Relationship identifiers are local to the owner. Names identify ZIP entries. Tre
 
 A conflicting declaration or mixed workbook namespace raises `XlsxError` with code `conflict`. Unsupported constructs such as ISO date cells (`t="d"`), disabled date compatibility, hidden rows or unsupported compatibility directives can stop the import. The reader does not interpret Strict tables or pivot reports as editable objects. Opening ordinary worksheets with cached values does not imply that charts, embedded content or extensions can be saved.
 
+## Inspect file contents
+
+1. Open [calc-catalog.xlsx](../../packages/xlsx/fixtures/calc-catalog.xlsx). Calc saved the text **View catalog** in A1 with an external link. Dattam shows the text and leaves the link inactive.
+2. Choose **Review import → Inspect file**. In the workbook demo, choose **Inspect file** from the sidebar. Both show 11 parts and 8 connections for this example.
+3. Choose **Used for cells**, then type `sheet1` in the search box. The detail pane shows the compressed and expanded sizes of the worksheet, its media type and a SHA-256 digest. **External hyperlink omitted** identifies the missing interaction. The destination is absent from the report.
+4. Follow the incoming connection to `xl/workbook.xml`. This clears the filter so the new part is visible. Expand **File SHA-256** to identify the entire original.
+5. Press Escape to return. On the main sheet, close **Review import** as well. Change B1 to 14, then reopen **Review import**. Download the original and a data-only copy. Only the original keeps the link. Calc recalculates C1 to 28 in the copy.
+
+The inspector reads the original even after an edit. **Used for cells** covers the workbook, sheet, style and shared text parts observed by the current import. **Package structure** includes the media type list and relationship files. **Other parts** can include themes, properties, tables or reports. **Unlinked** means no path from the package root reached the part. A digest identifies a byte sequence. It cannot establish authorship, signature validity or Excel compatibility.
+
+Files with a package signature marker are restricted to **Download original**. The reader also refuses protected containers, embedded workbooks and external data sources. Cancelling an inspection leaves the workbook, original and undo history intact.
+
+### Add an optional inspector to a browser host
+
+Load the inspector entry before going offline. A file with an unreadable package graph can yield a partial inventory. A damaged archive can reject the operation before any parts are available.
+
+```ts
+import { inspectXlsx, XlsxError } from "@dattam/xlsx/inspect";
+
+async function listSheets(file: File, signal: AbortSignal) {
+  try {
+    const report = await inspectXlsx(await file.arrayBuffer(), { signal });
+    if (report.status === "partial") throw Error(report.issue?.error);
+    return report.parts
+      .filter((part) => part.role === "worksheet" && part.reachable)
+      .map((part) => ({
+        name: part.name,
+        bytes: part.bytes,
+        count: report.connectionCount(part.index, "outgoing"),
+        firstPage: report.connections(part.index, "outgoing", 0, 20),
+      }));
+  } catch (error) {
+    if (error instanceof XlsxError && error.code === "cancelled") return [];
+    throw error;
+  }
+}
+```
+
+Connection pages hold up to 40 entries. Pass `"package"` for the root or a zero-based index from the same report. A target of `"external"` has no destination to follow. Treat file names and IDs as untrusted text. Always render them as text and keep them separate from URL and file APIs.
+
+The inspector checks the package graph independently of the worksheet reader. A complete graph can contain features that prevent opening a sheet. Match a report to the same original buffer before joining it with `observedParts`. Keep the import's blocked reasons attached to any request for a data-only export.
+
 ## Compatibility evidence
 
 These observations are limited to the named fixtures and operations. No claim of full XLSX conformance or desktop Excel verification is made. ODS, XLS and macro-enabled workbooks are outside this adapter.

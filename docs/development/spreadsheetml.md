@@ -61,3 +61,33 @@ To verify these cases independently, inspect the raw XML before opening a file i
 5. Open the converted file in Calc. B1 should be 14 and C1 should calculate 28. After changing B1 to 18, C1 should calculate 36. E1 is 0.125 with its percent style removed. Check A2 and B2 against the literal text in the source files. Repeat in Excel before claiming Excel results.
 
 These steps describe the synthetic pair. Other packages can include many additional parts with their own schemas, relationship rules and extension processing.
+
+## Verify local package inspection
+
+The reader and the optional inspector share the ZIP and package parsers. Only the inspector computes payload hashes and builds incoming and outgoing indexes. Run the package checks from the workspace root with the usual browser prerequisites.
+
+```sh
+npm test -- packages/xlsx apps/playground/src/inspection.test.ts apps/playground/src/file-contents.test.tsx
+npm run test:packed
+npm run test:xlsx
+npm run test:contents
+```
+
+- **Archive.** Check all local headers and directory offsets before inflating. Exercise stored and deflated entries, descriptors with and without a signature, archive comments, missing data, header disagreement and CRC failure. The compound-document classifier checks directory evidence and stops before opening any stream.
+- **Package.** Test relative targets, aliases, a missing owner, an unknown relationship type, an external link, a shared target, a cycle, an unlinked subtree, signature markers and a malformed manifest. Distinguish an empty part from a missing target. Hash the raw decompressed payload before interpreting the XML. Never follow external targets.
+- **Distribution.** The installed-host check builds the ordinary and inspection entries independently and checks their declarations under NodeNext and Bundler. It opens a Calc file and a synthetic graph with 4,096 entries and 65,536 links under a network-blocking browser policy. The report size estimate counts typed buffers and label bytes. The browser test records when heap measurements are unavailable.
+- **Interaction.** Use the [catalog walkthrough](../usage/workbooks.md#inspect-file-contents). The workbook demo checks cancellation, same-name replacement and paged keyboard access. The main worksheet checks nested dialog focus and both narrow and wide layouts. Set `DATTAM_OUTPUT` to an existing scratch directory to retain `catalog-copy.xlsx` from the workbook demo.
+- **Independent checks.** Compare the source with the fixture hash in `catalog.test.ts`. Check the manifest and relationship parts against the packaging schemas. Check all five XML parts of the copy, including the Transitional workbook and sheet, and confirm the absence of the external target. Open both artifacts in Calc with updates and macros disabled. Require no prompt and the expected recalculated values of 10 and 28. Record any Excel observations separately.
+
+### Scope and resource limits
+
+| Resource              | Current policy                                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Compressed input      | 32 MiB                                                                                                                                |
+| Expanded input        | 96 MiB per entry, 128 MiB total, maximum of 1 KiB or 500 times the compressed size per entry                                          |
+| ZIP32                 | Up to 4,096 entries, name up to 1,024 bytes, central file header up to 65,535 bytes                                                   |
+| Package relationships | 65,536 total, IDs up to 256 and types up to 2,048 UTF-16 code units                                                                   |
+| Metadata              | 12 Mi UTF-16 code units for names, type declarations, IDs, relationship types and targets, base media type label up to 255 characters |
+| Browser               | Worker deadline defaults to 60 seconds. The demo mounts up to 20 items and 5 connections per direction per page.                      |
+
+These are implementation budgets. A larger valid package can exceed them. XML input supports UTF-8 and BOM-marked UTF-16 in both byte orders. If the XML declaration includes an encoding, it must agree with the bytes and name UTF-8 or UTF-16. Interleaved package streams, split archives and ZIP64 are outside this reader. The inspector does not validate every ZIP field or extension. Original downloads preserve the entire source. Edited copies rebuild a fresh package and can discard parts.
