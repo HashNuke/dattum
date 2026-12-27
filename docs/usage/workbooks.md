@@ -19,12 +19,49 @@ Double-click a cell or press F2 to edit in place. The value bar shares the same 
 
 **Download original** returns the unchanged input bytes. **Download data-only copy** requires confirmation and writes a new file from the current revision. Preserve the original separately. The data-only file omits formatting, document metadata, drawings and formula caches. Unsupported features can block the copy. A cancelled or failed import leaves the existing workbook open.
 
+## Choose an XLSX download
+
+On **Sales**, enter 4 in C2. Check that the total in E10 changes to $99.00. Use **File → Download XLSX** for Transitional or **File → Download Strict XLSX** for Strict. Both actions work on **File → New blank workbook** too. They write a new file from the current revision. Reopen the result and choose **Review import** to see its dialect.
+
+| Source                           | Available downloads                                                                                                                                                                                      |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sales or a new workbook          | A formatted file in either dialect for supported cells, number formats, direct appearance, merges and approximate column widths. Native tables and pivot reports currently require Transitional.         |
+| An imported workbook             | The original input, plus a data-only copy when permitted. Open **Review import**, choose **Download data-only copy**, select **Transitional** or **Strict** and review the conversion before confirming. |
+| An import with a blocking reason | Only the original input. Changing dialect cannot restore omitted features.                                                                                                                               |
+
+Dates remain numbers in the original date system. In a data-only copy they lose their display format. For example, 1 March 2024 appears as 45352 in the 1900 system or 43890 in the 1904 system. Formulas retain supported source expressions. Both writers omit cached results and request recalculation on open.
+
+### Choose a target in a host
+
+After a user confirms a data-only copy, pass the blocked reasons through unchanged. An omitted `dialect` selects `"transitional"`. To explicitly keep the observed source dialect, set `dialect: imported.dialect`.
+
+```ts
+import { exportXlsx, type XlsxImport, type XlsxDialect } from "@dattam/xlsx";
+import type { Workbook } from "@dattam/core";
+
+function confirmedCopy(
+  book: Workbook,
+  imported: XlsxImport,
+  dialect: XlsxDialect,
+  signal: AbortSignal,
+) {
+  return exportXlsx(book, {
+    mode: "data-only",
+    blocked: imported.blocked,
+    dialect,
+    signal,
+  });
+}
+```
+
+For a newly authored workbook, use `{ mode: "formatted", source: "new", blocked: [], dialect: "strict" }`. An invalid target or refused permission raises `XlsxError` with code `invalid`. A Strict request for native objects outside the writer's scope raises `unsupported`. The library never retries with a different vocabulary. Retain the original bytes for exact downloads.
+
 ## Identify a workbook's XML dialect
 
 1. Open [dialect-strict.xlsx](../../packages/xlsx/fixtures/dialect-strict.xlsx) through **File → Open XLSX**. On Orders, A1 says Coffee, B1 contains 5 and E1 displays 12.50%.
 2. Choose **Review import**. The report shows **XLSX Strict** and **Edition unknown**. Expand **4 source parts** to see where the reader found the workbook, sheet, styles and text. The focused example shows the same report above its downloads.
 3. Close the report. Edit B1 to 14. Undo restores 5. Redo brings back 14. C1 changes from 10 to **Stale** after editing and stays stale through undo and redo. The original source includes the cached 10.
-4. Reopen **Review import**. **Download original** returns the unchanged Strict input. Review the conversion notice for **Download data-only copy**. This creates a Transitional file without styles or formula caches. Close the report. Use **File → Open XLSX** to open the copy and inspect B1, C1 and the two literal URLs on row 2.
+4. Reopen **Review import**. **Download original** returns the unchanged Strict input. Choose **Download data-only copy**. The default notice explains conversion to Transitional. Select **Strict** and confirm. The copy has two source parts and omits styles and formula caches. Close the report. Use **File → Open XLSX** to open the copy and inspect B1, C1 and the two literal URLs on row 2.
 5. Compare the [Transitional example](../../packages/xlsx/fixtures/dialect-transitional.xlsx). Its source label changes. It contains the same values and number format.
 
 The observed dialect comes from the relationship to the workbook and the XML namespaces of the parts read. The display also tells you whether the workbook explicitly declares its conformance class. If a Strict workbook omits that declaration, the reader warns about the Transitional default. A label alone cannot establish standards compliance, a particular edition or support for every part.

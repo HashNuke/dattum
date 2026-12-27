@@ -50,7 +50,7 @@ The totals include other Office vocabularies. Some requirements exist only in pr
 
 Rebuild the two synthetic inputs with `python3 packages/xlsx/fixtures/dialects.py`. The [fixture register](../../packages/xlsx/fixtures/README.md#dialect-pair) identifies their hashes, expected values, creator and separate verification steps. Use `npm test -- packages/xlsx` to check the original XML, relationship types, owner-relative resolution, matching dialects, cell values and negative cases.
 
-Set `DATTAM_OUTPUT` to an existing scratch directory and run `npm run test:xlsx` with Chromium available. The browser test opens the Strict input, edits B1, attempts to open a contradictory workbook, verifies that undo still works, restores the edit and downloads the unchanged original and an explicitly converted data-only copy. It compares original bytes and reopens the converted file offline. The file retained as `strict-copy.xlsx` is the **Transitional** output of this exercise.
+Set `DATTAM_OUTPUT` to an existing scratch directory and run `npm run test:xlsx` with Chromium available. The browser test opens the Strict input, edits B1, attempts to open a contradictory workbook, verifies that undo still works, restores the edit and downloads the unchanged original and an explicitly converted data-only copy. It compares original bytes and reopens the converted file offline. The file retained as `strict-copy.xlsx` is the **Transitional** output of this exercise. The separate `strict-retained.xlsx` copy has Strict markup. Both copies contain two SpreadsheetML parts and three package parts.
 
 To verify these cases independently, inspect the raw XML before opening a file in a spreadsheet application.
 
@@ -61,6 +61,49 @@ To verify these cases independently, inspect the raw XML before opening a file i
 5. Open the converted file in Calc. B1 should be 14 and C1 should calculate 28. After changing B1 to 18, C1 should calculate 36. E1 is 0.125 with its percent style removed. Check A2 and B2 against the literal text in the source files. Repeat in Excel before claiming Excel results.
 
 These steps describe the synthetic pair. Other packages can include many additional parts with their own schemas, relationship rules and extension processing.
+
+## Check ordinary worksheet exports
+
+Run `npm run build:packages` first. The following command generates eight synthetic files in a **new** temporary directory. It checks each part against an independent list of expected namespaces, MIME types and relationship targets. ZIP timestamps vary. The default writer's decompressed part hashes are pinned by `writer-baseline.test.ts`.
+
+```sh
+node --import tsx --input-type=module <<'JS'
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { writerSample } from "./packages/xlsx/writer-sample.ts";
+import { checkWriterDialect } from "./packages/xlsx/writer-contract.ts";
+import { encodeXlsx } from "./packages/xlsx/src/export.ts";
+
+const output = mkdtempSync(join(tmpdir(), "dattam-writer-"));
+for (const epoch of [1900, 1904]) {
+  const book = writerSample(epoch);
+  for (const mode of ["data-only", "formatted"]) {
+    for (const dialect of ["strict", "transitional"]) {
+      const bytes = encodeXlsx(book, mode, undefined, dialect);
+      checkWriterDialect(bytes, dialect);
+      writeFileSync(join(output, dialect + "-" + mode + "-" + epoch + ".xlsx"), bytes);
+    }
+  }
+}
+console.log(output);
+JS
+```
+
+Apply the raw schema and SDK steps above. Each data-only package contains six parts. Each formatted package adds styles. Verify the following in a separate spreadsheet application. Open each original, check for repair prompts, recalculate and edit B1. Record the application version and any discrepancies.
+
+| Check on Tea 茶 | Expected result                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A1, A3 and B3   | Two spaces before and after Café 東京, a newline between first and second, and literal `_x000D_`                                                       |
+| A2 and B2       | The literal Strict and Transitional sheet namespace URLs, in that order, in both dialects                                                              |
+| C1 and C2       | `=$B1*2` and `=SUM($B$1:B1)`. The package omits cached values and requests recalculation. Results are 10 and 5, then 28 and 14 after setting B1 to 14. |
+| D1 and C3       | Boolean true and error `#N/A`                                                                                                                          |
+| D3 and E1       | Serials 45352 or 43890 for the respective epochs and value 0.125. Formatted display is 2024-03-01 and 12.5%.                                           |
+| Formatted only  | B1 bold, centered, blue text on a light peach fill with a blue outline on all four sides. E2 blank with format `0.0%`. A4 and B4 merged.               |
+
+The supported border has identical edges. Strict uses `start` and `end` for the two direction-relative sides. Transitional keeps `left` and `right`. These files also exercise padded string values. Part 1 §18.4.12 discusses `xml:space`, but lxml 6.2.1 rejected that attribute on the sample's `t` element under both raw schemas. The samples omit it. Calc 26.2.7.3 preserved the whitespace. Check each application separately.
+
+Calc opened the eight samples and passed these checks. **Calc Office Open XML** saved all eight as Transitional. Inspect the new package after saving. A reader that opens a Strict input may produce another dialect.
 
 ## Verify local package inspection
 
