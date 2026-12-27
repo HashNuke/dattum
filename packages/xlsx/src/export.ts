@@ -23,8 +23,30 @@ import { safeFormula } from "./formula.js";
 import { escapeXml, encodeText } from "./text.js";
 import { expandedTextLimit } from "./limit.js";
 
+/** Avoid copying private names or cell contents into host status messages. */
+function unsupportedCell(sheet: Worksheet, ref: string, reason: string): never {
+  const label =
+    sheet.visibility && sheet.visibility !== "visible"
+      ? "a hidden worksheet"
+      : "“" + sheet.name + "”";
+  throw new XlsxError(
+    "unsupported",
+    "Cannot safely export cell " + ref + " on " + label + ". " + reason,
+  );
+}
+
+// Worksheet names use SpreadsheetML escapes. Table fields and their
+// generated structured references only support ordinary XML escaping.
+function label(text: string, kind: "worksheet name" | "table label") {
+  try {
+    return kind === "worksheet name" ? encodeText(text) : escapeXml(text);
+  } catch {
+    throw new XlsxError("unsupported", "Unsupported " + kind + " in XLSX.");
+  }
+}
+
 function record(
-  sheetName: string,
+  sheet: Worksheet,
   ref: string,
   value: StoredValue | undefined,
   style?: number,
@@ -32,10 +54,15 @@ function record(
   const start =
     '<c r="' + ref + '"' + (style !== undefined ? ' s="' + style + '"' : "");
   if (value === undefined) return start + "/>";
-  if (typeof value === "string")
-    return (
-      start + ' t="inlineStr"><is><t>' + encodeText(value) + "</t></is></c>"
-    );
+  if (typeof value === "string") {
+    try {
+      return (
+        start + ' t="inlineStr"><is><t>' + encodeText(value) + "</t></is></c>"
+      );
+    } catch {
+      unsupportedCell(sheet, ref, "This text is outside XLSX limits.");
+    }
+  }
   if (typeof value === "boolean")
     return start + ' t="b"><v>' + Number(value) + "</v></c>";
   if (typeof value === "number" && Number.isFinite(value))
@@ -57,13 +84,12 @@ function record(
     if ("formula" in value && safeFormula(value.formula))
       return start + "><f>" + escapeXml(value.formula) + "</f></c>";
   }
-  const where =
-    "Cannot safely export cell " + ref + " on “" + sheetName + "”. ";
-  throw Error(
-    where +
-      (typeof value === "object" && "formula" in value
-        ? "This formula is outside the XLSX subset. Use simple arithmetic or SUM over one local range."
-        : "This value cannot be written to XLSX."),
+  unsupportedCell(
+    sheet,
+    ref,
+    typeof value === "object" && "formula" in value
+      ? "This formula is outside the XLSX subset. Use simple arithmetic or SUM over one local range."
+      : "This value cannot be written to XLSX.",
   );
 }
 function worksheet(
@@ -108,9 +134,11 @@ function worksheet(
   }
   let last = -1;
   for (const cell of outputCells(sheet, styles)) {
-    if (++budget.cells > 1000000) throw Error("Too many cells");
+    if (++budget.cells > 1000000)
+      throw new XlsxError("limit", "Too many cells");
     if (typeof cell.value === "string") budget.text += cell.value.length;
-    if (budget.text > expandedTextLimit) throw Error("Too much cell text");
+    if (budget.text > expandedTextLimit)
+      throw new XlsxError("limit", "Too much cell text");
     if (last !== cell.row) {
       if (last !== -1) xml.push("</row>");
       last = cell.row;
@@ -120,7 +148,7 @@ function worksheet(
     }
     xml.push(
       record(
-        sheet.name,
+        sheet,
         address(cell),
         cell.value,
         styles?.get(cell.row * 16384 + cell.column) ??
@@ -162,8 +190,9 @@ export function encodeXlsx(
     exportDialect(dialect, book, mode) === "strict" ? strict : transitional;
   const { sheetNS, relNS } = profile;
   if (book.tables?.length && mode !== "formatted")
-    throw Error("Use formatted export for tables");
-  if (book.conditions?.length) throw Error("Cannot export conditional rules");
+    throw new XlsxError("unsupported", "Use formatted export for tables");
+  if (book.conditions?.length)
+    throw new XlsxError("unsupported", "Cannot export conditional rules");
   const files: Record<string, Uint8Array> = {};
   const budget = { cells: 0, text: 0 };
   const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
@@ -222,7 +251,12 @@ export function encodeXlsx(
     const id = index + 1;
     const path = "worksheets/sheet" + id + ".xml";
     const native = table?.tables?.length
-      ? tableParts(table.tables, sheet.id, escapeXml, profile)
+      ? tableParts(
+          table.tables,
+          sheet.id,
+          (s) => label(s, "table label"),
+          profile,
+        )
       : undefined;
     if (native?.refs) {
       Object.assign(files, native.files);
@@ -246,7 +280,7 @@ export function encodeXlsx(
     );
     total += bytes.length;
     if (bytes.length > 96 * 1024 * 1024 || total > 127 * 1024 * 1024)
-      throw Error("Expanded workbook exceeds size limit");
+      throw new XlsxError("limit", "Expanded workbook exceeds size limit");
     files["xl/" + path] = bytes;
     types +=
       '<Override PartName="/xl/' +
@@ -264,7 +298,7 @@ export function encodeXlsx(
       '"/>';
     workbook +=
       '<sheet name="' +
-      encodeText(sheet.name) +
+      label(sheet.name, "worksheet name") +
       (sheet.visibility && sheet.visibility !== "visible"
         ? '" state="' + sheet.visibility
         : "") +
@@ -290,6 +324,6 @@ export function encodeXlsx(
   // Crossing a two-second DOS time boundary would produce inconsistent entries.
   const bytes = zipSync(files, { level: 3, mtime: Date.now() });
   if (bytes.length > inputLimit)
-    throw Error("Compressed workbook exceeds limit");
+    throw new XlsxError("limit", "Compressed workbook exceeds limit");
   return bytes;
 }

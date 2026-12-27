@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- Handle unsupported cell values, tables and formatting through the export error code. Cell errors point to an address without exposing a hidden worksheet’s name. Total cell count, combined text length, formatting expansion and archive size limits use the `limit` code.
 - New XLSX downloads check the original document revision, ordered worksheet IDs, names, visibility and opening choice after worker transfer. Use a core workbook snapshot with normal data properties. Inherited or computed worksheet metadata now rejects before transfer.
 - Cancelling an import immediately after worker delivery now stops the result from opening.
 - A row or column with a hidden flag surrounded by XML whitespace now stops import as unsupported. Earlier readers could display those cells. Unknown spellings also stop the import.
