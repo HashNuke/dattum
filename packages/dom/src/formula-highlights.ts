@@ -1,3 +1,4 @@
+import { copyTextMetrics } from "./formula-metrics.js";
 import {
   highlightFormula,
   type FormulaHighlight,
@@ -28,28 +29,7 @@ function layer(field: Field, inline: boolean) {
     ink.scrollLeft = field.scrollLeft;
   }
   function align() {
-    const style = win.getComputedStyle(field);
-    for (const key of [
-      "font",
-      "font-kerning",
-      "font-variant",
-      "line-height",
-      "text-align",
-      "text-transform",
-      "text-indent",
-      "direction",
-      "tab-size",
-      "letter-spacing",
-      "word-spacing",
-      "white-space",
-      "overflow-wrap",
-      "word-break",
-      "padding",
-      "border-width",
-      "border-radius",
-    ]) {
-      css.setProperty(key, style.getPropertyValue(key));
-    }
+    copyTextMetrics(win.getComputedStyle(field), css);
     if (inline) {
       const fill = win.getComputedStyle(field.parentElement!).backgroundColor;
       const rgb = fill.match(/[\d.]+/g)?.map(Number);

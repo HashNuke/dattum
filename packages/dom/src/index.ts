@@ -294,3 +294,4 @@ export { bindCellEditing } from "./cell-edit.js";
 export { mountFilterGrid } from "./filter-grid.js";
 export { bindWorksheetView } from "./view.js";
 export { bindFormulaHighlights } from "./formula-highlights.js";
+export { bindFormulaBar, type FormulaBarBinding } from "./formula-bar.js";

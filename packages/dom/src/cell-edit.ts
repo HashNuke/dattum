@@ -69,7 +69,7 @@ export function bindCellEditing(
       inline.remove();
       return;
     }
-    if (inline.value !== state.draft) inline.value = state.draft;
+    syncDraft(inline, state.draft);
   }
   const off = p.subscribe(sync);
   function begin(seed?: string) {
@@ -184,4 +184,11 @@ export function bindCellEditing(
     inline.onbeforeinput = inline.oninput = null;
     inline.onkeydown = null;
   };
+}
+
+// A native textarea reads CRLF as LF. Avoid replacing a matching native
+// draft because it resets the caret and can discard local undo.
+export function syncDraft(field: HTMLTextAreaElement, value: string) {
+  const next = value.replace(/\r\n?/g, "\n");
+  if (field.value !== next) field.value = next;
 }
