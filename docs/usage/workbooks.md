@@ -36,6 +36,15 @@ A missing saved range is normal. A larger range can reflect formatting. The cell
 
 Hosts can use [the original range report](../../packages/xlsx/README.md#compare-a-saved-worksheet-range-with-its-cells). Filter by the currently visible sheet before showing any file coordinates.
 
+### Rebuild the saved range in a new copy
+
+1. After changing Water to Juice in the [saved range sample](#find-a-cell-beyond-the-saved-range), choose **Download data-only copy**. In Spreadsheet you can find it under **Review import**. Check the opening sheet and the list of items that will be omitted. Choose **Keep editing** to cancel, or select a format and choose **Confirm download**.
+2. Open the downloaded file. In Spreadsheet, close the previous review dialog first, use **File → Open XLSX** and then choose **Review import**. On Catalog, expand **Original range**. Both entries now say A1:F9. There is no jump outside the saved range.
+3. In Spreadsheet close the dialog and enter F9 in the name box. In the file demo enter F9 in **Go to cell**. Check that the cell contains Juice.
+4. Double-click F9, erase the text and press Enter. Download another data-only copy, then open it. Catalog's range is now A1. The first copy dropped the style on the blank B3, so Cocoa in A1 is the only remaining cell.
+
+These views rebuild ranges when any sheet in an eligible import has a saved declaration, including an invalid one. Hosts can [opt in when creating a fresh file](../../packages/xlsx/README.md#rebuild-worksheet-ranges-in-a-new-copy). Empty sheets omit the range. Choosing **Download original** always keeps the original bytes.
+
 ### Try a workbook with hidden sheets
 
 1. In **Open an XLSX file**, choose **Open hidden sheets sample**. In Spreadsheet, use **File → Open XLSX** with the [Strict](../../packages/xlsx/fixtures/hidden-links-strict.xlsx) or [Transitional](../../packages/xlsx/fixtures/hidden-links-transitional.xlsx) sample.
