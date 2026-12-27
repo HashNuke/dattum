@@ -267,7 +267,8 @@ const unsupportedFormula =
 const preservePivot = "Pivot data cannot be saved safely.";
 /** Never resolve external resources. Pivot verification recalculates local arithmetic in a temporary workbook. */
 export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
-  const parts = await unpack(bytes);
+  const parts: Parts = await unpack(bytes);
+  parts.compatibility = new Map();
   const warnings = new Set<string>();
   const blocked = new Set<string>();
   const preserveTable =
@@ -414,6 +415,21 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
         "Pivot layout or cache unsupported. Only worksheet values are shown.",
       );
     }
+  }
+  for (const [file, change] of parts.compatibility) {
+    // A data-only copy can explicitly omit workbook-level extensions
+    // (e.g. Calc settings). Changes in other parts may affect cell data.
+    if (file === main.path && change.extensions)
+      warnings.add("Workbook extensions are omitted from data-only copies.");
+    if (
+      file !== main.path ||
+      change.ignoredElements ||
+      change.ignoredAttributes ||
+      change.alternatives
+    )
+      blocked.add(
+        "Compatibility markup may affect data. Keep the original file.",
+      );
   }
   return {
     workbook,

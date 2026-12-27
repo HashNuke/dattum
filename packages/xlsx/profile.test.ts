@@ -342,3 +342,44 @@ it("handles empty compatibility lists, local aliases and the end of ignorable sc
   );
   await expect(read()).rejects.toMatchObject({ code: "unsupported" });
 });
+
+it("reports opaque workbook metadata without suppressing a confirmed data-only copy", async () => {
+  const { change, read } = example();
+  change(
+    workbook,
+    "</workbook>",
+    '<extLst><ext uri="urn:opaque"/></extLst></workbook>',
+  );
+  const result = await read();
+  expect(result.warnings.join()).toMatch(/workbook extensions/i);
+  expect(result.blocked).toEqual([]);
+});
+
+it.each([
+  "<extLst/>",
+  '<q:skip xmlns:q="urn:optional" xmlns:m="' + MC + '" m:Ignorable="q"/>',
+  '<sheetFormatPr xmlns:q="urn:optional" xmlns:m="' +
+    MC +
+    '" m:Ignorable="q" q:test="opaque"/>',
+])(
+  "discloses discarded markup on the sheet before a data-only export (%#)",
+  async (markup) => {
+    const { change, read } = example();
+    change(worksheet, "</worksheet>", markup + "</worksheet>");
+    const result = await read();
+    expect(result.blocked.join()).toMatch(/compatibility markup/i);
+    expect(result.workbook).toEqual((await example().read()).workbook);
+  },
+);
+
+it("does not mistake an extra child of an alternative for a workbook extension", async () => {
+  const { change, read } = example();
+  change(
+    workbook,
+    "<sheets>",
+    '<m:AlternateContent xmlns:m="' +
+      MC +
+      '" xmlns:x="urn:optional"><m:Choice Requires="x"/><extLst/></m:AlternateContent><sheets>',
+  );
+  await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+});
