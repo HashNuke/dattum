@@ -131,6 +131,8 @@ The inspector checks the package graph independently of the worksheet reader. A 
 
 ## Compatibility evidence
 
+Use **Benchmarks → Excel compatibility** at `/demos/benchmarks/#excel` to explore the [external Excel reference set](../development/compatibility-tests.md). Select a suite to see how many workbook files and eligible formula cases it contributes. The reference inventory is separate from results for any file you open.
+
 These observations are limited to the named fixtures and operations. No claim of full XLSX conformance or desktop Excel verification is made. ODS, XLS and macro-enabled workbooks are outside this adapter.
 
 | Feature            | Evidence                                                                                                                                                                            | Limits                                                                                                                                                                                                                                                                 |
