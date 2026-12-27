@@ -40,15 +40,27 @@ Try the [Strict Orders sample](../../packages/xlsx/fixtures/metadata-strict.xlsx
 3. Check the summary. In this example one cell changed, two parts were updated and five kept their exact uncompressed contents. The copy keeps the original file location and document IDs. Check for private information before sharing.
 4. Choose **Download edited copy**. Open it in a spreadsheet application that recalculates formulas. Expect 16 in C1 and 12.50% in E1 in an English locale. A viewer that relies on saved results can show blanks.
 5. In Spreadsheet choose **Close** to return to the grid. The workbook demo keeps these controls beside the grid. Change A2 to `Café & Tea`. In Spreadsheet reopen **Review import**. Check the edited copy again. The summary now includes two cells. The download keeps the new label in A2 and the original format in E1.
-6. A1 uses Excel’s shared string table. In Spreadsheet close the dialog. Change A1 to Tea, return to the review and check again. That edit prevents the whole copy. In Spreadsheet close the dialog before undoing the last edit. Your previous two edits remain.
+6. A1 uses the workbook’s shared string table. In Spreadsheet close the dialog. Change A1 to Tea, return to the review and check again. The copy now contains three edits. The rest of the workbook keeps its original labels.
 
 Try leaving a space at the start of A2. The check explains why the label needs attention. Choose **Go to A2** to return to the cell, remove the space and check again. In a workbook with several sheets, the action includes the sheet number.
 
-The check accepts a limited set of Strict and Transitional files. Keep each existing cell's type. You can replace numbers, booleans and plain text that the file stores directly in the cell (inline text). For a label, enter 1 to 32,767 UTF-16 code units. Internal line breaks are supported. Avoid leading or trailing whitespace and other control characters, including carriage returns and tabs. A literal string remains text even if it starts with `=`. A formula entered through the editor is a different cell type.
+The check accepts a limited set of Strict and Transitional files. Keep each existing cell's type. You can replace numbers, booleans and plain text stored directly in the cell (inline) or in the workbook’s shared string table. For a label, enter 1 to 32,767 UTF-16 code units. Internal line breaks are supported. Avoid leading or trailing whitespace and other control characters, including carriage returns and tabs. A literal string remains text even if it starts with `=`. A formula entered through the editor is a different cell type.
 
-Adding a cell, clearing one, editing shared or rich text, changing formulas or changing the layout can prevent this download. Settings such as manual calculation, unsupported parts, alternate cell values, tables or signatures can also prevent it. You can still download the original and review a data-only copy when offered.
+Adding a cell, clearing one, editing rich text, changing formulas or changing the layout can prevent this download. Settings such as manual calculation, unsupported parts, alternate cell values, tables or signatures can also prevent it. You can still download the original and review a data-only copy when offered.
+
+A shared label can appear on multiple worksheets. Each cell remains independently editable. The check requires a unique plain entry for each shared label, at least one cell per entry and consistent counters when present. A copy can update stored indexes on another sheet while leaving its visible data unchanged. The review counts the cells and sheets you edited separately from the file parts it rewrites.
 
 When the workbook includes supported formulas, the copy keeps the expressions, removes saved numeric results on all sheets and requests calculation on open. The ZIP is rebuilt in the source dialect. **Download original** is the option for an exact copy of the complete file.
+
+### Change one repeated product name
+
+Choose **Open product sample** in the workbook demo. In Spreadsheet use **File → Open XLSX** with the [Strict](../../packages/xlsx/fixtures/labels-strict.xlsx) or [Transitional](../../packages/xlsx/fixtures/labels-transitional.xlsx) sample.
+
+1. On Orders, change A1 from Coffee to Mocha. A2 still reads Coffee.
+2. Select the Catalog tab. In Spreadsheet you can also enter `Catalog!A3` in the name box. A3 still reads Coffee.
+3. In Spreadsheet open **Review import**. Choose **Check edited copy** in either view. One cell changed, and the number of shared labels grew from four to five.
+4. Choose **Download edited copy**. Open it in an app that recalculates formulas. Check both Coffee cells and the 12.50% display in Orders E1.
+5. In Spreadsheet, close **Review import**. Return to Orders in the original document and undo the edit. Replace Tea in A3 with Coffee. In Spreadsheet reopen **Review import**. Choose **Check edited copy** again. One cell changed, the number of labels fell to three, and two references changed in the file. The second reference belongs to Catalog A2, which still reads Water.
 
 ### Prepare a reviewed copy in a browser host
 
@@ -78,6 +90,8 @@ async function checkEdits(
 ```
 
 For an `edit` refusal, `textIssue` can identify the first text problem with a zero-based `sheetIndex`, `row` and `column`. Use `kind` to explain the issue (`empty`, `type`, `length`, `character` or `edgeSpace`). Offer a correction only while the same workbook and revision are active. Other refusals may have no location.
+
+For a shared text edit, `sharedStrings` reports the number of references, entries before and after the edit, cells whose stored indices changed, and whether the table itself changed. One changed label can require several index updates. Use `changedCells` for the number of actual user edits.
 
 Show the ready summary, including `sourceLocation`, `documentIds`, `recalculation` and `removedCaches`. Keep the bytes private until the user confirms. Other retained content can also be sensitive. Start a check only after the current edit is committed. Abort the job and discard any prepared bytes if a draft starts, the revision changes, the user closes the review or the document changes. Recheck the session, job, snapshot and draft immediately before delivery. Release the object URL after the download. See the [review controller](../../apps/playground/src/preserved-copy.ts) for one implementation.
 

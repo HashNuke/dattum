@@ -177,10 +177,13 @@ export async function exercisePreservation(browser: Browser, base: string) {
             ")",
         );
         await activate(button("Undo"));
-        await edit("A1", "Tea");
+        // Adding a cell still requires a different export path.
+        await edit("C2", "Tea");
         await review();
         await activate(check);
-        await status.getByText(/plain inline text/).waitFor();
+        await status
+          .getByText(/existing numbers, booleans and plain text/)
+          .waitFor();
         assert.equal(await confirm.count(), 0);
         assert.deepEqual(downloads, []);
         assert.deepEqual(await download(button("Download original")), input);

@@ -1,3 +1,4 @@
+import { stringTable } from "./preserve-strings.js";
 import type { SaxesTagNS } from "saxes";
 import { numberFormats } from "@dattum/core";
 import {
@@ -10,7 +11,7 @@ import {
   ignorable,
   officeNamespace,
   optionalOffice,
-  whitespace,
+  indexNumber as integer,
 } from "./preserve-attributes.js";
 import { changeXml, requireProfile } from "./preserve-xml.js";
 import type { Vocabulary } from "./vocabulary.js";
@@ -18,63 +19,13 @@ import type { Vocabulary } from "./vocabulary.js";
 function index(ok: unknown): asserts ok {
   requireProfile(ok, "package");
 }
-function integer(s: string) {
-  index(/^\d{1,10}$/.test(s) && Number(s) <= 4294967295);
-  return Number(s);
-}
 function attributes(tag: SaxesTagNS, ...allowed: string[]) {
   checkAttributes(tag, allowed, "package");
 }
 
-/** Count actual entries, never size an index from the producer's counters.
- * Only plain shared strings are admitted. A change to a shared string
- * would affect every reference to it, so this part stays byte-identical. */
+/** Number of physical plain entries available to worksheet references. */
 export function stringCount(bytes: Uint8Array, profile: Vocabulary) {
-  let count = 0,
-    stated: number | undefined,
-    unique: number | undefined,
-    hasText = false;
-  changeXml(bytes, {
-    open({ tag, path }) {
-      index(tag.uri === profile.sheetNS);
-      switch (path) {
-        case "sst":
-          attributes(tag, "count", "uniqueCount");
-          if (tag.attributes.count)
-            stated = integer(tag.attributes.count.value);
-          if (tag.attributes.uniqueCount)
-            unique = integer(tag.attributes.uniqueCount.value);
-          break;
-        case "sst/si":
-          attributes(tag);
-          hasText = false;
-          break;
-        case "sst/si/t":
-          index(!hasText);
-          hasText = true;
-          checkAttributes(tag, [], "package", whitespace);
-          break;
-        default:
-          index(false);
-      }
-    },
-    close({ path }) {
-      if (path === "sst/si") {
-        index(hasText);
-        count++;
-      }
-    },
-  });
-  // ECMA-376 §18.4.9 pairs both optional counters. MS-OI29500
-  // §2.1.676 imposes signed 32-bit upper bounds on the two values.
-  index(
-    (unique === undefined && stated === undefined) ||
-      (unique === count &&
-        stated !== undefined &&
-        stated >= count &&
-        stated <= 2147483647),
-  );
-  return count;
+  return stringTable(bytes, profile).count;
 }
 
 const sections = [

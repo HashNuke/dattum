@@ -20,7 +20,7 @@ import { openPackage } from "./opc.js";
 import { strict, type Vocabulary } from "./vocabulary.js";
 import { InputIssue } from "./input-issue.js";
 import { decodeText } from "./text.js";
-import { expandedTextLimit } from "./limit.js";
+import { expandedTextLimit, cellLimit } from "./limit.js";
 
 const phonetic = "Phonetic annotations are omitted.";
 const heights = "Stored row heights are omitted.";
@@ -28,7 +28,6 @@ const rich = "Rich text becomes plain text.";
 const formulaWarning =
   "Formulas use unverified cached values and are read-only.";
 const cellPath = "worksheet/sheetData/row/c";
-const limit = 1_000_000;
 
 function encoded(text: string) {
   if (text.length > 32767 * 7)
@@ -63,7 +62,7 @@ function strings(
         if (path === "sst/si/t" || path === "sst/si/r/t")
           current = encoded(current + text);
         if (path === "sst/si") {
-          if (values.length >= limit)
+          if (values.length >= cellLimit)
             throw new InputIssue("limit", "Too many shared strings");
           values.push(checked(decodeText(current)));
         }
@@ -208,7 +207,7 @@ function worksheet(
         // A displayed scalar cannot carry the referenced cell or value data.
         if (tag.attributes.vm || tag.attributes.cm)
           budget.blocked.add("Cell metadata requires the original file.");
-        if (++budget.cells > limit)
+        if (++budget.cells > cellLimit)
           throw new InputIssue("limit", "Too many cells");
         position = parseAddress(attribute(tag, "r"));
         const key = position.row * 16384 + position.column;

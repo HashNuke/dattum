@@ -6,7 +6,9 @@ import { InputIssue } from "./input-issue.js";
 import { expandedBookLimit } from "./limit.js";
 import { preserveBook } from "./preserve-book.js";
 import { preservedChanges, type ValueChanges } from "./preserve-changes.js";
-import { styleCount, stringCount } from "./preserve-indexes.js";
+import { styleCount } from "./preserve-indexes.js";
+import { stringTable } from "./preserve-strings.js";
+import { changesSharedText, sharedUsage } from "./shared-usage.js";
 import { preservationGraph } from "./preserve-package.js";
 import { preserveSheet } from "./preserve-sheet.js";
 import { PreservationIssue, requireProfile } from "./preserve-xml.js";
@@ -23,16 +25,39 @@ function rewrite(
   // Charge untouched parts first, then each sheet and workbook in output
   // order. A later sheet cannot reclaim bytes of an already retained part.
   const editable = new Set([book, ...sheets.map((sheet) => sheet.path)]);
+  if (strings) editable.add(strings);
   const budget = { remaining: expandedBookLimit };
   for (const [path, bytes] of parts)
     if (!editable.has(path)) budget.remaining -= bytes.length;
+  const stylesCount = styles ? styleCount(parts.get(styles)!, profile) : 0;
+  const usage =
+    strings &&
+    changesSharedText(parts, opened.document.workbook, graph, changes)
+      ? sharedUsage(
+          parts,
+          opened.document.workbook,
+          graph,
+          stylesCount,
+          changes,
+        )
+      : undefined;
+  const table = strings
+    ? stringTable(
+        parts.get(strings)!,
+        profile,
+        usage?.changed ? usage : undefined,
+        budget,
+      )
+    : undefined;
   const indexes = {
     budget,
-    styles: styles ? styleCount(parts.get(styles)!, profile) : 0,
-    strings: strings ? stringCount(parts.get(strings)!, profile) : 0,
+    styles: stylesCount,
+    strings: table?.count ?? 0,
+    positions: table?.positions,
   };
   const expected = new Map(parts);
   let removedCaches = 0,
+    reindexedCells = 0,
     changedCells = 0,
     changedParts = 0,
     recalculation = false,
@@ -42,6 +67,7 @@ function rewrite(
     expected.set(path, bytes);
     changedParts++;
   }
+  if (table && strings) replace(strings, table.bytes);
   for (const [index, { path }] of sheets.entries()) {
     const source = opened.document.workbook.sheets[index];
     const edits = changes.get(source.id);
@@ -54,6 +80,7 @@ function rewrite(
     );
     replace(path, sheet.bytes);
     changedCells += edits?.size ?? 0;
+    reindexedCells += sheet.reindexed;
     removedCaches += sheet.caches;
     recalculation ||= sheet.formulas > 0;
     documentIds ||= sheet.identifiers;
@@ -82,7 +109,27 @@ function rewrite(
   return {
     expected,
     bytes,
+    shared:
+      table?.positions && usage
+        ? {
+            ordinals: usage.ordinals,
+            positions: table.positions,
+            styles: stylesCount,
+            counted: table.counted,
+          }
+        : undefined,
     summary: {
+      ...(table?.positions && usage && strings
+        ? {
+            sharedStrings: {
+              references: usage.references,
+              originalEntries: table.count,
+              entries: table.positions.size,
+              reindexedCells,
+              tableChanged: table.bytes !== parts.get(strings),
+            },
+          }
+        : {}),
       dialect: profile.dialect,
       changedCells,
       editedSheets: changes.size,
@@ -102,6 +149,7 @@ async function verify(
   bytes: Uint8Array<ArrayBuffer>,
   expected: Parts,
   current: Workbook,
+  shared: ReturnType<typeof rewrite>["shared"],
 ) {
   const check = await unpack(bytes);
   requireProfile(check.size === expected.size, "verification");
@@ -111,7 +159,25 @@ async function verify(
     for (let i = 0; i < source.length; i++)
       if (value[i] !== source[i]) throw new PreservationIssue("verification");
   }
-  const { document } = decodeParts(check);
+  const reopened = decodeParts(check);
+  const { document } = reopened;
+  if (shared) {
+    // Logical equality alone cannot detect an orphan or a change between
+    // inline and shared storage. Check the physical uses after unpacking.
+    const graph = preservationGraph(check, reopened);
+    const used = sharedUsage(check, document.workbook, graph, shared.styles);
+    requireProfile(
+      graph.strings &&
+        used.references === shared.ordinals.length &&
+        used.ordinals.every((ordinal, i) => ordinal === shared.ordinals[i]) &&
+        used.source.size === shared.positions.size,
+      "verification",
+    );
+    for (const [index, value] of used.source)
+      requireProfile(shared.positions.get(value) === index, "verification");
+    const checked = stringTable(check.get(graph.strings)!, graph.profile, used);
+    requireProfile(checked.counted === shared.counted, "verification");
+  }
   requireProfile(
     !document.blocked.length &&
       preservedChanges(document.workbook, current)?.size === 0,
@@ -159,7 +225,12 @@ export async function preservedXlsx(
     const candidate = rewrite(parts, opened, changes);
     const rewritten = performance.now();
     try {
-      await verify(candidate.bytes, candidate.expected, current);
+      await verify(
+        candidate.bytes,
+        candidate.expected,
+        current,
+        candidate.shared,
+      );
     } catch (error) {
       if (error instanceof InputIssue && error.code === "limit") throw error;
       throw new PreservationIssue("verification");

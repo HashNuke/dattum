@@ -50,7 +50,21 @@ export type XlsxPreservedCopy = Readonly<{
   dialect: XlsxDialect;
   /** Number of changed numbers, booleans and plain text cells. */
   changedCells: number;
-  /** Worksheets containing those changes. Other sheets can lose caches. */
+  /** Present for shared text edits. Logical changes can require index repairs
+   * on sheets with no edited values. Older workers may omit this summary. */
+  sharedStrings?: Readonly<{
+    /** Shared cells across the entire workbook, unchanged by the edit. */
+    references: number;
+    /** Distinct labels before editing. */
+    originalEntries: number;
+    /** Distinct labels in the new shared string table. */
+    entries: number;
+    /** Cells with a different stored index, including unchanged labels. */
+    reindexedCells: number;
+    /** Whether the shared string part itself has different bytes. */
+    tableChanged: boolean;
+  }>;
+  /** Worksheets containing logical changes. Other sheets can lose caches or change indices. */
   editedSheets: number;
   /** Entries with new uncompressed contents, including recalculation requests. */
   changedParts: number;
@@ -92,9 +106,10 @@ export type XlsxPreservationResult = (
 /**
  * Prepare an edited Strict or Transitional XLSX in an isolated browser worker.
  * Retains a narrow set of original workbook parts. Only changes to existing
- * finite numbers, booleans and plain inline text of the same type can be applied.
+ * finite numbers, booleans and plain text of the same type can be applied.
  * Use nonempty text without edge whitespace or control characters, except
- * for internal line feeds. Shared and rich text edits remain unavailable.
+ * for internal line feeds. Shared labels require a table of unique, fully referenced plain entries.
+ * Rich text edits remain unavailable.
  * Any unsupported change refuses the whole request. No data-only fallback
  * or download occurs. The original buffer remains usable.
  *

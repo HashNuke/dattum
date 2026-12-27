@@ -71,3 +71,36 @@ it("enforces the expanded text budget before preparing any large replacements", 
   caps.text--;
   await expect(check()).rejects.toMatchObject({ code: "limit" });
 });
+
+it("counts every shared cell against the decoded limit, and its single escaped item against the part limit", async () => {
+  caps.part = caps.total = caps.text = Infinity;
+  const bytes = new Uint8Array(
+    readFileSync(new URL("./fixtures/labels-strict.xlsx", import.meta.url)),
+  );
+  const { workbook } = await decodeXlsx(bytes);
+  const editor = createWorkbookEditor(workbook);
+  const label = "&".repeat(900);
+  editor.apply(
+    0,
+    workbook.sheets.flatMap((s) =>
+      [0, 1, 2].map((row) => ({ row, column: 0, sheetId: s.id, value: label })),
+    ),
+  );
+  const check = () => preservedXlsx(bytes, editor.getWorkbook());
+  const result = await check();
+  expect(result).toMatchObject({
+    status: "ready",
+    sharedStrings: { entries: 1, references: 6 },
+  });
+  if (result.status !== "ready") throw Error(result.status);
+  const parts = unzipSync(new Uint8Array(result.bytes));
+  caps.text = 6 * label.length;
+  caps.part = parts["xl/sharedStrings.xml"].byteLength;
+  caps.total = Object.values(parts).reduce((sum, p) => sum + p.byteLength, 0);
+  expect((await check()).status).toBe("ready");
+  for (const key of ["part", "text", "total"] as const) {
+    caps[key]--;
+    await expect(check()).rejects.toMatchObject({ code: "limit" });
+    caps[key]++;
+  }
+});

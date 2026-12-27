@@ -122,6 +122,7 @@ it("announces quantities, cache loss and private metadata before a separate conf
       '[aria-label="Edited copy"] [role="status"]',
     )!;
     expect(status.textContent).toContain("1 cell changed on 1 sheet");
+    expect(status.textContent).not.toContain("Shared labels");
     expect(status.textContent).toContain("2 parts updated");
     expect(status.textContent).toContain("5 kept byte for byte");
     expect(status.textContent).toContain("Repacked as ZIP32");
@@ -144,6 +145,55 @@ it("announces quantities, cache loss and private metadata before a separate conf
     session.presenter.dispose();
   }
 });
+it.each([
+  [
+    5,
+    1,
+    true,
+    "Shared labels increased from 4 to 5. Updated 1 label reference.",
+  ],
+  [
+    3,
+    2,
+    true,
+    "Shared labels decreased from 4 to 3. Updated 2 label references.",
+  ],
+  [4, 0, true, "Updated the shared labels. No label references moved."],
+  [4, 1, false, "Reused existing labels. Updated 1 label reference."],
+] as const)(
+  "distinguishes one visible edit from the shared label changes %#",
+  async (entries, reindexedCells, tableChanged, detail) => {
+    const worker = vi.fn<typeof preparePreservedXlsx>().mockResolvedValue({
+      ...approved,
+      sharedStrings: {
+        references: 6,
+        originalEntries: 4,
+        entries,
+        reindexedCells,
+        tableChanged,
+      },
+    });
+    const session = await fixture(worker);
+    const ui = panel();
+    try {
+      ui.show(session);
+      ui.click("Check edited copy");
+      await vi.waitFor(() =>
+        expect(ui.button("Download edited copy")).toBeTruthy(),
+      );
+      const status = ui.host.querySelector(
+        '[aria-label="Edited copy"] [role="status"]',
+      )!;
+      expect(status.textContent).toContain("1 cell changed on 1 sheet");
+      expect(status.textContent).toContain(detail);
+      expect(save).not.toHaveBeenCalled();
+    } finally {
+      ui.close();
+      session.presenter.dispose();
+    }
+  },
+);
+
 it("keeps other export choices separate across drafts, refusal, cancellation and replacement", async () => {
   const worker = vi
     .fn<typeof preparePreservedXlsx>()
@@ -160,7 +210,9 @@ it("keeps other export choices separate across drafts, refusal, cancellation and
     flushSync(() => first.presenter.cancel());
     ui.click("Check edited copy");
     await vi.waitFor(() =>
-      expect(ui.host.textContent).toContain("plain inline text"),
+      expect(ui.host.textContent).toContain(
+        "existing numbers, booleans and plain text",
+      ),
     );
     expect(ui.button("Download data-only copy")?.disabled).toBe(false);
     ui.click("Check edited copy");

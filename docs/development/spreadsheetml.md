@@ -129,6 +129,20 @@ The [browser scenario](../../apps/playground/preserve-scenario.ts) compares unco
 
 The worker first reimports the original and compares the committed snapshot. A separate check on the original package relationships, storage and physical XML must succeed before a rewrite. A new accepted element or relationship needs a placement rule, a positive control and an independent refusal case. Check unedited owners, count and index consistency, formula dependencies, possible stale results and retained private content. Reopen the result and compare it with the edited snapshot. An unknown dependency, unsupported edit or failed verification must yield no bytes. The base reader, inspector, data-only writer and preservation worker have separate acceptance criteria.
 
+### Check a label used on multiple sheets
+
+Use the [product example](../usage/workbooks.md#change-one-repeated-product-name) to check one edit at a time. Run the focused cases with `npm test -- packages/xlsx/shared-plan.test.ts packages/xlsx/preserve-shared.test.ts packages/xlsx/preserve-verification.test.ts`. The same `test:contents` run above saves four more files matching `labels-{split,merge}-{strict,transitional}.xlsx`.
+
+The [product scenario](../../apps/playground/shared-scenario.ts) compares all eight decompressed parts with [the input fixtures](../../packages/xlsx/fixtures/README.md) and explicit edits. Check the following expectations separately in both dialects.
+
+| Edit on Orders    | Shared labels in stored order    | Orders A1 to A3 | Catalog A1 to A3 |
+| ----------------- | -------------------------------- | --------------- | ---------------- |
+| Original          | Coffee, Tea, Cocoa, Water        | 0, 0, 1         | 2, 3, 0          |
+| A1 becomes Mocha  | Coffee, Tea, Cocoa, Water, Mocha | 4, 0, 1         | 2, 3, 0          |
+| A3 becomes Coffee | Coffee, Water, Cocoa             | 0, 0, 0         | 2, 1, 0          |
+
+Each file still has six references. The stored spelling of Water, `W&#97;ter`, survives the move. The user edits one cell on Orders. The writer updates both worksheet parts to remove three saved formula results on Orders and two on Catalog. The workbook requests a full recalculation. Apply the raw schemas and SDK checks above to the actual downloads. Open each in a fresh Calc session. On open and after recalculation expect 10, 16 and 12 in Orders C1 through C3, 6 and 8 in Catalog C1 and D1, and 12.50% in Orders E1 in an English locale. Check the six visible labels against the table. Desktop Excel verification remains open.
+
 ## Check ordinary worksheet exports
 
 Run `npm run build:packages` first. The following command generates twelve synthetic files in a **new** temporary directory. Eight use ordinary worksheets, two contain named tables and two add a PivotTable. It checks each part against an independent list of expected namespaces, MIME types and relationship targets. ZIP timestamps vary. The default writer's decompressed part hashes are pinned by `writer-baseline.test.ts`.
