@@ -2,61 +2,37 @@ import { actionButton } from "./button.js";
 import { arrowDelta, actionTarget } from "./keys.js";
 import { artwork } from "./artwork.js";
 import type { createWorksheetMenus } from "@dattam/core";
-import {
-  Baseline,
-  Bold,
-  Clipboard,
-  Copy,
-  Grid2x2,
-  Italic,
-  PaintBucket,
-  Redo,
-  Sigma,
-  SquareFunction,
-  RemoveFormatting,
-  Table2,
-  TextAlignCenter,
-  TextAlignEnd,
-  TextAlignStart,
-  Underline,
-  Undo,
-  WrapText,
-  type IconNode,
-} from "lucide";
-
-// Named data keeps the catalog out of the bundle. This is the only layer
-// that needs to know which artwork represents a spreadsheet command.
+import { Clipboard, Copy, type IconNode } from "lucide";
+// Home artwork adapted from Lucide 1.96 (ISC and MIT, see
+// THIRD_PARTY_NOTICES). Join strokes into one path per icon, share the
+// rounded box and round the stock fill icon to the small toolbar grid.
+// The packaged browser test compares these strokes to the original icons.
+const path = (d: string): IconNode => [["path", { d }]];
+const square: IconNode[number] = [
+  "rect",
+  { x: "3", y: "3", width: "18", height: "18", rx: "2" },
+];
 const icons: Record<string, IconNode> = {
-  autoSum: Sigma,
-  showFormulas: SquareFunction,
   paste: Clipboard,
   copy: Copy,
-  copyCsv: Table2,
-  bold: Bold,
-  italic: Italic,
-  underline: Underline,
-  border: Grid2x2,
-  fill: PaintBucket,
-  fontColor: Baseline,
-  left: TextAlignStart,
-  center: TextAlignCenter,
-  right: TextAlignEnd,
-  wrap: WrapText,
-  undo: Undo,
-  redo: Redo,
-  clearStyle: RemoveFormatting,
-};
-const captions: Record<string, string> = {
-  autoSum: "AutoSum",
-  showFormulas: "Show Formulas",
-  currency: "$",
-  percent: "%",
-  groupDigits: ",",
-  paste: "Paste",
-  copy: "Copy",
-  copyCsv: "Copy as CSV",
-  wrap: "Wrap text",
-  clearStyle: "Clear styles",
+  copyCsv: [square, ...path("M3 9h18M9 3v18")],
+  bold: path(
+    "M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8",
+  ),
+  italic: path("M19 4h-9M14 20H5M15 4 9 20"),
+  underline: path("M6 4v6a6 6 0 0 0 12 0V4M4 20h16"),
+  border: [square, ...path("M3 12h18M12 3v18")],
+  fill: path(
+    "M11 7 6 2M19 12H2M20 17Q16 22 20 22Q24 22 20 17M8.5 4.5 11 2h1l8 8v1l-8 8q-2.5 2.5-5 0l-4-4q-2.5-2.5 0-5l3-3",
+  ),
+  fontColor: path("M4 20h16M6 16l6-12 6 12M8 12h8"),
+  left: path("M21 5H3M15 12H3M17 19H3"),
+  center: path("M21 5H3M17 12H7M19 19H5"),
+  right: path("M21 5H3M21 12H9M21 19H7"),
+  wrap: path("M16 16l-3 3 3 3M3 12h14.5a1 1 0 0 1 0 7H13M3 19h6M3 5h18"),
+  undo: path("M3 7v6h6M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"),
+  redo: path("M21 7v6h-6M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"),
+  clearStyle: path("M4 7V4h16v3M5 20h6M13 4 8 20M15 15l5 5M20 15l-5 5"),
 };
 export function mountRibbon(
   host: HTMLElement,
@@ -108,8 +84,9 @@ export function mountRibbon(
         };
       } else if (Object.hasOwn(icons, id)) {
         b.append(artwork(doc, icons[id]));
-        if (Object.hasOwn(captions, id)) b.append(captions[id]);
-      } else b.textContent = Object.hasOwn(captions, id) ? captions[id] : label;
+        if (["paste", "copy", "copyCsv", "wrap", "clearStyle"].includes(id))
+          b.append(label);
+      } else b.textContent = label;
       b.onmousedown = (e) => e.preventDefault();
       b.onclick = () => {
         if (signal.aborted) return;

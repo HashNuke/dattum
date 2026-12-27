@@ -6,7 +6,7 @@ import {
   createWorkbookPresenter,
   homeRibbon,
 } from "@dattam/core";
-import { mountWorksheet } from "@dattam/dom";
+import { createWorksheetToolbar, mountWorksheet } from "@dattam/dom";
 
 it("renders Lucide artwork inside the host document and leaves custom command labels readable", async () => {
   const frame = document.body.appendChild(document.createElement("iframe"));
@@ -62,5 +62,56 @@ it("renders Lucide artwork inside the host document and leaves custom command la
     unmount();
     presenter.dispose();
     frame.remove();
+  }
+});
+
+it("leaves host labels alone and adds formula and number artwork only with the toolbar", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  const presenter = createWorkbookPresenter(
+    createSpreadsheet({
+      workbook: createWorkbook([{ name: "Sheet", id: "s" }]),
+    }),
+  );
+  const commands = [
+    "autoSum",
+    "showFormulas",
+    "currency",
+    "percent",
+    "groupDigits",
+  ].map((id) => ({ id, label: "Custom " + id, run() {} }));
+  try {
+    for (const toolbar of [undefined, createWorksheetToolbar()]) {
+      const unmount = mountWorksheet(host, {
+        rows: 2,
+        columns: 2,
+        presenter,
+        menus: {
+          toolbar,
+          commands,
+          ribbon: [{ label: "Extras", items: commands.map(({ id }) => id) }],
+        },
+      });
+      const buttons = [
+        ...host.querySelectorAll<HTMLButtonElement>("[data-command]"),
+      ];
+      expect(buttons.map((b) => b.ariaLabel)).toEqual(
+        commands.map((c) => c.label),
+      );
+      const labels = commands.map((c) => c.label);
+      expect(buttons.map((b) => b.textContent)).toEqual(
+        toolbar ? [...labels.slice(0, 2), "$", "%", ","] : labels,
+      );
+      expect(buttons.map((b) => !!b.querySelector("svg"))).toEqual([
+        !!toolbar,
+        !!toolbar,
+        false,
+        false,
+        false,
+      ]);
+      unmount();
+    }
+  } finally {
+    presenter.dispose();
+    host.remove();
   }
 });
