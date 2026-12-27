@@ -180,8 +180,8 @@ export async function exerciseStarter(p: Page) {
   const download = p.waitForEvent("download");
   await fileAction(p, "Download XLSX");
   const file = await download;
-  if (process.env.DATTAM_OUTPUT)
-    await file.saveAs(process.env.DATTAM_OUTPUT + "/starter.xlsx");
+  if (process.env.DATTUM_OUTPUT)
+    await file.saveAs(process.env.DATTUM_OUTPUT + "/starter.xlsx");
   await fileAction(p, "New blank workbook");
   assert.equal(await cell("A1").innerText(), "");
   // Verify the table download before formula entry leaves a multiline

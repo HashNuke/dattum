@@ -51,7 +51,7 @@ async function run(jobs: (FileChecks | Job)[]) {
   const sources = jobs.flatMap((j) =>
     "first" in j ? [j.first, j.second] : [],
   );
-  const folder = mkdtempSync(join(tmpdir(), "dattam-pairs-"));
+  const folder = mkdtempSync(join(tmpdir(), "dattum-pairs-"));
   const worker = isolate<Comparison, FileChecks>(
     fileURLToPath(new URL("./compare-file.ts", import.meta.url)),
   );

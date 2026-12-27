@@ -7,7 +7,7 @@ const server = await preview({
 });
 try {
   const browser = await chromium.launch({
-    executablePath: process.env.DATTAM_CHROMIUM,
+    executablePath: process.env.DATTUM_CHROMIUM,
   });
   try {
     const p = await browser.newPage();
@@ -25,9 +25,9 @@ try {
       const download = p.waitForEvent("download");
       await b("Download formatted XLSX").click();
       const file = await download;
-      if (process.env.DATTAM_OUTPUT)
+      if (process.env.DATTUM_OUTPUT)
         await file.saveAs(
-          process.env.DATTAM_OUTPUT + "/numbers-" + system + ".xlsx",
+          process.env.DATTUM_OUTPUT + "/numbers-" + system + ".xlsx",
         );
       await see("Reopened " + system + " · 12.5% · $1,234.50");
     }
@@ -130,8 +130,8 @@ try {
     const styled = p.waitForEvent("download");
     await b("Download formatted XLSX").click();
     const artifact = await styled;
-    if (process.env.DATTAM_OUTPUT)
-      await artifact.saveAs(process.env.DATTAM_OUTPUT + "/styles.xlsx");
+    if (process.env.DATTUM_OUTPUT)
+      await artifact.saveAs(process.env.DATTUM_OUTPUT + "/styles.xlsx");
     await see("Reopened values only · inspect styles and layout in Calc");
     await b("Unmerge").click();
     await end.waitFor();

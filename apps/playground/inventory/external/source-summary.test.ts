@@ -69,7 +69,7 @@ it("rejects inconsistent evidence, duplicate buckets, extra fields and source le
     const report = sample();
     Object.assign(report.suites[0].pairs[0], patch);
     expect(() => parseSourceReport(JSON.stringify(report))).toThrow(
-      /^Choose a valid Dattam source report\.$/,
+      /^Choose a valid Dattum source report\.$/,
     );
   }
   for (const change of [
@@ -90,7 +90,7 @@ it("rejects inconsistent evidence, duplicate buckets, extra fields and source le
   expect(() => sourceReport([], build)).toThrow();
 });
 
-it.skipIf(!process.env.DATTAM_GRID_DIR || !process.env.DATTAM_SOURCES_DIR)(
+it.skipIf(!process.env.DATTUM_GRID_DIR || !process.env.DATTUM_SOURCES_DIR)(
   "loads all native and resaved fixtures in selected suites, excluding unsupported original formats from reader totals",
   () => {
     const result = spawnSync(
@@ -121,7 +121,7 @@ it.skipIf(!process.env.DATTAM_GRID_DIR || !process.env.DATTAM_SOURCES_DIR)(
         (r) => r.kind === "generated" && r.original === "outside",
       ),
     ).toBe(true);
-    expect(result.stdout).not.toContain(process.env.DATTAM_SOURCES_DIR!);
+    expect(result.stdout).not.toContain(process.env.DATTUM_SOURCES_DIR!);
   },
   30000,
 );
@@ -135,13 +135,13 @@ it("requires a real reader process for each attempted route", () => {
   }
 });
 
-it.skipIf(!process.env.DATTAM_GRID_DIR || !process.env.DATTAM_SOURCES_DIR)(
+it.skipIf(!process.env.DATTUM_GRID_DIR || !process.env.DATTUM_SOURCES_DIR)(
   "snapshots both file batches before the first read",
   async () => {
     const { inventory } = await import("./grid.js");
     const { inspectSources } = await import("./sources.js");
-    const [suite] = await inventory(process.env.DATTAM_GRID_DIR!, ["gnumeric"]);
-    const run = inspectSources(process.env.DATTAM_SOURCES_DIR!, suite);
+    const [suite] = await inventory(process.env.DATTUM_GRID_DIR!, ["gnumeric"]);
+    const run = inspectSources(process.env.DATTUM_SOURCES_DIR!, suite);
     suite.name = "poi";
     const first = suite.workbooks[0];
     first.source.digest = "";

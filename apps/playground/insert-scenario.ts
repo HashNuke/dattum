@@ -164,8 +164,8 @@ export async function exerciseBlankInsert(p: Page, blank: string) {
     readStoredCell(workbook.sheets[0], { row, column: 3 });
   assert.deepEqual(source(0), { formula: "$C1+C$4+$C$5" });
   assert.deepEqual(source(3), { formula: "SUM(C1:C5)" });
-  if (process.env.DATTAM_OUTPUT)
-    await file.saveAs(process.env.DATTAM_OUTPUT + "/insert.xlsx");
+  if (process.env.DATTUM_OUTPUT)
+    await file.saveAs(process.env.DATTUM_OUTPUT + "/insert.xlsx");
   for (let i = 0; i < 8; i++) await action("Undo").click();
   assert.equal(await cell("A1").innerText(), "");
   assert.equal(await cell("B1").innerText(), "");

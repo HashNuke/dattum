@@ -189,8 +189,8 @@ export async function exerciseMerges(browser: Browser, base: string) {
           readStoredCell(data.workbook.sheets[0], { row: 1, column: 0 }),
           "East",
         );
-        if (process.env.DATTAM_OUTPUT)
-          await file.saveAs(process.env.DATTAM_OUTPUT + "/reviewed-merge.xlsx");
+        if (process.env.DATTUM_OUTPUT)
+          await file.saveAs(process.env.DATTUM_OUTPUT + "/reviewed-merge.xlsx");
         assert.equal(
           readStoredCell(data.workbook.sheets[0], { row: 1, column: 1 }),
           undefined,
@@ -216,8 +216,8 @@ export async function exerciseMerges(browser: Browser, base: string) {
           }),
           "Tea",
         );
-        if (process.env.DATTAM_OUTPUT)
-          await file.saveAs(process.env.DATTAM_OUTPUT + "/undone-merge.xlsx");
+        if (process.env.DATTUM_OUTPUT)
+          await file.saveAs(process.env.DATTUM_OUTPUT + "/undone-merge.xlsx");
       }
       assert.deepEqual(errors, []);
     } finally {

@@ -27,7 +27,7 @@ it("checks actual bytes again and returns no cell, formula, location or cache da
 });
 
 it("recovers from a stalled subprocess and an unexpected exit before the next case", async () => {
-  const root = mkdtempSync(join(tmpdir(), "dattam-clock-"));
+  const root = mkdtempSync(join(tmpdir(), "dattum-clock-"));
   try {
     const path = join(root, "sample.cjs");
     writeFileSync(
@@ -56,7 +56,7 @@ it("recovers from a stalled subprocess and an unexpected exit before the next ca
 }, 10000);
 
 it("distinguishes launch failure from a bad workbook and leaves a valid next case available", async () => {
-  const root = mkdtempSync(join(tmpdir(), "dattam-read-"));
+  const root = mkdtempSync(join(tmpdir(), "dattum-read-"));
   try {
     const invalid = join(root, "incomplete.xlsx");
     writeFileSync(invalid, "partial");
@@ -82,9 +82,9 @@ it("distinguishes launch failure from a bad workbook and leaves a valid next cas
   }
 }, 15000);
 
-const folder = process.env.DATTAM_GRID_DIR;
+const folder = process.env.DATTUM_GRID_DIR;
 it.skipIf(!folder)(
-  "runs the ten original fast-formula-parser inputs through the Dattam decoder",
+  "runs the ten original fast-formula-parser inputs through the Dattum decoder",
   async () => {
     const [suite] = await inventory(folder!, ["fast-formula-parser"]);
     const first = suite.workbooks[0];

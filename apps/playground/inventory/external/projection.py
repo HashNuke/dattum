@@ -6,7 +6,7 @@
 
 Use raw XML types so dates stay serials, errors differ from strings and missing
 cache entries remain distinct from empty strings. openpyxl expands shared A1
-formulas independently of the Dattam reader. The modified ZIP is an internal
+formulas independently of the Dattum reader. The modified ZIP is an internal
 negative control. The original source files are never written.
 """
 

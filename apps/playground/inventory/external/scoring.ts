@@ -126,7 +126,7 @@ function problem(source: string) {
   }
 }
 
-const blocked = { error: "#DATTAM-UNVERIFIED!" };
+const blocked = { error: "#DATTUM-UNVERIFIED!" };
 /** Replace unsupported owners with a dedicated error so ordinary, range
  * and dynamic reads cannot mistake their evaluator fallback for Excel's
  * result. A lazy branch that never reads the owner remains independent. */

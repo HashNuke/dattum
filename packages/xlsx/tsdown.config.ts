@@ -25,7 +25,7 @@ export default defineConfig(async () => ({
   format: "esm" as const,
   dts: true,
   define: {
-    __DATTAM_WORKER__: await worker("src/worker.ts"),
-    __DATTAM_INSPECT_WORKER__: await worker("src/inspect-worker.ts"),
+    __DATTUM_WORKER__: await worker("src/worker.ts"),
+    __DATTUM_INSPECT_WORKER__: await worker("src/inspect-worker.ts"),
   },
 }));

@@ -22,7 +22,7 @@ it("transfers only an owned copy, terminates on cancellation and ignores stale r
       structuredClone(data, { transfer: buffers });
     }
   }
-  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("__DATTUM_WORKER__", "");
   vi.stubGlobal("Worker", FakeWorker);
   const input = new ArrayBuffer(2);
   const controller = new AbortController();
@@ -43,7 +43,7 @@ it("transfers only an owned copy, terminates on cancellation and ignores stale r
 });
 it("normalizes copy and worker transport failures and cleans up", async () => {
   const terminate = vi.fn();
-  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("__DATTUM_WORKER__", "");
   vi.stubGlobal(
     "Worker",
     class {
@@ -87,7 +87,7 @@ it("requires a data-only decision and rejects blocked or cancelled exports", asy
 });
 it("separates decode time from cross-thread delivery", async () => {
   const workbook = createWorkbook([{ id: "a", name: "Test" }]);
-  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("__DATTUM_WORKER__", "");
   vi.stubGlobal(
     "Worker",
     class {
@@ -123,7 +123,7 @@ it("separates decode time from cross-thread delivery", async () => {
 it("accepts a source owned by an embedding frame while rejecting array views", async () => {
   const { runInNewContext } = await import("node:vm");
   const source = runInNewContext("new ArrayBuffer(16)") as ArrayBuffer;
-  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("__DATTUM_WORKER__", "");
   vi.stubGlobal(
     "Worker",
     class {
@@ -154,7 +154,7 @@ it("sends the exact native source bytes even if a buffer subclass changes alloca
   const input = new HeaderBuffer(8);
   new Uint8Array(input).fill(42);
   let actual: Uint8Array | undefined;
-  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("__DATTUM_WORKER__", "");
   vi.stubGlobal(
     "Worker",
     class {

@@ -71,8 +71,8 @@ export async function exercisePivotFiles(p: Page) {
         40.5,
       );
     } else assert.equal(result.pivot, undefined);
-    if (process.env.DATTAM_OUTPUT)
-      await download.saveAs(process.env.DATTAM_OUTPUT + "/" + name);
+    if (process.env.DATTUM_OUTPUT)
+      await download.saveAs(process.env.DATTUM_OUTPUT + "/" + name);
     assert(await strict.isChecked());
   }
   await transitional.check();

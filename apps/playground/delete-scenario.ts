@@ -179,8 +179,8 @@ export async function exerciseBlankDelete(p: Page, blank: string) {
     readStoredCell(workbook.sheets[0], { row, column: 1 });
   assert.deepEqual(source(0), { formula: "$A1+A$2+$A$3" });
   assert.deepEqual(source(1), { formula: "SUM(A1:A3)" });
-  if (process.env.DATTAM_OUTPUT)
-    await file.saveAs(process.env.DATTAM_OUTPUT + "/delete.xlsx");
+  if (process.env.DATTUM_OUTPUT)
+    await file.saveAs(process.env.DATTUM_OUTPUT + "/delete.xlsx");
   for (let i = 0; i < 12; i++) await action("Undo").click();
   assert.equal(await cell("A1").innerText(), "");
   assert.equal(await cell("D4").innerText(), "");

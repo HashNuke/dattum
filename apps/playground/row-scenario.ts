@@ -196,8 +196,8 @@ export async function exerciseBlankRows(p: Page) {
       ?.value,
     0.1,
   );
-  if (process.env.DATTAM_OUTPUT)
-    await file.saveAs(process.env.DATTAM_OUTPUT + "/rows.xlsx");
+  if (process.env.DATTUM_OUTPUT)
+    await file.saveAs(process.env.DATTUM_OUTPUT + "/rows.xlsx");
   for (let i = 0; i < 5; i++) await action("Undo").click();
   await cell(1, 0).click();
   assert.equal(await cell(5, 0).innerText(), "");

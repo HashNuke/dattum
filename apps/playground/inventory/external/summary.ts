@@ -4,7 +4,7 @@ import policies from "./exclusions.json" with { type: "json" };
 import type { Suite } from "./grid.js";
 
 /** Only reference counts and reasons are shipped. This is the denominator,
- * with zero claims about Dattam's formula results or file acceptance. */
+ * with zero claims about Dattum's formula results or file acceptance. */
 export const baseline = (Object.keys(reference.suites) as Suite[]).map(
   (name) => {
     const { files, rows, eligible, withoutCases } = reference.suites[name];
@@ -233,6 +233,7 @@ const environmentSchema = z.strictObject({
   elapsedMs: integer,
   started: z.iso.datetime(),
 });
+/** Stable identifier shared with archived reports. Change it only when the scoring rules change. */
 export const scoring = "dattam-typed-v1";
 const clock = "2026-11-09T00:00:00.000Z UTC en-US";
 const replay = summary.extend({
@@ -273,7 +274,7 @@ export function parseSummary(text: string): Summary {
     return anySummary.parse(JSON.parse(text));
   } catch {
     throw Error(
-      "Choose a valid Dattam compatibility summary for the current GRID reference.",
+      "Choose a valid Dattum compatibility summary for the current GRID reference.",
     );
   }
 }

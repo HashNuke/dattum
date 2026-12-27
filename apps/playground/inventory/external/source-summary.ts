@@ -136,6 +136,6 @@ export function parseSourceReport(text: string): SourceReport {
   try {
     return schema.parse(JSON.parse(text));
   } catch {
-    throw Error("Choose a valid Dattam source report.");
+    throw Error("Choose a valid Dattum source report.");
   }
 }

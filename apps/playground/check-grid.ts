@@ -8,14 +8,14 @@ const server = await preview({
 });
 try {
   const browser = await chromium.launch({
-    executablePath: process.env.DATTAM_CHROMIUM,
+    executablePath: process.env.DATTUM_CHROMIUM,
   });
   try {
     const p = await browser.newPage({ viewport: { width: 1250, height: 800 } });
     p.setDefaultTimeout(5000);
     const errors: Error[] = [];
     p.on("pageerror", (error) => errors.push(error));
-    await p.goto(process.env.DATTAM_URL ?? server.resolvedUrls!.local[0]);
+    await p.goto(process.env.DATTUM_URL ?? server.resolvedUrls!.local[0]);
     const b = (name: string) => p.getByRole("button", { name, exact: true });
     async function openDemo(name: string) {
       if (new URL(p.url()).pathname !== "/")

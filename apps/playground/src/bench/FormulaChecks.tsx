@@ -328,10 +328,10 @@ export function FormulaChecks() {
               : "Run the inventory locally"}
         </summary>
         <p>
-          Set DATTAM_GRID_DIR to the pinned checkout.{" "}
+          Set DATTUM_GRID_DIR to the pinned checkout.{" "}
           {report?.mode === "sources" &&
-            "Set DATTAM_SOURCES_DIR to the parent folder of the original checkouts. "}
-          {calc && "Set DATTAM_SOFFICE to your local LibreOffice executable. "}
+            "Set DATTUM_SOURCES_DIR to the parent folder of the original checkouts. "}
+          {calc && "Set DATTUM_SOFFICE to your local LibreOffice executable. "}
           Save the command output as a JSON file and select Open summary. Files
           stay on this device.
         </p>

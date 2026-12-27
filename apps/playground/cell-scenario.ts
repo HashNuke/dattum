@@ -106,8 +106,8 @@ export async function exerciseBlankCells(p: Page, blank: string) {
   const { workbook } = await decodeXlsx(await readFile(await file.path()));
   const value = readStoredCell(workbook.sheets[0], { row: 1, column: 1 });
   assert.deepEqual(value, { formula: "A1*4" });
-  if (process.env.DATTAM_OUTPUT)
-    await file.saveAs(process.env.DATTAM_OUTPUT + "/merged.xlsx");
+  if (process.env.DATTUM_OUTPUT)
+    await file.saveAs(process.env.DATTUM_OUTPUT + "/merged.xlsx");
   await cell("B2").click();
   await menu("Edit").click();
   await menu("Clear contents").click();

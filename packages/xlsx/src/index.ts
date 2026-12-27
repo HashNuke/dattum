@@ -14,9 +14,9 @@ import {
   type Workbook,
 } from "@dattum/core";
 export { inputLimit, pivotSourceCellLimit } from "./limit.js";
-declare const __DATTAM_WORKER__: string;
+declare const __DATTUM_WORKER__: string;
 // Both operations must refer to one bundled worker program.
-const codecSource = () => __DATTAM_WORKER__;
+const codecSource = () => __DATTUM_WORKER__;
 
 import { runJob, XlsxError, type XlsxOptions } from "./job.js";
 export { XlsxError, type XlsxOptions } from "./job.js";

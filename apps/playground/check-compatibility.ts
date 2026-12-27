@@ -21,7 +21,7 @@ import {
 } from "./inventory/external/source-summary.js";
 import { readFileSync } from "node:fs";
 
-const server = process.env.DATTAM_URL
+const server = process.env.DATTUM_URL
   ? undefined
   : await preview({
       root: "apps/playground",
@@ -29,7 +29,7 @@ const server = process.env.DATTAM_URL
     });
 try {
   const browser = await chromium.launch({
-    executablePath: process.env.DATTAM_CHROMIUM,
+    executablePath: process.env.DATTUM_CHROMIUM,
   });
   try {
     const page = await browser.newPage();
@@ -39,7 +39,7 @@ try {
     await page.goto(
       new URL(
         "demos/benchmarks/",
-        process.env.DATTAM_URL ?? server!.resolvedUrls!.local[0],
+        process.env.DATTUM_URL ?? server!.resolvedUrls!.local[0],
       ).href,
     );
     const tab = page.getByRole("button", {
@@ -47,10 +47,10 @@ try {
       exact: true,
     });
     await tab.press("Enter");
-    if (process.env.DATTAM_GRID_SAMPLE) {
+    if (process.env.DATTUM_GRID_SAMPLE) {
       const recorded = page.getByRole("button", { name: "View recorded run" });
       const expected = parseSummary(
-        readFileSync(process.env.DATTAM_GRID_SAMPLE, "utf8"),
+        readFileSync(process.env.DATTUM_GRID_SAMPLE, "utf8"),
       );
       const received = page.waitForResponse((r) =>
         r.url().endsWith("/demos/benchmarks/recorded.json"),
@@ -96,15 +96,15 @@ try {
     const pairs = page.getByRole("table", {
       name: "Original and resaved workbooks",
     });
-    if (process.env.DATTAM_SOURCES_SAMPLE) {
+    if (process.env.DATTUM_SOURCES_SAMPLE) {
       const recorded = page.getByRole("button", { name: "Compare originals" });
       const expected = parseSourceReport(
-        readFileSync(process.env.DATTAM_SOURCES_SAMPLE, "utf8"),
+        readFileSync(process.env.DATTUM_SOURCES_SAMPLE, "utf8"),
       );
       const received = page.waitForResponse((r) =>
         r.url().endsWith("/demos/benchmarks/sources.json"),
       );
-      if (process.env.DATTAM_GRID_SAMPLE) {
+      if (process.env.DATTUM_GRID_SAMPLE) {
         await page.route(
           "**/demos/benchmarks/sources.json",
           async (request) => {
@@ -191,8 +191,8 @@ try {
     }
     await panel.getByText("Run the inventory locally", { exact: true }).click();
     const command = await panel.locator("code").innerText();
-    if (process.env.DATTAM_GRID_REPORT) {
-      await load(readFileSync(process.env.DATTAM_GRID_REPORT, "utf8"));
+    if (process.env.DATTUM_GRID_REPORT) {
+      await load(readFileSync(process.env.DATTUM_GRID_REPORT, "utf8"));
       await panel.getByText("102,516", { exact: true }).first().waitFor();
       assert.ok(
         await panel.evaluate(
@@ -273,8 +273,8 @@ try {
     assert.equal(await tag.inputValue(), "");
     await panel.getByText("Run details", { exact: true }).click();
     assert.match(await panel.innerText(), /1,470/);
-    if (process.env.DATTAM_GRID_REPLAY) {
-      const recorded = readFileSync(process.env.DATTAM_GRID_REPLAY, "utf8");
+    if (process.env.DATTUM_GRID_REPLAY) {
+      const recorded = readFileSync(process.env.DATTUM_GRID_REPLAY, "utf8");
       const source = parseSummary(recorded);
       if (source.mode !== "replay") throw Error("Expected a replay summary");
       await load(recorded);
@@ -535,8 +535,8 @@ try {
     );
     await panel.getByText("Case details", { exact: true }).click();
     assert.match(await panel.innerText(), /Interrupted cases.*20/);
-    if (process.env.DATTAM_SOURCES_SAMPLE) {
-      const recorded = readFileSync(process.env.DATTAM_SOURCES_SAMPLE, "utf8");
+    if (process.env.DATTUM_SOURCES_SAMPLE) {
+      const recorded = readFileSync(process.env.DATTUM_SOURCES_SAMPLE, "utf8");
       const source = parseSourceReport(recorded);
       if (
         source.suites.some((s) => s.flat) &&

@@ -7,7 +7,7 @@ const build = {
   dirty: false,
 };
 const payload = () => inventoryReport(baseline, build);
-it("reports fixed reference counts, separately from Dattam outcomes", () => {
+it("reports fixed reference counts, separately from Dattum outcomes", () => {
   const parsed = parseSummary(JSON.stringify(payload()));
   expect(parsed.mode).toBe("inventory");
   expect(totals(parsed.suites)).toEqual({

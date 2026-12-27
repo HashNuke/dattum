@@ -57,9 +57,9 @@ async function checkStrictTable(
   ]);
   const bytes = await readFile(await file.path());
   checkWriterDialect(bytes, "strict");
-  if (process.env.DATTAM_OUTPUT)
+  if (process.env.DATTUM_OUTPUT)
     await file.saveAs(
-      process.env.DATTAM_OUTPUT + "/" + name.toLowerCase() + "-strict.xlsx",
+      process.env.DATTUM_OUTPUT + "/" + name.toLowerCase() + "-strict.xlsx",
     );
   const [choice] = await Promise.all([
     p.waitForEvent("filechooser"),
@@ -231,8 +231,8 @@ export async function exerciseBlankTables(p: Page) {
   } finally {
     calc.dispose();
   }
-  if (process.env.DATTAM_OUTPUT)
-    await file.saveAs(process.env.DATTAM_OUTPUT + "/products.xlsx");
+  if (process.env.DATTUM_OUTPUT)
+    await file.saveAs(process.env.DATTUM_OUTPUT + "/products.xlsx");
   await checkStrictTable(
     p,
     "Products",

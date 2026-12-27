@@ -74,9 +74,9 @@ class LocatorTests(unittest.TestCase):
             with self.assertRaises(ReviewError):
                 reconcile(expected, first, different)
 
-    @unittest.skipUnless(os.environ.get("DATTAM_XSD_DIR"), "ECMA archives unavailable")
+    @unittest.skipUnless(os.environ.get("DATTUM_XSD_DIR"), "ECMA archives unavailable")
     def test_every_printed_clause_and_each_defined_term(self):
-        source = check_sources(Path(os.environ["DATTAM_XSD_DIR"]), pins())[2]
+        source = check_sources(Path(os.environ["DATTUM_XSD_DIR"]), pins())[2]
         result = review(source)
         rows = result["clauses"]
         self.assertEqual(len(rows), 48)

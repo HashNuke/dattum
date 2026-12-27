@@ -111,7 +111,7 @@ export async function replay(suite: InputSuite) {
   const books = structuredClone(
     suite.workbooks.map(({ source, cases }) => ({ source, cases })),
   );
-  const folder = mkdtempSync(join(tmpdir(), "dattam-formulas-"));
+  const folder = mkdtempSync(join(tmpdir(), "dattum-formulas-"));
   const worker = isolate<Trial, Result>(
     fileURLToPath(new URL("./assess-file.ts", import.meta.url)),
   );

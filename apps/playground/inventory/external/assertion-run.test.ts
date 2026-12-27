@@ -24,7 +24,7 @@ it("limits assertion mode to source reports", () => {
   }
 }, 15000);
 
-it.skipIf(!process.env.DATTAM_GRID_DIR || !process.env.DATTAM_SOURCES_DIR)(
+it.skipIf(!process.env.DATTUM_GRID_DIR || !process.env.DATTUM_SOURCES_DIR)(
   "keeps single-cell evidence and array literal survival on the pinned POI and Gnumeric rows",
   () => {
     const run = command("sources", "poi", "gnumeric", "--assertions");
@@ -51,7 +51,7 @@ it.skipIf(!process.env.DATTAM_GRID_DIR || !process.env.DATTAM_SOURCES_DIR)(
         .filter((b) => b.array === "single" && b.history !== "exact")
         .reduce((n, b) => n + b.n, 0),
     ).toEqual(2);
-    expect(run.stdout).not.toContain(process.env.DATTAM_GRID_DIR!);
+    expect(run.stdout).not.toContain(process.env.DATTUM_GRID_DIR!);
   },
   40000,
 );

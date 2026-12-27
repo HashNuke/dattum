@@ -45,7 +45,7 @@ for (const dialect of ["strict", "transitional"] as const) {
   it(`refuses an oversized ${dialect} pivot before cloning data`, async () => {
     const worker = vi.fn();
     vi.stubGlobal("Worker", worker);
-    vi.stubGlobal("__DATTAM_WORKER__", "");
+    vi.stubGlobal("__DATTUM_WORKER__", "");
     const { book, pivot } = oversized();
     await expect(
       exportXlsx(book, {

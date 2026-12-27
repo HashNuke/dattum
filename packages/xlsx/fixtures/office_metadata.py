@@ -1,6 +1,6 @@
 """Reproduce the metadata-only variants of the two independent Orders controls.
 
-All values are synthetic. Neither Office nor the Dattam writer produces these
+All values are synthetic. Neither Office nor the Dattum writer produces these
 fixtures. The otherwise unused path is a location hint, never a resource.
 """
 

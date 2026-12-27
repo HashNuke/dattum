@@ -1,4 +1,4 @@
-"""Build a synthetic Strict pivot input without importing the Dattam writer.
+"""Build a synthetic Strict pivot input without importing the Dattum writer.
 
 The source of the three pivot-specific parts is our Calc-authored fixture.
 The worksheet grids, workbook and package graph are specified independently.

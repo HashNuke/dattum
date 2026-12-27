@@ -10,10 +10,10 @@ export default defineConfig(({ command }) => ({
   define: {
     __BUILD__: JSON.stringify(revision()),
     __RECORDED_SOURCES__: JSON.stringify(
-      command === "build" && !!process.env.DATTAM_SOURCES_SAMPLE,
+      command === "build" && !!process.env.DATTUM_SOURCES_SAMPLE,
     ),
     __RECORDED_GRID__: JSON.stringify(
-      command === "build" && !!process.env.DATTAM_GRID_SAMPLE,
+      command === "build" && !!process.env.DATTUM_GRID_SAMPLE,
     ),
   },
   plugins: [
@@ -24,9 +24,9 @@ export default defineConfig(({ command }) => ({
       generateBundle(_, bundle) {
         // Publishing a historic replay is opt-in. The explicit local report
         // is parsed and re-serialized to keep private observations out.
-        if (process.env.DATTAM_SOURCES_SAMPLE) {
+        if (process.env.DATTUM_SOURCES_SAMPLE) {
           const sample = parseSourceReport(
-            readFileSync(process.env.DATTAM_SOURCES_SAMPLE, "utf8"),
+            readFileSync(process.env.DATTUM_SOURCES_SAMPLE, "utf8"),
           );
           if (sample.build.dirty !== false)
             throw Error(
@@ -38,9 +38,9 @@ export default defineConfig(({ command }) => ({
             source: JSON.stringify(sample),
           });
         }
-        if (process.env.DATTAM_GRID_SAMPLE) {
+        if (process.env.DATTUM_GRID_SAMPLE) {
           const sample = parseSummary(
-            readFileSync(process.env.DATTAM_GRID_SAMPLE, "utf8"),
+            readFileSync(process.env.DATTUM_GRID_SAMPLE, "utf8"),
           );
           if (sample.mode !== "replay" || sample.build.dirty !== false)
             throw Error("Provide a replay measured at a clean revision");

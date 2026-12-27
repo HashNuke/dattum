@@ -22,6 +22,7 @@ export function largeFixture(
   // Every annotated run has the same four populated columns and one
   // ignorable attribute per row. Only the Office descent permits a copy.
   const metrics = annotation === "office";
+  // This namespace is part of the measured input bytes in archived runs.
   const uri = metrics
     ? "http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac"
     : "urn:dattam:synthetic:row";

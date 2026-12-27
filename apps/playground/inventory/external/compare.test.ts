@@ -82,7 +82,7 @@ it("refuses incompatible case identities, policies, builds and unknown outcomes"
   }
 });
 it("only saves a fresh private file outside the source tree", () => {
-  const root = mkdtempSync(join(tmpdir(), "dattam-comparison-"));
+  const root = mkdtempSync(join(tmpdir(), "dattum-comparison-"));
   try {
     const path = join(root, "results.json");
     save(path, run());

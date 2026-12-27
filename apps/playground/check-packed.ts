@@ -455,7 +455,7 @@ async function browserFixture(
 try {
   const tarballs = pack();
   const browser = await chromium.launch({
-    executablePath: process.env.DATTAM_CHROMIUM,
+    executablePath: process.env.DATTUM_CHROMIUM,
   });
   try {
     for (const major of [18, 19]) {

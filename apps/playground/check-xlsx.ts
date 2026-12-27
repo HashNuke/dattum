@@ -12,7 +12,7 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { preview } from "vite";
 
-const server = process.env.DATTAM_URL
+const server = process.env.DATTUM_URL
   ? undefined
   : await preview({
       root: "apps/playground",
@@ -20,7 +20,7 @@ const server = process.env.DATTAM_URL
     });
 try {
   const browser = await chromium.launch({
-    executablePath: process.env.DATTAM_CHROMIUM,
+    executablePath: process.env.DATTUM_CHROMIUM,
   });
   try {
     const page = await browser.newPage();
@@ -36,7 +36,7 @@ try {
     await page.goto(
       new URL(
         "demos/workbooks/",
-        process.env.DATTAM_URL ?? server!.resolvedUrls!.local[0],
+        process.env.DATTUM_URL ?? server!.resolvedUrls!.local[0],
       ).href,
     );
     await page.getByText("Ready for offline use").waitFor();
@@ -220,9 +220,9 @@ try {
     await button("Download data-only copy").click();
     await page.getByText(/Styles, drawings/).waitFor();
     const file = await download("Confirm download");
-    if (process.env.DATTAM_COPY)
+    if (process.env.DATTUM_COPY)
       await import("node:fs/promises").then((fs) =>
-        fs.copyFile(file, process.env.DATTAM_COPY!),
+        fs.copyFile(file, process.env.DATTUM_COPY!),
       );
     await open(file);
     async function inspect(name: string, address: string, kind: string) {
@@ -414,11 +414,11 @@ try {
     const retained = await download("Confirm download");
     assert(await ownsFocus("Download data-only copy"));
     checkWriterDialect(await readFile(retained), "strict");
-    if (process.env.DATTAM_OUTPUT)
+    if (process.env.DATTUM_OUTPUT)
       await import("node:fs/promises").then((fs) =>
         fs.copyFile(
           retained,
-          join(process.env.DATTAM_OUTPUT!, "strict-retained.xlsx"),
+          join(process.env.DATTUM_OUTPUT!, "strict-retained.xlsx"),
         ),
       );
     assert.deepEqual(
@@ -435,11 +435,11 @@ try {
     await page.getByText(/Converts Strict to Transitional/).waitFor();
     const converted = await download("Confirm download");
     checkWriterDialect(await readFile(converted), "transitional");
-    if (process.env.DATTAM_OUTPUT)
+    if (process.env.DATTUM_OUTPUT)
       await import("node:fs/promises").then((fs) =>
         fs.copyFile(
           converted,
-          join(process.env.DATTAM_OUTPUT!, "strict-copy.xlsx"),
+          join(process.env.DATTUM_OUTPUT!, "strict-copy.xlsx"),
         ),
       );
     await open(converted);

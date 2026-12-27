@@ -144,8 +144,8 @@ export async function inspectCatalog(page: Page) {
     ),
   );
   assert(!parts["xl/worksheets/_rels/sheet1.xml.rels"]);
-  if (process.env.DATTAM_OUTPUT)
-    await copyFile(copy, join(process.env.DATTAM_OUTPUT, "catalog-copy.xlsx"));
+  if (process.env.DATTUM_OUTPUT)
+    await copyFile(copy, join(process.env.DATTUM_OUTPUT, "catalog-copy.xlsx"));
   // An independent marker without any signature data must still prevent a copy.
   const signed = unzipSync(source);
   const manifest = "[Content_Types].xml";

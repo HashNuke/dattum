@@ -6,6 +6,7 @@ from zipfile import ZipFile, ZipInfo
 
 HERE = Path(__file__).parent
 MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+# Preserve the namespace in the original fixtures so regeneration is byte-for-byte stable.
 FUTURE = "urn:dattam:synthetic:optional"
 
 

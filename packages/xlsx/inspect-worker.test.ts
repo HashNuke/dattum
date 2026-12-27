@@ -16,7 +16,7 @@ it("returns a standalone immutable report from an owned worker copy, with partia
     readFileSync(new URL("./fixtures/calc-catalog.xlsx", import.meta.url)),
   );
   vi.stubGlobal("self", stub);
-  vi.stubGlobal("__DATTAM_INSPECT_WORKER__", "inspect");
+  vi.stubGlobal("__DATTUM_INSPECT_WORKER__", "inspect");
   vi.stubGlobal(
     "Worker",
     class {
@@ -66,7 +66,7 @@ it("returns a standalone immutable report from an owned worker copy, with partia
 it("ends inspection on timeout or cancellation and applies the same input budget", async () => {
   const terminate = vi.fn(),
     started = vi.fn();
-  vi.stubGlobal("__DATTAM_INSPECT_WORKER__", "inspect");
+  vi.stubGlobal("__DATTUM_INSPECT_WORKER__", "inspect");
   vi.stubGlobal(
     "Worker",
     class {
