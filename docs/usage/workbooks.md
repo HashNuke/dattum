@@ -31,6 +31,45 @@ Double-click a cell or press F2 to edit in place. The value bar shares the same 
 
 **Download original** returns the unchanged input bytes. **Download data-only copy** requires confirmation and writes a new file from the current revision. Preserve the original separately. The data-only file omits formatting, document metadata, drawings and formula caches. Unsupported features can block the copy. A cancelled or failed import leaves the existing workbook open.
 
+## Check why two apps show different values
+
+A worksheet can provide several versions of a cell for readers with different capabilities. To see the effect, open the **Open an XLSX file** demo and choose **Open compatibility sample**. You can also load [the Strict sample](../../packages/xlsx/fixtures/alternate-strict.xlsx) in Spreadsheet.
+
+1. Look at Orders B1. Dattam selects 5. LibreOffice Calc 26.2.7.3 used the fallback 37 in this example. Other files and readers can make different choices.
+2. Double-click B1, enter 8 and press Enter. The change stays in the current session.
+3. In Spreadsheet, choose **Review import**. In the file demo, the details are already on screen. Expand **Compatibility details** in **Source workbook**. This worksheet used one supported version and one fallback across two groups. It skipped three alternatives.
+4. A data-only download is unavailable because a new file could lose values intended for another reader. **Download original** keeps all the versions and excludes your edits.
+
+Compatibility details can also show skipped attributes and sections, content read through optional wrappers and extensions kept only in the original file. An extension list in the workbook settings alone allows a confirmed data-only copy with a warning. Try [typed-calc.xlsx](../../packages/xlsx/fixtures/typed-calc.xlsx), change Items C2 to 15 and confirm the download. The copy omits the extension list. Other restrictions, such as a package signature marker, can still prevent an edited copy.
+
+### Show these decisions in a host
+
+`importXlsx` includes an optional `compatibility` report for affected parts the reader consumed. Its absence gives no information about unread parts. The report lists up to 128 affected parts in archive order. `index` is zero-based and matches the part in `inspectXlsx` for the same bytes. The playground displays the number starting at one.
+
+```ts
+import type { XlsxImport } from "@dattam/xlsx";
+
+function reviewImport(result: XlsxImport) {
+  const report = result.compatibility;
+  return {
+    reasons: result.blocked,
+    warnings: result.warnings,
+    allowConfirmedCopy: result.blocked.length === 0,
+    affectedParts: report?.partCount ?? 0,
+    truncated: report?.truncated ?? false,
+    details: report?.parts.map((part) => ({
+      number: part.index + 1,
+      choices: part.choices,
+      fallbacks: part.fallbacks,
+      skipped: part.skippedBranches,
+      noVersionSelected: part.noSelection,
+    })),
+  };
+}
+```
+
+Check the complete `blocked` list even when the visible entries all have `blocksCopy: false`. A later part or an independent restriction can prevent the download.
+
 ## Choose an XLSX download
 
 On **Sales**, enter 4 in C2. Check that the total in E10 changes to $99.00. Use **File → Download XLSX** for Transitional or **File → Download Strict XLSX** for Strict. Both actions work on **File → New blank workbook** too. They write a new file from the current revision. Reopen the result and choose **Review import** to see its dialect.

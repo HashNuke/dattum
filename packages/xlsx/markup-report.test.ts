@@ -100,6 +100,18 @@ it("distinguishes confirmed workbook metadata omission from a blocked edited cop
   expect(result.warnings.join()).toMatch(/workbook extensions/i);
 });
 
+it("keeps a signature restriction independent of an otherwise permitted extension omission", async () => {
+  const files = unzipSync(control("typed-calc"));
+  files["_xmlsignatures/sig1.xml"] = strToU8("<marker/>");
+  const input = zipSync(files, { mtime: new Date(2000, 0, 1) });
+  const loaded = await decodeXlsx(input);
+  expect(loaded.compatibility?.parts).toMatchObject([
+    { root: "workbook", extensions: 1, blocksCopy: false },
+  ]);
+  expect(loaded.warnings.join()).toMatch(/workbook extensions/i);
+  expect(loaded.blocked.join()).toMatch(/signature.*original/i);
+});
+
 it("never charges failed or repeated scans, including a rescan which fails", () => {
   const xml = '<worksheet xmlns="' + strict.sheetNS + '"><extLst/></worksheet>';
   const items: Parts = new Map([[path, strToU8(xml)]]);

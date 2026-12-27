@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { strFromU8, unzipSync } from "fflate";
 import assert from "node:assert/strict";
 import type { Browser, Locator } from "playwright";
 import { fileAction } from "./starter-scenario.js";
@@ -121,7 +123,47 @@ export async function exerciseCompatibility(browser: Browser, base: string) {
               .count(),
             0,
           );
+          await page
+            .getByText(
+              "Workbook extensions are omitted from data-only copies.",
+              { exact: true },
+            )
+            .waitFor();
           assert(await button("Download data-only copy").isEnabled());
+          await cell("C2").dblclick();
+          const edit = cell("C2").locator("textarea");
+          await edit.fill("15");
+          await edit.press("Enter");
+          assert.equal(await cell("C2").innerText(), "15");
+          const [original] = await Promise.all([
+            page.waitForEvent("download"),
+            activate(button("Download original")),
+          ]);
+          assert.deepEqual(
+            await readFile(await original.path()),
+            await readFile(fixture("typed-calc")),
+          );
+          await activate(button("Download data-only copy"));
+          const [copy] = await Promise.all([
+            page.waitForEvent("download"),
+            activate(button("Confirm download")),
+          ]);
+          const path = await copy.path();
+          const entries = unzipSync(await readFile(path));
+          assert.doesNotMatch(strFromU8(entries["xl/workbook.xml"]), /extLst/);
+          if (!touch && process.env.DATTAM_OUTPUT)
+            await copy.saveAs(
+              join(process.env.DATTAM_OUTPUT, "compatibility-copy.xlsx"),
+            );
+          await picker.setInputFiles(path);
+          await source
+            .getByText("Compatibility details · 1 part", { exact: true })
+            .waitFor({ state: "detached" });
+          assert.equal(await cell("C2").innerText(), "15");
+          assert.equal(
+            await source.getByText(/Compatibility details/).count(),
+            0,
+          );
         }
         page.off("request", record);
         await page.context().setOffline(false);
