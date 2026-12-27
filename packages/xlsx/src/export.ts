@@ -11,7 +11,7 @@ import {
 import { strToU8, zipSync } from "fflate";
 import { inputLimit } from "./archive.js";
 import { pkgNS, typesNS } from "./xml.js";
-import { exportDialect } from "./export-policy.js";
+import { exportDialect, exportPivot } from "./export-policy.js";
 import { strict, transitional, type Vocabulary } from "./vocabulary.js";
 import { safeFormula } from "./formula.js";
 
@@ -140,24 +140,16 @@ function worksheet(
   return strToU8(xml.join(""));
 }
 
-// Do not opt the cache and report writers into Strict alongside tables.
-function pivotProfile(profile: Vocabulary) {
-  if (profile.dialect !== "transitional")
-    throw Error("Unexpected native object dialect");
-  return profile;
-}
-
 /** Serialize a fresh package. Deliberately omit cached formula values. */
 export function encodeXlsx(
   book: Workbook,
   mode: "data-only" | "formatted" = "data-only",
-  pivot?: PivotExport,
+  requestedPivot?: PivotExport,
   dialect?: Vocabulary["dialect"],
 ) {
+  const pivot = exportPivot(mode, requestedPivot);
   const profile =
-    exportDialect(dialect, book, mode, !!pivot) === "strict"
-      ? strict
-      : transitional;
+    exportDialect(dialect, book, mode) === "strict" ? strict : transitional;
   const { sheetNS, relNS } = profile;
   if (book.tables?.length && mode !== "formatted")
     throw Error("Use formatted export for tables");
@@ -198,8 +190,7 @@ export function encodeXlsx(
   let total = files["xl/styles.xml"]?.length ?? 0;
   let cache = "";
   if (pivot) {
-    if (mode !== "formatted") throw Error("Use formatted export for pivots");
-    const p = pivotParts(book, pivot, escape, pivotProfile(profile));
+    const p = pivotParts(book, pivot, escape, profile);
     book = p.book;
     cache = p.cache;
     types += p.types;

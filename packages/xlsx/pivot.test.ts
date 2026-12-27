@@ -36,32 +36,43 @@ it("writes a separate editable report with fresh formula results and leaves the 
   ).toBe(40.5);
   expect(book.sheets[1].rows).toBe(0);
 });
-it("refuses stale, filtered, data-only or occupied exports", () => {
-  expect(() =>
-    encodeXlsx(book, "formatted", { ...pivot, revision: -1 }),
-  ).toThrow(/stale/i);
-  expect(() =>
-    encodeXlsx(book, "formatted", {
-      ...pivot,
-      definition: {
-        ...pivot.definition,
-        filter: { field: "Product", equals: "Tea" },
+it.each(["strict", "transitional"] as const)(
+  "refuses stale, filtered, data-only or occupied %s exports",
+  (dialect) => {
+    expect(() =>
+      encodeXlsx(book, "formatted", { ...pivot, revision: -1 }, dialect),
+    ).toThrow(/stale/i);
+    expect(() =>
+      encodeXlsx(
+        book,
+        "formatted",
+        {
+          ...pivot,
+          definition: {
+            ...pivot.definition,
+            filter: { field: "Product", equals: "Tea" },
+          },
+        },
+        dialect,
+      ),
+    ).toThrow(/unsupported/i);
+    expect(() => encodeXlsx(book, "data-only", pivot, dialect)).toThrow(
+      /formatted/i,
+    );
+    const occupied = createWorkbook([
+      {
+        id: "summary",
+        name: "Summary",
+        cells: [{ row: 3, column: 0, value: "Keep" }],
       },
-    }),
-  ).toThrow(/unsupported/i);
-  expect(() => encodeXlsx(book, "data-only", pivot)).toThrow(/formatted/i);
-  const occupied = createWorkbook([
-    {
-      id: "summary",
-      name: "Summary",
-      cells: [{ row: 3, column: 0, value: "Keep" }],
-    },
-  ]).sheets[0];
-  expect(() =>
-    encodeXlsx(
-      { ...book, sheets: [book.sheets[0], occupied] },
-      "formatted",
-      pivot,
-    ),
-  ).toThrow(/empty/i);
-});
+    ]).sheets[0];
+    expect(() =>
+      encodeXlsx(
+        { ...book, sheets: [book.sheets[0], occupied] },
+        "formatted",
+        pivot,
+        dialect,
+      ),
+    ).toThrow(/empty/i);
+  },
+);

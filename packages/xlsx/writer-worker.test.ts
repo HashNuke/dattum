@@ -45,11 +45,63 @@ it("honors the dialect in both export paths across structured clone", async () =
     dialect: "strict",
   });
   checkWriterDialect(new Uint8Array(output), "strict");
+  const model = salesTable();
+  const sales = model.editor.getWorkbook();
+  const report = await exportXlsx(sales, {
+    ...formatted,
+    dialect: "strict",
+    pivot: {
+      source: "SalesData",
+      sheetId: "summary",
+      revision: sales.revision,
+      definition: model.getSnapshot().pivot.definition,
+    },
+  });
+  checkWriterDialect(new Uint8Array(report), "strict");
+  // Structured clone omits inherited and non-enumerable filters. Check
+  // the public request before it is sent to the worker in either dialect.
+  for (const dialect of ["strict", "transitional"] as const) {
+    const definition = model.getSnapshot().pivot.definition;
+    const filter = { field: "Product", equals: "Tea" };
+    for (const filtered of [
+      Object.defineProperty({ ...definition }, "filter", {
+        value: filter,
+        enumerable: false,
+      }),
+      Object.assign(
+        Object.create({
+          get filter() {
+            return filter;
+          },
+        }),
+        {
+          row: definition.row,
+          column: definition.column,
+          value: definition.value,
+          aggregate: definition.aggregate,
+        },
+      ),
+    ]) {
+      await expect(
+        exportXlsx(sales, {
+          ...formatted,
+          dialect,
+          pivot: {
+            source: "SalesData",
+            sheetId: "summary",
+            revision: sales.revision,
+            definition: filtered,
+          },
+        }),
+      ).rejects.toMatchObject({ name: "XlsxError", code: "unsupported" });
+    }
+  }
+  expect(dispose).toHaveBeenCalledTimes(8);
   tamper = true;
   await expect(
     exportXlsx(book, { ...formatted, dialect: "strict" }),
-  ).rejects.toMatchObject({ name: "XlsxError", code: "unsupported" });
-  expect(dispose).toHaveBeenCalledTimes(8);
+  ).rejects.toMatchObject({ name: "XlsxError", code: "invalid" });
+  expect(dispose).toHaveBeenCalledTimes(9);
 });
 it("checks permission and requested vocabulary before worker allocation", async () => {
   const worker = vi.fn();
@@ -75,7 +127,7 @@ it("checks permission and requested vocabulary before worker allocation", async 
   ).rejects.toMatchObject({ code: "unsupported" });
   await expect(
     exportXlsx(book, { ...formatted, dialect: "strict", pivot: {} as never }),
-  ).rejects.toMatchObject({ code: "unsupported" });
+  ).rejects.toMatchObject({ code: "invalid" });
   await expect(
     exportXlsx(book, {
       ...formatted,
