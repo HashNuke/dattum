@@ -174,3 +174,25 @@ export function changeXml(bytes: Uint8Array, visitor: Visitor) {
   parser.write(source).close();
   return finish();
 }
+
+/** Replace the value of an existing attribute in an already parsed tag.
+ * Namespaces, ordering, quotes and whitespace stay byte-identical. */
+export function replaceAttribute(
+  edit: Edit,
+  { start, content }: Pick<OpenElement, "start" | "content">,
+  name: string,
+  value: string,
+) {
+  // Walk complete quoted attributes, so a lookalike inside an xmlns URI
+  // cannot be mistaken for the property on the element itself.
+  const text = edit.source.slice(start, content);
+  const fields =
+    /[ \t\r\n]+([^ \t\r\n=]+)[ \t\r\n]*=[ \t\r\n]*("[^"]*"|'[^']*')/g;
+  for (const match of text.matchAll(fields)) {
+    if (match[1] !== name) continue;
+    const end = start + match.index + match[0].length - 1;
+    edit.replace(end - match[2].length + 2, end, value);
+    return;
+  }
+  throw new PreservationIssue("xml");
+}

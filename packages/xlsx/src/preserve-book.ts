@@ -14,6 +14,7 @@ import {
 } from "./preserve-attributes.js";
 import {
   changeXml,
+  replaceAttribute,
   requireProfile,
   type Edit,
   type EditBudget,
@@ -62,18 +63,7 @@ function calculation(
     edit.replace(at, at, ' fullCalcOnLoad="1"');
     return;
   }
-  // Walk complete quoted attributes, so a lookalike inside an xmlns URI
-  // cannot be mistaken for the property on the element itself.
-  const text = edit.source.slice(start, content);
-  const fields =
-    /[ \t\r\n]+([^ \t\r\n=]+)[ \t\r\n]*=[ \t\r\n]*("[^"]*"|'[^']*')/g;
-  for (const match of text.matchAll(fields)) {
-    if (match[1] !== "fullCalcOnLoad") continue;
-    const end = start + match.index + match[0].length - 1;
-    edit.replace(end - match[2].length + 2, end, "1");
-    return;
-  }
-  book(false);
+  replaceAttribute(edit, { start, content }, "fullCalcOnLoad", "1");
 }
 
 function revision(tag: SaxesTagNS, selected: Set<string>) {

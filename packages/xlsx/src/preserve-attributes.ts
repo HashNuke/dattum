@@ -61,3 +61,8 @@ export function whitespace(attr: SaxesAttributeNS) {
     (attr.value === "preserve" || attr.value === "default")
   );
 }
+
+export function indexNumber(s: string) {
+  requireProfile(/^\d{1,10}$/.test(s) && Number(s) <= 4294967295, "package");
+  return Number(s);
+}
