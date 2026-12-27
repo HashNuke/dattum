@@ -5,7 +5,9 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { address } from "@dattum/core";
 import type {
+  XlsxTextIssue,
   XlsxPreservationReason,
   XlsxPreservedCopy,
 } from "@dattum/xlsx/preserve";
@@ -14,7 +16,7 @@ import { createCopyReview, type CopyReview } from "./preserved-copy";
 import { save } from "./save";
 
 const reason = {
-  edit: "This copy can only update existing numbers or booleans. Undo other changes and try again.",
+  edit: "This copy can update existing numbers, booleans and plain inline text. Undo other changes and try again.",
   package: "This file has parts or formatting Dattum can’t preserve.",
   workbook: "Dattum can’t preserve this workbook’s settings.",
   worksheet: "Dattum can’t preserve all features on these sheets.",
@@ -23,6 +25,14 @@ const reason = {
   verification:
     "The edited file didn’t pass the final check. No copy was saved.",
 } satisfies Record<XlsxPreservationReason, string>;
+
+const correction = {
+  edgeSpace: "starts or ends with whitespace. Remove it and check again.",
+  character: "contains an unsupported character. Remove it or undo the edit.",
+  length: "exceeds 32,767 UTF-16 code units. Shorten the text and check again.",
+  type: "must stay a text cell. Undo the type change and check again.",
+  empty: "needs text. Enter a label or undo the edit.",
+} satisfies Record<XlsxTextIssue["kind"], string>;
 
 function quantity(n: number, label: string) {
   return n + " " + label + (n === 1 ? "" : "s");
@@ -64,7 +74,15 @@ function Summary({ copy }: { copy: Omit<XlsxPreservedCopy, "bytes"> }) {
   );
 }
 
-function Notice({ state, dataOnly }: { state: CopyReview; dataOnly: boolean }) {
+function Notice({
+  state,
+  dataOnly,
+  location,
+}: {
+  state: CopyReview;
+  dataOnly: boolean;
+  location: string;
+}) {
   switch (state.status) {
     case "idle":
       return null;
@@ -85,6 +103,8 @@ function Notice({ state, dataOnly }: { state: CopyReview; dataOnly: boolean }) {
         ? "The download couldn’t start. Check the copy again to retry."
         : "The check couldn’t finish. Try again or keep the original.";
     case "refused":
+      if (state.textIssue)
+        return location + " " + correction[state.textIssue.kind];
       return (
         <>
           {reason[state.reason]}{" "}
@@ -99,7 +119,13 @@ function Notice({ state, dataOnly }: { state: CopyReview; dataOnly: boolean }) {
 /** Share the same review and explicit confirmation in the workbook inspector
  * and the spreadsheet's import dialog. Keep focus on the initiating control
  * while a check runs so background completion never steals focus. */
-export function EditedCopy({ session }: { session: ImportedSession }) {
+export function EditedCopy({
+  session,
+  onLocate,
+}: {
+  session: ImportedSession;
+  onLocate?: () => void;
+}) {
   const review = useMemo(() => createCopyReview(session), [session]);
   const state = useSyncExternalStore(
     review.subscribe,
@@ -126,6 +152,12 @@ export function EditedCopy({ session }: { session: ImportedSession }) {
     target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [state]);
   const status = useId();
+  const issue = state.status === "refused" ? state.textIssue : undefined;
+  const location = issue
+    ? (session.workbook.sheets.length > 1
+        ? "Sheet " + (issue.sheetIndex + 1) + ", "
+        : "") + address(issue)
+    : "";
   const ready = state.status === "ready",
     checking = state.status === "checking";
   return (
@@ -148,8 +180,22 @@ export function EditedCopy({ session }: { session: ImportedSession }) {
             : "Check edited copy"}
       </button>
       <div role="status" id={status} aria-atomic="true">
-        <Notice state={state} dataOnly={session.blocked.length === 0} />
+        <Notice
+          state={state}
+          dataOnly={session.blocked.length === 0}
+          location={location}
+        />
       </div>
+      {issue && (
+        <button
+          type="button"
+          onClick={() => {
+            if (review.goToIssue(state)) onLocate?.();
+          }}
+        >
+          Go to {location}
+        </button>
+      )}
       {ready && (
         <button
           type="button"

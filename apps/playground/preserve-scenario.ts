@@ -126,10 +126,44 @@ export async function exercisePreservation(browser: Browser, base: string) {
         assert.equal(await confirm.count(), 0);
         await close();
         await activate(button("Redo"));
+        await edit("A2", " Tea");
+        await activate(cell("B1"));
+        await review();
+        await activate(check);
+        await status.getByText(/A2 starts or ends with whitespace/).waitFor();
+        assert.equal(await confirm.count(), 0);
+        const locate = button("Go to A2");
+        if (touch) await locate.tap();
+        else await locate.press("Enter");
+        await dialog.waitFor({ state: "detached" });
+        const landing = await cell("A2").evaluate((el) => {
+          const { left, top, right, bottom } = el.getBoundingClientRect();
+          return {
+            focused: el === document.activeElement,
+            visible:
+              top >= 0 &&
+              left >= 0 &&
+              right <= innerWidth &&
+              bottom <= innerHeight,
+            interactive: el.contains(
+              document.elementFromPoint((left + right) / 2, (top + bottom) / 2),
+            ),
+          };
+        });
+        assert.deepEqual(
+          landing,
+          { focused: true, visible: true, interactive: true },
+          "Return to A2 on " +
+            (main ? "spreadsheet" : "workbook demo") +
+            " (" +
+            (touch ? "touch" : "keyboard") +
+            ")",
+        );
+        await activate(button("Undo"));
         await edit("A1", "Tea");
         await review();
         await activate(check);
-        await status.getByText(/existing numbers or booleans/).waitFor();
+        await status.getByText(/plain inline text/).waitFor();
         assert.equal(await confirm.count(), 0);
         assert.deepEqual(downloads, []);
         assert.deepEqual(await download(button("Download original")), input);

@@ -1,6 +1,7 @@
 import type { Workbook } from "@dattum/core";
 import type {
   XlsxPreservationReason,
+  XlsxTextIssue,
   XlsxPreservationResult,
 } from "@dattum/xlsx/preserve";
 import { untilCancelled, type ImportedSession } from "./local-xlsx.js";
@@ -15,7 +16,11 @@ export type CopyReview = Readonly<
         "idle" | "draft" | "checking" | "unchanged" | "stale" | "downloaded";
     }
   | { status: "failed"; stage: "prepare" | "download" }
-  | { status: "refused"; reason: XlsxPreservationReason }
+  | {
+      status: "refused";
+      reason: XlsxPreservationReason;
+      textIssue?: XlsxTextIssue;
+    }
   | { status: "ready"; copy: Details }
 >;
 
@@ -141,6 +146,40 @@ export function createCopyReview(session: ImportedSession) {
       publish({ status: "failed", stage: "prepare" });
     }
   }
+  /** Follow the location from this specific check. Never cancel a newer
+   * draft or switch a replacement workbook to the old sheet by ordinal. */
+  function goToIssue(reviewed: CopyReview) {
+    if (
+      reviewed !== view ||
+      reviewed.status !== "refused" ||
+      !reviewed.textIssue ||
+      !current()
+    )
+      return false;
+    const frame = presenter.getSnapshot();
+    const { sheetIndex, row, column } = reviewed.textIssue;
+    const sheet = frame.book.sheets[sheetIndex];
+    if (!sheet) return false;
+    const point = { row, column };
+    try {
+      const landing = presenter.navigate(frame, {
+        kind: "range",
+        sheetId: sheet.id,
+        anchor: point,
+        extent: point,
+      });
+      // Synchronous listeners may start an edit or close this review during
+      // navigation. Transfer focus only if this exact landing survived.
+      return (
+        !!landing &&
+        reviewed === view &&
+        current() &&
+        presenter.getSnapshot() === landing
+      );
+    } catch {
+      return false;
+    }
+  }
   function download(
     reviewed: CopyReview,
     save: (bytes: ArrayBuffer, name: string) => void,
@@ -171,5 +210,12 @@ export function createCopyReview(session: ImportedSession) {
     interrupted = false;
     publish(initial());
   }
-  return { getSnapshot: () => view, subscribe, prepare, download, cancel };
+  return {
+    getSnapshot: () => view,
+    subscribe,
+    prepare,
+    goToIssue,
+    download,
+    cancel,
+  };
 }
