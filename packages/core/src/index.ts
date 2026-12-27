@@ -1,3 +1,4 @@
+import { validCount } from "./workbook.js";
 import { sameCell } from "./geometry.js";
 import { writable } from "./formatters.js";
 import {
@@ -185,13 +186,7 @@ export function createSpreadsheet(
       if (value !== "") cells[address({ row, column })] = value;
     }),
   );
-  return sheetCommands(
-    createEditor(
-      rows,
-      columns,
-      Object.freeze({ kind: "spreadsheet", cells: Object.freeze(cells) }),
-    ),
-  );
+  return sheetCommands(createEditor(rows, columns, sheetData(cells)));
 }
 
 /** Create a fixed-schema grid. Throws SchemaError for an invalid schema or row. */
@@ -285,15 +280,8 @@ function createEditor(
       feed.emit({ origin: "apply", revision: ++revision, changes: [write] });
     for (const listener of [...listeners]) listener();
   }
-  function contains({ row, column }: Cell) {
-    return (
-      Number.isInteger(row) &&
-      Number.isInteger(column) &&
-      row >= 0 &&
-      column >= 0 &&
-      row < rows &&
-      column < columns
-    );
+  function contains(row: number, column: number) {
+    return validCount(row, rows - 1) && validCount(column, columns - 1);
   }
   const editor: Editor = {
     subscribeChanges: feed.subscribeChanges,
@@ -305,9 +293,10 @@ function createEditor(
     ...commands(() => writable(editor)),
   };
   editor.registerCommand(SELECT_CELL_COMMAND, ({ row, column }) => {
-    if (!contains({ row, column })) return false;
-    if (!sameCell(state.selection, { row, column }))
-      publish({ selection: Object.freeze({ row, column }) });
+    if (!contains(row, column)) return false;
+    const selection = { row, column };
+    if (!sameCell(state.selection, selection))
+      publish({ selection: Object.freeze(selection) });
     return true;
   });
   return { editor, publish, contains };
@@ -384,6 +373,13 @@ function recordCommands({ editor, publish }: ReturnType<typeof createEditor>) {
   return editor;
 }
 
+function sheetData(cells: SheetData["cells"]): SheetData {
+  return Object.freeze({
+    kind: "spreadsheet",
+    cells: Object.freeze(cells),
+  });
+}
+
 function sheetCommands({
   editor,
   publish,
@@ -392,7 +388,7 @@ function sheetCommands({
   const read = editor.getState;
   editor.registerCommand(SET_CELL_COMMAND, (cell) => {
     const { row, column } = cell;
-    if (!contains({ row, column })) return false;
+    if (!contains(row, column)) return false;
     // A caller-supplied accessor may dispatch another edit. Snapshot after it.
     const { value } = cell;
     const { data } = read();
@@ -404,10 +400,7 @@ function sheetCommands({
       else next[key] = value;
       publish(
         {
-          data: Object.freeze({
-            kind: "spreadsheet",
-            cells: Object.freeze(next),
-          }),
+          data: sheetData(next),
         },
         {
           row,

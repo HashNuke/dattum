@@ -184,11 +184,15 @@ export function createWorkbook(
   return sealWorkbook(checked.length ? { ...base, formats: checked } : base);
 }
 
+// Revisions and bounded counts arrive from both callers and cloned snapshots.
+export function validCount(value: number, limit = Number.MAX_SAFE_INTEGER) {
+  return Number.isSafeInteger(value) && value >= 0 && value <= limit;
+}
+
 // Structured cloning strips freezes. Only share a document built in this realm.
 const owned = new WeakSet<Workbook>();
 export function sealWorkbook(book: Workbook) {
-  if (!Number.isSafeInteger(book.revision) || book.revision < 0)
-    throw Error("Invalid revision");
+  if (!validCount(book.revision)) throw Error("Invalid revision");
   // Enforce the roster invariant at the shared boundary for creation,
   // restoration, edits and history. Core always omits the visible default.
   let visible = false;

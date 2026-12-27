@@ -5,6 +5,7 @@ import { resolve, transformReference } from "@dattum/formulas/operations";
 import type { FormulaCell } from "@dattum/formulas";
 import {
   sheetById,
+  validCount,
   readStoredCell,
   storedCells,
   type Workbook,
@@ -104,7 +105,7 @@ export function scope(p?: ReferencePolicy) {
   if (!p || typeof p.allow !== "function" || p.unsupportedMetadata)
     throw Error("Unsupported reference policy or metadata");
   const n = p.version();
-  if (!Number.isSafeInteger(n) || n < 0) {
+  if (!validCount(n)) {
     void Promise.resolve(n).catch(() => undefined);
     throw Error("Invalid policy version");
   }

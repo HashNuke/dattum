@@ -50,6 +50,7 @@ import {
   isLiteral,
   sealWorkbook,
   sheetById,
+  validCount,
   readStoredCell,
   type StoredValue,
   type Workbook,
@@ -622,12 +623,7 @@ export function workbookEditor(
       const batch = protectedRead(() => {
         const replacements: Replacement[] = [];
         const size = writes.length;
-        if (
-          !Array.isArray(writes) ||
-          !Number.isSafeInteger(size) ||
-          size < 0 ||
-          size > 100000
-        )
+        if (!Array.isArray(writes) || !validCount(size, 100000))
           throw RangeError("Invalid formula batch");
         for (let i = 0; i < size; i++) {
           const w = writes[i];

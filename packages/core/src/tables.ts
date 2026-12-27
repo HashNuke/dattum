@@ -3,6 +3,7 @@ import { address } from "./index.js";
 import { intersects } from "./layout.js";
 import {
   sheetById,
+  validCount,
   isLiteral,
   readStoredCell,
   type Workbook,
@@ -159,9 +160,7 @@ export function define(
       throw Error("Invalid record ID");
     const revision = Number(id.split(":")[1]);
     if (
-      !Number.isSafeInteger(revision) ||
-      revision < 0 ||
-      revision > book.revision ||
+      !validCount(revision, book.revision) ||
       id !== name + ":" + revision + ":" + at
     )
       throw Error("Invalid record ID");
