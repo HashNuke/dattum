@@ -5,6 +5,7 @@ import { columnLabels } from "./column-labels";
 import { address, type Workbook } from "@dattum/core";
 import { InspectFile } from "./FileContents";
 import { originalHiddenCount, type ImportedSession } from "./local-xlsx";
+import { originalRangeReview } from "./worksheet-range-review";
 import "./workbook-source.css";
 
 /** Show observed source metadata beside the original download. A dialect is
@@ -50,6 +51,9 @@ export function WorkbookSource({
       {session.activeSheetId !== undefined && (
         <OpeningTab session={session} onLocate={onLocate} />
       )}
+      {session.sheetDimensions && (
+        <OriginalRange session={session} onLocate={onLocate} />
+      )}
       {session.compatibility && (
         <CompatibilityReview report={session.compatibility} />
       )}
@@ -91,6 +95,59 @@ export function WorkbookSource({
         <InspectFile session={session} inspect={session.inspect} />
       )}
     </div>
+  );
+}
+
+/** Show discrepancies immediately. Matching reports stay compact until the
+ * user asks for details. Keep disclosure and focus local to this import. */
+function OriginalRange({
+  session,
+  onLocate,
+}: {
+  session: ImportedSession;
+  onLocate?: () => void;
+}) {
+  const { presenter } = session;
+  const state = useSyncExternalStore(
+    presenter.subscribe,
+    presenter.getSnapshot,
+    presenter.getSnapshot,
+  );
+  const report = originalRangeReview(session, state);
+  if (!report) return null;
+  return (
+    <details
+      key={session.importId + "-" + state.sheetId}
+      className="source-range"
+      open={report.initiallyOpen}
+    >
+      <summary>
+        Original range · <bdi>{report.name}</bdi>
+      </summary>
+      <div>
+        <dl>
+          <div>
+            <dt>Saved range</dt>
+            <dd>{report.saved}</dd>
+          </div>
+          <div>
+            <dt>Cell records</dt>
+            <dd>{report.records}</dd>
+          </div>
+        </dl>
+        {report.detail && <p>{report.detail}</p>}
+        {report.goTo && (
+          <button
+            type="button"
+            onClick={() => {
+              if (report.goTo?.(session)) onLocate?.();
+            }}
+          >
+            Go to {report.target}
+          </button>
+        )}
+      </div>
+    </details>
   );
 }
 

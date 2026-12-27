@@ -67,7 +67,19 @@ export async function exerciseOpening(browser: Browser, base: string) {
           box && box.width <= 375 && box.height < 200,
           "Keep the sample controls compact on a phone",
         );
-        await page.setViewportSize({ width: 1240, height: 800 });
+        for (const width of [640, 1180, 1240]) {
+          await page.setViewportSize({ width, height: 800 });
+          const tops = await samples
+            .getByRole("button")
+            .evaluateAll((buttons) =>
+              buttons.map((b) => b.getBoundingClientRect().top),
+            );
+          assert.equal(
+            new Set(tops).size,
+            width === 640 ? 2 : 1,
+            "Keep the sample buttons together at " + width + "px",
+          );
+        }
       }
       page.on("request", (r) => {
         if (/^https?:/.test(r.url())) requests.push(r.url());

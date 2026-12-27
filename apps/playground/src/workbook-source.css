@@ -124,3 +124,47 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.workbook-source .source-range > div {
+  padding: 6px 0 8px;
+}
+
+.workbook-source .source-range dl {
+  margin: 0 0 6px;
+  display: grid;
+  gap: 3px;
+}
+
+.workbook-source .source-range dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.workbook-source .source-range dt {
+  color: inherit;
+  font: inherit;
+}
+
+.workbook-source .source-range dd {
+  min-inline-size: 0;
+  margin: 0;
+  color: #1b2638;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+
+.workbook-source .source-range button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .workbook-source .source-range button {
+    min-block-size: 44px;
+  }
+}
