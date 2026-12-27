@@ -22,7 +22,7 @@ const signatureTypes = new Set(
     (s) => "application/vnd.openxmlformats-package.digital-signature-" + s,
   ),
 );
-const signatureLinks = new Set(
+export const signatureLinks: ReadonlySet<string> = new Set(
   ["certificate", "origin", "signature"].map(
     (s) => pkgNS + "/digital-signature/" + s,
   ),
@@ -64,6 +64,10 @@ function assign(map: Map<string, string>, key: string, type: string) {
     throw new InputIssue("limit", "Too many package type declarations");
   if (map.has(key))
     throw new InputIssue("conflict", "Duplicate part content type");
+  // A single default can be inherited by every part. Bound its displayed
+  // type and subtype together, independently from optional parameters.
+  if (type.split(";", 1)[0].trim().length > 255)
+    throw new InputIssue("limit", "Media type label exceeds limit");
   if (!mediaType.test(type) || type.split(";", 1)[0].includes("*"))
     throw Error("Invalid part content type");
   map.set(key, type);
