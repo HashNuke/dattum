@@ -33,19 +33,51 @@ export function sharedUsage(
     ordinals.push(ordinal);
     if (next !== undefined) changed = true;
   }
-  for (const [index, { path }] of graph.sheets.entries()) {
+  const dimensions = observeSheets(
+    parts,
+    book,
+    graph,
+    styles,
+    observe,
+    changes,
+  );
+  return {
+    source,
+    wanted,
+    ordinals,
+    changed,
+    references: ordinals.length,
+    dimensions,
+  };
+}
+
+/** Recheck the physical sequence against the reopened sparse workbook.
+ * The no-op observer selects the read-only path without building a shared
+ * text index when only worksheet ranges need checking. */
+export function observeSheets(
+  parts: Parts,
+  book: Workbook,
+  graph: ReturnType<typeof preservationGraph>,
+  styles: number,
+  observe: (
+    index: number | undefined,
+    value: string,
+    next?: string,
+  ) => void = () => {},
+  changes?: ValueChanges,
+) {
+  return graph.sheets.map(({ path }, index) => {
     const sheet = book.sheets[index];
     // The normal decoder already checked the index. The subsequent physical
     // table walk checks each referenced item and the exact population.
-    preserveSheet(
+    return preserveSheet(
       { styles, strings: cellLimit, observe },
       parts.get(path)!,
       graph.profile,
       sheet,
       changes?.get(sheet.id),
-    );
-  }
-  return { source, wanted, ordinals, changed, references: ordinals.length };
+    ).dimension;
+  });
 }
 
 /** Decide whether to build a table-wide index without retaining any

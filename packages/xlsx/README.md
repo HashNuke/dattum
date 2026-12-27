@@ -140,6 +140,14 @@ Show the changed cell count, removed formula results and retained metadata befor
 
 The worker checks a narrow set of parts, relationships and XML shapes. It keeps unedited part contents and creates a new ZIP. When supported formulas are present, the worker keeps the source expressions, removes saved numeric results across all worksheets and requests calculation on open. Viewers that skip calculation may show blanks. A refusal leaves the original and other export choices intact.
 
+### Keep existing worksheet ranges
+
+A ready result can include a positive `retainedSheetDimensions` count. It means the worker verified the exact saved worksheet range tags and their cell bounds again after writing. A missing count means the file had no saved ranges or the adapter predates this field. Use the count only when `copy.status === "ready"`. An unchanged result skips this check.
+
+Each saved range must use a single uppercase local address such as `B3` or an ordered rectangle such as `A1:F9`. Its bounds must exactly match the physical cells, including formulas that lose their cached results. A row with height but no cell does not extend the area. A missing range stays absent. A stale range, a declared range on an empty sheet, or an unsupported worksheet anywhere in the file prevents a reviewed download.
+
+The supported XML uses one empty worksheet dimension before views, sheet formatting and sheet data. Its only attribute is a literal `ref`. Both an empty tag and an explicit end tag are accepted within 256 UTF-16 code units. Local namespace declarations on the element, entity references and contents between the tags are outside this profile. Use a [fresh data-only copy](#rebuild-worksheet-ranges-in-a-new-copy) if available and the user accepts dropping formatting.
+
 ## File boundaries
 
 Support covers a subset of Strict and Transitional SpreadsheetML. Data-only export omits formatting and cached formula results. Newly authored workbooks can export selected styles, merges, tables and one local sum PivotTable in formatted mode. Formula evaluation and file export have different supported subsets.

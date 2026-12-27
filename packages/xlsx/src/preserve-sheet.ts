@@ -18,6 +18,7 @@ import {
 } from "./preserve-attributes.js";
 import { changeXml, requireProfile, type EditBudget } from "./preserve-xml.js";
 import type { Vocabulary } from "./vocabulary.js";
+import { preservedDimension } from "./preserve-dimension.js";
 import { tabIndex } from "./opening.js";
 
 const sheet = "worksheet",
@@ -59,6 +60,7 @@ export function preserveSheet(
   const stored = storedCells(source);
   // One container with exactly one view of the first workbook window.
   let views = 0;
+  let dimension: ReturnType<typeof preservedDimension> | undefined;
   let rows = false,
     metrics = false,
     identifiers = false;
@@ -93,6 +95,9 @@ export function preserveSheet(
             identifiers = true;
             return true;
           });
+          break;
+        case sheet + "/dimension":
+          check(!dimension && !views && !metrics && !rows);
           break;
         case sheet + "/sheetViews":
           check(!views && !metrics && !rows);
@@ -153,6 +158,7 @@ export function preserveSheet(
           current = next.value;
           ref = attrs.r?.value;
           check(current.row + 1 === row && ref === address(current));
+          dimension?.record(current);
           if (attrs.s)
             check(
               /^\d{1,10}$/.test(attrs.s.value) &&
@@ -196,6 +202,9 @@ export function preserveSheet(
     },
     close(node, edit) {
       switch (node.path) {
+        case sheet + "/dimension":
+          dimension = preservedDimension(node, edit);
+          break;
         case cell + "/is/t": {
           const change = edits?.get(ref);
           if (observe && typeof current.value === "string")
@@ -309,6 +318,7 @@ export function preserveSheet(
   );
   return {
     bytes: output,
+    dimension: dimension?.finish(),
     formulas,
     caches,
     identifiers,

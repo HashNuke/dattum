@@ -139,3 +139,80 @@ it.each(["count", "missing counters", "slots", "storage"] as const)(
     expect(bytes).toEqual(original);
   },
 );
+
+// Change the bytes shared with expected, so a plain comparison with the
+// candidate archive cannot catch the defect. Most cases reopen with exactly
+// the same displayed grid. Include both physical verification paths.
+for (const shared of [false, true]) {
+  it.each([
+    "removed",
+    "added",
+    "respelled",
+    "moved",
+    "stale",
+    "extra blank",
+  ] as const)(
+    "refuses a range or cell (%s) after " +
+      (shared ? "text" : "number") +
+      " edits",
+    async (change) => {
+      const raw = await vi.importActual<typeof import("fflate")>("fflate");
+      const parts = raw.unzipSync(
+        readFileSync(
+          new URL("./fixtures/exact-ranges-strict.xlsx", import.meta.url),
+        ),
+      );
+      const tag = '<dimension ref="A1:F9"/>';
+      const extra = '<c r="B1"/>';
+      const gap = " ".repeat(tag.length);
+      let xml = strFromU8(parts[catalog]);
+      if (change === "added") {
+        xml = xml.replace(tag, gap);
+        // No incoming declarations on either tab. The numeric path must
+        // detect the first declaration solely from the reopened copy.
+        if (!shared)
+          replace(parts, sheet, (x) =>
+            x.replace('<dimension ref="A1:E3"/>', gap),
+          );
+      }
+      if (change === "extra blank")
+        xml = xml.replace("</row>", " ".repeat(extra.length) + "</row>");
+      parts[catalog] = strToU8(xml);
+      const bytes = raw.zipSync(parts, { mtime: new Date(2000, 0, 1) });
+      const original = bytes.slice();
+      const { workbook } = await decodeXlsx(bytes);
+      const editor = createWorkbookEditor(workbook);
+      editor.apply(0, [
+        shared
+          ? { sheetId: "19", row: 8, column: 5, value: "Cocoa" }
+          : { sheetId: "74", row: 0, column: 1, value: 8 },
+      ]);
+      const inject = vi.fn((files: Record<string, Uint8Array>) => {
+        replace(files, catalog, (x) => {
+          switch (change) {
+            case "removed":
+              return x.replace(tag, gap);
+            case "added":
+              return x.replace(gap, tag);
+            case "respelled":
+              return x.replace(tag, tag.replaceAll('"', "'"));
+            case "moved":
+              return x.replace(" " + tag, tag + " ");
+            case "stale":
+              return x.replace("A1:F9", "A1:F8");
+            case "extra blank":
+              return x.replace(
+                " ".repeat(extra.length) + "</row>",
+                extra + "</row>",
+              );
+          }
+        });
+      });
+      fault.inject = inject;
+      const result = await preservedXlsx(bytes, editor.getWorkbook());
+      expect(inject).toHaveBeenCalledOnce();
+      expect(result).toEqual({ status: "refused", reason: "verification" });
+      expect(bytes).toEqual(original);
+    },
+  );
+}
