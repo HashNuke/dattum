@@ -1,0 +1,687 @@
+{
+  "sources": [
+    {
+      "part": 1,
+      "source": "https://ecma-international.org/wp-content/uploads/ECMA-376-1_5th_edition_december_2016.zip",
+      "publication": "2016-12",
+      "edition": 5,
+      "sha256": "9d0bcad9cf06054785b03762fcfadbf6bab7e54a5f9d69434e34b7fd464d4129",
+      "schemas": 21,
+      "nodes": 13202
+    },
+    {
+      "part": 2,
+      "source": "https://ecma-international.org/wp-content/uploads/ECMA-376-2_5th_edition_december_2021.zip",
+      "publication": "2021-12",
+      "edition": 5,
+      "sha256": "1d489dc491168ea1f9e9a59063acc8dd5f02b4ad1d21aa7ec19ba9a58d020c70",
+      "schemas": 4,
+      "nodes": 89
+    },
+    {
+      "part": 3,
+      "source": "https://ecma-international.org/wp-content/uploads/ECMA-376-3_5th_edition_december_2015.zip",
+      "publication": "2015-12",
+      "edition": 5,
+      "sha256": "42294159fbbbe9393ccadac95b859d7729cc68d908898bcbe31034dda059daa8",
+      "schemas": 0,
+      "nodes": 0
+    },
+    {
+      "part": 4,
+      "source": "https://ecma-international.org/wp-content/uploads/ECMA-376-4_5th_edition_december_2016.zip",
+      "publication": "2016-12",
+      "edition": 5,
+      "sha256": "bd25da1109f73762356596918bf5ff8b74a1331642dba5f1c1d1dfc6bed34ecd",
+      "schemas": 26,
+      "nodes": 14604
+    }
+  ],
+  "strict": {
+    "namespace": "http://purl.oclc.org/ooxml/spreadsheetml/main",
+    "file": "sml.xsd",
+    "part": 1,
+    "examples": [
+      {
+        "name": "CT_Cell",
+        "kind": "complexType",
+        "path": "/schema[1]/complexType[181]",
+        "context": [{ "kind": "sequence" }],
+        "fields": [
+          {
+            "name": "f",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_CellFormula",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "v",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/officeDocument/sharedTypes}ST_Xstring",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "is",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_Rst",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "extLst",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_ExtensionList",
+            "min": "0"
+          },
+          {
+            "name": "r",
+            "kind": "attribute",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}ST_CellRef",
+            "use": "optional"
+          },
+          {
+            "name": "s",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}unsignedInt",
+            "use": "optional",
+            "default": "0"
+          },
+          {
+            "name": "t",
+            "kind": "attribute",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}ST_CellType",
+            "use": "optional",
+            "default": "n"
+          },
+          {
+            "name": "cm",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}unsignedInt",
+            "use": "optional",
+            "default": "0"
+          },
+          {
+            "name": "vm",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}unsignedInt",
+            "use": "optional",
+            "default": "0"
+          },
+          {
+            "name": "ph",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}boolean",
+            "use": "optional",
+            "default": "false"
+          }
+        ]
+      },
+      {
+        "name": "ST_CellType",
+        "kind": "simpleType",
+        "path": "/schema[1]/simpleType[41]",
+        "context": [
+          {
+            "kind": "restriction",
+            "base": "{http://www.w3.org/2001/XMLSchema}string"
+          }
+        ],
+        "fields": [
+          { "name": "b", "kind": "enumeration" },
+          { "name": "d", "kind": "enumeration" },
+          { "name": "n", "kind": "enumeration" },
+          { "name": "e", "kind": "enumeration" },
+          { "name": "s", "kind": "enumeration" },
+          { "name": "str", "kind": "enumeration" },
+          { "name": "inlineStr", "kind": "enumeration" }
+        ]
+      },
+      {
+        "name": "ST_CellFormulaType",
+        "kind": "simpleType",
+        "path": "/schema[1]/simpleType[42]",
+        "context": [
+          {
+            "kind": "restriction",
+            "base": "{http://www.w3.org/2001/XMLSchema}string"
+          }
+        ],
+        "fields": [
+          { "name": "normal", "kind": "enumeration" },
+          { "name": "array", "kind": "enumeration" },
+          { "name": "dataTable", "kind": "enumeration" },
+          { "name": "shared", "kind": "enumeration" }
+        ]
+      },
+      {
+        "name": "CT_Pane",
+        "kind": "complexType",
+        "path": "/schema[1]/complexType[186]",
+        "context": [],
+        "fields": [
+          {
+            "name": "xSplit",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}double",
+            "use": "optional",
+            "default": "0"
+          },
+          {
+            "name": "ySplit",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}double",
+            "use": "optional",
+            "default": "0"
+          },
+          {
+            "name": "topLeftCell",
+            "kind": "attribute",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}ST_CellRef",
+            "use": "optional"
+          },
+          {
+            "name": "activePane",
+            "kind": "attribute",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}ST_Pane",
+            "use": "optional",
+            "default": "topLeft"
+          },
+          {
+            "name": "state",
+            "kind": "attribute",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}ST_PaneState",
+            "use": "optional",
+            "default": "split"
+          }
+        ]
+      },
+      {
+        "name": "CT_Font",
+        "kind": "complexType",
+        "path": "/schema[1]/complexType[308]",
+        "context": [{ "kind": "choice", "max": "unbounded" }],
+        "fields": [
+          {
+            "name": "name",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_FontName",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "charset",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_IntProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "family",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_FontFamily",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "b",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "i",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "strike",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "outline",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "shadow",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "condense",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "extend",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "color",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_Color",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "sz",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_FontSize",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "u",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_UnderlineProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "vertAlign",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_VerticalAlignFontProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "scheme",
+            "kind": "element",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}CT_FontScheme",
+            "min": "0",
+            "max": "1"
+          }
+        ]
+      },
+      {
+        "name": "CT_Sheet",
+        "kind": "complexType",
+        "path": "/schema[1]/complexType[345]",
+        "context": [],
+        "fields": [
+          {
+            "name": "name",
+            "kind": "attribute",
+            "type": "{http://purl.oclc.org/ooxml/officeDocument/sharedTypes}ST_Xstring",
+            "use": "required"
+          },
+          {
+            "name": "sheetId",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}unsignedInt",
+            "use": "required"
+          },
+          {
+            "name": "state",
+            "kind": "attribute",
+            "type": "{http://purl.oclc.org/ooxml/spreadsheetml/main}ST_SheetState",
+            "use": "optional",
+            "default": "visible"
+          },
+          {
+            "name": "r:id",
+            "kind": "attribute",
+            "ref": "{http://purl.oclc.org/ooxml/officeDocument/relationships}id",
+            "type": "{http://purl.oclc.org/ooxml/officeDocument/relationships}ST_RelationshipId",
+            "use": "required"
+          }
+        ]
+      }
+    ],
+    "only": []
+  },
+  "transitional": {
+    "namespace": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+    "file": "sml.xsd",
+    "part": 4,
+    "examples": [
+      {
+        "name": "ST_UnsignedShortHex",
+        "kind": "simpleType",
+        "path": "/schema[1]/simpleType[13]",
+        "context": [
+          {
+            "kind": "restriction",
+            "base": "{http://www.w3.org/2001/XMLSchema}hexBinary"
+          }
+        ],
+        "fields": [{ "name": "2", "kind": "length" }]
+      },
+      {
+        "name": "CT_Cell",
+        "kind": "complexType",
+        "path": "/schema[1]/complexType[181]",
+        "context": [{ "kind": "sequence" }],
+        "fields": [
+          {
+            "name": "f",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_CellFormula",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "v",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/officeDocument/2006/sharedTypes}ST_Xstring",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "is",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_Rst",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "extLst",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_ExtensionList",
+            "min": "0"
+          },
+          {
+            "name": "r",
+            "kind": "attribute",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}ST_CellRef",
+            "use": "optional"
+          },
+          {
+            "name": "s",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}unsignedInt",
+            "use": "optional",
+            "default": "0"
+          },
+          {
+            "name": "t",
+            "kind": "attribute",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}ST_CellType",
+            "use": "optional",
+            "default": "n"
+          },
+          {
+            "name": "cm",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}unsignedInt",
+            "use": "optional",
+            "default": "0"
+          },
+          {
+            "name": "vm",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}unsignedInt",
+            "use": "optional",
+            "default": "0"
+          },
+          {
+            "name": "ph",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}boolean",
+            "use": "optional",
+            "default": "false"
+          }
+        ]
+      },
+      {
+        "name": "ST_CellType",
+        "kind": "simpleType",
+        "path": "/schema[1]/simpleType[42]",
+        "context": [
+          {
+            "kind": "restriction",
+            "base": "{http://www.w3.org/2001/XMLSchema}string"
+          }
+        ],
+        "fields": [
+          { "name": "b", "kind": "enumeration" },
+          { "name": "n", "kind": "enumeration" },
+          { "name": "e", "kind": "enumeration" },
+          { "name": "s", "kind": "enumeration" },
+          { "name": "str", "kind": "enumeration" },
+          { "name": "inlineStr", "kind": "enumeration" }
+        ]
+      },
+      {
+        "name": "ST_CellFormulaType",
+        "kind": "simpleType",
+        "path": "/schema[1]/simpleType[43]",
+        "context": [
+          {
+            "kind": "restriction",
+            "base": "{http://www.w3.org/2001/XMLSchema}string"
+          }
+        ],
+        "fields": [
+          { "name": "normal", "kind": "enumeration" },
+          { "name": "array", "kind": "enumeration" },
+          { "name": "dataTable", "kind": "enumeration" },
+          { "name": "shared", "kind": "enumeration" }
+        ]
+      },
+      {
+        "name": "CT_Pane",
+        "kind": "complexType",
+        "path": "/schema[1]/complexType[186]",
+        "context": [],
+        "fields": [
+          {
+            "name": "xSplit",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}double",
+            "use": "optional",
+            "default": "0"
+          },
+          {
+            "name": "ySplit",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}double",
+            "use": "optional",
+            "default": "0"
+          },
+          {
+            "name": "topLeftCell",
+            "kind": "attribute",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}ST_CellRef",
+            "use": "optional"
+          },
+          {
+            "name": "activePane",
+            "kind": "attribute",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}ST_Pane",
+            "use": "optional",
+            "default": "topLeft"
+          },
+          {
+            "name": "state",
+            "kind": "attribute",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}ST_PaneState",
+            "use": "optional",
+            "default": "split"
+          }
+        ]
+      },
+      {
+        "name": "CT_LegacyDrawing",
+        "kind": "complexType",
+        "path": "/schema[1]/complexType[203]",
+        "context": [],
+        "fields": [
+          {
+            "name": "r:id",
+            "kind": "attribute",
+            "ref": "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id",
+            "type": "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}ST_RelationshipId",
+            "use": "required"
+          }
+        ]
+      },
+      {
+        "name": "CT_Font",
+        "kind": "complexType",
+        "path": "/schema[1]/complexType[308]",
+        "context": [{ "kind": "choice", "max": "unbounded" }],
+        "fields": [
+          {
+            "name": "name",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_FontName",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "charset",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_IntProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "family",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_FontFamily",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "b",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "i",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "strike",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "outline",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "shadow",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "condense",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "extend",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_BooleanProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "color",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_Color",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "sz",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_FontSize",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "u",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_UnderlineProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "vertAlign",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_VerticalAlignFontProperty",
+            "min": "0",
+            "max": "1"
+          },
+          {
+            "name": "scheme",
+            "kind": "element",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}CT_FontScheme",
+            "min": "0",
+            "max": "1"
+          }
+        ]
+      },
+      {
+        "name": "CT_Sheet",
+        "kind": "complexType",
+        "path": "/schema[1]/complexType[346]",
+        "context": [],
+        "fields": [
+          {
+            "name": "name",
+            "kind": "attribute",
+            "type": "{http://schemas.openxmlformats.org/officeDocument/2006/sharedTypes}ST_Xstring",
+            "use": "required"
+          },
+          {
+            "name": "sheetId",
+            "kind": "attribute",
+            "type": "{http://www.w3.org/2001/XMLSchema}unsignedInt",
+            "use": "required"
+          },
+          {
+            "name": "state",
+            "kind": "attribute",
+            "type": "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}ST_SheetState",
+            "use": "optional",
+            "default": "visible"
+          },
+          {
+            "name": "r:id",
+            "kind": "attribute",
+            "ref": "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id",
+            "type": "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}ST_RelationshipId",
+            "use": "required"
+          }
+        ]
+      }
+    ],
+    "only": ["CT_LegacyDrawing", "ST_UnsignedShortHex"]
+  },
+  "common": 486
+}

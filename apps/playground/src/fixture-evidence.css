@@ -1,0 +1,56 @@
+.fixture-evidence {
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.fixture-evidence summary {
+  cursor: pointer;
+  color: #204fb5;
+}
+.fixture-evidence select {
+  display: block;
+  width: 100%;
+  margin: 4px 0;
+  font: inherit;
+  border: 1px solid #bdc9dc;
+  border-radius: 4px;
+  padding: 4px;
+  color: inherit;
+  background-color: white;
+}
+.fixture-evidence p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.fixture-evidence [role="region"] {
+  display: block;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #dbe0e9;
+}
+.fixture-evidence code {
+  display: block;
+  font:
+    12px/1.5 ui-monospace,
+    monospace;
+}
+.fixture-evidence table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font:
+    13px/1.45 system-ui,
+    sans-serif;
+  text-align: left;
+}
+.fixture-evidence :is(th, td) {
+  padding: 5px 0;
+  border-bottom: 1px solid #edf0f4;
+  vertical-align: top;
+}
+.fixture-evidence th:first-child {
+  width: 32%;
+}
+.fixture-evidence td span {
+  display: block;
+  color: #495569;
+}

@@ -44,3 +44,37 @@ it("identifies the exact independently inspected output", () => {
     xmlCheck.artifact,
   );
 });
+
+import summary from "./schema-summary.json";
+import { targetEvidence, declarationNames } from "./schema-evidence";
+
+it("requires the actual chosen profile and the pinned markup and OPC volumes", () => {
+  const match = (choice: string, sources = summary.sources) =>
+    matchesEvidence(xmlCheck, targetEvidence(choice, sources));
+  expect(match("ecma")).toBe(true);
+  for (const name of ["strict", "iso", "unknown"])
+    expect(match(name)).toBe(false);
+  for (const part of [2, 4]) {
+    expect(
+      match(
+        "ecma",
+        summary.sources.filter((s) => s.part !== part),
+      ),
+    ).toBe(false);
+    for (const entry of [
+      { sha256: "other" },
+      { publication: "2030-01" },
+      { edition: 6 },
+    ])
+      expect(
+        match(
+          "ecma",
+          summary.sources.map((s) =>
+            s.part === part ? { ...s, ...entry } : s,
+          ),
+        ),
+      ).toBe(false);
+  }
+  expect(new Set(declarationNames).size).toBe(8);
+  expect(declarationNames).toContain("ST_UnsignedShortHex");
+});

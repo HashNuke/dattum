@@ -1,0 +1,45 @@
+[
+  {
+    "part": 1,
+    "edition": 5,
+    "publication": "2016-12",
+    "source": "https://ecma-international.org/wp-content/uploads/ECMA-376-1_5th_edition_december_2016.zip",
+    "sha256": "9d0bcad9cf06054785b03762fcfadbf6bab7e54a5f9d69434e34b7fd464d4129",
+    "schemas": 21,
+    "nodes": 13202,
+    "counts": "aa5620bd7bc5f56ef31087b1d44ad79cbde90e580914d88b0c827418856dd0d1",
+    "archive": "OfficeOpenXML-XMLSchema-Strict.zip"
+  },
+  {
+    "part": 2,
+    "edition": 5,
+    "publication": "2021-12",
+    "source": "https://ecma-international.org/wp-content/uploads/ECMA-376-2_5th_edition_december_2021.zip",
+    "sha256": "1d489dc491168ea1f9e9a59063acc8dd5f02b4ad1d21aa7ec19ba9a58d020c70",
+    "schemas": 4,
+    "nodes": 89,
+    "counts": "e0934524a2fd8e248d996624dd059214ab1d19aeb4822431290d802da225c209",
+    "archive": "OpenPackagingConventions-XMLSchema.zip"
+  },
+  {
+    "part": 3,
+    "edition": 5,
+    "publication": "2015-12",
+    "source": "https://ecma-international.org/wp-content/uploads/ECMA-376-3_5th_edition_december_2015.zip",
+    "sha256": "42294159fbbbe9393ccadac95b859d7729cc68d908898bcbe31034dda059daa8",
+    "schemas": 0,
+    "nodes": 0,
+    "counts": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  {
+    "part": 4,
+    "edition": 5,
+    "publication": "2016-12",
+    "source": "https://ecma-international.org/wp-content/uploads/ECMA-376-4_5th_edition_december_2016.zip",
+    "sha256": "bd25da1109f73762356596918bf5ff8b74a1331642dba5f1c1d1dfc6bed34ecd",
+    "schemas": 26,
+    "nodes": 14604,
+    "counts": "08545eaea46f52d7cebb6301383ead3fc3542653d15dfc6217a22e49c6793b51",
+    "archive": "OfficeOpenXML-XMLSchema-Transitional.zip"
+  }
+]

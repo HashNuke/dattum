@@ -31,6 +31,16 @@ These observations are limited to the named fixtures and operations. No claim of
 | Independent checks | openpyxl 3.1.5 read the edited values and formula sources. Seven XML parts of the edited fixture passed the applicable ECMA-376 fifth edition Transitional and packaging XSD checks | No assurance for other files, application versions, feature combinations or visual fidelity                                                                                                                                                                            |
 | LibreOffice input  | calc.xlsx, written by Calc 26.2.7.3, yielded the two expected shared strings                                                                                                        | This fixture tests XLSX only                                                                                                                                                                                                                                           |
 
+### Compare declarations
+
+In the focused example, open **Developer details → Fixture verification**. The result belongs to a past check of `edited-output.xlsx`. Your local file stays separate.
+
+1. Choose **ST_CellType** under **Schema declaration**. Switch **Validation target** from Transitional to Strict. The Strict list adds the date value `d`. Matching names can have different allowed values.
+2. Select **CT_LegacyDrawing**. Strict has no such declaration. Switch back to Transitional to inspect its required relationship attribute.
+3. Select **CT_Cell** to see how the type attribute `t` defaults to `n`. Open **Source archives** for the editions and checksums. Selecting ISO 2026 hides the ECMA examples because that source is unavailable here.
+
+The list shows eight examples. It does not count supported spreadsheet features. Developers can [reproduce the full inventory](../development/spreadsheetml.md) offline.
+
 ### Single-range SUM
 
 The reader and writer recognize a local SUM over one finite rectangle, for example `SUM(A1:A2)` or `SUM($A$2:A1)`. The source can use either case, mixed anchors and reversed endpoints. It must fit within A1 through XFD1048576. The writer preserves that text, omits saved results and requests recalculation on open. Spaces inside the expression, sheet qualifiers, full columns, multiple arguments and nested calls are outside this interchange subset. A locally valid formula such as `IF(A1,1,0)` can still block a download. Correct or undo the indicated cell and try again.

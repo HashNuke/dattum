@@ -3,10 +3,12 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { preview } from "vite";
 
-const server = await preview({
-  root: "apps/playground",
-  preview: { host: "127.0.0.1", port: 43127 },
-});
+const server = process.env.DATTAM_URL
+  ? undefined
+  : await preview({
+      root: "apps/playground",
+      preview: { host: "127.0.0.1", port: 43127 },
+    });
 try {
   const browser = await chromium.launch({
     executablePath: process.env.DATTAM_CHROMIUM,
@@ -22,7 +24,12 @@ try {
     const open = (file: string) =>
       page.locator("input[type=file]").setInputFiles(file);
     const fixture = "packages/xlsx/fixtures/stock.xlsx";
-    await page.goto(server.resolvedUrls!.local[0] + "demos/workbooks/");
+    await page.goto(
+      new URL(
+        "demos/workbooks/",
+        process.env.DATTAM_URL ?? server!.resolvedUrls!.local[0],
+      ).href,
+    );
     await page.getByText("Ready for offline use").waitFor();
     page.on("request", (r) => {
       if (/^https?:/.test(r.url())) requests.push(r.url());
@@ -47,10 +54,49 @@ try {
         exact: true,
       })
       .waitFor();
-    await page.getByLabel("Validation target").selectOption("iso");
-    await page
-      .getByText("No validation recorded for this edition.", { exact: true })
+    const target = page.getByLabel("Validation target");
+    const declaration = page.getByLabel("Schema declaration");
+    const result = page.getByRole("region", { name: "Schema example" });
+    const check = () =>
+      page.getByText("Seven XML parts passed for edited-output.xlsx only.", {
+        exact: true,
+      });
+    const missing = () =>
+      page.getByText("No validation recorded for this edition.", {
+        exact: true,
+      });
+    await declaration.selectOption("ST_CellType");
+    const dateType = result.getByText("d", { exact: true });
+    assert.equal(await dateType.count(), 0);
+    assert.match(await result.innerText(), /486 shared/);
+    await target.selectOption("strict");
+    await dateType.waitFor();
+    assert.equal(await check().count(), 0);
+    await missing().waitFor();
+    await declaration.selectOption("CT_LegacyDrawing");
+    await result
+      .getByText("No declaration in Strict.", { exact: true })
       .waitFor();
+    await target.selectOption("ecma");
+    await check().waitFor();
+    assert.match(
+      await result.innerText(),
+      /schemas.openxmlformats.org\/officeDocument\/2006\/relationships/,
+    );
+    await declaration.selectOption("CT_Cell");
+    assert.match(await result.innerText(), /default n/);
+    await result.getByText("Source archives", { exact: true }).click();
+    for (const text of ["bd25da11", "1d489dc4", "42294159", "9d0bcad9"])
+      assert.ok((await result.innerText()).includes(text));
+    await target.selectOption("iso");
+    await missing().waitFor();
+    assert.equal(await result.count(), 0);
+    await page
+      .getByText("ISO source files are unavailable.", { exact: true })
+      .waitFor();
+    await target.selectOption("ecma");
+    await check().waitFor();
+    assert.equal(await declaration.inputValue(), "CT_Cell");
     await page.getByText("Fixture verification", { exact: true }).click();
     const edit = async (text: string) => {
       const field = page.getByLabel("Cell value");
@@ -240,5 +286,5 @@ try {
     await browser.close();
   }
 } finally {
-  await server.close();
+  await server?.close();
 }
