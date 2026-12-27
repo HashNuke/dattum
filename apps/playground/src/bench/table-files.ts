@@ -1,6 +1,6 @@
-import { createWorkbookEditor, createCalculation } from "@dattam/core";
-import type { XlsxImport, XlsxDialect, exportXlsx } from "@dattam/xlsx";
-import type { XlsxInspection } from "@dattam/xlsx/inspect";
+import { createWorkbookEditor, createCalculation } from "@dattum/core";
+import type { XlsxImport, XlsxDialect, exportXlsx } from "@dattum/xlsx";
+import type { XlsxInspection } from "@dattum/xlsx/inspect";
 import { tableInput } from "./named-tables";
 
 export type TableFileCodec = {

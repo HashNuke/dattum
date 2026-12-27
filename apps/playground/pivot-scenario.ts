@@ -135,9 +135,9 @@ export async function exerciseSalesPivot(p: Page) {
     assert.equal(opened.workbook.tables?.[0]?.name, "Orders");
     assert(!bytes.includes("xl/pivotTables/"));
     assert(!bytes.includes("xl/pivotCache/"));
-    if (process.env.DATTAM_OUTPUT)
+    if (process.env.DATTUM_OUTPUT)
       await file.saveAs(
-        process.env.DATTAM_OUTPUT +
+        process.env.DATTUM_OUTPUT +
           (dialect === "strict"
             ? "/local-report-strict.xlsx"
             : "/local-report.xlsx"),

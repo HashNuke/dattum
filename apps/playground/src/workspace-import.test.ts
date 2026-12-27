@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { createWorkbook } from "@dattam/core";
+import { createWorkbook } from "@dattum/core";
 import { createWorkspace } from "./workspace";
 
 function future<T>() {

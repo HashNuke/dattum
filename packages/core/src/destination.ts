@@ -1,7 +1,7 @@
 import type { Cell } from "./index.js";
-import type { ReferencePoint } from "./expression.js";
+import type { ReferencePoint } from "@dattum/formulas";
 import type { Workbook } from "./workbook.js";
-import { formulaTokens, referenceAt } from "./formula-tokens.js";
+import { parseReference } from "@dattum/formulas/operations";
 
 type Location = Readonly<{ book: Workbook; sheetId: string }>;
 
@@ -27,16 +27,7 @@ function point({ row, column }: ReferencePoint): Cell {
 // Use the same reference grammar as formula evaluation. Require a complete
 // single reference, so an operator, a second area or a function is never run.
 function reference(text: string) {
-  try {
-    const tokens = formulaTokens(text);
-    if (tokens.length) {
-      const ref = referenceAt(tokens, 0);
-      if (ref.end === text.length) return ref;
-    }
-  } catch {
-    // Replace parser diagnostics with a correction suitable for an input field.
-  }
-  return invalid();
+  return parseReference(text) ?? invalid();
 }
 
 /** Parse one local A1 cell. Dollar markers have no effect on a jump.

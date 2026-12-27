@@ -1,0 +1,36 @@
+{
+  "name": "@dattum/formulas",
+  "version": "0.0.1",
+  "description": "Standalone spreadsheet formula parsing, reference transforms, calculation and dependency queries",
+  "author": "Akash Manohar John",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HashNuke/dattum.git",
+    "directory": "packages/formulas"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "files": [
+    "dist",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    },
+    "./operations": {
+      "types": "./dist/operations.d.mts",
+      "import": "./dist/operations.mjs"
+    }
+  },
+  "scripts": {
+    "build": "tsdown src/index.ts src/operations.ts --format esm --dts",
+    "typecheck": "tsc --noEmit"
+  }
+}

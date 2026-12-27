@@ -1,4 +1,4 @@
-import { createDataGrid } from "@dattam/core";
+import { createDataGrid } from "@dattum/core";
 // Compiled by the playground typecheck. No runtime import.
 export function checkStrictTypes() {
   const grid = createDataGrid({
@@ -41,7 +41,7 @@ createDataGrid({
   columns: [{ field: "date", title: "Date", type: "date", nullable: true }],
   rows: [{ id: "p" }],
 });
-import type { StrictColumn } from "@dattam/core";
+import type { StrictColumn } from "@dattum/core";
 const columns = [
   { type: "number", field: "stock", title: "Stock" },
 ] satisfies StrictColumn[];

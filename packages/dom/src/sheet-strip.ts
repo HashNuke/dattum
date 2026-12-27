@@ -3,7 +3,7 @@ import {
   worksheetTabs,
   type MenuCommand,
   type WorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 import { artwork } from "./artwork.js";
 import { sheetPicker } from "./sheet-picker.js";
 
@@ -25,7 +25,7 @@ export type SheetStripOptions = Readonly<{
 
 /**
  * Append Add, All sheets and scrollable worksheet buttons to a host.
- * Import `@dattam/dom/sheets.css`. The caller owns the presenter. Invoke
+ * Import `@dattum/dom/sheets.css`. The caller owns the presenter. Invoke
  * refresh after changing external command availability. Dispose the binding
  * before releasing the presenter to close the picker and release its hold.
  *
@@ -51,10 +51,10 @@ export function bindSheetStrip(
   const nav = doc.createElement("nav"),
     track = doc.createElement("div"),
     alert = doc.createElement("div");
-  nav.className = "dattam-sheets";
+  nav.className = "dattum-sheets";
   nav.setAttribute("aria-label", "Worksheets");
   alert.setAttribute("role", "alert");
-  alert.className = "dattam-sheets-error";
+  alert.className = "dattum-sheets-error";
   alert.hidden = true;
   function button(label: string) {
     const b = doc.createElement("button");

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import assert from "node:assert/strict";
@@ -10,7 +10,7 @@ const server = await preview({
 });
 try {
   const browser = await chromium.launch({
-    executablePath: process.env.DATTAM_CHROMIUM,
+    executablePath: process.env.DATTUM_CHROMIUM,
   });
   try {
     const p = await browser.newPage();

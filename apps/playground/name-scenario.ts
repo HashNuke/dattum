@@ -38,7 +38,7 @@ export async function exerciseNameBox(browser: Browser, base: string) {
         assert.equal(await box.count(), 1);
         assert(
           await cell.evaluate((node) => {
-            const viewport = node.closest(".dattam-viewport, .sheet-window")!;
+            const viewport = node.closest(".dattum-viewport, .sheet-window")!;
             const top = viewport
               .querySelector("thead th")!
               .getBoundingClientRect();
@@ -58,7 +58,7 @@ export async function exerciseNameBox(browser: Browser, base: string) {
         const previous = await box.inputValue();
         const pos = () =>
           p
-            .locator(".dattam-viewport, .sheet-window")
+            .locator(".dattum-viewport, .sheet-window")
             .evaluate((node) => [node.scrollLeft, node.scrollTop]);
         const before = await pos();
         await focus();
@@ -70,7 +70,7 @@ export async function exerciseNameBox(browser: Browser, base: string) {
         );
         await box.fill("XFE1");
         await box.press("Enter");
-        const alert = p.locator(".dattam-address-error");
+        const alert = p.locator(".dattum-address-error");
         await alert.waitFor();
         assert.match(await alert.innerText(), /XFD1048576/);
         const b = (await alert.boundingBox())!;

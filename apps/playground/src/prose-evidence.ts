@@ -7,7 +7,7 @@ import inventory from "./schema-summary.json";
 const labels = {
   paired: "Paired reader examples",
   limited: "Limited reader examples",
-  policy: "Dattam policy",
+  policy: "Dattum policy",
   review: "Review only",
   deferred: "Deferred",
 };

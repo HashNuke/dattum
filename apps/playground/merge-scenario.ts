@@ -2,7 +2,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Browser } from "playwright";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
 import { controls } from "./line-controls.js";
 import { fileAction } from "./starter-scenario.js";
@@ -189,8 +189,8 @@ export async function exerciseMerges(browser: Browser, base: string) {
           readStoredCell(data.workbook.sheets[0], { row: 1, column: 0 }),
           "East",
         );
-        if (process.env.DATTAM_OUTPUT)
-          await file.saveAs(process.env.DATTAM_OUTPUT + "/reviewed-merge.xlsx");
+        if (process.env.DATTUM_OUTPUT)
+          await file.saveAs(process.env.DATTUM_OUTPUT + "/reviewed-merge.xlsx");
         assert.equal(
           readStoredCell(data.workbook.sheets[0], { row: 1, column: 1 }),
           undefined,
@@ -216,8 +216,8 @@ export async function exerciseMerges(browser: Browser, base: string) {
           }),
           "Tea",
         );
-        if (process.env.DATTAM_OUTPUT)
-          await file.saveAs(process.env.DATTAM_OUTPUT + "/undone-merge.xlsx");
+        if (process.env.DATTUM_OUTPUT)
+          await file.saveAs(process.env.DATTUM_OUTPUT + "/undone-merge.xlsx");
       }
       assert.deepEqual(errors, []);
     } finally {

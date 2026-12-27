@@ -1,8 +1,8 @@
-.dattam-viewport {
+.dattum-viewport {
   overflow: auto;
   min-width: 0;
 }
-.dattam {
+.dattum {
   border-spacing: 0;
   table-layout: fixed;
   width: 100%;
@@ -14,7 +14,7 @@
   --line: #e2e6eb;
   --accent: #285ed5;
 }
-.dattam :is(td, th) {
+.dattum :is(td, th) {
   box-sizing: border-box;
   height: 36px;
   border: solid var(--line);
@@ -24,32 +24,32 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.dattam th {
+.dattum th {
   background: #f6f7fa;
   color: #535d6d;
   font-size: 12px;
   font-weight: 500;
   user-select: none;
 }
-.dattam th[aria-selected] {
+.dattum th[aria-selected] {
   cursor: pointer;
 }
-.dattam thead th {
+.dattum thead th {
   position: sticky;
   top: 0;
   z-index: 2;
   width: 150px;
 }
-.dattam th:first-child {
+.dattum th:first-child {
   width: 46px;
   position: sticky;
   left: 0;
   z-index: 1;
 }
-.dattam thead th:first-child {
+.dattum thead th:first-child {
   z-index: 3;
 }
-.dattam td {
+.dattum td {
   cursor: cell;
   padding-inline: 6px;
   border: 0;
@@ -58,40 +58,40 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.dattam td :is(input, textarea) {
+.dattum td :is(input, textarea) {
   user-select: text;
   -webkit-user-select: text;
 }
-.dattam td[aria-selected="true"] {
+.dattum td[aria-selected="true"] {
   outline: none;
   background: #eef4ff;
 }
-.dattam th[aria-selected="true"],
-.dattam td[aria-selected="true"][tabindex="0"] {
+.dattum th[aria-selected="true"],
+.dattum td[aria-selected="true"][tabindex="0"] {
   background: #dce9ff;
 }
-.dattam td[data-edges]::after {
+.dattum td[data-edges]::after {
   content: "";
   pointer-events: none;
   position: absolute;
   inset: 0;
   border: 0 solid var(--accent);
 }
-.dattam td[data-edges*="t"]::after {
+.dattum td[data-edges*="t"]::after {
   border-top-width: 2px;
 }
-.dattam td[data-edges*="b"]::after {
+.dattum td[data-edges*="b"]::after {
   border-bottom-width: 2px;
 }
-.dattam td[data-edges*="l"]::after {
+.dattum td[data-edges*="l"]::after {
   border-left-width: 2px;
 }
-.dattam td[data-edges*="r"]::after {
+.dattum td[data-edges*="r"]::after {
   border-right-width: 2px;
 }
 /* The selection outline is drawn above the editor by the cell pseudo-element.
    Use the same text origin in both modes, even after a row resize. */
-.dattam td textarea {
+.dattum td textarea {
   height: 100%;
   resize: none;
   position: absolute;
@@ -103,7 +103,7 @@
   border-radius: 0;
   outline: none;
   padding-inline: inherit;
-  padding-block: max(0px, calc((var(--dattam-height, 36px) - 1lh) / 2)) 0;
+  padding-block: max(0px, calc((var(--dattum-height, 36px) - 1lh) / 2)) 0;
   text-align: inherit;
   color: inherit;
   font: inherit;
@@ -111,46 +111,46 @@
   background-color: inherit;
   scrollbar-width: none;
 }
-.dattam-value-bar {
+.dattum-value-bar {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
   padding: 12px;
 }
-.dattam-value-bar textarea {
+.dattum-value-bar textarea {
   flex: 1;
   min-width: 100px;
   padding: 6px;
   font: inherit;
   resize: vertical;
 }
-.dattam-sheet [role="alert"] {
+.dattum-sheet [role="alert"] {
   color: #a52518;
 }
-.dattam-sheet :is([role="status"], [role="alert"]):not(:empty) {
+.dattum-sheet :is([role="status"], [role="alert"]):not(:empty) {
   padding: 8px 12px;
   overflow-wrap: anywhere;
   max-height: 140px;
   overflow: auto;
 }
-.dattam-sheet td[tabindex="0"] {
+.dattum-sheet td[tabindex="0"] {
   outline-width: 3px;
 }
 
-.dattam-records > div:first-child,
-.dattam-records label {
+.dattum-records > div:first-child,
+.dattum-records label {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
-.dattam-records > div:first-child {
+.dattum-records > div:first-child {
   padding: 10px 16px;
   min-height: calc(2.8em + 14px);
   box-sizing: content-box;
 }
-.dattam-records :is(select, input, textarea) {
+.dattum-records :is(select, input, textarea) {
   font: inherit;
   border: 1px solid #b6c1d1;
   border-radius: 6px;
@@ -158,21 +158,21 @@
   max-width: 100%;
   box-sizing: border-box;
 }
-.dattam-records [role="alert"]:not(:empty) {
+.dattum-records [role="alert"]:not(:empty) {
   padding: 8px 16px;
   color: #a52518;
 }
-:is(.dattam-records, .dattam-sheet) .dattam th:first-child {
+:is(.dattum-records, .dattum-sheet) .dattum th:first-child {
   width: 84px;
 }
-.dattam-records button:disabled {
+.dattum-records button:disabled {
   opacity: 0.55;
 }
 @media (forced-colors: active) {
-  .dattam td[data-edges]::after {
+  .dattum td[data-edges]::after {
     border-color: Highlight;
   }
-  .dattam td[tabindex="0"] {
+  .dattum td[tabindex="0"] {
     outline: 2px dotted Highlight;
     outline-offset: -5px;
   }
@@ -180,12 +180,12 @@
 
 /* Lucide ChevronDown 1.96.0. See THIRD_PARTY_NOTICES. Use the same
    geometry for native fields and the menu triggers in both layouts. */
-:is(.dattam-controls, .dattam-records, .dattam-filter, .dattam-tools) {
-  --dattam-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' stroke='%23445a72' fill='none' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/%3E%3C/svg%3E");
+:is(.dattum-controls, .dattum-records, .dattum-filter, .dattum-tools) {
+  --dattum-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6' stroke='%23445a72' fill='none' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/%3E%3C/svg%3E");
 }
 /* Hosts can opt in. Keep list boxes and forced-color selects native. */
 @media (forced-colors: none) {
-  :is(.dattam-controls, .dattam-records, .dattam-filter)
+  :is(.dattum-controls, .dattum-records, .dattum-filter)
     select:not([multiple]):not([size]) {
     appearance: none;
     padding-inline: 10px 32px;
@@ -193,40 +193,40 @@
     box-sizing: border-box;
     max-width: 100%;
     text-overflow: ellipsis;
-    background-image: var(--dattam-chevron);
+    background-image: var(--dattum-chevron);
     background-position: right 4px center;
     background-repeat: no-repeat;
     background-size: 24px;
   }
-  :is(.dattam-controls, .dattam-records, .dattam-filter)
+  :is(.dattum-controls, .dattum-records, .dattum-filter)
     select:not([multiple]):not([size]):dir(rtl) {
     background-position: left 4px center;
   }
 }
-.dattam tbody :is(td, th) {
+.dattum tbody :is(td, th) {
   /* Reserve a full line even on a formatted blank before typing starts. */
-  height: max(var(--dattam-height, 36px), 1lh);
+  height: max(var(--dattum-height, 36px), 1lh);
 }
-.dattam-size {
+.dattum-size {
   position: absolute;
   touch-action: none;
   z-index: 1;
 }
-.dattam-size[aria-orientation="vertical"] {
+.dattum-size[aria-orientation="vertical"] {
   inset: 0 0 0 auto;
   width: 8px;
   cursor: col-resize;
 }
-.dattam-size[aria-orientation="horizontal"] {
+.dattum-size[aria-orientation="horizontal"] {
   inset: auto 0 0;
   height: 8px;
   cursor: row-resize;
 }
 /* Keep the pointer target generous without painting its full area. */
-.dattam-size:focus-visible {
+.dattum-size:focus-visible {
   outline: none;
 }
-.dattam-size:is(:hover, :focus-visible, [data-dragging])::after {
+.dattum-size:is(:hover, :focus-visible, [data-dragging])::after {
   content: "";
   position: absolute;
   right: 0;
@@ -234,21 +234,21 @@
   background: var(--accent);
   pointer-events: none;
 }
-.dattam-size[aria-orientation="vertical"]::after {
+.dattum-size[aria-orientation="vertical"]::after {
   top: 0;
   width: 2px;
 }
-.dattam-size[aria-orientation="horizontal"]::after {
+.dattum-size[aria-orientation="horizontal"]::after {
   left: 0;
   height: 2px;
 }
 @media (forced-colors: active) {
-  .dattam-size::after {
+  .dattum-size::after {
     forced-color-adjust: none;
     background: Highlight !important;
   }
 }
-.dattam-size-preview {
+.dattum-size-preview {
   position: fixed;
   z-index: 2147483647;
   pointer-events: none;
@@ -258,7 +258,7 @@
   border-radius: 4px;
   font: 14px/1.5 system-ui;
 }
-.dattam th button.dattam-sort {
+.dattum th button.dattum-sort {
   display: block;
   width: 100%;
   height: 32px;
@@ -273,27 +273,27 @@
   padding: 0;
   cursor: pointer;
 }
-.dattam th button.dattam-sort:hover {
+.dattum th button.dattum-sort:hover {
   color: var(--accent);
   text-decoration: underline;
 }
-.dattam th[aria-sort="ascending"] .dattam-sort::after,
-.dattam-filter th[aria-sort="ascending"] button:first-child::after {
+.dattum th[aria-sort="ascending"] .dattum-sort::after,
+.dattum-filter th[aria-sort="ascending"] button:first-child::after {
   content: " ↑";
 }
-.dattam th[aria-sort="descending"] .dattam-sort::after,
-.dattam-filter th[aria-sort="descending"] button:first-child::after {
+.dattum th[aria-sort="descending"] .dattum-sort::after,
+.dattum-filter th[aria-sort="descending"] button:first-child::after {
   content: " ↓";
 }
 
-.dattam-menubar {
+.dattum-menubar {
   display: flex;
   gap: 2px;
   padding: 4px 10px;
   border-bottom: 1px solid #dfe4ec;
   overflow: auto;
 }
-.dattam-popup {
+.dattum-popup {
   position: fixed;
   z-index: 2147483646;
   width: min(216px, calc(100vw - 8px));
@@ -306,7 +306,7 @@
   border-radius: 6px;
   box-shadow: 0 6px 18px rgb(23 35 58 / 14%);
 }
-:is(.dattam-menubar, .dattam-popup) button {
+:is(.dattum-menubar, .dattum-popup) button {
   padding: 6px 12px;
   font:
     500 14px/1.45 system-ui,
@@ -319,40 +319,40 @@
   border-radius: 4px;
   white-space: nowrap;
 }
-.dattam-popup button {
+.dattum-popup button {
   display: block;
   width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.dattam-popup [role="separator"] {
+.dattum-popup [role="separator"] {
   height: 1px;
   background: #dfe4ec;
   margin: 4px;
 }
-:is(.dattam-menubar, .dattam-popup)
+:is(.dattum-menubar, .dattum-popup)
   button:is(:hover, :focus-visible, [aria-expanded="true"]) {
   background: #e8efff;
   color: #1848ab;
   outline-offset: -2px;
 }
-.dattam-popup button[aria-disabled="true"] {
+.dattum-popup button[aria-disabled="true"] {
   color: #717887;
   cursor: default;
 }
 
-.dattam-tabs {
+.dattum-tabs {
   display: flex;
   align-items: stretch;
   border-bottom: 1px solid #dfe4ec;
   background: #f6f8fb;
   padding-inline: 10px;
 }
-.dattam-tabs .dattam-menubar {
+.dattum-tabs .dattum-menubar {
   border: 0;
   padding: 2px;
 }
-.dattam-tabs .dattam-home {
+.dattum-tabs .dattum-home {
   font:
     600 14px system-ui,
     sans-serif;
@@ -365,10 +365,10 @@
   margin-inline: 6px;
   padding: 4px;
 }
-.dattam-tabs .dattam-home[aria-expanded="false"] {
+.dattum-tabs .dattum-home[aria-expanded="false"] {
   border-color: transparent;
 }
-.dattam-ribbon:not([hidden]) {
+.dattum-ribbon:not([hidden]) {
   display: flex;
   overflow-x: auto;
   scrollbar-width: thin;
@@ -380,29 +380,29 @@
     13px/1.3 system-ui,
     sans-serif;
 }
-.dattam-tools {
+.dattum-tools {
   flex: none;
   padding-inline: 14px;
   display: grid;
   grid-template-rows: 1fr auto;
   gap: 4px;
 }
-.dattam-tools + .dattam-tools {
+.dattum-tools + .dattum-tools {
   border-inline-start: 1px solid #d6dce5;
 }
-.dattam-tools > span {
+.dattum-tools > span {
   font-size: 11px;
   text-align: center;
   color: #566379;
 }
-.dattam-tools > div {
+.dattum-tools > div {
   display: grid;
   grid-auto-flow: column;
   grid-template-rows: repeat(2, 30px);
   grid-auto-columns: auto;
   gap: 2px;
 }
-.dattam-tools button {
+.dattum-tools button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -417,28 +417,28 @@
   border-radius: 4px;
   min-width: 34px;
 }
-.dattam-tools button:is(:hover, :focus-visible) {
+.dattum-tools button:is(:hover, :focus-visible) {
   background: #edf2fa;
   border-color: #cdd8ea;
 }
-.dattam-tools button:focus-visible {
+.dattum-tools button:focus-visible {
   outline: 2px solid #2458b7;
   outline-offset: -2px;
 }
-.dattam-tools button[aria-pressed="true"] {
+.dattum-tools button[aria-pressed="true"] {
   background: #dae7ff;
   color: #1547a6;
   border-color: #94b1e6;
 }
-.dattam-tools button[aria-pressed="mixed"] {
+.dattum-tools button[aria-pressed="mixed"] {
   background: linear-gradient(135deg, #dae7ff 50%, transparent 50%);
   border-color: #94b1e6;
 }
-.dattam-tools button[aria-disabled="true"] {
+.dattum-tools button[aria-disabled="true"] {
   opacity: 0.48;
   cursor: default;
 }
-.dattam-tools svg {
+.dattum-tools svg {
   width: 18px;
   height: 18px;
   fill: none;
@@ -447,42 +447,42 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.dattam-tools [data-command="bold"] svg {
+.dattum-tools [data-command="bold"] svg {
   stroke-width: 3.3;
 }
-.dattam-tools [data-command="fill"] svg {
+.dattum-tools [data-command="fill"] svg {
   fill: #fff2a8;
 }
-.dattam-tools [data-command="fontColor"] svg {
+.dattum-tools [data-command="fontColor"] svg {
   stroke: #bb2633;
 }
-.dattam-tools [data-command="paste"] {
+.dattum-tools [data-command="paste"] {
   grid-row: span 2;
   flex-direction: column;
 }
-.dattam-tools [data-command="paste"] svg {
+.dattum-tools [data-command="paste"] svg {
   width: 30px;
   height: 30px;
   stroke: #96631b;
   fill: #fff3d4;
 }
-.dattam-tools :is([data-command="copy"], [data-command="copyCsv"]) {
+.dattum-tools :is([data-command="copy"], [data-command="copyCsv"]) {
   justify-content: flex-start;
 }
-.dattam-tools
+.dattum-tools
   :is([data-command="copy"], [data-command="copyCsv"], [data-command="wrap"])
   svg {
   stroke: #2156ad;
 }
-.dattam-tools [data-command="clearStyle"] svg {
+.dattum-tools [data-command="clearStyle"] svg {
   stroke: #9a4375;
 }
-.dattam-tools hr {
+.dattum-tools hr {
   grid-row: span 2;
   border: 0;
   border-left: 1px solid #d6dce5;
 }
-.dattam-tools
+.dattum-tools
   > div:has(
     [data-command="bold"],
     [data-command="left"],
@@ -491,98 +491,98 @@
   grid-auto-flow: row;
   grid-template-columns: repeat(3, auto);
 }
-.dattam-tools > div:has([data-command="left"]) [data-command="wrap"],
-.dattam-tools [data-command="numberFormat"] {
+.dattum-tools > div:has([data-command="left"]) [data-command="wrap"],
+.dattum-tools [data-command="numberFormat"] {
   grid-column: span 3;
 }
-.dattam-tools > div:has([data-command="clearStyle"]) {
+.dattum-tools > div:has([data-command="clearStyle"]) {
   grid-auto-flow: row;
   grid-template-columns: repeat(2, auto);
 }
-.dattam-tools [data-command="clearStyle"] {
+.dattum-tools [data-command="clearStyle"] {
   grid-column: span 2;
 }
-.dattam-filter {
+.dattum-filter {
   font:
     14px/1.45 system-ui,
     sans-serif;
   color: #232b35;
 }
-.dattam-filter > div:first-child {
+.dattum-filter > div:first-child {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
   margin-block: 12px;
 }
-.dattam-filter-area {
+.dattum-filter-area {
   display: flex;
   align-items: start;
   gap: 16px;
 }
-.dattam-filter-area .dattam-viewport {
+.dattum-filter-area .dattum-viewport {
   flex: 1;
 }
-.dattam-filter-area form {
+.dattum-filter-area form {
   width: min(230px, 100%);
   box-sizing: border-box;
   padding: 12px;
   background: #f6f7fa;
 }
-.dattam-filter-area form :is(button, input, select) {
+.dattum-filter-area form :is(button, input, select) {
   max-width: 100%;
   margin-block: 4px;
   box-sizing: border-box;
   overflow-wrap: anywhere;
 }
-.dattam-filter-area form :is(input, select) {
+.dattum-filter-area form :is(input, select) {
   width: 100%;
   min-height: 32px;
 }
-.dattam-filter-area form strong {
+.dattum-filter-area form strong {
   display: block;
   font-size: 16px;
 }
-.dattam-filter [role="alert"] {
+.dattum-filter [role="alert"] {
   color: #a62339;
 }
-.dattam-filter thead button {
+.dattum-filter thead button {
   color: inherit;
   background: transparent;
   border: 0;
   padding: 4px 6px;
   cursor: pointer;
 }
-.dattam-filter
+.dattum-filter
   thead
   button:is(:hover, [aria-pressed="true"], [aria-expanded="true"]) {
   color: #1543a2;
   background: #dce9ff;
 }
 @media (max-width: 680px) {
-  .dattam-filter-area {
+  .dattum-filter-area {
     flex-direction: column-reverse;
   }
-  .dattam-filter-area .dattam-viewport {
+  .dattum-filter-area .dattum-viewport {
     flex: none;
     width: 100%;
   }
 }
-.dattam-tools button[aria-haspopup] {
+.dattum-tools button[aria-haspopup] {
   justify-content: space-between;
   border-color: #cdd8ea;
   padding-inline: 8px 2px;
 }
-.dattam-tools button[aria-haspopup]::after {
+.dattum-tools button[aria-haspopup]::after {
   content: "";
   flex: none;
   width: 24px;
   height: 24px;
-  mask: var(--dattam-chevron);
+  mask: var(--dattum-chevron);
   background: currentColor;
   forced-color-adjust: preserve-parent-color;
 }
-.dattam-popup [aria-checked][style]::before {
+.dattum-popup [aria-checked][style]::before {
   content: "";
   display: inline-block;
   width: 12px;
@@ -591,11 +591,11 @@
   background: var(--swatch);
   box-shadow: inset 0 0 0 1px #0002;
 }
-.dattam-popup [aria-checked="true"]::after {
+.dattum-popup [aria-checked="true"]::after {
   content: "✓";
   float: right;
 }
-.dattam-tools
+.dattum-tools
   > div:has([data-command="fontFamily"] + [data-command="fontSize"]):has(
     [data-command="bold"]
   ) {
@@ -603,19 +603,19 @@
     repeat(5, minmax(34px, auto)) minmax(30px, auto)
     minmax(34px, auto) minmax(30px, auto);
 }
-.dattam-tools
+.dattum-tools
   > div:has([data-command="bold"])
   [data-command="fontFamily"]:has(+ [data-command="fontSize"]) {
   grid-column: span 5;
 }
-.dattam-tools
+.dattum-tools
   > div:has([data-command="bold"])
   [data-command="fontFamily"]
   + [data-command="fontSize"] {
   grid-column: span 3;
 }
-.dattam-tools [data-command="fill"] + [data-command="fillColor"],
-.dattam-tools [data-command="fontColor"] + [data-command="textColor"] {
+.dattum-tools [data-command="fill"] + [data-command="fillColor"],
+.dattum-tools [data-command="fontColor"] + [data-command="textColor"] {
   min-width: 0;
   padding: 0;
   font-size: 0;
@@ -623,6 +623,6 @@
   justify-content: center;
   box-shadow: inset 0 -3px var(--swatch);
 }
-.dattam-tools [data-command="numberFormat"] {
+.dattum-tools [data-command="numberFormat"] {
   min-width: 13em;
 }

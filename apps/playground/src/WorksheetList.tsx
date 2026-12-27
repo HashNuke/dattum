@@ -3,8 +3,8 @@ import {
   createWorksheetList,
   type FilterView,
   type WorkbookPresenter,
-} from "@dattam/core";
-import { FilterGrid } from "@dattam/react";
+} from "@dattum/core";
+import { FilterGrid } from "@dattum/react";
 import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { WorksheetPane } from "./WorksheetPane";

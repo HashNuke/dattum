@@ -151,9 +151,9 @@ export async function exerciseCompatibility(browser: Browser, base: string) {
           const path = await copy.path();
           const entries = unzipSync(await readFile(path));
           assert.doesNotMatch(strFromU8(entries["xl/workbook.xml"]), /extLst/);
-          if (!touch && process.env.DATTAM_OUTPUT)
+          if (!touch && process.env.DATTUM_OUTPUT)
             await copy.saveAs(
-              join(process.env.DATTAM_OUTPUT, "compatibility-copy.xlsx"),
+              join(process.env.DATTUM_OUTPUT, "compatibility-copy.xlsx"),
             );
           await picker.setInputFiles(path);
           await source

@@ -8,7 +8,7 @@ import {
   type TraceDirection,
   type TraceMatch,
   type WorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 import { WorksheetPane } from "./WorksheetPane";
 
 type Result = {

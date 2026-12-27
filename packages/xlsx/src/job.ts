@@ -1,6 +1,6 @@
 import type { XlsxDialect } from "./index.js";
 import type { PivotExport } from "./pivot-types.js";
-import type { Workbook } from "@dattam/core";
+import type { Workbook } from "@dattum/core";
 import { inputLimit } from "./limit.js";
 /** A local workbook job failure. Cancellation and timeout always terminate the worker. */
 export class XlsxError extends Error {

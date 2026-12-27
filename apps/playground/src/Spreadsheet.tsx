@@ -5,7 +5,7 @@ import { GoToCell } from "./GoToCell";
 import { focusWorkbook } from "./worksheet-files";
 import { ImportedWorksheet } from "./ImportedWorksheet";
 import "./worksheet-files.css";
-import "@dattam/dom/sheets.css";
+import "@dattum/dom/sheets.css";
 import {
   createFeedback,
   sheetCommand,
@@ -13,7 +13,7 @@ import {
   type DeletionSummary,
   type MergeSummary,
   type Feedback,
-} from "@dattam/core";
+} from "@dattum/core";
 import { ConfirmationDialog } from "./ConfirmationDialog";
 import { WorksheetNotice, type Notice, MergeEffects } from "./WorksheetNotice";
 import { DeletionEffects } from "./DeletionEffects";
@@ -26,7 +26,7 @@ import {
   bindFormulaHighlights,
   bindWorksheetView,
   createWorksheetToolbar,
-} from "@dattam/dom";
+} from "@dattum/dom";
 import { TracePane } from "./TracePane";
 import { ListPane, WorksheetList, type ListSession } from "./WorksheetList";
 import { WorkbookExercise } from "./WorkbookExercise";
@@ -40,7 +40,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { WorksheetGrid, SheetStrip } from "@dattam/react";
+import { WorksheetGrid, SheetStrip } from "@dattum/react";
 import { sheetMenus, type WorksheetTool } from "./sheet-menus";
 import {
   createWorkspace,
@@ -56,11 +56,11 @@ function workspaceView(hold: () => () => void): typeof bindWorksheetView {
   return (root, presenter) => {
     const release = bindWorksheetView(root, presenter);
     const field = root.querySelector<HTMLTextAreaElement>(
-      ".dattam-value-bar textarea",
+      ".dattum-value-bar textarea",
     )!;
     const bar = bindFormulaBar(field);
     const nameBox = bindNameBox(
-      root.querySelector<HTMLElement>(".dattam-value-bar strong")!,
+      root.querySelector<HTMLElement>(".dattum-value-bar strong")!,
       presenter,
       { hold },
     );
@@ -331,7 +331,7 @@ function AuthoredWorksheet({
     if (!mounted) return;
     const editing = presenter.getSnapshot().mode === "edit";
     const field = host.current?.querySelector<HTMLElement>(
-      editing ? ".dattam-value-bar textarea" : 'td[tabindex="0"]',
+      editing ? ".dattum-value-bar textarea" : 'td[tabindex="0"]',
     );
     field?.focus();
     if (field instanceof HTMLTextAreaElement)
@@ -392,7 +392,7 @@ function AuthoredWorksheet({
   return (
     <div className="workspace-body">
       <div
-        className="workspace-sheet dattam-compact"
+        className="workspace-sheet dattum-compact"
         inert={!!list}
         ref={host}
         onFocusCapture={(event) => {

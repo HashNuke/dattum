@@ -7,13 +7,13 @@ In **Collaboration**, pause deliveries. The initial named table is revision 1. D
 Give each ordered document stream a protocol version, document ID, epoch and engine settings ID. Change the epoch when restarting without the old receipt history. Authorize the entire workbook before giving anyone a snapshot. Authenticate participants through the host connection. Never derive the sender from the edit payload.
 
 ```ts
-import { createWorkbookAuthority, createReplica } from "@dattam/core";
+import { createWorkbookAuthority, createReplica } from "@dattum/core";
 
 const room = {
   version: 1,
   document: "sales",
   epoch: "session-1",
-  engine: "dattam-1",
+  engine: "dattum-1",
 } as const;
 const host = createWorkbookAuthority(room, workbook, canWrite);
 const client = createReplica(room, authenticatedUser, host.snapshot());

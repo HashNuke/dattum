@@ -7,7 +7,7 @@ const server = await preview({
 });
 try {
   const browser = await chromium.launch({
-    executablePath: process.env.DATTAM_CHROMIUM,
+    executablePath: process.env.DATTUM_CHROMIUM,
   });
   try {
     const p = await browser.newPage();
@@ -34,7 +34,7 @@ try {
     await see("No matching rows");
     await b("Read Price").click();
     await see("permission_denied");
-    await p.locator("table.dattam td").nth(9).dblclick();
+    await p.locator("table.dattum td").nth(9).dblclick();
     const input = p.getByLabel("Cell value");
     await input.fill("18");
     await input.press("Enter");

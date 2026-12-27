@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createWorkbook } from "@dattam/core";
+import { createWorkbook } from "@dattum/core";
 import { importXlsx, type XlsxImport } from "./src/index.js";
 
 const success: XlsxImport = {
@@ -46,7 +46,7 @@ function workers() {
     }
   }
   vi.stubGlobal("Worker", TestWorker);
-  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("__DATTUM_WORKER__", "");
   const revoke = vi.spyOn(URL, "revokeObjectURL");
   return {
     started,
@@ -129,7 +129,7 @@ it("does not post if a host cancels during worker construction", async () => {
   const controller = new AbortController();
   const terminate = vi.fn(),
     post = vi.fn();
-  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("__DATTUM_WORKER__", "");
   vi.stubGlobal(
     "Worker",
     class {

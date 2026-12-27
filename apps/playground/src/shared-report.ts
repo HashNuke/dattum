@@ -4,7 +4,7 @@ import {
   buildPivot,
   createAgentWriter,
   type Workbook,
-} from "@dattam/core";
+} from "@dattum/core";
 /** Recalculate through each participant's accepted snapshot. No transmitted totals. */
 export function salesReport(book: Workbook) {
   const source = createTableSource(

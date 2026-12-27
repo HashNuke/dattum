@@ -5,7 +5,7 @@ import {
   readStoredCell,
   type WorkbookEditor,
   type WorkbookValidator,
-} from "@dattam/core";
+} from "@dattum/core";
 export function inventory() {
   const sample = [
     ["Product", "Stock", "Reserved", "Available", "Location"],

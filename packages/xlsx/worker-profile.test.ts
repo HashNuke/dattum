@@ -20,7 +20,7 @@ it("preserves observed package identity and stable import failures across struct
       undefined | ((event: { data: unknown }) => Promise<void>),
   };
   vi.stubGlobal("self", stub);
-  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("__DATTUM_WORKER__", "");
   const dispose = vi.fn();
   vi.stubGlobal(
     "Worker",

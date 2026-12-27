@@ -1,4 +1,4 @@
-import { parseAddress } from "@dattam/core";
+import { parseAddress } from "@dattum/core";
 
 // Validate the anchor positions before removing them. The core address parser
 // enforces both worksheet boundaries, including the last column XFD.

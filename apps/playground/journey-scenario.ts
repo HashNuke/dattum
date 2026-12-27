@@ -88,10 +88,10 @@ async function download(p: Page, sales: boolean, scale: number) {
     p.waitForEvent("download"),
     fileAction(p, "Download XLSX"),
   ]);
-  if (process.env.DATTAM_OUTPUT)
+  if (process.env.DATTUM_OUTPUT)
     await file.saveAs(
       join(
-        process.env.DATTAM_OUTPUT,
+        process.env.DATTUM_OUTPUT,
         "exercise-" + (sales ? "sales" : "blank") + "-" + scale + ".xlsx",
       ),
     );
@@ -202,7 +202,7 @@ export async function exerciseWorkbooks(browser: Browser, base: string) {
       await begin();
       assert(
         await cell("Z80").evaluate((el) => {
-          const area = el.closest(".dattam-viewport")!.getBoundingClientRect();
+          const area = el.closest(".dattum-viewport")!.getBoundingClientRect();
           const rect = el.getBoundingClientRect();
           return rect.bottom <= area.bottom + 1 && rect.right <= area.right + 1;
         }),

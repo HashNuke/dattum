@@ -21,7 +21,7 @@ Choose **Cancel import** to keep working in the current workbook. **Dismiss** re
 
 If an import is slow, you can start a cell edit while it runs. A cancellation or failed read keeps the draft. The name box and Open XLSX command stay disabled during an edit. Finish with Enter or cancel with Escape before choosing a different file.
 
-The worker has a 60-second default timeout. Loading the file tools and reading the local file happen first. Cancelling during either step stops Dattam waiting for the result. The browser may finish that work in the background.
+The worker has a 60-second default timeout. Loading the file tools and reading the local file happen first. Cancelling during either step stops Dattum waiting for the result. The browser may finish that work in the background.
 
 ## Inspect the file in the focused example
 
@@ -35,7 +35,7 @@ Double-click a cell or press F2 to edit in place. The value bar shares the same 
 
 A worksheet can provide several versions of a cell for readers with different capabilities. To see the effect, open the **Open an XLSX file** demo and choose **Open compatibility sample**. You can also load [the Strict sample](../../packages/xlsx/fixtures/alternate-strict.xlsx) in Spreadsheet.
 
-1. Look at Orders B1. Dattam selects 5. LibreOffice Calc 26.2.7.3 used the fallback 37 in this example. Other files and readers can make different choices.
+1. Look at Orders B1. Dattum selects 5. LibreOffice Calc 26.2.7.3 used the fallback 37 in this example. Other files and readers can make different choices.
 2. Double-click B1, enter 8 and press Enter. The change stays in the current session.
 3. In Spreadsheet, choose **Review import**. In the file demo, the details are already on screen. Expand **Compatibility details** in **Source workbook**. This worksheet used one supported version and one fallback across two groups. It skipped three alternatives.
 4. A data-only download is unavailable because a new file could lose values intended for another reader. **Download original** keeps all the versions and excludes your edits.
@@ -57,7 +57,7 @@ A data-only copy can omit known row and font metrics, worksheet and view IDs, a 
 `importXlsx` includes an optional `compatibility` report for affected parts the reader consumed. Its absence gives no information about unread parts. The report lists up to 128 affected parts in archive order. `index` is zero-based and matches the part in `inspectXlsx` for the same bytes. The playground displays the number starting at one.
 
 ```ts
-import type { XlsxImport } from "@dattam/xlsx";
+import type { XlsxImport } from "@dattum/xlsx";
 
 function reviewImport(result: XlsxImport) {
   const report = result.compatibility;
@@ -97,8 +97,8 @@ Dates remain numbers in the original date system. In a data-only copy they lose 
 After a user confirms a data-only copy, pass the blocked reasons through unchanged. An omitted `dialect` selects `"transitional"`. To explicitly keep the observed source dialect, set `dialect: imported.dialect`.
 
 ```ts
-import { exportXlsx, type XlsxImport, type XlsxDialect } from "@dattam/xlsx";
-import type { Workbook } from "@dattam/core";
+import { exportXlsx, type XlsxImport, type XlsxDialect } from "@dattum/xlsx";
+import type { Workbook } from "@dattum/core";
 
 function confirmedCopy(
   book: Workbook,
@@ -130,7 +130,7 @@ The observed dialect comes from the relationship to the workbook and the XML nam
 ### Read the observation in a host
 
 ```ts
-import { importXlsx, inputLimit } from "@dattam/xlsx";
+import { importXlsx, inputLimit } from "@dattum/xlsx";
 
 async function openLocal(file: File, signal: AbortSignal) {
   if (file.size > inputLimit) throw new RangeError("Workbook too large");
@@ -150,7 +150,7 @@ A conflicting declaration or mixed workbook namespace raises `XlsxError` with co
 
 ## Inspect file contents
 
-1. Open [calc-catalog.xlsx](../../packages/xlsx/fixtures/calc-catalog.xlsx). Calc saved the text **View catalog** in A1 with an external link. Dattam shows the text and leaves the link inactive.
+1. Open [calc-catalog.xlsx](../../packages/xlsx/fixtures/calc-catalog.xlsx). Calc saved the text **View catalog** in A1 with an external link. Dattum shows the text and leaves the link inactive.
 2. Choose **Review import → Inspect file**. In the workbook demo, choose **Inspect file** from the sidebar. Both show 11 parts and 8 connections for this example.
 3. Choose **Used for cells**, then type `sheet1` in the search box. The detail pane shows the compressed and expanded sizes of the worksheet, its media type and a SHA-256 digest. **External hyperlink omitted** identifies the missing interaction. The destination is absent from the report.
 4. Follow the incoming connection to `xl/workbook.xml`. This clears the filter so the new part is visible. Expand **File SHA-256** to identify the entire original.
@@ -165,7 +165,7 @@ Files with a package signature marker are restricted to **Download original**. T
 Load the inspector entry before going offline. A file with an unreadable package graph can yield a partial inventory. A damaged archive can reject the operation before any parts are available.
 
 ```ts
-import { inspectXlsx, XlsxError } from "@dattam/xlsx/inspect";
+import { inspectXlsx, XlsxError } from "@dattum/xlsx/inspect";
 
 async function listSheets(file: File, signal: AbortSignal) {
   try {
@@ -234,11 +234,11 @@ The independent `calc-sum.xlsx` fixture contains three formulas saved by LibreOf
 
 The importer enforces limits including 32 MiB compressed, 128 MiB expanded total, 96 MiB per part, 4,096 ZIP entries, 65,536 relationships, 128 sheets and one million cell records. Other limits apply to XML, strings and compression ratios. Hidden sheets and hidden rows or columns, linked content and encrypted files can prevent import.
 
-Run `npm test -- packages/xlsx` for fixture tests. For the offline browser walkthrough, install Chromium with `npx playwright install chromium` or point `DATTAM_CHROMIUM` at its executable, then run `npm run test:xlsx`. Set `DATTAM_COPY` to an output path to retain the edited file for independent verification.
+Run `npm test -- packages/xlsx` for fixture tests. For the offline browser walkthrough, install Chromium with `npx playwright install chromium` or point `DATTUM_CHROMIUM` at its executable, then run `npm run test:xlsx`. Set `DATTUM_COPY` to an output path to retain the edited file for independent verification.
 
 The main worksheet walkthrough downloads the edited stock example. LibreOffice Calc opened the data-only copy without a repair prompt, calculated C2 as 34 and changed it to 38 when B2 became 19. These results apply to the tested fixture.
 
-The browser check also opens `typed-calc.xlsx`, authored in Calc 26.2.7.3, and inspects text, a number, a formula and its cached result by address. When Calc re-saved the separate Dattam export, it converted false and the error to formulas and dropped the empty text cell. The re-saved file is a different artifact from the Dattam download.
+The browser check also opens `typed-calc.xlsx`, authored in Calc 26.2.7.3, and inspects text, a number, a formula and its cached result by address. When Calc re-saved the separate Dattum export, it converted false and the error to formulas and dropped the empty text cell. The re-saved file is a different artifact from the Dattum download.
 
 Use **Go to cell** to jump to a distant address, for example AZ50000. **Developer details** shows the rendered range and mounted cell count. Scrolling moves the window without changing the selection. The value bar keeps literal line breaks and the grid displays a ↵ marker for each one.
 
@@ -252,7 +252,7 @@ C2. The original cached result is now labeled stale. The original file
 remains available. This fixture blocks data-only export.
 
 ```js
-import { inspectExpression, readStoredCell } from "@dattam/core";
+import { inspectExpression, readStoredCell } from "@dattum/core";
 
 const stored = readStoredCell(sheet, { row: 1, column: 2 });
 const info = inspectExpression(stored, workbook.revision);

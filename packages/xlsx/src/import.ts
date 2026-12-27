@@ -12,7 +12,7 @@ import {
   type Scalar,
   type StoredCell,
   type SheetSource,
-} from "@dattam/core";
+} from "@dattum/core";
 import { safeFormula } from "./formula.js";
 import { unpack } from "./archive.js";
 import { scan, attribute, type Parts } from "./xml.js";

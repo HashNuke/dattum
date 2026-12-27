@@ -4,7 +4,7 @@ import {
   projectWorksheetOrder,
   type WorkbookPresenter,
   type WorksheetOrder,
-} from "@dattam/core";
+} from "@dattum/core";
 
 const area = { row: 0, column: 0, rows: 5, columns: 5, header: true };
 export function OrderedRange({

@@ -9,7 +9,7 @@ import {
   createWorkbookPresenter,
   createAgentReader,
   type StoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 const fields = ["Region", "Product", "Units", "Price", "Amount"];
 const data = [
   ["East", "Tea", 2, 4.5, 9],

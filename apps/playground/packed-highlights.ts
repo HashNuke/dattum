@@ -5,10 +5,10 @@ import type { Browser } from "playwright";
 /** Load the optional stylesheet from the tarball and exercise the plain JS mount. */
 export async function checkHighlights(browser: Browser, dir: string) {
   const source = `
- import {createAuthoredWorkbook,createWorkbook,createWorkbookPresenter} from "@dattam/core";
- import {mountWorksheet,bindFormulaHighlights} from "@dattam/dom";
- import "@dattam/dom/style.css";
- import "@dattam/dom/formula.css";
+ import {createAuthoredWorkbook,createWorkbook,createWorkbookPresenter} from "@dattum/core";
+ import {mountWorksheet,bindFormulaHighlights} from "@dattum/dom";
+ import "@dattum/dom/style.css";
+ import "@dattum/dom/formula.css";
  const workbook=createWorkbook(["Sales","Stock"].map(name=>({
  id:name,name,cells:[{row:0,column:0,value:{formula:"Sales!B1+B1"}},{row:0,column:1,value:2},{row:1,column:0,value:{formula:"1+\\r\\n2"}}]
  })),1900,[{sheetId:"Sales",row:0,column:0,rows:1,columns:1,
@@ -43,11 +43,11 @@ export async function checkHighlights(browser: Browser, dir: string) {
     });
     const colors = () =>
       page
-        .locator('.dattam-value-bar [data-kind="reference"]')
+        .locator('.dattum-value-bar [data-kind="reference"]')
         .evaluateAll((els) => els.map((e) => e.getAttribute("data-color")));
     assert.deepEqual(await colors(), ["0", "0"]);
     await page.locator("td").first().dblclick();
-    const inline = page.locator("td .dattam-syntax");
+    const inline = page.locator("td .dattum-syntax");
     assert(
       await inline.evaluate((el) => {
         const ink = getComputedStyle(el),
@@ -75,7 +75,7 @@ export async function checkHighlights(browser: Browser, dir: string) {
       );
     });
     await page.addStyleTag({
-      content: ".dattam-sheet textarea {white-space:pre;overflow-wrap:normal}",
+      content: ".dattum-sheet textarea {white-space:pre;overflow-wrap:normal}",
     });
     const editor = page.locator("td textarea");
     await editor.focus();
@@ -113,7 +113,7 @@ export async function checkHighlights(browser: Browser, dir: string) {
       "local references follow the active sheet even for identical formula text",
     );
     await page.locator('td[data-row="1"][data-column="0"]').dblclick();
-    assert.deepEqual(await page.locator(".dattam-syntax").allTextContents(), [
+    assert.deepEqual(await page.locator(".dattum-syntax").allTextContents(), [
       "=1+\n2",
       "=1+\n2",
     ]);

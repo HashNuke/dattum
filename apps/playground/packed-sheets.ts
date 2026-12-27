@@ -9,7 +9,7 @@ export async function checkSheets(browser: Browser, dir: string) {
       resolveDir: dir,
       contents: `
 import { mountSheets } from "./hosts/sheets.js";
-import "@dattam/dom/sheets.css";
+import "@dattum/dom/sheets.css";
 window.release = mountSheets(document.querySelector("main"), document.querySelector("aside"));`,
     },
     bundle: true,

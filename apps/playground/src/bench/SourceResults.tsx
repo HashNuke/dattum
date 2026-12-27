@@ -81,7 +81,7 @@ export function SourceResults({
               ? `Original only · ${number(view.onlyOriginal)}. Excel copy only · ${number(view.onlyCopy)}.`
               : view.opened
                 ? "The same XLSX files opened before and after Excel resaved them."
-                : "Dattam could not open either version of these XLSX files."}{" "}
+                : "Dattum could not open either version of these XLSX files."}{" "}
             {view.files !== view.originals &&
               `Across all input types, ${number(view.copies)} of ${number(view.files)} Excel copies opened.`}
           </>

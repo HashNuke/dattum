@@ -1,0 +1,13 @@
+# @dattum/dom
+
+## 0.0.1 - 2026-12-27
+
+### Added
+
+- Mount a spreadsheet, record grid or editable worksheet from JavaScript. Bind a host-owned presenter or use a ready-made view.
+- Edit in place, enter multi-line values and highlight references while typing. Resize rows and columns. Select, paste and copy ranges.
+- Configure menus, the toolbar and the optional name box. Offer sheet tabs and format controls. For destructive merges, connect your dialog through `reviewedMerge` from core.
+
+### Changed
+
+- Local checkout users should import styles from `@dattum/dom` and migrate CSS classes, data attributes and custom events to the `dattum` prefix.

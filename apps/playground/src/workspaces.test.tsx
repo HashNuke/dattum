@@ -2,21 +2,21 @@
 import { test, expect } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { mountGrid } from "@dattam/dom";
+import { mountGrid } from "@dattum/dom";
 import {
   DataGrid,
   Spreadsheet,
   Grid,
-  DattamProvider,
+  DattumProvider,
   useEditorState,
-} from "@dattam/react";
+} from "@dattum/react";
 import {
   createSpreadsheet,
   createDataGrid,
   address,
   readCell,
   SORT_COMMAND,
-} from "@dattam/core";
+} from "@dattum/core";
 
 const config = {
   columns: [{ title: "Item", field: "item" }],
@@ -56,10 +56,10 @@ test("React selection and committed data share one editor with the DOM grid", ()
   }
   flushSync(() =>
     root.render(
-      <DattamProvider editor={editor}>
+      <DattumProvider editor={editor}>
         <Grid />
         <Inspector />
-      </DattamProvider>,
+      </DattumProvider>,
     ),
   );
   const cells = host.querySelectorAll("td");

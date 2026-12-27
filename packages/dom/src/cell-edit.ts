@@ -1,5 +1,5 @@
 import { arrowDelta } from "./keys.js";
-import type { WorkbookPresenter } from "@dattam/core";
+import type { WorkbookPresenter } from "@dattum/core";
 import { handleLineBreak } from "./newline.js";
 
 // Keep native undo separate for each input while both edit the same draft.
@@ -46,7 +46,7 @@ export function bindCellEditing(
   const events = new win.AbortController(),
     capture = { signal: events.signal, capture: true };
   const inline = doc.createElement("textarea");
-  inline.className = "dattam-editor";
+  inline.className = "dattum-editor";
   inline.ariaLabel = "Edit cell";
   inline.rows = 1;
   // Other cells can raise a row above the preferred height. Center against
@@ -54,7 +54,7 @@ export function bindCellEditing(
   function center() {
     const cell = inline.parentElement;
     if (cell)
-      inline.style.setProperty("--dattam-height", cell.offsetHeight + "px");
+      inline.style.setProperty("--dattum-height", cell.offsetHeight + "px");
   }
   const size = win.ResizeObserver && new win.ResizeObserver(center);
   let replacing = false;

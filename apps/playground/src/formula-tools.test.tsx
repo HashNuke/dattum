@@ -5,9 +5,9 @@ import {
   createWorkbook,
   createWorkbookPresenter,
   formulaTools,
-} from "@dattam/core";
-import { mountWorksheet } from "@dattam/dom";
-import { WorksheetGrid } from "@dattam/react";
+} from "@dattum/core";
+import { mountWorksheet } from "@dattum/dom";
+import { WorksheetGrid } from "@dattum/react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 

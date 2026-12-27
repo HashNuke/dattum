@@ -8,7 +8,7 @@ query results. Try **Read Price** to see a denial and **Read rows** followed
 by **Hide rows 4 and 5** to invalidate the next page.
 
 ```js
-import { createAgentReader } from "@dattam/core";
+import { createAgentReader } from "@dattum/core";
 
 const table = {
   id: "orders",
@@ -71,7 +71,7 @@ after preview to see approval blocked. In the strict example the number
 12 is valid and the text "12" fails validation.
 
 ```js
-import { createAgentWriter } from "@dattam/core";
+import { createAgentWriter } from "@dattum/core";
 
 const writer = createAgentWriter(
   { editor, table },

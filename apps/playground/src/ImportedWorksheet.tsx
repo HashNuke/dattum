@@ -1,7 +1,7 @@
 import { ChangesPane, useChangeMarkers } from "./ChangesPane";
 import { WorksheetCopy } from "./WorksheetCopy";
-import { bindWorksheetMenus, type SheetStripOptions } from "@dattam/dom";
-import { SheetStrip } from "@dattam/react";
+import { bindWorksheetMenus, type SheetStripOptions } from "@dattum/dom";
+import { SheetStrip } from "@dattum/react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Downloads, WorkbookView } from "./WorkbookPanel";
 import { fileMenu, focusWorkbook } from "./worksheet-files";
@@ -117,7 +117,7 @@ export function ImportedWorksheet({
   const issues = session.blocked.length + session.warnings.length;
   return (
     <div className="workspace-body">
-      <div ref={host} className="workspace-import dattam-sheet">
+      <div ref={host} className="workspace-import dattum-sheet">
         <div className="import-menu">
           <div ref={menus} />
           <strong title={doc.name}>{doc.name}</strong>

@@ -15,7 +15,7 @@ it("honors the dialect in both export paths across structured clone", async () =
       undefined | ((event: { data: unknown }) => Promise<void>),
   };
   vi.stubGlobal("self", stub);
-  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("__DATTUM_WORKER__", "");
   const dispose = vi.fn();
   let tamper = false;
   vi.stubGlobal(
@@ -106,7 +106,7 @@ it("honors the dialect in both export paths across structured clone", async () =
 it("checks permission and requested vocabulary before worker allocation", async () => {
   const worker = vi.fn();
   vi.stubGlobal("Worker", worker);
-  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("__DATTUM_WORKER__", "");
   for (const options of [
     { ...dataOnly, dialect: "other" },
     { ...dataOnly, dialect: null },
@@ -139,7 +139,7 @@ it("checks permission and requested vocabulary before worker allocation", async 
 });
 it("terminates Strict output workers on cancellation and timeout", async () => {
   const terminate = vi.fn();
-  vi.stubGlobal("__DATTAM_WORKER__", "");
+  vi.stubGlobal("__DATTUM_WORKER__", "");
   vi.stubGlobal(
     "Worker",
     class {

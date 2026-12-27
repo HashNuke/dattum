@@ -5,7 +5,7 @@ import {
   createWorkbookPresenter,
   selectionAddress,
   type WorksheetDestination,
-} from "@dattam/core";
+} from "@dattum/core";
 
 type Range = Extract<WorksheetDestination, { kind: "range" }>;
 type Step = Range & { text: string; label: string };

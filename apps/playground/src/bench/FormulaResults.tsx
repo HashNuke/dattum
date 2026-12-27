@@ -120,7 +120,7 @@ export function FormulaResults({
             value={track}
             onChange={(e) => choose(e.currentTarget.value as Track)}
           >
-            <option value="file">Dattam XLSX reader</option>
+            <option value="file">Dattum XLSX reader</option>
             <option value="engine">Independent reader</option>
           </select>
         </label>
@@ -143,12 +143,12 @@ export function FormulaResults({
       <p className="formula-note">
         {track === "file" ? (
           <>
-            Dattam loaded {number(result.loads.loaded ?? 0)} of{" "}
+            Dattum loaded {number(result.loads.loaded ?? 0)} of{" "}
             {number(result.files)} workbooks in the selected suites. Unreadable
             files count against the result.
           </>
         ) : (
-          "The independent reader supplies cells to Dattam’s engine. This measures calculation even when Dattam can’t open the file."
+          "The independent reader supplies cells to Dattum’s engine. This measures calculation even when Dattum can’t open the file."
         )}
       </p>
       <div className="results">
@@ -242,7 +242,7 @@ export function FormulaResults({
           {number(env.memoryMiB)} MiB. Calculation clock {report.clock}.
         </p>
         <p>
-          Scoring method {report.scoring}. This is a Dattam measurement using
+          Scoring method {report.scoring}. This is a Dattum measurement using
           Excel reference data. GRID publishes its own results and scoring
           policy.
         </p>

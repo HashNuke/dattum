@@ -18,7 +18,7 @@ each channel to one document. Authenticate identities, enforce permissions and
 rate limits at the host, and allocate a unique session ID for every connection.
 
 ```js
-import { connectPresence } from "@dattam/core";
+import { connectPresence } from "@dattum/core";
 
 const peers = connectPresence(
   adapter,

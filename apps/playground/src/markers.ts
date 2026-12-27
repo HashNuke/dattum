@@ -1,4 +1,4 @@
-import type { DirtyTracker } from "@dattam/core";
+import type { DirtyTracker } from "@dattum/core";
 
 /** Optional host plugin. Only inspect the cells currently painted by a bounded view. */
 export function bindDirtyMarkers(
@@ -29,7 +29,7 @@ export function bindDirtyMarkers(
     }
   }
   function paint() {
-    for (const td of host.querySelectorAll<HTMLElement>(".dattam td")) {
+    for (const td of host.querySelectorAll<HTMLElement>(".dattum td")) {
       const { id, field, row, column } = td.dataset;
       const dirty =
         id && field

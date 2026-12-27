@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { bindSheetStrip } from "@dattam/dom";
-import { SheetStrip } from "@dattam/react";
+import { bindSheetStrip } from "@dattum/dom";
+import { SheetStrip } from "@dattum/react";
 import {
   createAuthoredWorkbook,
   createWorkbook,
   createWorkbookPresenter,
   sheetCommand,
-} from "@dattam/core";
+} from "@dattum/core";
 import { expect, it, vi, afterEach } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";

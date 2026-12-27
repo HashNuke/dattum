@@ -7,7 +7,7 @@ const server = await preview({
 });
 try {
   const browser = await chromium.launch({
-    executablePath: process.env.DATTAM_CHROMIUM,
+    executablePath: process.env.DATTUM_CHROMIUM,
   });
   try {
     const p = await browser.newPage();
@@ -21,6 +21,37 @@ try {
     await p
       .getByRole("link", { name: "Calculate a sales total", exact: true })
       .click();
+    const formula = p.getByLabel("Formula source", { exact: true });
+    await formula.fill("=C2*D2+3");
+    await b("Preview formula").click();
+    await see("E2 would show 12. References C2, D2.");
+    await see("E2 · 9");
+    const desktop = p.viewportSize()!;
+    const literal = "A".repeat(250);
+    await formula.fill('="' + literal + '"');
+    await b("Preview formula").click();
+    await see("E2 would show " + literal + ".");
+    for (const viewport of [{ width: 375, height: 720 }, desktop]) {
+      await p.setViewportSize(viewport);
+      assert.equal(
+        await p.evaluate(() => document.documentElement.scrollWidth),
+        viewport.width,
+        "Long preview widens the page",
+      );
+    }
+    await formula.fill("=1+");
+    await b("Preview formula").click();
+    await p
+      .getByRole("alert")
+      .filter({ hasText: "Check the formula and try again." })
+      .waitFor();
+    await formula.fill("=C2*D2+3");
+    await b("Save formula").click();
+    await see("E2 · 12");
+    await b("Set C2 to 4").click();
+    await see("E2 · 21");
+    await b("Reset formulas").click();
+    await see("E2 · 9");
     await p.getByText("Developer details", { exact: true }).click();
     await b("Reference edits").click();
     await b("Insert before row 5").click();
@@ -137,7 +168,7 @@ try {
     await source.fill("=1+");
     await b("Reset formulas").click();
     assert.equal(await source.inputValue(), "=C2*D2");
-    await p.locator("table.dattam td").nth(8).click();
+    await p.locator("table.dattum td").nth(8).click();
     const field = p.getByLabel("Cell value");
     await field.fill("12");
     assert(await b("Save formula").isDisabled());

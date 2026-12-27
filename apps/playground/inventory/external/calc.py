@@ -87,14 +87,14 @@ def build(pairs):
 
 def evaluate(pairs):
     """Use a fresh profile and discard every artifact after each batch."""
-    exe = os.environ.get("DATTAM_SOFFICE", "soffice")
+    exe = os.environ.get("DATTUM_SOFFICE", "soffice")
     controls = [
         {"rule": "equal", "left": 7, "right": 7, "digits": None},
         {"rule": "equal", "left": "x", "right": "Y", "digits": None},
         {"rule": "round", "left": -1.25, "right": -1.3, "digits": 1},
         {"rule": "significant", "left": 1.23, "right": 1.24, "digits": 3},
     ]
-    with TemporaryDirectory(prefix="dattam-calc-") as directory:
+    with TemporaryDirectory(prefix="dattum-calc-") as directory:
         root = Path(directory)
         data = root / "controls.fods"
         data.write_bytes(build(controls + pairs))

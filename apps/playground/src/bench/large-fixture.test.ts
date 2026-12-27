@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { largeFixture } from "./large-fixture";
 import { decodeXlsx } from "../../../../packages/xlsx/src/import.js";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 it("builds deterministic four-field packages with a distant column independently of the writer", async () => {
   const bytes = largeFixture(100);
   expect(bytes).toEqual(largeFixture(100));

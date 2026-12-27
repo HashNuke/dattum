@@ -120,7 +120,7 @@ it("rejects missing batches, mixed versions, moved counts, leaked fields and imp
     const before = JSON.parse(valid);
     Object.assign(before.suites[0].assertions.groups[1].buckets[0], change);
     expect(() => parseSourceReport(JSON.stringify(before))).toThrow(
-      /^Choose a valid Dattam source report/,
+      /^Choose a valid Dattum source report/,
     );
   }
   for (const change of [

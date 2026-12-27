@@ -17,7 +17,7 @@ import {
   createSpreadsheet,
   createWorkbook,
   createWorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 
 const editor = createSpreadsheet({
   workbook: createWorkbook([
@@ -79,10 +79,10 @@ frame. It excludes fixture setup, memory use and OS input latency.
 
 For a workbook you created from scratch, use the optional browser worker
 to write a fresh package. The host declares its origin. Never pass an
-imported workbook as new. Dattam cannot reconstruct all source parts.
+imported workbook as new. Dattum cannot reconstruct all source parts.
 
 ```ts
-import { exportXlsx } from "@dattam/xlsx";
+import { exportXlsx } from "@dattum/xlsx";
 
 const bytes = await exportXlsx(editor.getWorkbook(), {
   mode: "formatted",
@@ -96,7 +96,7 @@ and a row style for each row covering all 16,384 columns. It combines width
 and default style in the same column span. A blank row with a default needs
 no cell records unless a cell overrides that default.
 
-Dattam applies number and appearance changes independently in edit order.
+Dattum applies number and appearance changes independently in edit order.
 The XLSX writer resolves differences at the intersections with explicit
 cell styles. The reader uses an explicit cell style first, then an enabled
 row default (`customFormat`), then the column default. An explicit cell
@@ -126,7 +126,7 @@ values are 0.125. B2 shows 0.13 because the row overrides column B, B3
 shows 12.5%, and C3 overrides its row and shows 0.125.
 
 In the same example, load `packages/xlsx/fixtures/calc-numbers.xlsx`.
-LibreOffice Calc 26.2.7.3 created the five input cells. Dattam matched the
+LibreOffice Calc 26.2.7.3 created the five input cells. Dattum matched the
 en-US displays and raw values for percentage, USD, date, time and decimal.
 
 For the other direction, use **Format percentages → Download formatted XLSX**.
@@ -134,7 +134,7 @@ The playground reopens the bytes locally before download. Calc opened the
 two unedited sample downloads without interaction. It displayed 12.5%,
 $1,234.50 and 12:00:00 and preserved the numeric values. It displayed
 1904-01-01 for serial zero in the 1904 file. **Serial 60 in the 1900 file
-differs**. Calc showed 1900-02-28 and Dattam showed 1900-02-29. Both retained 60. All six XML parts per sample passed the pinned ECMA-376 fifth edition
+differs**. Calc showed 1900-02-28 and Dattum showed 1900-02-29. Both retained 60. All six XML parts per sample passed the pinned ECMA-376 fifth edition
 Transitional and package schema checks. Desktop Excel remains unverified.
 
 ## Visual styles
@@ -251,7 +251,7 @@ Use a trusted formula-enabled presenter for an authored workbook.
 A preview evaluates just the first cell, even for an entire column.
 
 ```ts
-import { reviewConditionalFormatting } from "@dattam/core";
+import { reviewConditionalFormatting } from "@dattum/core";
 
 const review = reviewConditionalFormatting(presenter);
 try {

@@ -1,7 +1,7 @@
 import { actionButton } from "./button.js";
 import { arrowDelta, actionTarget } from "./keys.js";
 import { artwork } from "./artwork.js";
-import type { createWorksheetMenus } from "@dattam/core";
+import type { createWorksheetMenus } from "@dattum/core";
 import type { IconNode } from "lucide";
 // Home artwork adapted from Lucide 1.96 (ISC and MIT, see
 // THIRD_PARTY_NOTICES). Join strokes into one path per icon, share the
@@ -55,7 +55,7 @@ export function mountRibbon(
 ) {
   const doc = host.ownerDocument,
     root = doc.createElement("div");
-  root.className = "dattam-ribbon";
+  root.className = "dattum-ribbon";
   root.role = "toolbar";
   root.ariaLabel = "Home";
   if (!model.ribbon.length) return;
@@ -63,7 +63,7 @@ export function mountRibbon(
   const buttons: HTMLButtonElement[] = [];
   const groups = model.ribbon.map((group, i) => {
     const el = doc.createElement("div");
-    el.className = "dattam-tools";
+    el.className = "dattum-tools";
     el.role = "group";
     el.ariaLabel = group.label;
     const row = doc.createElement("div"),

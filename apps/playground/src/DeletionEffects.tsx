@@ -1,4 +1,4 @@
-import { columnName, type DeletionSummary, type Feedback } from "@dattam/core";
+import { columnName, type DeletionSummary, type Feedback } from "@dattum/core";
 
 /** A destructive row or column change always gets its own decision. */
 export function confirmDeletion(view: Feedback<DeletionSummary>) {

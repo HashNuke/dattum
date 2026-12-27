@@ -192,7 +192,7 @@ function CorePanel() {
               onClick={() =>
                 downloadJson(
                   reportsSchema.parse([report]),
-                  "dattam-" + report.options.mode + "-" + report.options.seed,
+                  "dattum-" + report.options.mode + "-" + report.options.seed,
                 )
               }
             >

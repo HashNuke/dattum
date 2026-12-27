@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 import { expect, it } from "vitest";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 import { decodeXlsx } from "./src/import.js";
 
 const digests = {

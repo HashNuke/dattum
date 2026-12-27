@@ -1,8 +1,12 @@
-import { cellArea } from "./dependencies.js";
 import type { LineDeletion } from "./delete-references.js";
-import { dynamicCalls, parseFormula } from "./expression.js";
-import { resolve, type Area } from "./references.js";
-import { spatial } from "./spatial.js";
+import { parseFormula } from "@dattum/formulas";
+import {
+  cellArea,
+  dynamicCalls,
+  resolve,
+  spatial,
+  type Area,
+} from "@dattum/formulas/operations";
 import {
   permit,
   structuralWriteLimit,

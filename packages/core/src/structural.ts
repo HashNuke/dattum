@@ -1,7 +1,8 @@
 import { insertLayout, type Layout } from "./layout.js";
 import { insertFormats, type Formats } from "./styles.js";
-import { parseFormula, type ReferencePoint } from "./expression.js";
-import { resolve, transformReference, type FormulaCell } from "./references.js";
+import { parseFormula, type ReferencePoint } from "@dattum/formulas";
+import { resolve, transformReference } from "@dattum/formulas/operations";
+import type { FormulaCell } from "@dattum/formulas";
 import {
   sheetById,
   readStoredCell,

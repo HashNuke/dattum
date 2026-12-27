@@ -5,7 +5,7 @@ import {
   numberFormatAt,
   storedCells,
   type FormatRange,
-} from "@dattam/core";
+} from "@dattum/core";
 import { encodeXlsx } from "./src/export.js";
 import { decodeXlsx } from "./src/import.js";
 

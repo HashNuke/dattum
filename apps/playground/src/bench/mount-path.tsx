@@ -1,5 +1,5 @@
-import { mountGrid } from "@dattam/dom";
-import { Grid, DattamProvider } from "@dattam/react";
+import { mountGrid } from "@dattum/dom";
+import { Grid, DattumProvider } from "@dattum/react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Mount } from "./replay";
@@ -17,7 +17,7 @@ export function mountPath(
 ): Mount {
   return (path, view) => {
     const area = document.createElement("div");
-    area.className = "dattam-viewport";
+    area.className = "dattum-viewport";
     const sort = document.createElement("button");
     sort.textContent = "Sort by label";
     sort.onclick = () => view.send({ type: "sort", field: "label" });
@@ -28,9 +28,9 @@ export function mountPath(
       if (root) {
         flushSync(() =>
           root.render(
-            <DattamProvider editor={view.editor}>
+            <DattumProvider editor={view.editor}>
               <Grid presenter={view} />
-            </DattamProvider>,
+            </DattumProvider>,
           ),
         );
         remove = () => root.unmount();

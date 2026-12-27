@@ -28,8 +28,13 @@ function pack<T extends { area: Area }, U>(
   }
   return result;
 }
-/** Immutable packed bounding boxes, partitioned by sheet. Full columns stay single spans. */
-export function spatial<T extends { area: Area }>(items: Iterable<T>) {
+/** Immutable packed bounding boxes, partitioned by sheet. Full columns stay
+ * single spans. Break ties between identical top-left corners with an optional comparator.
+ */
+export function spatial<T extends { area: Area }>(
+  items: Iterable<T>,
+  tieBreak?: (a: T, b: T) => number,
+) {
   const sheets = new Map<string, T[]>(),
     trees = new Map<string, Node<T>>();
   for (const item of items) {
@@ -39,7 +44,12 @@ export function spatial<T extends { area: Area }>(items: Iterable<T>) {
     sheets.set(id, list);
   }
   for (const [id, list] of sheets) {
-    list.sort((a, b) => a.area.left - b.area.left || a.area.top - b.area.top);
+    list.sort(
+      (a, b) =>
+        a.area.left - b.area.left ||
+        a.area.top - b.area.top ||
+        (tieBreak?.(a, b) ?? 0),
+    );
     let level = pack<T, T>(list, (items) => ({ items }));
     while (level.length > 1)
       level = pack<Node<T>, T>(level, (children) => ({ children }));

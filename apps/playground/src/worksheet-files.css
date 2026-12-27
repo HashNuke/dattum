@@ -26,7 +26,7 @@
 .import-menu {
   padding: 0 12px 0 0;
 }
-.import-menu .dattam-tabs {
+.import-menu .dattum-tabs {
   border: none;
 }
 .import-menu strong {
@@ -102,11 +102,11 @@
     gap: 4px;
     padding-right: 4px;
   }
-  .import-menu .dattam-tabs {
+  .import-menu .dattum-tabs {
     padding-inline: 3px;
   }
 }
-.workspace-import .dattam th {
+.workspace-import .dattum th {
   padding-inline: 4px;
   font-variant-numeric: tabular-nums;
 }

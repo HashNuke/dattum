@@ -56,10 +56,10 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
         await menu("Download Strict XLSX").press("Enter");
       });
       checkWriterDialect(await readFile(starter), "strict");
-      if (!touch && process.env.DATTAM_OUTPUT)
+      if (!touch && process.env.DATTUM_OUTPUT)
         await copyFile(
           starter,
-          join(process.env.DATTAM_OUTPUT, "starter-strict.xlsx"),
+          join(process.env.DATTUM_OUTPUT, "starter-strict.xlsx"),
         );
       await open({
         name: "broken.xlsx",
@@ -162,19 +162,19 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
         button("Confirm download").press("Enter"),
       );
       checkWriterDialect(await readFile(strictCopy), "strict");
-      if (!touch && process.env.DATTAM_OUTPUT)
+      if (!touch && process.env.DATTUM_OUTPUT)
         await copyFile(
           strictCopy,
-          join(process.env.DATTAM_OUTPUT, "stock-strict.xlsx"),
+          join(process.env.DATTUM_OUTPUT, "stock-strict.xlsx"),
         );
       await button("Download data-only copy").click();
       assert(await normal.isChecked());
       const copy = await download(() => button("Confirm download").click());
       checkWriterDialect(await readFile(copy), "transitional");
-      if (!touch && process.env.DATTAM_OUTPUT)
+      if (!touch && process.env.DATTUM_OUTPUT)
         await copyFile(
           copy,
-          join(process.env.DATTAM_OUTPUT, "workspace-copy.xlsx"),
+          join(process.env.DATTUM_OUTPUT, "workspace-copy.xlsx"),
         );
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "detached" });
@@ -314,10 +314,10 @@ export async function exerciseLocalXlsx(browser: Browser, base: string) {
         fileAction(page, "Download Strict XLSX"),
       );
       checkWriterDialect(await readFile(blank), "strict");
-      if (!touch && process.env.DATTAM_OUTPUT)
+      if (!touch && process.env.DATTUM_OUTPUT)
         await copyFile(
           blank,
-          join(process.env.DATTAM_OUTPUT, "blank-strict.xlsx"),
+          join(process.env.DATTUM_OUTPUT, "blank-strict.xlsx"),
         );
       page.once("dialog", (d) => d.accept());
       await fileAction(page, "Close workbook");

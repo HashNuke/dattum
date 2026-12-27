@@ -43,7 +43,7 @@ export function bindRangeDrag<T>(
     if (!gesture?.dragging) return;
     const { x, y } = gesture;
     const viewport =
-      grid.closest<HTMLElement>(".dattam-viewport") ?? grid.parentElement!;
+      grid.closest<HTMLElement>(".dattum-viewport") ?? grid.parentElement!;
     const box = viewport.getBoundingClientRect();
     const body = grid.tBodies[0];
     if (!body?.rows.length) return;
@@ -161,7 +161,7 @@ export function bindRangeDrag<T>(
       },
       { signal },
     );
-  grid.addEventListener("dattamview", stop, { signal });
+  grid.addEventListener("dattumview", stop, { signal });
   win.addEventListener("blur", stop, { signal });
   doc.addEventListener(
     "keydown",

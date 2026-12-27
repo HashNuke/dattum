@@ -7,7 +7,7 @@ import {
   type PivotDefinition,
   type PivotReport,
   type WorksheetPivot,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Count contributor references independently of engine-specific object sizes. */
 function references(report: PivotReport) {

@@ -1,3 +1,9 @@
+import {
+  archiveIntegrity,
+  checkArchiveFiles,
+  retainArchives,
+} from "./packed-archives.js";
+import { checkStandaloneFormulas } from "./packed-formulas.js";
 import { checkSheets } from "./packed-sheets.js";
 import { checkHomeIcons } from "./packed-icons.js";
 import { checkInspection } from "./packed-inspection.js";
@@ -27,8 +33,8 @@ import { checkCommands } from "./packed-commands.js";
 import { checkHighlights } from "./packed-highlights.js";
 import { exerciseHost } from "./embed-scenario.js";
 
-const root = mkdtempSync(join(tmpdir(), "dattam-pack-"));
-const names = ["core", "dom", "react", "xlsx"];
+const root = mkdtempSync(join(tmpdir(), "dattum-pack-"));
+const names = ["core", "dom", "formulas", "react", "xlsx"];
 function run(cwd: string, cmd: string, args: string[]) {
   return execFileSync(cmd, args, {
     cwd,
@@ -47,10 +53,23 @@ function pack() {
         root,
       ]),
     );
-    const data = packed[0] ?? packed["@dattam/" + name];
-    for (const path of [
+    const data = packed[0] ?? packed["@dattum/" + name];
+    const manifest = JSON.parse(
+      readFileSync(resolve("packages", name, "package.json"), "utf8"),
+    );
+    assert.equal(data.name, "@dattum/" + name);
+    assert.equal(data.version, manifest.version);
+    const required = [
+      "package.json",
+      "README.md",
+      "CHANGELOG.md",
+      "LICENSE",
+      "NOTICE",
       "dist/index.mjs",
       "dist/index.d.mts",
+      ...(name === "formulas"
+        ? ["dist/operations.d.mts", "dist/operations.mjs"]
+        : []),
       ...(name === "xlsx"
         ? ["dist/inspect.d.mts", "dist/inspect.mjs", "THIRD_PARTY_NOTICES"]
         : []),
@@ -66,38 +85,54 @@ function pack() {
             "THIRD_PARTY_NOTICES",
           ]
         : []),
-    ])
-      assert(
-        data.files.some((f: { path: string }) => f.path === path),
-        name + " missing " + path,
-      );
-    return join(root, data.filename);
+    ];
+    const paths: string[] = data.files.map(
+      (file: { path: string }) => file.path,
+    );
+    checkArchiveFiles(required, paths, (file) =>
+      readFileSync(resolve("packages", name, file), "utf8"),
+    );
+    const path = join(root, data.filename),
+      integrity = archiveIntegrity(path);
+    assert.equal(
+      integrity,
+      data.integrity,
+      name + " archive integrity mismatch",
+    );
+    return { path, integrity };
   });
 }
 function instance(dir: string) {
-  const locate = (cwd: string) =>
-    run(cwd, process.execPath, [
-      "--input-type=module",
-      "-e",
-      'console.log(import.meta.resolve("@dattam/core"))',
-    ]).trim();
-  const core = locate(dir);
-  for (const name of names) {
-    const folder = realpathSync(join(dir, "node_modules/@dattam", name));
-    assert(folder.startsWith(join(dir, "node_modules")));
-    assert.equal(locate(join(folder, "dist")), core, "Duplicate core");
-  }
-  const root = join(dir, "node_modules/@dattam");
-  const duplicate = join(root, "dom/node_modules/@dattam/core");
-  cpSync(join(root, "core"), duplicate, { recursive: true });
-  try {
-    assert.notEqual(
-      locate(join(root, "dom/dist")),
-      core,
-      "Duplicate core fixture undetected",
-    );
-  } finally {
-    rmSync(duplicate, { recursive: true });
+  const scope = join(dir, "node_modules/@dattum");
+  for (const shared of ["core", "formulas"]) {
+    const locate = (cwd: string) =>
+      run(cwd, process.execPath, [
+        "--input-type=module",
+        "-e",
+        'console.log(import.meta.resolve("@dattum/' + shared + '"))',
+      ]).trim();
+    const expected = locate(dir);
+    for (const name of names) {
+      const folder = realpathSync(join(scope, name));
+      assert(folder.startsWith(join(dir, "node_modules")));
+      assert.equal(
+        locate(join(folder, "dist")),
+        expected,
+        "Duplicate " + shared,
+      );
+    }
+    const parent = join(scope, shared === "core" ? "dom" : "core");
+    const duplicate = join(parent, "node_modules/@dattum", shared);
+    cpSync(join(scope, shared), duplicate, { recursive: true });
+    try {
+      assert.notEqual(
+        locate(join(parent, "dist")),
+        expected,
+        "Duplicate " + shared + " fixture undetected",
+      );
+    } finally {
+      rmSync(duplicate, { recursive: true });
+    }
   }
 }
 function install(dir: string, major: number, tarballs: string[]) {
@@ -106,8 +141,8 @@ function install(dir: string, major: number, tarballs: string[]) {
     join(dir, "package.json"),
     JSON.stringify({ name: "consumer", type: "module", private: true }),
   );
-  // Keep Dattam dependencies local, including any transitive fallback.
-  writeFileSync(join(dir, ".npmrc"), "@dattam:registry=http://127.0.0.1:1/\n");
+  // Keep Dattum dependencies local, including any transitive fallback.
+  writeFileSync(join(dir, ".npmrc"), "@dattum:registry=http://127.0.0.1:1/\n");
   const v =
     major === 18
       ? ["18.3.1", "18.3.33", "18.3.7"]
@@ -136,7 +171,7 @@ function install(dir: string, major: number, tarballs: string[]) {
     "@types/react-dom": v[2],
   };
   for (const name of names)
-    packages["@dattam/" + name] = version(resolve("packages", name));
+    packages["@dattum/" + name] = version(resolve("packages", name));
   for (const [name, expected] of Object.entries(packages))
     assert.equal(
       version(join(dir, "node_modules", name)),
@@ -151,11 +186,13 @@ function install(dir: string, major: number, tarballs: string[]) {
     join(dir, "headless.mjs"),
     `
  import assert from "node:assert/strict";
- import {createSpreadsheet,SET_CELL_COMMAND,readCell} from "@dattam/core";
- import {mountWorksheet} from "@dattam/dom";
- import {WorkbookSheet} from "@dattam/react";
- import {exportXlsx,XlsxError} from "@dattam/xlsx";
- import {inspectXlsx,XlsxError as InspectError} from "@dattam/xlsx/inspect";
+ import {createSpreadsheet,SET_CELL_COMMAND,readCell,parseFormula} from "@dattum/core";
+ import {parseFormula as standalone} from "@dattum/formulas";
+ assert.equal(parseFormula, standalone);
+ import {mountWorksheet} from "@dattum/dom";
+ import {WorkbookSheet} from "@dattum/react";
+ import {exportXlsx,XlsxError} from "@dattum/xlsx";
+ import {inspectXlsx,XlsxError as InspectError} from "@dattum/xlsx/inspect";
  assert(mountWorksheet && WorkbookSheet && exportXlsx && inspectXlsx && InspectError===XlsxError);
  const e=createSpreadsheet();const at={row:0,column:0};
  assert(e.dispatchCommand(SET_CELL_COMMAND,{...at,value:"Tea"}));
@@ -166,23 +203,23 @@ function install(dir: string, major: number, tarballs: string[]) {
   const types = resolve("node_modules/typescript/bin/tsc");
   writeFileSync(
     join(dir, "styles.d.ts"),
-    'declare module "@dattam/dom/style.css";',
+    'declare module "@dattum/dom/style.css";',
   );
   writeFileSync(
     join(dir, "consumer.ts"),
-    `import {importXlsx,exportXlsx,type ExportOptions,type XlsxDialect} from "@dattam/xlsx";
+    `import {importXlsx,exportXlsx,type ExportOptions,type XlsxDialect} from "@dattum/xlsx";
     export const target:XlsxDialect="strict";
     export const copy:ExportOptions={mode:"data-only",blocked:[],dialect:target};
     export const fresh:ExportOptions={mode:"formatted",source:"new",blocked:[],dialect:"transitional"};
     // @ts-expect-error Only the two supported target vocabularies are accepted.
     export const invalid:ExportOptions={mode:"data-only",blocked:[],dialect:"default"};
     export const write=exportXlsx;
-    import {inspectXlsx,type XlsxConnection} from "@dattam/xlsx/inspect";
+    import {inspectXlsx,type XlsxConnection} from "@dattum/xlsx/inspect";
     export async function root(bytes:ArrayBuffer):Promise<readonly XlsxConnection[]>{
       const data=await inspectXlsx(bytes);
       return data.connections("package","outgoing");
     }
-    import {fontTools} from "@dattam/core";
+    import {fontTools} from "@dattum/core";
     export const read=importXlsx;
     const args:Parameters<typeof fontTools>=[];
     const fonts:ReturnType<typeof fontTools>=fontTools(...args);
@@ -211,7 +248,7 @@ function install(dir: string, major: number, tarballs: string[]) {
   console.log(
     "Installed React",
     installed,
-    "with local Dattam tarballs. Checked NodeNext and Bundler.",
+    "with local Dattum tarballs. Checked NodeNext and Bundler.",
   );
 }
 async function browserFixture(
@@ -255,7 +292,7 @@ async function browserFixture(
  document.getElementById("stop").onclick=stop
  ${
    full
-     ? `import {exportXlsx,importXlsx} from "@dattam/xlsx";
+     ? `import {exportXlsx,importXlsx} from "@dattum/xlsx";
  document.getElementById("file").onclick=async()=>{
  for(const dialect of ["strict",undefined]){
   const bytes=await exportXlsx(editor.getWorkbook(),{mode:"formatted",source:"new",blocked:[],dialect});
@@ -281,7 +318,7 @@ async function browserFixture(
   });
   const inputs = Object.keys(result.metafile.inputs);
   assert.equal(
-    inputs.some((f) => /@dattam\/xlsx|fflate|saxes/.test(f)),
+    inputs.some((f) => /@dattum\/xlsx|fflate|saxes/.test(f)),
     full,
   );
   if (plain) assert(!inputs.some((f) => f.includes("/react")));
@@ -296,7 +333,7 @@ async function browserFixture(
   if (plain) {
     // Default copy needs displayed TSV and CSV only. Keep the optional
     // exporters and the formula-specific text history off this path.
-    for (const marker of ["<table>", "&quot;", "historyRedo", "dattam-syntax"])
+    for (const marker of ["<table>", "&quot;", "historyRedo", "dattum-syntax"])
       assert(
         !outputs.js.includes(marker),
         "Unexpected optional code " + marker,
@@ -349,7 +386,7 @@ async function browserFixture(
         const select = host.appendChild(document.createElement("select"));
         document.body.append(host);
         const outside = getComputedStyle(select).backgroundImage;
-        host.className = "dattam-controls";
+        host.className = "dattum-controls";
         const inside = getComputedStyle(select).backgroundImage;
         select.multiple = true;
         const multiple = getComputedStyle(select).backgroundImage;
@@ -400,7 +437,7 @@ async function browserFixture(
     await page.keyboard.press("Escape");
     await page.getByRole("rowheader", { name: "2", exact: true }).click();
     assert.equal(
-      await page.locator(".dattam-value-bar strong").innerText(),
+      await page.locator(".dattum-value-bar strong").innerText(),
       "2:2",
     );
     await first.click();
@@ -409,7 +446,7 @@ async function browserFixture(
       let blocked = false;
       const data = new DataTransfer();
       cell.closest("table")!.addEventListener(
-        "dattam-copy-error",
+        "dattum-copy-error",
         () => {
           blocked = true;
         },
@@ -453,9 +490,14 @@ async function browserFixture(
   }
 }
 try {
-  const tarballs = pack();
+  const archives = pack();
+  const tarballs = archives.map((archive) => archive.path);
+  checkStandaloneFormulas(
+    join(root, "standalone"),
+    tarballs[names.indexOf("formulas")],
+  );
   const browser = await chromium.launch({
-    executablePath: process.env.DATTAM_CHROMIUM,
+    executablePath: process.env.DATTUM_CHROMIUM,
   });
   try {
     for (const major of [18, 19]) {
@@ -484,6 +526,11 @@ try {
     }
   } finally {
     await browser.close();
+  }
+  const output = process.env.DATTUM_PACK_DIR;
+  if (output) {
+    retainArchives(output, archives);
+    console.log("Verified archives saved to", output);
   }
 } finally {
   rmSync(root, { recursive: true, force: true });

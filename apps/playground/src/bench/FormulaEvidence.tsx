@@ -12,11 +12,11 @@ const number = (n: number) => n.toLocaleString("en-US");
 const descriptions = {
   excel: "Compare Excel’s saved result with each source answer.",
   native:
-    "Calculate the original cells in Dattam and compare with the source answer.",
+    "Calculate the original cells in Dattum and compare with the source answer.",
   converted:
-    "Calculate the Excel copy in Dattam and compare with the source answer. A changed expected cell prevents this comparison.",
+    "Calculate the Excel copy in Dattum and compare with the source answer. A changed expected cell prevents this comparison.",
   convertedExcel:
-    "Calculate the Excel copy in Dattam and compare with Excel’s saved result.",
+    "Calculate the Excel copy in Dattum and compare with Excel’s saved result.",
   history:
     "Compare the result saved in the original file with the result Excel saved.",
 };
@@ -102,7 +102,7 @@ export function FormulaEvidence({
             tolerance. A saved cache is a historical observation.{" "}
             {route !== "history" &&
               route !== "excel" &&
-              "Dattam calculates independently extracted cells, even for files the reader rejects."}
+              "Dattum calculates independently extracted cells, even for files the reader rejects."}
           </p>
           <details>
             <summary>Formula details</summary>
@@ -127,7 +127,7 @@ export function FormulaEvidence({
                 {r.differences > 0 && (
                   <>
                     Excel differed from {number(r.differences)} test literals.
-                    On those cases Dattam matched{" "}
+                    On those cases Dattum matched{" "}
                     {number(r.nativeDisagreement.agree)} within tolerance,
                     differed on {number(r.nativeDisagreement.differ)} and left{" "}
                     {number(r.nativeDisagreement.unscored)} unscored using the

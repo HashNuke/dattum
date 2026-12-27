@@ -1,6 +1,6 @@
 /* Optional address editor. The field fits beside a one-line formula bar
    and keeps its width as the displayed address changes. */
-input.dattam-name-box {
+input.dattum-name-box {
   box-sizing: border-box;
   flex: 0 0 auto;
   width: clamp(86px, 18vw, 112px);
@@ -17,20 +17,20 @@ input.dattam-name-box {
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
 }
-input.dattam-name-box:disabled {
+input.dattum-name-box:disabled {
   color: #546882;
   background: #f6f8fb;
   opacity: 1;
 }
-input.dattam-name-box:focus {
+input.dattum-name-box:focus {
   outline: 2px solid #245fc2;
   outline-offset: -2px;
   text-overflow: clip;
 }
-input.dattam-name-box[aria-invalid] {
+input.dattum-name-box[aria-invalid] {
   outline-color: #b03523;
 }
-span.dattam-address-error[role="alert"] {
+span.dattum-address-error[role="alert"] {
   /* No layout shift on blur. The target under the pointer must stay put. */
   position: fixed;
   margin: 0;

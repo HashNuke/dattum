@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
-import { storedCells, address } from "@dattam/core";
+import { storedCells, address } from "@dattum/core";
 import { decodeXlsx } from "./src/import.js";
 const fixture = (name = "stock") =>
   new Uint8Array(

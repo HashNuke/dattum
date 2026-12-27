@@ -2,7 +2,7 @@
 import { it, expect, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { createWorkbook } from "@dattam/core";
+import { createWorkbook } from "@dattum/core";
 import { readLocalXlsx } from "./local-xlsx";
 import { Downloads } from "./WorkbookPanel";
 import { save } from "./save";

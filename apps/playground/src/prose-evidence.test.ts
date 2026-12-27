@@ -88,5 +88,5 @@ it("links each executable example by key and separates reader tests from referen
   expect(exampleFor("MCE-011")?.command).toBeUndefined();
   expect(exampleFor("MCE-031")?.command).toBeUndefined();
   expect(exampleFor("MCE-052")?.note).toContain("original download");
-  expect(exampleFor("MCE-055")?.label).toBe("Dattam policy");
+  expect(exampleFor("MCE-055")?.label).toBe("Dattum policy");
 });

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { StoredValue } from "@dattam/core";
+import type { StoredValue } from "@dattum/core";
 import { inspectPair, type Input } from "./source-comparisons.js";
 import type { Scenario } from "./grid.js";
 

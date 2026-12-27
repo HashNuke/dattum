@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { it, expect } from "vitest";
 import { unzipSync, strFromU8 } from "fflate";
-import { storedCells } from "@dattam/core";
+import { storedCells } from "@dattum/core";
 import { decodeXlsx } from "./src/import.js";
 it("reads the label but discards the destination from the Calc catalog fixture", async () => {
   const input = new Uint8Array(

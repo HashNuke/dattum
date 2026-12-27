@@ -1,4 +1,4 @@
-import type { StoredCell } from "@dattam/core";
+import type { StoredCell } from "@dattum/core";
 
 /** Identical amounts, grouping keys and order in both pivot benchmarks. */
 export function* pivotCells(rows: number): Generator<StoredCell> {

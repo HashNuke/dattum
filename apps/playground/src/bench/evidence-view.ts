@@ -3,9 +3,9 @@ import type { Check } from "../../inventory/external/assertions";
 
 export const routes = {
   excel: "Excel vs source",
-  native: "Dattam on original vs source",
-  converted: "Dattam on copy vs source",
-  convertedExcel: "Dattam on copy vs Excel",
+  native: "Dattum on original vs source",
+  converted: "Dattum on copy vs source",
+  convertedExcel: "Dattum on copy vs Excel",
   history: "Original cache vs Excel",
 } as const;
 export type Route = keyof typeof routes;

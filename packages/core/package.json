@@ -1,9 +1,23 @@
 {
-  "name": "@dattam/core",
-  "version": "0.0.0",
+  "name": "@dattum/core",
+  "version": "0.0.1",
+  "description": "Headless spreadsheet and record grid editors, calculation and presenters for Dattum",
+  "author": "Akash Manohar John",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HashNuke/dattum.git",
+    "directory": "packages/core"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
   ],
   "exports": {
     ".": {
@@ -14,5 +28,8 @@
   "scripts": {
     "build": "tsdown src/index.ts --format esm --dts",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dattum/formulas": "0.0.1"
   }
 }

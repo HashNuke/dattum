@@ -1,4 +1,4 @@
-import { createWorkbook, type Workbook, type StoredCell } from "@dattam/core";
+import { createWorkbook, type Workbook, type StoredCell } from "@dattum/core";
 
 /** Ordinary worksheet expected values for independent data-only and formatted
  * export checks. Deliberately stale input caches must never reach the file. */

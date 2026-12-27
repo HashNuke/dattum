@@ -1,4 +1,4 @@
-import type { XlsxCompatibility, XlsxCompatibilityPart } from "@dattam/xlsx";
+import type { XlsxCompatibility, XlsxCompatibilityPart } from "@dattum/xlsx";
 
 const labels = new Map([
   ["worksheet", "Worksheet"],

@@ -4,7 +4,7 @@ import {
   createWorkbookPresenter,
   createFormulaTrace,
   type StoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Time a checked trace and replacement on an isolated authored workbook.
  * Keep formula count constant between the representative and stress sizes

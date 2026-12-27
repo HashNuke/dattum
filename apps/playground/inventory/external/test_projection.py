@@ -1,4 +1,4 @@
-"""Small synthetic reference documents, independent of GRID and Dattam."""
+"""Small synthetic reference documents, independent of GRID and Dattum."""
 
 import hashlib
 import unittest

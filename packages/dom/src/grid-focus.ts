@@ -1,4 +1,4 @@
-import type { WorkbookPresenter } from "@dattam/core";
+import type { WorkbookPresenter } from "@dattum/core";
 
 // Native focus treats a cell behind sticky headings as visible. Measure
 // against the actual corner after focusing, including a zoomed viewport.
@@ -17,7 +17,7 @@ export function focusTarget(
 // Keep the moving edge visible without pulling a scrolled header back to
 // the row that happened to have keyboard focus.
 export function reveal(target: Element, axis?: "row" | "column") {
-  const viewport = target.closest(".dattam-viewport");
+  const viewport = target.closest(".dattum-viewport");
   if (!viewport?.clientWidth) return;
   const cell = target.getBoundingClientRect();
   const bounds = viewport.getBoundingClientRect();

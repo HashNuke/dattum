@@ -1,12 +1,12 @@
 import { createElement, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createWorkbookPresenter } from "@dattam/core";
-import { WorksheetGrid } from "@dattam/react";
+import { createWorkbookPresenter } from "@dattum/core";
+import { WorksheetGrid } from "@dattum/react";
 
 /**
  * @param {HTMLElement} host
- * @param {import("@dattam/core").WorkbookEditor} editor
- * @param {import("@dattam/core").WorksheetMenuConfig} menus
+ * @param {import("@dattum/core").WorkbookEditor} editor
+ * @param {import("@dattum/core").WorksheetMenuConfig} menus
  */
 export function mount(host, editor, menus) {
   const presenter = createWorkbookPresenter(editor);

@@ -8,7 +8,7 @@ import {
   parseAddress,
   type FormulaCell,
   type ReferencePreview,
-} from "@dattam/core";
+} from "@dattum/core";
 const at = (s: string) => ({ ...parseAddress(s), sheetId: "Sales" });
 const f = (s: string, formula: string) => ({
   ...parseAddress(s),

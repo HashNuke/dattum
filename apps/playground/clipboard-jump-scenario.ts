@@ -42,7 +42,7 @@ async function exerciseJumps(page: Page) {
       assert(await td.evaluate((el) => el === document.activeElement));
       const visible = await td.evaluate((el) => {
         const r = el.getBoundingClientRect(),
-          box = el.closest(".dattam-viewport")!.getBoundingClientRect(),
+          box = el.closest(".dattum-viewport")!.getBoundingClientRect(),
           corner = el
             .closest("table")!
             .querySelector("th")!

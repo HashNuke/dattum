@@ -1,10 +1,10 @@
-import { createWorkbookPresenter } from "@dattam/core";
-import { mountWorksheet } from "@dattam/dom";
+import { createWorkbookPresenter } from "@dattum/core";
+import { mountWorksheet } from "@dattum/dom";
 
 /**
  * @param {HTMLElement} host
- * @param {import("@dattam/core").WorkbookEditor} editor
- * @param {import("@dattam/core").WorksheetMenuConfig} menus
+ * @param {import("@dattum/core").WorkbookEditor} editor
+ * @param {import("@dattum/core").WorksheetMenuConfig} menus
  */
 export function mount(host, editor, menus) {
   const presenter = createWorkbookPresenter(editor);

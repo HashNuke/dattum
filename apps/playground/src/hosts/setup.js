@@ -1,5 +1,5 @@
-import { createWorkbookEditor, createWorkbook, homeRibbon } from "@dattam/core";
-import "@dattam/dom/style.css";
+import { createWorkbookEditor, createWorkbook, homeRibbon } from "@dattum/core";
+import "@dattum/dom/style.css";
 
 /** @param {string} name */
 export function sample(name = "Tea") {
@@ -28,9 +28,9 @@ export function sample(name = "Tea") {
   return editor;
 }
 /**
- * @param {import("@dattam/core").WorkbookEditor} editor
+ * @param {import("@dattum/core").WorkbookEditor} editor
  * @param {boolean} enabled
- * @returns {import("@dattam/core").WorksheetMenuConfig}
+ * @returns {import("@dattum/core").WorksheetMenuConfig}
  */
 export function configuration(editor, enabled) {
   if (!enabled) return { ribbon: true };

@@ -10,7 +10,7 @@ import {
   address,
   copyWorksheetText,
   type WorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Size of the visible window and the host-owned controller. At most 10,000 visible cells. */
 export type WorksheetOptions = {
@@ -19,7 +19,7 @@ export type WorksheetOptions = {
   columns: number;
   /** Opt into the default menu surfaces with true, or supply a layout and commands. */
   menus?: boolean | WorksheetMenuOptions;
-  /** Bind independent display preferences with bindWorksheetView and @dattam/dom/view.css. */
+  /** Bind independent display preferences with bindWorksheetView and @dattum/dom/view.css. */
   view?: typeof import("./view.js").bindWorksheetView;
   /** Supply bindFormulaHighlights to color the two native formula editors. */
   highlight?: typeof import("./formula-highlights.js").bindFormulaHighlights;
@@ -27,7 +27,7 @@ export type WorksheetOptions = {
 
 /**
  * Mount a worksheet with a value editor, rectangular clipboard review and history.
- * Import @dattam/dom/style.css for the default styles.
+ * Import @dattum/dom/style.css for the default styles.
  * @returns A cleanup function. The caller retains ownership of the presenter.
  */
 export function mountWorksheet(
@@ -43,9 +43,9 @@ export function mountWorksheet(
 ) {
   const doc = host.ownerDocument;
   const root = doc.createElement("div");
-  root.className = "dattam-sheet";
+  root.className = "dattum-sheet";
   const bar = doc.createElement("div");
-  bar.className = "dattam-value-bar";
+  bar.className = "dattum-value-bar";
   const label = doc.createElement("strong");
   const field = doc.createElement("textarea");
   field.rows = 1;
@@ -64,7 +64,7 @@ export function mountWorksheet(
   const apply = button("Apply", () => p.commit());
   const undo = button("Undo", p.undo);
   const redo = button("Redo", p.redo);
-  undo.className = redo.className = "dattam-history-action";
+  undo.className = redo.className = "dattum-history-action";
   const confirm = button("Confirm paste", p.confirmPaste);
   const cancel = button("Cancel", p.cancel);
   const error = doc.createElement("div");
@@ -72,9 +72,9 @@ export function mountWorksheet(
   const preview = doc.createElement("div");
   preview.role = "status";
   const viewport = doc.createElement("div");
-  viewport.className = "dattam-viewport";
+  viewport.className = "dattum-viewport";
   const grid = doc.createElement("table");
-  grid.className = "dattam";
+  grid.className = "dattum";
   grid.role = "grid";
   viewport.append(grid);
   const menuHost = doc.createElement("div");
@@ -241,7 +241,7 @@ export function mountWorksheet(
       );
     });
     grid.style.setProperty(
-      "--dattam-digits",
+      "--dattum-digits",
       String(String(view.origin.row + view.rows.length).length),
     );
     sizing.render(

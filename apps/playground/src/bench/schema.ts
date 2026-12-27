@@ -3,12 +3,12 @@ import {
   createDirtyTracker,
   createSpreadsheet,
   createWorkbook,
-} from "@dattam/core";
+} from "@dattum/core";
 import {
   createSchemaSession,
   validateRecords,
   RESET_SORT_COMMAND,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Time validation and schema conversion independently of fixture creation and rendering. */
 export function schemaWorkload(rows: 200 | 50000 | 100000) {

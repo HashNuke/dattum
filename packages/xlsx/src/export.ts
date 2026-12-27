@@ -7,7 +7,7 @@ import {
   type Workbook,
   type Worksheet,
   type StoredValue,
-} from "@dattam/core";
+} from "@dattum/core";
 import { strToU8, zipSync } from "fflate";
 import { inputLimit } from "./archive.js";
 import { pkgNS, typesNS } from "./xml.js";

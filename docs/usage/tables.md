@@ -20,12 +20,12 @@ In a new blank workbook type the following data starting at B13. Leave E14 and E
 
 Select B13:E15 and choose **Data → Create table**. Name the table Products. Enable **Calculate last column**, select Units and Price and review the two proposed formulas. Create the table. E14 and E15 show 9 and 6. Append Cocoa, 4 and 3.5. E16 shows 14. Change C16 to 5 to see 17.5. The generated source is `=C16*D16`.
 
-Use one type per input field and supply a value in each row. The calculated field must be the last one. Its cells must be empty or contain the exact same-row A1 product, without a cache, spaces or dollar anchors. Dattam rejects a different formula before changing anything. An append uses existing formatting at the destination, including column defaults. It leaves formulas and styles in neighboring columns alone.
+Use one type per input field and supply a value in each row. The calculated field must be the last one. Its cells must be empty or contain the exact same-row A1 product, without a cache, spaces or dollar anchors. Dattum rejects a different formula before changing anything. An append uses existing formatting at the destination, including column defaults. It leaves formulas and styles in neighboring columns alone.
 
 ### Embed the controller
 
 ```ts
-import { createWorksheetTables } from "@dattam/core";
+import { createWorksheetTables } from "@dattum/core";
 
 // Use a presenter for a trusted, newly authored workbook with formula entry.
 const tables = createWorksheetTables(presenter);
@@ -49,7 +49,7 @@ Call `tables.headers(range)` to populate factor choices. Use the exact returned 
 
 Supply literal text and raw decimals in source field order. The decimal parser accepts up to 15 significant digits. Boolean fields accept true and false, ignoring case. Omit the product from append input. Headers must be distinct ignoring case and use plain text without surrounding whitespace or structured-reference delimiters. Use up to 63 ASCII letters, digits and underscores for a table name. Start with a letter or underscore and avoid cell references and XML escape sequences. This is a limited naming and calculation subset.
 
-For the generated Products workbook, LibreOffice Calc 26.2.7.3 recognized B13:E16, recalculated 9, 6 and 17.5, and changed E16 to 35 after C16 became 10. openpyxl 3.1.5 confirmed the four labels, table and auto-filter ranges, calculated-column expression and A1 source. All eight package parts passed the corresponding OPC or Transitional XML schema checks. Dattam reopened the binding and warned that preserving imported tables requires retaining the original package. This example has no desktop Excel result.
+For the generated Products workbook, LibreOffice Calc 26.2.7.3 recognized B13:E16, recalculated 9, 6 and 17.5, and changed E16 to 35 after C16 became 10. openpyxl 3.1.5 confirmed the four labels, table and auto-filter ranges, calculated-column expression and A1 source. All eight package parts passed the corresponding OPC or Transitional XML schema checks. Dattum reopened the binding and warned that preserving imported tables requires retaining the original package. This example has no desktop Excel result.
 
 ## Summarize a range or table
 
@@ -67,7 +67,7 @@ The report adds values in worksheet order before formatting. A single shared num
 ### Use the worksheet controller
 
 ```ts
-import { createWorksheetPivot } from "@dattam/core";
+import { createWorksheetPivot } from "@dattum/core";
 
 // Use a presenter with formula entry enabled on a trusted, authored workbook.
 // To bind a named source instead, pass { table: "Orders" }.
@@ -103,7 +103,7 @@ Change C2 to 4, save, then append West Tea. The table total goes from
 Undo removes the entire new row including its calculated amount. Under **Developer details**, choose **Try duplicate headers** to see a rejected definition.
 
 ```ts
-import { createTableSource } from "@dattam/core";
+import { createTableSource } from "@dattum/core";
 
 // The Sales worksheet has headers in A1:E1 and four input records.
 editor.defineTable(editor.getChangeRevision(), {
@@ -172,7 +172,7 @@ with matching literal headers and this exact product form. Unsupported
 definitions can leave just the worksheet cells and a diagnostic. Check
 `blocked` before offering any save. Retain the original bytes for imported
 tables. A consumer can keep the A1 formulas and omit the table's column
-rule on save. Dattam then opens that column as an ordinary field. An
+rule on save. Dattum then opens that column as an ordinary field. An
 auto-filter with an unknown or mismatched range prevents binding the
 affected table. Table styles, filter criteria, totals rows and general structured expressions
 are outside this round-trip check.
@@ -197,7 +197,7 @@ Desktop Excel behavior remains unverified.
    Count to count nonempty values. Sum requires a numeric measure.
 
 ```ts
-import { buildPivot, filterRecords, createTableSource } from "@dattam/core";
+import { buildPivot, filterRecords, createTableSource } from "@dattum/core";
 
 const sales = createTableSource(editor, "SalesData");
 const input = sales.read();
@@ -259,4 +259,4 @@ The worker recalculates one unfiltered sum using two text dimensions, a numeric 
 
 On import, inspect `result.pivot` for the source and destination IDs, source rectangle and grouping definition. Recognition requires a matching local report, worksheet output, relationships and indexed cache in the supported layout. Unsupported layouts such as shared caches remain unbound. Retain the original bytes and honor `result.blocked` even for recognized reports.
 
-LibreOffice Calc 26.2.7.3 produced the Transitional test input. It also opened the four-order Dattam outputs in both dialects and refreshed $40.50 to $58.50 after C2 changed from 2 to 6. In a separate five-order test Calc refreshed the generated report from 54 to 63 after editing Sales C2 from 4 to 6. Swapping the two dimensions retained 63. Desktop Excel interoperability remains unverified.
+LibreOffice Calc 26.2.7.3 produced the Transitional test input. It also opened the four-order Dattum outputs in both dialects and refreshed $40.50 to $58.50 after C2 changed from 2 to 6. In a separate five-order test Calc refreshed the generated report from 54 to 63 after editing Sales C2 from 4 to 6. Swapping the two dimensions retained 63. Desktop Excel interoperability remains unverified.

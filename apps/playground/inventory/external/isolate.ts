@@ -25,7 +25,7 @@ export function isolate<I, O>(filename: string, limit = 60000) {
       ],
       env: {
         ...globalThis.process.env,
-        // The XLSX adapter imports @dattam/core. Resolve this checkout's
+        // The XLSX adapter imports @dattum/core. Resolve this checkout's
         // source even if the last package build was on a different commit.
         TSX_TSCONFIG_PATH: fileURLToPath(
           new URL("../../tsconfig.json", import.meta.url),

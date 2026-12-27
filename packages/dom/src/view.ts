@@ -1,4 +1,4 @@
-import { viewTools, type WorkbookPresenter } from "@dattam/core";
+import { viewTools, type WorkbookPresenter } from "@dattum/core";
 
 // The viewport scrolls in CSS pixels. The table, its sticky headers and the
 // native editor scale together. Keep the screen position of a visible cell,
@@ -81,7 +81,7 @@ function position(grid: HTMLTableElement, p: WorkbookPresenter) {
 
 /**
  * Supply as the view option to mountWorksheet or WorksheetGrid to bind
- * viewTools(presenter). Import @dattam/dom/view.css after the base stylesheet.
+ * viewTools(presenter). Import @dattum/dom/view.css after the base stylesheet.
  * Settings survive a remount. A host should unmount before disposing the presenter.
  * @example
  * ```ts
@@ -93,7 +93,7 @@ function position(grid: HTMLTableElement, p: WorkbookPresenter) {
 export function bindWorksheetView(root: HTMLElement, p: WorkbookPresenter) {
   const grid = root.querySelector("table")!;
   const field = root.querySelector<HTMLTextAreaElement>(
-    ".dattam-value-bar textarea",
+    ".dattum-value-bar textarea",
   )!;
   const doc = grid.ownerDocument;
   const model = viewTools(p);
@@ -116,7 +116,7 @@ export function bindWorksheetView(root: HTMLElement, p: WorkbookPresenter) {
   function update() {
     // Cancel any gesture referring to the previous screen geometry and close
     // open menus whose check marks no longer describe the current view.
-    grid.dispatchEvent(new doc.defaultView!.Event("dattamview"));
+    grid.dispatchEvent(new doc.defaultView!.Event("dattumview"));
     adjust(() => {
       const { zoom, gridlines } = model.getSnapshot();
       grid.style.zoom = zoom === 100 ? "" : String(zoom / 100);

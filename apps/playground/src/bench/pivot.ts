@@ -4,7 +4,7 @@ import {
   createWorkbook,
   createSpreadsheet,
   filterRecords,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Time complete source reads and grouping. Exclude fixture generation and validation. */
 export function pivotRun(rows: number, regions: number) {

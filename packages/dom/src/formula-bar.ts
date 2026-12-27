@@ -14,7 +14,7 @@ export type FormulaBarBinding = Readonly<{
  * Make an existing worksheet textarea one line tall with an accessible
  * expand button. The caller retains the field, its draft and its input events.
  * A native textarea keeps embedded newlines intact even in compact mode.
- * Import `@dattam/dom/formula.css` after the base styles.
+ * Import `@dattum/dom/formula.css` after the base styles.
  *
  * @example
  * const bar = bindFormulaBar(field);
@@ -24,14 +24,14 @@ export type FormulaBarBinding = Readonly<{
  */
 export function bindFormulaBar(field: HTMLTextAreaElement): FormulaBarBinding {
   const doc = field.ownerDocument;
-  const anchor = field.closest(".dattam-formula-input") ?? field;
+  const anchor = field.closest(".dattum-formula-input") ?? field;
   const button = doc.createElement("button");
   button.type = "button";
-  button.className = "dattam-bar-toggle";
+  button.className = "dattum-bar-toggle";
   const count = doc.createElement("span");
   button.append(count, artwork(doc, ChevronDown));
   anchor.after(button);
-  const original = ["rows", "wrap", "data-dattam-expanded"].map(
+  const original = ["rows", "wrap", "data-dattum-expanded"].map(
     (key) => [key, field.getAttribute(key)] as const,
   );
   let expanded = false,
@@ -56,7 +56,7 @@ export function bindFormulaBar(field: HTMLTextAreaElement): FormulaBarBinding {
     button.title = hint ? action + " · " + hint : action;
   }
   function show() {
-    field.dataset.dattamExpanded = String(expanded);
+    field.dataset.dattumExpanded = String(expanded);
     field.wrap = expanded ? "soft" : "off";
     field.rows = expanded ? 4 : 1;
     button.setAttribute("aria-expanded", String(expanded));

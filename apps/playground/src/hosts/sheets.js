@@ -5,9 +5,9 @@ import {
   createWorkbook,
   createWorkbookPresenter,
   sheetCommand,
-} from "@dattam/core";
-import { bindSheetStrip } from "@dattam/dom";
-import { SheetStrip } from "@dattam/react";
+} from "@dattum/core";
+import { bindSheetStrip } from "@dattum/dom";
+import { SheetStrip } from "@dattum/react";
 
 /**
  * Share a new document between two independent sheet strips.

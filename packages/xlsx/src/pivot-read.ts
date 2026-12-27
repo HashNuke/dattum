@@ -6,7 +6,7 @@ import {
   parseAddress,
   storedCells,
   type Workbook,
-} from "@dattam/core";
+} from "@dattum/core";
 import type { Vocabulary } from "./vocabulary.js";
 import type { XlsxObservedPart as PartLink } from "./part-types.js";
 import type { openPackage } from "./opc.js";

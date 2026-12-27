@@ -9,10 +9,10 @@ export async function checkToolbar(browser: Browser, dir: string) {
     stdin: {
       resolveDir: dir,
       contents: `
- import {createWorkbookEditor,createWorkbook,createWorkbookPresenter,fontTools,formulaTools} from "@dattam/core";
- import {mountWorksheet,createWorksheetToolbar} from "@dattam/dom";
- import "@dattam/dom/style.css";
- import "@dattam/dom/toolbar.css";
+ import {createWorkbookEditor,createWorkbook,createWorkbookPresenter,fontTools,formulaTools} from "@dattum/core";
+ import {mountWorksheet,createWorksheetToolbar} from "@dattum/dom";
+ import "@dattum/dom/style.css";
+ import "@dattum/dom/toolbar.css";
  const presenter=createWorkbookPresenter(createWorkbookEditor(createWorkbook([{name:"Sheet",id:"s"}])));
  const toolbar=createWorksheetToolbar({layout:"ribbon"});
  const fonts=fontTools({repeatColors:true});

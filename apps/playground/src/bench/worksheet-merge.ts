@@ -4,7 +4,7 @@ import {
   createWorkbookPresenter,
   storedCells,
   reviewMerge,
-} from "@dattam/core";
+} from "@dattum/core";
 
 const side = 256;
 const lost = side * side - 1;

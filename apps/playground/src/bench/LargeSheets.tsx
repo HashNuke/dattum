@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { createSpreadsheet, createWorkbookPresenter } from "@dattam/core";
+import { createSpreadsheet, createWorkbookPresenter } from "@dattum/core";
 import { WorkbookView, type SheetSession } from "../WorkbookPanel";
 import { stock } from "./stock";
 import { browserEnvironment, downloadJson } from "./browser";

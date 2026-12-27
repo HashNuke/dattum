@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, vi, it } from "vitest";
-import type { XlsxInspectionResult } from "@dattam/xlsx/inspect";
+import type { XlsxInspectionResult } from "@dattum/xlsx/inspect";
 import { makeInventory } from "../../../packages/xlsx/src/inventory.js";
 import { readReport } from "../../../packages/xlsx/src/report.js";
 import { decodeXlsx } from "../../../packages/xlsx/src/import.js";

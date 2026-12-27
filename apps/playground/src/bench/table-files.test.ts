@@ -1,4 +1,4 @@
-import { createWorkbookEditor } from "@dattam/core";
+import { createWorkbookEditor } from "@dattum/core";
 import { it, expect } from "vitest";
 import { encodeXlsx } from "../../../../packages/xlsx/src/export.js";
 import { decodeXlsx } from "../../../../packages/xlsx/src/import.js";

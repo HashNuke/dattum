@@ -104,7 +104,7 @@ export function measure(batch: Batch[]) {
 }
 
 /** Keep the fixed eligible count for both routes. The optional second
- * denominator also charges skipped cases from files Dattam could not load. */
+ * denominator also charges skipped cases from files Dattum could not load. */
 export function rates(hist: Histogram, eligible: number, failedSkips = 0) {
   const exact = hist.exact ?? 0;
   const close = exact + (hist.tolerance ?? 0);

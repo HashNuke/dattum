@@ -3,7 +3,7 @@ import { exercisePivotFiles } from "./pivot-file-scenario.js";
 import { exerciseTableFileMeasurements } from "./table-file-scenario.js";
 import { readFile } from "node:fs/promises";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
-import { numberFormatAt } from "@dattam/core";
+import { numberFormatAt } from "@dattum/core";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";
@@ -13,7 +13,7 @@ const server = await preview({
 });
 try {
   const browser = await chromium.launch({
-    executablePath: process.env.DATTAM_CHROMIUM,
+    executablePath: process.env.DATTUM_CHROMIUM,
   });
   try {
     const p = await browser.newPage();
@@ -91,8 +91,8 @@ try {
     );
     assert.equal(parsed.dialect, "transitional");
     assert.equal(parsed.pivot?.range, "A1:E6");
-    if (process.env.DATTAM_OUTPUT)
-      await out.saveAs(process.env.DATTAM_OUTPUT + "/pivot.xlsx");
+    if (process.env.DATTUM_OUTPUT)
+      await out.saveAs(process.env.DATTUM_OUTPUT + "/pivot.xlsx");
     await p.getByLabel("Summarize by").selectOption("count");
     await see("Grand total 5");
     await p
@@ -122,8 +122,8 @@ try {
         }),
         '"$"#,##0.00',
       );
-    if (process.env.DATTAM_OUTPUT)
-      await file.saveAs(process.env.DATTAM_OUTPUT + "/sales-table.xlsx");
+    if (process.env.DATTUM_OUTPUT)
+      await file.saveAs(process.env.DATTUM_OUTPUT + "/sales-table.xlsx");
     await see("Reopened SalesData · 5 records · $54.00");
     await b("Undo source").click();
     await see("Table $49.50");
@@ -184,10 +184,10 @@ try {
       }
       const dl = p.waitForEvent("download");
       await b("Download results").click();
-      if (process.env.DATTAM_OUTPUT)
+      if (process.env.DATTUM_OUTPUT)
         await (
           await dl
-        ).saveAs(process.env.DATTAM_OUTPUT + "/pivot-" + rows + ".json");
+        ).saveAs(process.env.DATTUM_OUTPUT + "/pivot-" + rows + ".json");
       else await dl;
     }
     for (const rows of [50000, 100000]) {
@@ -235,9 +235,9 @@ try {
       assert.equal(report.first, 1);
       assert.equal(report.staleChecks, 10000);
       assert(report.refused && report.retired);
-      if (process.env.DATTAM_OUTPUT)
+      if (process.env.DATTUM_OUTPUT)
         await file.saveAs(
-          process.env.DATTAM_OUTPUT + "/worksheet-pivot-" + rows + ".json",
+          process.env.DATTUM_OUTPUT + "/worksheet-pivot-" + rows + ".json",
         );
       console.log(JSON.stringify(report));
     }

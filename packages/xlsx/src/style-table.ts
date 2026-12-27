@@ -7,7 +7,7 @@ import {
   type NumberFormatCode,
   type CellAppearance,
   type Layout,
-} from "@dattam/core";
+} from "@dattum/core";
 import type { Vocabulary } from "./vocabulary.js";
 
 function layoutXml(
@@ -203,7 +203,7 @@ export function styleTable(book: Workbook, { sheetNS, dialect }: Vocabulary) {
   const codes = new Map<NumberFormatCode, number>(),
     appearances = new Map<CellAppearance, number>();
   const sheets = new Map<string, Map<number, number>>();
-  // OOXML gives a row style priority over a column style, but a Dattam
+  // OOXML gives a row style priority over a column style, but a Dattum
   // patch replaces only its own layer. Keep each layer's last write order
   // until we can resolve the intersections and finite exceptions.
   type AxisStyle = { code: number; appearance: number; packed: number };

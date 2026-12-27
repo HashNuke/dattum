@@ -12,13 +12,13 @@ import {
   type PresenceMessage,
   type SharedEdit,
   type Workbook,
-} from "@dattam/core";
+} from "@dattum/core";
 import { salesTable } from "./sales-table";
 export const room = {
   version: 1,
   document: "sales",
   epoch: "local",
-  engine: "dattam-1",
+  engine: "dattum-1",
 } as const;
 export const units = (row: number) => ({ sheetId: "sales", row, column: 2 });
 export function salesBook() {
@@ -130,7 +130,7 @@ export function sharedRoom() {
       !guest ||
       e.source !== guest ||
       e.origin !== location.origin ||
-      e.data?.kind !== "dattam-sales" ||
+      e.data?.kind !== "dattum-sales" ||
       e.data.session !== session
     )
       return;

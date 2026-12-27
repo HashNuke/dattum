@@ -1,7 +1,7 @@
-import { copySelection, type CopyView } from "@dattam/core";
+import { copySelection, type CopyView } from "@dattum/core";
 /**
  * Bind native copy to the presenter selection. Editors keep text selection
- * and native copy. On failure dispatch a bubbling dattam-copy-error event
+ * and native copy. On failure dispatch a bubbling dattum-copy-error event
  * without cell data. Return cleanup for unmount.
  */
 export function bindGridCopy(host: HTMLElement, view: CopyView) {
@@ -19,7 +19,7 @@ export function bindCopy(host: HTMLElement, serialize: () => string) {
     } catch {
       const EventClass = host.ownerDocument.defaultView!.CustomEvent;
       host.dispatchEvent(
-        new EventClass("dattam-copy-error", { bubbles: true }),
+        new EventClass("dattum-copy-error", { bubbles: true }),
       );
     }
   }

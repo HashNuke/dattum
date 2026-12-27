@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { it, expect } from "vitest";
-import { createDataGrid, createGridPresenter } from "@dattam/core";
-import { bindGridResize, mountGrid } from "@dattam/dom";
+import { createDataGrid, createGridPresenter } from "@dattum/core";
+import { bindGridResize, mountGrid } from "@dattum/dom";
 it("resizes by identity without moving selection and restores defaults on Home", () => {
   const editor = createDataGrid({
     columns: [{ field: "x", title: "X" }],
@@ -143,7 +143,7 @@ it("cancels the active resize if its pointer leaves the grid before capture", ()
     expect(handle.hasAttribute("data-dragging")).toBe(true);
     send(document, "pointercancel", 7);
     expect(handle.hasAttribute("data-dragging")).toBe(false);
-    expect(document.querySelector(".dattam-size-preview")).toBeNull();
+    expect(document.querySelector(".dattum-size-preview")).toBeNull();
     send(document, "pointerup", 7, 140);
     expect(saved).toBeUndefined();
     send(handle, "pointerdown", 8);

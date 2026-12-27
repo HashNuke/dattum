@@ -28,14 +28,14 @@ const server = await preview({
 });
 try {
   const browser = await chromium.launch({
-    executablePath: process.env.DATTAM_CHROMIUM,
+    executablePath: process.env.DATTUM_CHROMIUM,
   });
   try {
     const p = await browser.newPage();
     p.setDefaultTimeout(2500);
     const errors: Error[] = [];
     p.on("pageerror", (e) => errors.push(e));
-    const base = process.env.DATTAM_URL ?? server.resolvedUrls!.local[0];
+    const base = process.env.DATTUM_URL ?? server.resolvedUrls!.local[0];
     await exerciseLocalXlsx(browser, base);
     await exerciseRecovery(browser, base);
     await exerciseCompatibility(browser, base);
@@ -80,7 +80,7 @@ try {
       );
       assert.equal(
         await p
-          .locator(".dattam-tabs")
+          .locator(".dattum-tabs")
           .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
         0,
       );
@@ -435,7 +435,7 @@ try {
         );
       if (path !== "/" && path !== "/spreadsheet/")
         await p.getByRole("link", { name: "All playgrounds" }).waitFor();
-      assert.match(await p.title(), /Dattam/);
+      assert.match(await p.title(), /Dattum/);
     }
     assert.deepEqual(errors, []);
     console.log(

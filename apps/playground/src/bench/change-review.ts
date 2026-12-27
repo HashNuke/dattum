@@ -4,7 +4,7 @@ import {
   createWorkbookPresenter,
   createWorksheetChanges,
   readStoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Time a dense edit, repeated styling and bounded inspection in a worker.
  * Both paths reuse the same immutable input and writes. Compare repeated runs

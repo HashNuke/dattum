@@ -34,7 +34,7 @@ function bridge(args: string[], input: string) {
     );
   } catch {
     throw Error(
-      "Could not verify local Calc checks. Check DATTAM_SOFFICE and the offline uv environment.",
+      "Could not verify local Calc checks. Check DATTUM_SOFFICE and the offline uv environment.",
     );
   }
 }
@@ -83,7 +83,7 @@ export function planFlat(inputs: ReturnType<typeof originals>) {
 }
 
 async function run(jobs: Batch[]) {
-  const folder = mkdtempSync(join(tmpdir(), "dattam-calc-"));
+  const folder = mkdtempSync(join(tmpdir(), "dattum-calc-"));
   const worker = isolate<FlatJob, ComparisonPlan[]>(
     fileURLToPath(new URL("./flat-file.ts", import.meta.url)),
   );

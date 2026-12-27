@@ -1,4 +1,4 @@
-import type { MenuCommand, MenuGroup } from "@dattam/core";
+import type { MenuCommand, MenuGroup } from "@dattum/core";
 import { navigate } from "./Contents";
 import type { Workspace, WorkspaceDocument } from "./workspace";
 
@@ -81,8 +81,8 @@ export function focusWorkbook(root: Element, doc: WorkspaceDocument) {
   const editing = doc.presenter.getSnapshot().mode === "edit";
   const selector = editing ? "td textarea" : 'td[tabindex="0"]';
   const fallback = editing
-    ? ".formula-bar textarea, .dattam-value-bar textarea"
-    : ".dattam-viewport";
+    ? ".formula-bar textarea, .dattum-value-bar textarea"
+    : ".dattum-viewport";
   (
     root.querySelector<HTMLElement>(selector) ??
     root.querySelector<HTMLElement>(fallback)

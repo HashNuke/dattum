@@ -64,7 +64,7 @@ it("rejects stale browser counts, artifact hashes and examples after regeneratio
   }
 });
 
-const folder = process.env.DATTAM_XSD_DIR;
+const folder = process.env.DATTUM_XSD_DIR;
 it.skipIf(!folder)(
   "regenerates identical full records from the independently pinned standards archives",
   async () => {

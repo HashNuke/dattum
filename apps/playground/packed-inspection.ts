@@ -22,15 +22,15 @@ export async function checkInspection(browser: Browser, dir: string) {
       })
     ).outputFiles[0];
   // Measure only the extra workbook cost above the core already in the host.
-  const normal = await entry('export {importXlsx} from "@dattam/xlsx";', [
-    "@dattam/core",
+  const normal = await entry('export {importXlsx} from "@dattum/xlsx";', [
+    "@dattum/core",
   ]);
   const both = await entry(
-    'export {importXlsx,exportXlsx} from "@dattam/xlsx";',
-    ["@dattam/core"],
+    'export {importXlsx,exportXlsx} from "@dattum/xlsx";',
+    ["@dattum/core"],
   );
   const inspector =
-    await entry(`import {inspectXlsx} from "@dattam/xlsx/inspect";
+    await entry(`import {inspectXlsx} from "@dattum/xlsx/inspect";
  document.querySelector("button").onclick=async()=>{
   const data=await document.querySelector("input").files[0].arrayBuffer();
   const start=performance.now();
@@ -68,6 +68,14 @@ export async function checkInspection(browser: Browser, dir: string) {
       entry.text,
       /Grid dimensions must be positive integers|initialData:|createSpreadsheet/,
       "Standalone string grid bundled in the workbook codec",
+    );
+  // Pivot export needs calculated table cells. Keep the optional reverse
+  // dependency inspector out of the worker shared by import and export.
+  for (const entry of [normal, both])
+    assert.doesNotMatch(
+      entry.text,
+      /Invalid dependency query/,
+      "Dependency inspector bundled in workbook codec",
     );
   // The reader and writer must share one worker program.
   assert(both.contents.length - normal.contents.length < 2048);

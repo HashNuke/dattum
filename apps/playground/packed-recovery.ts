@@ -7,10 +7,10 @@ import { mixedMetadata } from "./office-files.js";
 import { recoveryFiles } from "./recovery-files.js";
 
 type Consumer = Pick<
-  typeof import("@dattam/xlsx"),
+  typeof import("@dattum/xlsx"),
   "importXlsx" | "inputLimit"
 > &
-  Pick<typeof import("@dattam/core"), "storedCells" | "address">;
+  Pick<typeof import("@dattum/core"), "storedCells" | "address">;
 
 /** Exercise the installed codec in real workers, including the public job
  * deadline. The interactive picker has a separate controlled timeout test. */
@@ -19,7 +19,7 @@ export async function checkRecovery(browser: Browser, dir: string) {
     stdin: {
       resolveDir: dir,
       contents:
-        'export {importXlsx, inputLimit} from "@dattam/xlsx"; export {storedCells,address} from "@dattam/core";',
+        'export {importXlsx, inputLimit} from "@dattum/xlsx"; export {storedCells,address} from "@dattum/core";',
     },
     format: "iife",
     globalName: "workbooks",

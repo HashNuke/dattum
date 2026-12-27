@@ -56,9 +56,9 @@ export function bindGridResize(grid: HTMLTableElement) {
   }
   function handle(th: HTMLTableCellElement, target: ResizeTarget) {
     const el =
-      th.querySelector<HTMLElement>(".dattam-size") ??
+      th.querySelector<HTMLElement>(".dattum-size") ??
       th.appendChild(doc.createElement("span"));
-    el.className = "dattam-size";
+    el.className = "dattum-size";
     el.tabIndex = 0;
     el.role = "separator";
     el.ariaLabel = "Resize " + target.axis + " " + target.label;
@@ -114,7 +114,7 @@ export function bindGridResize(grid: HTMLTableElement) {
       e.preventDefault();
       e.stopPropagation();
       const tip = doc.createElement("div");
-      tip.className = "dattam-size-preview";
+      tip.className = "dattum-size-preview";
       doc.body.append(tip);
 
       const handle = e.target as HTMLElement;
@@ -163,7 +163,7 @@ export function bindGridResize(grid: HTMLTableElement) {
       { signal },
     );
   }
-  grid.addEventListener("dattamview", stop, { signal });
+  grid.addEventListener("dattumview", stop, { signal });
   win.addEventListener("blur", stop, { signal });
   doc.addEventListener(
     "keydown",
@@ -236,12 +236,12 @@ export function sizeTable(grid: HTMLTableElement, owner: object) {
     const headers = Array.from(grid.tHead!.rows[0].cells);
     rerender = () => render(sheet, rowKey, columnKey, stored);
     const css = win.getComputedStyle(grid);
-    const rowHeight = parseFloat(css.getPropertyValue("--dattam-height")) || 36;
+    const rowHeight = parseFloat(css.getPropertyValue("--dattum-height")) || 36;
     // A fill-width grid distributes any spare space. Pin its measured
     // corner and sibling widths on the first resize. Compact sheets size
     // to their headings, so let CSS recalculate every unmodified width.
     const pin =
-      !css.getPropertyValue("--dattam-gutter") &&
+      !css.getPropertyValue("--dattum-gutter") &&
       (prefs.columns.size || stored.some(Boolean));
     const measure = () =>
       headers.map((th) => parseFloat(win.getComputedStyle(th).width) || 150);
@@ -292,7 +292,7 @@ export function sizeTable(grid: HTMLTableElement, owner: object) {
     Array.from(grid.tBodies[0].rows).forEach((tr, i) => {
       const key = rowKey(i),
         size = prefs.rows.get(key);
-      tr.style.setProperty("--dattam-height", size ? size + "px" : "");
+      tr.style.setProperty("--dattum-height", size ? size + "px" : "");
       bind(tr.cells[0], "row", key, size ?? rowHeight);
     });
   }

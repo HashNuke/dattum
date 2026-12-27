@@ -7,7 +7,7 @@ import {
   createWorkbook,
   createTableSource,
   type Workbook,
-} from "@dattam/core";
+} from "@dattum/core";
 import { strToU8 } from "fflate";
 import { pkgNS } from "./xml.js";
 import type { Vocabulary } from "./vocabulary.js";
@@ -235,7 +235,7 @@ export function pivotParts(
     "pivotTables/pivotTable1.xml",
     "<pivotTableDefinition" +
       ns +
-      ' name="DattamPivot" cacheId="1" dataCaption="Values"><location ref="A1:' +
+      ' name="DattumPivot" cacheId="1" dataCaption="Values"><location ref="A1:' +
       address({ row: output.rows - 1, column: output.columns - 1 }) +
       '" firstHeaderRow="1" firstDataRow="2" firstDataCol="1"/><pivotFields count="' +
       t.columns +

@@ -1,19 +1,61 @@
 import {
   address,
-  copyFormula,
   createCalculation,
   createSpreadsheet,
   createWorkbook,
   createWorkbookPresenter,
   parseAddress,
   readStoredCell,
+  storedCells,
+  type Worksheet,
   type Scalar,
   type StoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
+import {
+  copyFormula,
+  createFormulaSheet,
+  createFormulaReader,
+  parseFormula,
+} from "@dattum/formulas";
 function display(value: Scalar | undefined) {
   return typeof value === "object" ? value.error : String(value ?? "");
 }
 const at = (s: string) => ({ sheetId: "sales", ...parseAddress(s) });
+// This demonstration has one small sheet. Substitute the selected cell in a
+// detached snapshot so a what-if calculation cannot change history or drafts.
+function previewFormula(sheet: Worksheet, target: string, input: string) {
+  if (!input.startsWith("=")) throw Error("Begin with =");
+  const formula = input.slice(1);
+  const parsed = parseFormula(formula);
+  if (parsed.problem === "unsupported")
+    throw Error("This function is unavailable in the preview.");
+  if (parsed.problem) throw Error("Check the formula and try again.");
+  const { row, column } = parseAddress(target);
+  const cells = [...storedCells(sheet)].filter(
+    (c) => c.row !== row || c.column !== column,
+  );
+  cells.push({ row, column, value: { formula } });
+  const values = createFormulaReader({
+    revision: 0,
+    sheets: [createFormulaSheet({ id: sheet.id, name: sheet.name, cells })],
+  });
+  try {
+    const result = display(values.read({ sheetId: sheet.id, row, column }));
+    const references = parsed.references.map(({ start, end }) =>
+      formula.slice(start, end),
+    );
+    return (
+      target +
+      " would show " +
+      result +
+      "." +
+      (references.length ? " References " + references.join(", ") + "." : "")
+    );
+  } finally {
+    values.dispose();
+  }
+}
+
 /** Sales scenario with independent input and calculated-result controls. */
 export function formulaModel() {
   const lines = [
@@ -42,7 +84,7 @@ export function formulaModel() {
     });
   view.select(at("E2"));
   const listeners = new Set<() => void>();
-  function snapshot(error = "") {
+  function snapshot(error = "", preview = "") {
     const { book, selection, revision } = view.getSnapshot();
     const value = readStoredCell(book.sheets[0], selection);
     const formula = typeof value === "object" && "formula" in value;
@@ -55,12 +97,13 @@ export function formulaModel() {
       source: formula ? "=" + value.formula : "",
       result: display(calculation.read({ ...selection, sheetId: "sales" })),
       stats,
+      preview,
       error,
     };
   }
   let state = snapshot();
-  function refresh(error = "") {
-    state = snapshot(error);
+  function refresh(error = "", preview = "") {
+    state = snapshot(error, preview);
     for (const notify of listeners) notify();
   }
   const release = view.subscribe(() => refresh());
@@ -86,6 +129,24 @@ export function formulaModel() {
       return () => {
         listeners.delete(fn);
       };
+    },
+    preview(input: string) {
+      if (state.busy) return;
+      try {
+        refresh(
+          "",
+          previewFormula(editor.getWorkbook().sheets[0], state.address, input),
+        );
+      } catch (error) {
+        refresh(
+          error instanceof Error
+            ? error.message
+            : "Cannot preview this formula.",
+        );
+      }
+    },
+    clearPreview() {
+      if (state.preview || state.error) refresh();
     },
     save(input: string) {
       attempt(() => {

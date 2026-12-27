@@ -1,4 +1,5 @@
-import { createCalculation } from "./calculation.js";
+import { createFormulaReader } from "@dattum/formulas";
+import { calculationSource } from "./calculation.js";
 import type { WorkbookEditor } from "./transactions.js";
 import { tableByName, type WorkbookTable } from "./tables.js";
 import type { AgentTable } from "./agent-reader.js";
@@ -37,7 +38,7 @@ export function createTableSource(editor: WorkbookEditor, name: string) {
     return tableByName(editor.getWorkbook(), name);
   };
   table();
-  const calc = createCalculation(editor);
+  const calc = createFormulaReader(calculationSource(editor));
   function read({ sort, filter }: TableView = {}): TableSnapshot {
     const t = table(),
       revision = editor.getChangeRevision(),

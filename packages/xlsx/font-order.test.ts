@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
-import { createWorkbook, type CellAppearance } from "@dattam/core";
+import { createWorkbook, type CellAppearance } from "@dattum/core";
 import { encodeXlsx } from "./src/export.js";
 
 it("keeps the SDK font sequence and resolves each cell to its original font", () => {

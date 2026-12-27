@@ -1,5 +1,5 @@
 // Public declarations must stay independent of the worker's XML parser.
-import type { PivotDefinition } from "@dattam/core";
+import type { PivotDefinition } from "@dattum/core";
 /** Rebuild one unfiltered sum from a local named table into an empty worksheet. */
 export type PivotExport = Readonly<{
   /** Source table name. */

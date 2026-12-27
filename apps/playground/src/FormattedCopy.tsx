@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { storedCells, projectWorksheet, type Workbook } from "@dattam/core";
+import { storedCells, projectWorksheet, type Workbook } from "@dattum/core";
 import { save } from "./save";
 
 export function FormattedCopy({
@@ -26,7 +26,7 @@ export function FormattedCopy({
     busy(true);
     set("Writing revision " + book.revision);
     try {
-      const { exportXlsx, importXlsx } = await import("@dattam/xlsx");
+      const { exportXlsx, importXlsx } = await import("@dattum/xlsx");
       const bytes = await exportXlsx(book, {
         mode: "formatted",
         source: "new",

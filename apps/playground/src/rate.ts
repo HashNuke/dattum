@@ -2,7 +2,7 @@ import {
   formatNumber,
   type RecordPresenter,
   type StrictColumn,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** A fraction is a number in [0, 1]. Its display format belongs to the host. */
 export const rateColumn = {

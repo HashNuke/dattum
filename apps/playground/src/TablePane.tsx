@@ -4,7 +4,7 @@ import {
   parseAddress,
   type WorkbookPresenter,
   type WorksheetTables,
-} from "@dattam/core";
+} from "@dattum/core";
 import {
   useLayoutEffect,
   useMemo,

@@ -1,6 +1,17 @@
 {
-  "name": "@dattam/dom",
-  "version": "0.0.0",
+  "name": "@dattum/dom",
+  "version": "0.0.1",
+  "description": "Browser grids, worksheet controls and styles for Dattum",
+  "author": "Akash Manohar John",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HashNuke/dattum.git",
+    "directory": "packages/dom"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "files": [
     "dist",
@@ -11,7 +22,10 @@
     "compact.css",
     "sheets.css",
     "view.css",
-    "THIRD_PARTY_NOTICES"
+    "THIRD_PARTY_NOTICES",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
   ],
   "exports": {
     ".": {
@@ -31,7 +45,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@dattam/core": "0.0.0"
+    "@dattum/core": "0.0.1"
   },
   "devDependencies": {
     "lucide": "1.96.0"

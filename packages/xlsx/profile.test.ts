@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { numberFormatAt, storedCells } from "@dattam/core";
+import { numberFormatAt, storedCells } from "@dattum/core";
 import { decodeXlsx } from "./src/import.js";
 const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const S = "http://purl.oclc.org/ooxml/spreadsheetml/main";

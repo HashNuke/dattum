@@ -3,6 +3,9 @@
   "include": ["packages/*/src"],
   "compilerOptions": {
     "jsx": "react-jsx",
-    "paths": { "@dattam/*": ["./packages/*/src/index.ts"] }
+    "paths": {
+      "@dattum/formulas/operations": ["./packages/formulas/src/operations.ts"],
+      "@dattum/*": ["./packages/*/src/index.ts"]
+    }
   }
 }

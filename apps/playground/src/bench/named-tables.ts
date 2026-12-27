@@ -5,7 +5,7 @@ import {
   createWorksheetTables,
   readStoredCell,
   type StoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Identical input cells for the memory and file measurements. */
 export function tableInput(rows: 200 | 50000 | 100000) {

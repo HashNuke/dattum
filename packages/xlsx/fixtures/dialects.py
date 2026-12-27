@@ -1,4 +1,4 @@
-"""Rebuild two synthetic SpreadsheetML inputs without using a Dattam writer."""
+"""Rebuild two synthetic SpreadsheetML inputs without using a Dattum writer."""
 
 from pathlib import Path
 from xml.etree import ElementTree

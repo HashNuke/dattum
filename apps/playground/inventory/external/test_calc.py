@@ -48,7 +48,7 @@ class CalcTests(unittest.TestCase):
                 build([bad])
 
     @unittest.skipUnless(
-        os.getenv("DATTAM_SOFFICE"), "optional external Calc reference"
+        os.getenv("DATTUM_SOFFICE"), "optional external Calc reference"
     )
     def test_native_rounding_and_equality(self):
         probes = [

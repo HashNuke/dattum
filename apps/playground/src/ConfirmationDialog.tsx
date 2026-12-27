@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import type { ConfirmationRequest } from "@dattam/core";
+import type { ConfirmationRequest } from "@dattum/core";
 import { X } from "lucide-react";
 import "./confirmation-dialog.css";
 

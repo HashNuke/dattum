@@ -11,7 +11,7 @@ import {
   type Scalar,
   type StoredValue,
   type Workbook,
-} from "@dattam/core";
+} from "@dattum/core";
 import type { Scenario } from "./grid.js";
 
 /** Only data needed to build a second, independent input. No competing
@@ -126,7 +126,7 @@ function problem(source: string) {
   }
 }
 
-const blocked = { error: "#DATTAM-UNVERIFIED!" };
+const blocked = { error: "#DATTUM-UNVERIFIED!" };
 /** Replace unsupported owners with a dedicated error so ordinary, range
  * and dynamic reads cannot mistake their evaluator fallback for Excel's
  * result. A lazy branch that never reads the owner remains independent. */

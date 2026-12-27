@@ -8,9 +8,9 @@ import {
   parseFormula,
   type Expression,
   type ReferencePoint,
-} from "./expression.js";
-import { compare, isComparison } from "./evaluate.js";
-import type { FormulaCell } from "./references.js";
+} from "@dattum/formulas";
+import { compare, isComparison } from "@dattum/formulas/operations";
+import type { FormulaCell } from "@dattum/formulas";
 import {
   sheetById,
   readStoredCell,

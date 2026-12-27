@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { createInspector, labels, type Inspector } from "./inspection";
 import type { ImportedSession } from "./local-xlsx";
-import type { inspectXlsx } from "@dattam/xlsx/inspect";
+import type { inspectXlsx } from "@dattum/xlsx/inspect";
 import "./file-contents.css";
 
 type SessionProps = { session: ImportedSession; inspect: typeof inspectXlsx };

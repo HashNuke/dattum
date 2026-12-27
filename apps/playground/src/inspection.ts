@@ -1,10 +1,10 @@
-import type { XlsxImport } from "@dattam/xlsx";
+import type { XlsxImport } from "@dattum/xlsx";
 import type {
   XlsxInspectionResult,
   XlsxOwner,
   XlsxPart,
   inspectXlsx,
-} from "@dattam/xlsx/inspect";
+} from "@dattum/xlsx/inspect";
 
 type Source = Pick<XlsxImport, "observedParts"> & {
   original: ArrayBuffer;

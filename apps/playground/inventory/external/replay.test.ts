@@ -15,7 +15,7 @@ it("refuses a changed source, projection or physical control before returning a 
     ),
   );
   const digest = createHash("sha256").update(readFileSync(path)).digest("hex");
-  const root = mkdtempSync(join(tmpdir(), "dattam-test-"));
+  const root = mkdtempSync(join(tmpdir(), "dattum-test-"));
   try {
     const json = join(root, "0.json");
     const source = { path, digest };
@@ -66,7 +66,7 @@ it("refuses a changed source, projection or physical control before returning a 
   }
 });
 
-const directory = process.env.DATTAM_GRID_DIR;
+const directory = process.env.DATTUM_GRID_DIR;
 it.skipIf(!directory)(
   "replays both paths on the real ten-file suite, including changed copies and case identity",
   async () => {

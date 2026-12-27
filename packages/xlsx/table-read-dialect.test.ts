@@ -4,7 +4,7 @@ import {
   createSpreadsheet,
   createTableSource,
   readStoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 import { tableSample } from "./table-sample.js";
 import { encodeXlsx } from "./src/export.js";
 import { decodeXlsx } from "./src/import.js";

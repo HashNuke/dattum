@@ -4,7 +4,7 @@ import {
   parseAddress,
   type Scalar,
   type StoredValue,
-} from "@dattam/core";
+} from "@dattum/core";
 import { compare, observe, type Projection, type Reading } from "./scoring.js";
 import type { Scenario } from "./grid.js";
 

@@ -6,7 +6,7 @@ import {
   readStoredCell,
   type StoredCell,
   type FilterView,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Time the same three-column list and a 25-row copy at both sizes. Generate a
  * reverse numeric key so source rows and sorted positions cannot coincide. */

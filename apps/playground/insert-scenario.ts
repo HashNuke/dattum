@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 import { fileAction } from "./starter-scenario.js";
 
 /** Insert into the Sales series. Preserve formatting and protect an unrelated merge. */
@@ -73,7 +73,7 @@ export async function exerciseSalesInsert(p: Page) {
 /** A heading can be partially visible. Reveal the inserted line on that axis only. */
 async function insertAtEdge(p: Page, axis: "column" | "row") {
   const horizontal = axis === "column";
-  const viewport = p.locator(".dattam-viewport");
+  const viewport = p.locator(".dattum-viewport");
   const { x, y, index, prior } = await viewport.evaluate((host, across) => {
     host.scrollLeft = across ? 0 : 500;
     host.scrollTop = across ? 380 : 0;
@@ -108,7 +108,7 @@ async function insertAtEdge(p: Page, axis: "column" | "row") {
   const header = viewport.locator("th[data-" + axis + '="' + index + '"]');
   assert.equal(await header.getAttribute("aria-selected"), "true");
   const { inView, scroll } = await header.evaluate((el, across) => {
-    const host = el.closest(".dattam-viewport")!;
+    const host = el.closest(".dattum-viewport")!;
     const r = el.getBoundingClientRect(),
       box = host.getBoundingClientRect();
     return {
@@ -164,8 +164,8 @@ export async function exerciseBlankInsert(p: Page, blank: string) {
     readStoredCell(workbook.sheets[0], { row, column: 3 });
   assert.deepEqual(source(0), { formula: "$C1+C$4+$C$5" });
   assert.deepEqual(source(3), { formula: "SUM(C1:C5)" });
-  if (process.env.DATTAM_OUTPUT)
-    await file.saveAs(process.env.DATTAM_OUTPUT + "/insert.xlsx");
+  if (process.env.DATTUM_OUTPUT)
+    await file.saveAs(process.env.DATTUM_OUTPUT + "/insert.xlsx");
   for (let i = 0; i < 8; i++) await action("Undo").click();
   assert.equal(await cell("A1").innerText(), "");
   assert.equal(await cell("B1").innerText(), "");

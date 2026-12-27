@@ -6,7 +6,7 @@ import {
 import { bindEntrySession } from "./formula-session.js";
 import { formulaInput } from "./formula-input.js";
 import { createCalculation, type Calculation } from "./calculation.js";
-import { parseFormula } from "./expression.js";
+import { parseFormula } from "@dattum/formulas";
 import { numberFormatAt } from "./styles.js";
 import { entryText, parseEntryText } from "./entry-text.js";
 import type { Cell } from "./index.js";

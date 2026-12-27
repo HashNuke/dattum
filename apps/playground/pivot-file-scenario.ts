@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
 import { checkWriterDialect } from "../../packages/xlsx/writer-contract.js";
 
@@ -71,8 +71,8 @@ export async function exercisePivotFiles(p: Page) {
         40.5,
       );
     } else assert.equal(result.pivot, undefined);
-    if (process.env.DATTAM_OUTPUT)
-      await download.saveAs(process.env.DATTAM_OUTPUT + "/" + name);
+    if (process.env.DATTUM_OUTPUT)
+      await download.saveAs(process.env.DATTUM_OUTPUT + "/" + name);
     assert(await strict.isChecked());
   }
   await transitional.check();

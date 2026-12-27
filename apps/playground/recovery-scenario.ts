@@ -69,7 +69,7 @@ export async function exerciseRecovery(browser: Browser, base: string) {
         page.getByRole("button", { name, exact: true });
       const activate = (name: string) =>
         touch ? button(name).tap() : button(name).click();
-      const sheet = page.locator(".dattam-viewport");
+      const sheet = page.locator(".dattum-viewport");
       const inline = page.locator("td textarea");
       const cancelled = page.getByText("Import cancelled.", { exact: true });
       const open = async (input: string | Buffer) => {

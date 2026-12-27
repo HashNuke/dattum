@@ -70,7 +70,7 @@ async function run() {
   const build = revision();
   const before = compareTo ? previous(compareTo) : undefined;
   const suites = await inventory(
-    process.env.DATTAM_GRID_DIR ?? "",
+    process.env.DATTUM_GRID_DIR ?? "",
     selection.length ? selection : undefined,
   );
   if (action === "paths") {
@@ -87,7 +87,7 @@ async function run() {
     for (const suite of suites)
       rows.push(
         await inspectSources(
-          process.env.DATTAM_SOURCES_DIR ?? "",
+          process.env.DATTUM_SOURCES_DIR ?? "",
           suite,
           assertions,
           calc,

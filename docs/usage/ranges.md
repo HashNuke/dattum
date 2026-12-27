@@ -15,9 +15,9 @@ stored newline as `\n`. Undo and redo the edit, then reopen A2. Number and
 boolean fields stay single-line. Text undo for modified Enter depends on
 browser editing command support.
 
-The default stylesheet in `@dattam/dom/style.css` uses Lucide's ChevronDown
+The default stylesheet in `@dattum/dom/style.css` uses Lucide's ChevronDown
 for ribbon choices and single-choice record and filter dropdowns. Add the
-`dattam-controls` class to a toolbar to opt its native selects into the same
+`dattum-controls` class to a toolbar to opt its native selects into the same
 style. The 24 px icon box sits inside the trailing edge and mirrors in
 right-to-left fields. Multiple selects, list boxes and forced-color selects
 keep the browser's own indicators.
@@ -34,9 +34,9 @@ import {
   createSpreadsheet,
   createWorkbook,
   createWorkbookPresenter,
-} from "@dattam/core";
-import { mountWorksheet } from "@dattam/dom";
-import "@dattam/dom/style.css";
+} from "@dattum/core";
+import { mountWorksheet } from "@dattum/dom";
+import "@dattum/dom/style.css";
 
 const workbook = createWorkbook([
   {
@@ -60,7 +60,7 @@ With React, pass the same props to the component. It releases the mounted
 view on unmount. Dispose the presenter after its last consumer unmounts.
 
 ```tsx
-import { WorksheetGrid } from "@dattam/react";
+import { WorksheetGrid } from "@dattum/react";
 
 <WorksheetGrid presenter={presenter} rows={10} columns={5} />;
 ```
@@ -73,7 +73,7 @@ The default review displays the first eight changes and the total count.
 ## Review a headless edit
 
 ```ts
-import { parseAddress, previewPaste } from "@dattam/core";
+import { parseAddress, previewPaste } from "@dattum/core";
 
 const preview = previewPaste(editor, {
   transactionId: "inventory-1",
@@ -158,12 +158,12 @@ column leaves the other columns responsive, even after jumping to a distant
 row. Home restores the current density.
 
 To use these dimensions in a DOM or React host, import
-`@dattam/dom/compact.css` after `@dattam/dom/style.css` and add
-`class="dattam-compact"` to the worksheet's container. Other worksheets
+`@dattum/dom/compact.css` after `@dattum/dom/style.css` and add
+`class="dattum-compact"` to the worksheet's container. Other worksheets
 retain the original dimensions. Record tables keep their own label widths.
 The optional stylesheet leaves spare space after the last column when the
-whole grid fits. Its `--dattam-height` and `--dattam-header` properties
-accept pixel lengths. Keep `--dattam-height` at least 24px to match the
+whole grid fits. Its `--dattum-height` and `--dattum-header` properties
+accept pixel lengths. Keep `--dattum-height` at least 24px to match the
 minimum row resize size.
 
 Sizes belong to the view. Sorting keeps record heights with their IDs. Resizing
@@ -218,7 +218,7 @@ already submitted browser write. Choose raw JSON and **Read preview** to
 inspect a second table of parsed values.
 
 ```ts
-import { copySelection, registerCopyPolicy } from "@dattam/core";
+import { copySelection, registerCopyPolicy } from "@dattum/core";
 
 const remove = registerCopyPolicy(
   presenter,
@@ -240,7 +240,7 @@ Use `copySelection` for JSON, HTML, headers, raw data or source formulas.
 
 All policies must approve every selected cell. Gate hidden fields by field
 key or source position. Keep sensitive data out of untrusted clients. This
-hook only controls Dattam's selection copy. Formula source requires an
+hook only controls Dattum's selection copy. Formula source requires an
 explicit request and a policy that grants it. By default a calculating presenter
 copies the live result. Other views use the unverified cache if available.
 Numeric caches show `Stale` in display copy after edits. Missing caches
@@ -253,7 +253,7 @@ The plain paste parser does not decode quoted multiline fields. HTML escapes
 cell text. Raw JSON version 1 distinguishes blank, null, empty string, zero,
 false, dates, option IDs, errors and unverified caches. Display JSON stores
 strings. Each copy is limited to 10,000 selected cells and 1 MiB of UTF-8.
-The DOM grid emits a bubbling `dattam-copy-error` event on failure.
+The DOM grid emits a bubbling `dattum-copy-error` event on failure.
 
 ## Resize rows and columns
 

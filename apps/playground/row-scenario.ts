@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
-import { numberFormatAt, storedCells } from "@dattam/core";
+import { numberFormatAt, storedCells } from "@dattum/core";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 
@@ -10,7 +10,7 @@ function controls(p: Page) {
   const cell = (n: number, x: number) =>
     p.locator('td[data-row="' + (n - 1) + '"][data-column="' + x + '"]');
   const label = p.getByRole("textbox", { name: "Name box", exact: true });
-  const scroll = p.locator(".dattam-viewport");
+  const scroll = p.locator(".dattum-viewport");
   const action = (name: string) =>
     p
       .getByRole("toolbar", { name: "Home" })
@@ -20,7 +20,7 @@ function controls(p: Page) {
 
 async function checkSpacing(p: Page) {
   const result = await p
-    .locator(".workspace-sheet .dattam-viewport")
+    .locator(".workspace-sheet .dattum-viewport")
     .evaluate((el) => {
       const t = el.querySelector("table")!,
         head = t.tHead!.rows[0].cells,
@@ -98,7 +98,7 @@ export async function exerciseSalesRows(p: Page) {
   assert(
     await row(59).evaluate((el) => {
       const box = el.getBoundingClientRect();
-      const viewport = el.closest(".dattam-viewport")!;
+      const viewport = el.closest(".dattum-viewport")!;
       return (
         box.bottom <=
         viewport.getBoundingClientRect().top + viewport.clientHeight + 1
@@ -196,8 +196,8 @@ export async function exerciseBlankRows(p: Page) {
       ?.value,
     0.1,
   );
-  if (process.env.DATTAM_OUTPUT)
-    await file.saveAs(process.env.DATTAM_OUTPUT + "/rows.xlsx");
+  if (process.env.DATTUM_OUTPUT)
+    await file.saveAs(process.env.DATTUM_OUTPUT + "/rows.xlsx");
   for (let i = 0; i < 5; i++) await action("Undo").click();
   await cell(1, 0).click();
   assert.equal(await cell(5, 0).innerText(), "");
@@ -225,7 +225,7 @@ export async function exerciseTouchRows(
     await row(2).tap();
     await page.waitForFunction(
       () =>
-        document.querySelector<HTMLInputElement>(".dattam-name-box")?.value ===
+        document.querySelector<HTMLInputElement>(".dattum-name-box")?.value ===
         "2:2",
     );
     const target = await row(6).boundingBox();
@@ -246,7 +246,7 @@ export async function exerciseTouchRows(
       });
     }
     await page.waitForFunction(
-      () => document.querySelector(".dattam-viewport")!.scrollTop > 20,
+      () => document.querySelector(".dattum-viewport")!.scrollTop > 20,
     );
     assert((await scroll.evaluate((el) => el.scrollTop)) > 20);
     assert.equal(await label.inputValue(), "2:2");

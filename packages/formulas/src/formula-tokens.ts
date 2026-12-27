@@ -81,3 +81,19 @@ export function referenceAt(tokens: Token[], at: number): FormulaReference {
     last,
   });
 }
+
+/** Parse one complete, unpadded A1 reference without evaluating an expression.
+ * Returns undefined for malformed input, extra tokens or out-of-bounds endpoints.
+ */
+export function parseReference(text: string): FormulaReference | undefined {
+  try {
+    const tokens = formulaTokens(text);
+    if (tokens.length) {
+      const ref = referenceAt(tokens, 0);
+      if (ref.start === 0 && ref.end === text.length) return ref;
+    }
+  } catch {
+    // Invalid tokens are expected while a user edits an address.
+  }
+  return undefined;
+}

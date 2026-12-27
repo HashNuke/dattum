@@ -7,6 +7,68 @@ the relative row and preserves the fixed axes. The new F3 source is
 `=$C3*D$2`. Enter a formula beginning with an equals sign in the formula
 input. Use the grid's value input for literal edits.
 
+## Preview a formula without saving it
+
+In **Calculate a sales total**, choose **Reset formulas**. With E2 selected,
+enter `=C2*D2+3` and click **Preview formula**. The preview shows 12 and
+lists C2 and D2. E2 still holds 9. Try `=1+` for an error, then correct the
+expression and choose **Save formula** to change the sheet.
+
+The preview runs on a detached copy of this small sales sheet. For a live
+workbook, `createCalculation(editor)` from `@dattum/core` reuses the workbook’s
+sparse storage and listens for committed changes. Existing imports of
+`parseFormula`, `highlightFormula` and `copyFormula` from core continue to work.
+
+## Calculate without the editor
+
+Install `@dattum/formulas` alone to use it from Node or a browser. Coordinates
+are zero-based. Only objects with a `formula` property contain expressions.
+Omit the leading equals sign in storage. Text like `"=1+2"` stays literal.
+
+```js
+import { createFormulaEngine, createFormulaSheet } from "@dattum/formulas";
+
+const sales = createFormulaSheet({
+  id: "s",
+  name: "Sales",
+  cells: [
+    { row: 0, column: 0, value: 4 },
+    { row: 1, column: 0, value: 5 },
+    { row: 0, column: 1, value: { formula: "SUM(A:A)" } },
+  ],
+});
+const engine = createFormulaEngine({ revision: 0, sheets: [sales] });
+try {
+  const total = engine.read({ sheetId: "s", row: 0, column: 1 });
+  const result = engine.dependencies().dependents({
+    sheetId: "s",
+    area: "A2",
+    revision: 0,
+    limit: 10,
+  });
+  console.log(total, result.matches[0].owner); // 9 and the coordinates of B1
+} finally {
+  engine.dispose();
+}
+```
+
+Use `createFormulaReader` with the same input when you only need `read`
+and `dispose`. Bundlers can then leave out the inspector. Both entry points
+compute from formula source and ignore imported cached results.
+
+### Bring a live data source
+
+A `FormulaSource` supplies `getSnapshot()` and `subscribe(notify)`. The engine
+expects synchronous, trusted access to the whole model. A policy passed to
+`dependencies()` governs inspection only. Keep the engine itself on the trusted
+side of any access boundary.
+
+- Return the same immutable snapshot until a commit. Publish the next snapshot with a higher safe integer revision before notifying. Preserve sheet IDs and use distinct names ignoring case. Undo also advances the revision.
+- Emit `{ revision, changes }` with every affected coordinate, including cleared cells. An empty array means no retained cells changed. Omit `changes` to force a scan. For structural edits, apply any source rewrites in the host before publishing the snapshot. Core handles rewrites for its own workbook transactions.
+- Each `FormulaSheet` must provide consistent `read`, `cells` and `range` results. Yield only populated positions, once each in row-major order. Range endpoints are inclusive. Supply a sparse iterator for large inputs. The in-memory factory consumes its input once and builds this index for you.
+- Use `externalDependencies: true` on snapshots when other features, such as conditional formatting, can read cells outside the index. Check each query’s `incomplete` flag before using it as an exhaustive list.
+- By default one subscription drives calculation and watches. A host that coalesces nested edits can register each watch in its own notification phase with `subscribeAfterCommit`. Both subscription methods return cleanup functions. Keep host reads free of callbacks into the engine. A failed read causes a fresh scan on the next access.
+
 ## Preserve text in a formula
 
 1. Open **Spreadsheet** with the starter sales data. Type `=+B2` in A12. The cell displays **Tea**. Double-click A12 or select it and read the formula bar to see the expression.
@@ -22,7 +84,7 @@ These examples exercise local calculation. XLSX export currently accepts only [a
 ## Attach a calculation observer
 
 ```js
-import { createCalculation, copyFormula } from "@dattam/core";
+import { createCalculation, copyFormula } from "@dattum/core";
 
 const results = createCalculation(editor);
 const e2 = { sheetId: "sales", row: 1, column: 4 };
@@ -75,7 +137,7 @@ through D2. **Observe B5** changes the address read by A2 through
 INDIRECT. **Unresolved target** demonstrates incomplete coverage.
 
 ```js
-// Insert before results.dispose() in the first example.
+// Insert before results.dispose() in the “Attach a calculation observer” example.
 const inspector = results.dependencies();
 const request = {
   sheetId: "sales",
@@ -217,7 +279,7 @@ The editor’s public insertion and retarget preview is independent. A real
 change to the workbook invalidates both kinds of review.
 
 ```ts
-import { reviewDeletion } from "@dattam/core";
+import { reviewDeletion } from "@dattum/core";
 
 const review = reviewDeletion(presenter, "row");
 try {
@@ -264,7 +326,7 @@ copy still requires a host policy. The value bar shows source for a selected
 formula. Live display alone leaves formula cells read-only.
 
 ```ts
-import { createCalculation, createWorkbookPresenter } from "@dattam/core";
+import { createCalculation, createWorkbookPresenter } from "@dattum/core";
 
 const presenter = createWorkbookPresenter(editor, {
   calculate: createCalculation,
@@ -311,7 +373,7 @@ import {
   createAuthoredWorkbook,
   createWorkbook,
   createWorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 
 const { editor, entry } = createAuthoredWorkbook({
   source: "new",
@@ -352,9 +414,9 @@ trusted workbook first. Import the optional stylesheet after the base
 styles. The following example uses the live presenter before disposal.
 
 ```ts
-import { bindFormulaHighlights, mountWorksheet } from "@dattam/dom";
-import "@dattam/dom/style.css";
-import "@dattam/dom/formula.css";
+import { bindFormulaHighlights, mountWorksheet } from "@dattum/dom";
+import "@dattum/dom/style.css";
+import "@dattum/dom/formula.css";
 
 const unmount = mountWorksheet(host, {
   presenter,
@@ -383,7 +445,7 @@ a draft, including partially typed formulas. Check the result of Enter
 for validation errors.
 
 For a custom renderer, call `highlightFormula(presenter.getSnapshot(), sheetName)`
-from `@dattam/core`. Slice the original draft with each span's `start`
+from `@dattum/core`. Slice the original draft with each span's `start`
 and exclusive `end` in UTF-16 units. Offsets include the leading equals
 sign. The six reference colors repeat in order of appearance. Case,
 dollar signs and reversed range endpoints share the same color.
@@ -405,15 +467,15 @@ the draft. Enter applies the edit. Escape cancels it. Changing the height
 does neither. A read-only formula can also be expanded for inspection.
 
 Use `bindFormulaBar` to opt in on a mounted worksheet. Import the base
-stylesheet and `@dattam/dom/formula.css` as shown above. Install the
+stylesheet and `@dattum/dom/formula.css` as shown above. Install the
 binding after any syntax highlighting so the line indicator sits outside
 the highlighted field.
 
 ```ts
-import { bindFormulaBar } from "@dattam/dom";
+import { bindFormulaBar } from "@dattum/dom";
 
 const field = host.querySelector<HTMLTextAreaElement>(
-  ".dattam-value-bar textarea",
+  ".dattum-value-bar textarea",
 )!;
 const bar = bindFormulaBar(field);
 const unsubscribe = presenter.subscribe(bar.refresh);
@@ -460,7 +522,7 @@ Use the same group in a plain JavaScript or React embed with the
 formula-enabled presenter above.
 
 ```ts
-import { formulaTools, homeRibbon, worksheetMenus } from "@dattam/core";
+import { formulaTools, homeRibbon, worksheetMenus } from "@dattum/core";
 
 const { group, commands } = formulaTools();
 const menus = {
@@ -512,7 +574,7 @@ Use the [authored presenter](#enable-direct-formula-entry) before disposal.
 The same controller works without React or a browser.
 
 ```ts
-import { createFormulaTrace } from "@dattam/core";
+import { createFormulaTrace } from "@dattum/core";
 
 const trace = createFormulaTrace(presenter, { limit: 25 });
 try {

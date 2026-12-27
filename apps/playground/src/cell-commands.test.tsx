@@ -8,9 +8,9 @@ import {
   createWorkbook,
   createWorkbookPresenter,
   readStoredCell,
-} from "@dattam/core";
-import { mountWorksheet, createWorksheetToolbar } from "@dattam/dom";
-import { WorksheetGrid } from "@dattam/react";
+} from "@dattum/core";
+import { mountWorksheet, createWorksheetToolbar } from "@dattum/dom";
+import { WorksheetGrid } from "@dattum/react";
 
 function setup(mode: "react" | "dom", authorized = true) {
   const host = document.body.appendChild(document.createElement("div"));
@@ -101,7 +101,7 @@ it.each(["dom", "react"] as const)(
       presenter.draft("Ice");
       expect(key(cell)).toBe(true);
       const field = host.querySelector<HTMLTextAreaElement>(
-        ".dattam-value-bar textarea",
+        ".dattum-value-bar textarea",
       )!;
       field.focus();
       expect(key(field)).toBe(true);

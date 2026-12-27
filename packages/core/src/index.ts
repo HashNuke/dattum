@@ -31,8 +31,8 @@ export {
   type CellChange,
   type WorkbookValidator,
 } from "./transactions.js";
-/** A zero-based position in the current view. A table sort can change its record. */
-export type Cell = Readonly<{ row: number; column: number }>;
+import { columnName, type Cell } from "@dattum/formulas";
+export { columnName, type Cell };
 /** Immutable editor snapshot. Read data.kind before accessing mode-specific fields. */
 export type EditorState = Readonly<{
   rows: number;
@@ -78,19 +78,6 @@ export function readCell({ data }: EditorState, cell: Cell) {
     : (data.rows[cell.row][data.columns[cell.column].field] ?? "");
 }
 
-/**
- * Convert a zero-based column to letters, for example 26 to AA.
- * @throws RangeError for a negative or unsafe integer.
- */
-export function columnName(column: number) {
-  if (!Number.isSafeInteger(column) || column < 0)
-    throw new RangeError("Invalid column");
-  let name = "";
-  for (let n = column + 1; n > 0; n = Math.floor((n - 1) / 26)) {
-    name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
-  }
-  return name;
-}
 /** Format a zero-based cell as an A1 address. */
 export function address({ row, column }: Cell) {
   return columnName(column) + (row + 1);
@@ -536,12 +523,9 @@ export {
   type FormulaReference,
   type Expression,
   type ParsedFormula,
-} from "./expression.js";
-export {
-  highlightFormula,
-  type FormulaHighlight,
-} from "./formula-highlight.js";
-export { copyFormula, type FormulaCell } from "./references.js";
+} from "@dattum/formulas";
+export { highlightFormula, type FormulaHighlight } from "@dattum/formulas";
+export { copyFormula, type FormulaCell } from "@dattum/formulas";
 export { createCalculation, type Calculation } from "./calculation.js";
 export type {
   DependencyArea,
@@ -550,7 +534,7 @@ export type {
   DependencyMatch,
   DependencyPage,
   DependencyUpdate,
-} from "./dependencies.js";
+} from "@dattum/formulas";
 export type {
   Insertion,
   Retarget,

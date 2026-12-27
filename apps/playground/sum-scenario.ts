@@ -104,8 +104,8 @@ export async function exerciseBlankSum(p: Page) {
   const result = p.waitForEvent("download");
   await download();
   const file = await result;
-  if (process.env.DATTAM_OUTPUT)
-    await file.saveAs(process.env.DATTAM_OUTPUT + "/sum.xlsx");
+  if (process.env.DATTUM_OUTPUT)
+    await file.saveAs(process.env.DATTUM_OUTPUT + "/sum.xlsx");
   assert.equal(await file.failure(), null);
   await tool("Undo").click();
   await tool("Undo").click();

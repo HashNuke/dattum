@@ -4,14 +4,14 @@ import { createRequire } from "node:module";
 import { it, expect, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { bindWorksheetMenus, mountWorksheet } from "@dattam/dom";
-import { WorksheetGrid, WorkbookSheet } from "@dattam/react";
+import { bindWorksheetMenus, mountWorksheet } from "@dattum/dom";
+import { WorksheetGrid, WorkbookSheet } from "@dattum/react";
 import {
   createSpreadsheet,
   fontTools,
   createWorkbook,
   createWorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 it.each(["dom", "react"])(
   "shares context targets, keyboard behavior and custom layouts in %s",
   async (mode) => {
@@ -424,7 +424,7 @@ it("keeps a custom choice visible next to quick color buttons in WorkbookSheet",
   const host = document.body.appendChild(document.createElement("div"));
   const css = document.head.appendChild(document.createElement("style"));
   css.textContent = readFileSync(
-    createRequire(import.meta.url).resolve("@dattam/dom/style.css"),
+    createRequire(import.meta.url).resolve("@dattum/dom/style.css"),
     "utf8",
   );
   const root = createRoot(host);
@@ -533,9 +533,9 @@ it.each(["menu bar", "context menu"])(
         workbook: createWorkbook([{ name: "Sheet", id: "s" }]),
       }),
     );
-    host.className = "dattam-sheet";
+    host.className = "dattum-sheet";
     const viewport = host.appendChild(document.createElement("div"));
-    viewport.className = "dattam-viewport";
+    viewport.className = "dattum-viewport";
     viewport.tabIndex = 0;
     const grid = viewport.appendChild(document.createElement("table"));
     const cell = grid.insertRow().insertCell();

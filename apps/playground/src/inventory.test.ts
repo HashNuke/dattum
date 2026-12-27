@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { inventory, installRestock, stockRule, RESTOCK } from "./inventory";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 it("installs the same validation and restock action without a view", () => {
   const editor = inventory();
   const stop = editor.registerValidator(stockRule);

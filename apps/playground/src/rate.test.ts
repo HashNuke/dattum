@@ -4,7 +4,7 @@ import {
   createRecordPresenter,
   copySelection,
   validateRecords,
-} from "@dattam/core";
+} from "@dattum/core";
 import { rateColumn, showRates } from "./rate";
 
 function setup() {

@@ -7,9 +7,9 @@ The development inventory answers a narrow question. Given the same four [ECMA-3
 Start at the repository root with dependencies installed. Save the original ZIPs from the links in [ecma.json](../../apps/playground/inventory/ecma.json) outside this checkout with their original file names. Keep the four volumes together. Part 3 contains compatibility rules in prose and has no XSD archive.
 
 ```sh
-export DATTAM_XSD_DIR="$HOME/standards/ecma-376"
-npm run inventory:xlsx -- "$DATTAM_XSD_DIR" --check
-npm run --silent inventory:xlsx -- "$DATTAM_XSD_DIR" > "$DATTAM_XSD_DIR/report.json"
+export DATTUM_XSD_DIR="$HOME/standards/ecma-376"
+npm run inventory:xlsx -- "$DATTUM_XSD_DIR" --check
+npm run --silent inventory:xlsx -- "$DATTUM_XSD_DIR" > "$DATTUM_XSD_DIR/report.json"
 npm test -- apps/playground/inventory apps/playground/src/compatibility.test.ts
 ```
 
@@ -41,9 +41,9 @@ Start with the same four ZIPs. These local developer tools use Python 3.11 or la
 tools=apps/playground/inventory/prose
 export PYTHONDONTWRITEBYTECODE=1
 uv run --with pypdfium2==5.16.1 --with pypdf==7.4.2 python -m unittest discover -s "$tools"
-uv run --script "$tools/ledger.py" "$DATTAM_XSD_DIR" > "$DATTAM_XSD_DIR/pages.jsonl"
-uv run --script "$tools/part_three.py" "$DATTAM_XSD_DIR" > "$DATTAM_XSD_DIR/clauses.json"
-uv run --script "$tools/requirements.py" "$DATTAM_XSD_DIR" > "$DATTAM_XSD_DIR/decisions.json"
+uv run --script "$tools/ledger.py" "$DATTUM_XSD_DIR" > "$DATTUM_XSD_DIR/pages.jsonl"
+uv run --script "$tools/part_three.py" "$DATTUM_XSD_DIR" > "$DATTUM_XSD_DIR/clauses.json"
+uv run --script "$tools/requirements.py" "$DATTUM_XSD_DIR" > "$DATTUM_XSD_DIR/decisions.json"
 ```
 
 `ledger.py` compares physical page counts independently with PDFium and pypdf. It checks every archive and PDF digest, the embedded supplement inventory and bookmark targets before printing the complete report. Pass `--check` to omit output. Page IDs include the archive and document digests. The 6,730 page records include ten with no extracted text. The 5,456 bookmark targets can share pages. Cues such as a modal verb help find text to read. A count of cues says nothing about feature coverage.
@@ -67,7 +67,7 @@ The first command runs just the linked examples for both dialects. The second in
 | ----------------------- | ------: | -------------------------------------------------------------------------------------- |
 | Paired reader examples  |      39 | Compare each control and variation with explicit events or an error code.              |
 | Limited reader examples |      12 | Check the scope note for missing contexts and interpretations.                         |
-| Dattam policy           |       1 | MCE-055 refuses unmet requirements on ordinary active elements. Compare §§9.1 and 9.4. |
+| Dattum policy           |       1 | MCE-055 refuses unmet requirements on ordinary active elements. Compare §§9.1 and 9.4. |
 | Review only             |       2 | MCE-011 concerns editorial guidance. MCE-031 concerns the host profile.                |
 | Deferred                |       1 | MCE-002 still needs the exact editions of the referenced XML standards reviewed.       |
 
@@ -84,8 +84,8 @@ The remaining volumes have a page inventory only. Comparisons with later ISO edi
 After changing the sample selection or presentation data, regenerate the summary and rerun the checks.
 
 ```sh
-npm run inventory:xlsx -- "$DATTAM_XSD_DIR" --update
-npm run inventory:xlsx -- "$DATTAM_XSD_DIR" --check
+npm run inventory:xlsx -- "$DATTUM_XSD_DIR" --update
+npm run inventory:xlsx -- "$DATTUM_XSD_DIR" --check
 git diff -- apps/playground/src/schema-summary.json
 ```
 
@@ -97,7 +97,7 @@ The totals include other Office vocabularies. Some requirements exist only in pr
 
 Rebuild the two synthetic inputs with `python3 packages/xlsx/fixtures/dialects.py`. The [fixture register](../../packages/xlsx/fixtures/README.md#dialect-pair) identifies their hashes, expected values, creator and separate verification steps. Use `npm test -- packages/xlsx` to check the original XML, relationship types, owner-relative resolution, matching dialects, cell values and negative cases.
 
-Set `DATTAM_OUTPUT` to an existing scratch directory and run `npm run test:xlsx` with Chromium available. The browser test opens the Strict input, edits B1, attempts to open a contradictory workbook, verifies that undo still works, restores the edit and downloads the unchanged original and an explicitly converted data-only copy. It compares original bytes and reopens the converted file offline. The file retained as `strict-copy.xlsx` is the **Transitional** output of this exercise. The separate `strict-retained.xlsx` copy has Strict markup. Both copies contain two SpreadsheetML parts and three package parts.
+Set `DATTUM_OUTPUT` to an existing scratch directory and run `npm run test:xlsx` with Chromium available. The browser test opens the Strict input, edits B1, attempts to open a contradictory workbook, verifies that undo still works, restores the edit and downloads the unchanged original and an explicitly converted data-only copy. It compares original bytes and reopens the converted file offline. The file retained as `strict-copy.xlsx` is the **Transitional** output of this exercise. The separate `strict-retained.xlsx` copy has Strict markup. Both copies contain two SpreadsheetML parts and three package parts.
 
 To verify these cases independently, inspect the raw XML before opening a file in a spreadsheet application.
 
@@ -124,7 +124,7 @@ import { writerSample } from "./packages/xlsx/writer-sample.ts";
 import { checkWriterDialect } from "./packages/xlsx/writer-contract.ts";
 import { encodeXlsx } from "./packages/xlsx/src/export.ts";
 
-const output = mkdtempSync(join(tmpdir(), "dattam-writer-"));
+const output = mkdtempSync(join(tmpdir(), "dattum-writer-"));
 for (const epoch of [1900, 1904]) {
   const book = writerSample(epoch);
   for (const mode of ["data-only", "formatted"]) {
@@ -182,7 +182,7 @@ Validate all eleven parts per package. Trace the worksheet relationships to two 
 | SalesData | Sales!B4:D6 including the appended row. The amounts are 9 and 13.5. Enter 5 in B6 and recalculate. D6 becomes 22.5. |
 | Inventory | Stock!A1:B3 with two spaces in the label `On  hand`. The table belongs to Stock.                                    |
 
-Calc 26.2.7.3 recognized both ranges, exposed filter buttons and passed the edit check in both dialects. It saved the samples as Transitional and omitted `calculatedColumnFormula`. The worksheet retained its formulas. Check the original and the resave separately. The [table benchmark](benchmarks.md#sort-lists-and-calculate-table-columns) checks the fresh Dattam export at larger sizes.
+Calc 26.2.7.3 recognized both ranges, exposed filter buttons and passed the edit check in both dialects. It saved the samples as Transitional and omitted `calculatedColumnFormula`. The worksheet retained its formulas. Check the original and the resave separately. The [table benchmark](benchmarks.md#sort-lists-and-calculate-table-columns) checks the fresh Dattum export at larger sizes.
 
 ### Check the native reports
 
@@ -214,7 +214,7 @@ npm run test:contents
 - **Archive.** Check all local headers and directory offsets before inflating. Exercise stored and deflated entries, descriptors with and without a signature, archive comments, missing data, header disagreement and CRC failure. The compound-document classifier checks directory evidence and stops before opening any stream.
 - **Package.** Test relative targets, aliases, a missing owner, an unknown relationship type, an external link, a shared target, a cycle, an unlinked subtree, signature markers and a malformed manifest. Distinguish an empty part from a missing target. Hash the raw decompressed payload before interpreting the XML. Never follow external targets.
 - **Distribution.** The installed-host check builds the ordinary and inspection entries independently and checks their declarations under NodeNext and Bundler. It opens a Calc file and a synthetic graph with 4,096 entries and 65,536 links under a network-blocking browser policy. The report size estimate counts typed buffers and label bytes. The browser test records when heap measurements are unavailable.
-- **Interaction.** Use the [catalog walkthrough](../usage/workbooks.md#inspect-file-contents). The workbook demo checks cancellation, same-name replacement and paged keyboard access. The main worksheet checks nested dialog focus and both narrow and wide layouts. Set `DATTAM_OUTPUT` to an existing scratch directory to retain `catalog-copy.xlsx` from the workbook demo.
+- **Interaction.** Use the [catalog walkthrough](../usage/workbooks.md#inspect-file-contents). The workbook demo checks cancellation, same-name replacement and paged keyboard access. The main worksheet checks nested dialog focus and both narrow and wide layouts. Set `DATTUM_OUTPUT` to an existing scratch directory to retain `catalog-copy.xlsx` from the workbook demo.
 - **Independent checks.** Compare the source with the fixture hash in `catalog.test.ts`. Check the manifest and relationship parts against the packaging schemas. Check all five XML parts of the copy, including the Transitional workbook and sheet, and confirm the absence of the external target. Open both artifacts in Calc with updates and macros disabled. Require no prompt and the expected recalculated values of 10 and 28. Record any Excel observations separately.
 
 ### Scope and resource limits

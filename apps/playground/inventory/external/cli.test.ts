@@ -28,10 +28,10 @@ it("rejects unknown actions and output flags in inventory mode", () => {
     expect(result.stderr).toMatch(/inventory.*replay/i);
   }
 }, 15000);
-it.skipIf(!process.env.DATTAM_GRID_DIR)(
+it.skipIf(!process.env.DATTUM_GRID_DIR)(
   "writes only validated aggregates to stdout and gates on per-case regressions",
   () => {
-    const root = mkdtempSync(join(tmpdir(), "dattam-cli-"));
+    const root = mkdtempSync(join(tmpdir(), "dattum-cli-"));
     try {
       const path = join(root, "observations.json");
       const args = ["replay", "fast-formula-parser"];
@@ -80,7 +80,7 @@ it.skipIf(!process.env.DATTAM_GRID_DIR)(
   60000,
 );
 
-it.skipIf(!process.env.DATTAM_GRID_DIR)(
+it.skipIf(!process.env.DATTUM_GRID_DIR)(
   "prints only exact original paths for an explicit sparse checkout",
   () => {
     const result = command("paths", "gnumeric");

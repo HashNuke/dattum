@@ -4,7 +4,7 @@ import type { Calculation } from "./calculation.js";
 import type { MenuContext, MenuCommand, MenuGroup } from "./menus.js";
 import { intersects } from "./layout.js";
 import { tableAt } from "./tables.js";
-import type { FormulaCell } from "./references.js";
+import type { FormulaCell } from "@dattum/formulas";
 import { readStoredCell } from "./workbook.js";
 
 type State = MenuContext["snapshot"];

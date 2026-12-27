@@ -2,9 +2,9 @@
 import { it, expect } from "vitest";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { DataGrid, RecordGrid } from "@dattam/react";
-import { mountRecords } from "@dattam/dom";
-import { createDataGrid, createRecordPresenter } from "@dattam/core";
+import { DataGrid, RecordGrid } from "@dattum/react";
+import { mountRecords } from "@dattum/dom";
+import { createDataGrid, createRecordPresenter } from "@dattum/core";
 const config = {
   strict: true,
   columns: [

@@ -56,7 +56,7 @@ export async function exerciseFormulaBar(browser: Browser, base: string) {
         6,
       );
       await p.keyboard.type("O");
-      const bar = p.locator(".dattam-value-bar");
+      const bar = p.locator(".dattum-value-bar");
       const action = async (name: string) =>
         (await bar.getByRole("button", { name, exact: true }).boundingBox())!;
       assert.equal(
@@ -90,14 +90,14 @@ export async function exerciseFormulaBar(browser: Browser, base: string) {
       await value.press("Control+End");
       await p.keyboard.insertText("+A2".repeat(90));
       await value.press("Control+End");
-      const ink = p.locator(".dattam-value-bar .dattam-syntax");
+      const ink = p.locator(".dattum-value-bar .dattum-syntax");
       await ink.waitFor({ state: "visible" });
       await p.waitForFunction(
         () =>
-          document.querySelector(".dattam-value-bar textarea")!.scrollLeft > 0,
+          document.querySelector(".dattum-value-bar textarea")!.scrollLeft > 0,
       );
       await p.waitForFunction(() => {
-        const el = document.querySelector(".dattam-value-bar .dattam-syntax")!;
+        const el = document.querySelector(".dattum-value-bar .dattum-syntax")!;
         return el.scrollLeft === el.nextElementSibling!.scrollLeft;
       });
       await alignment(ink);

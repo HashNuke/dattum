@@ -6,7 +6,7 @@ import {
   createWorkbookPresenter,
   parseAddress,
   selectionAddress,
-} from "@dattam/core";
+} from "@dattum/core";
 import { bindNameBox, mountWorksheet, type NameBoxOptions } from "./index.js";
 
 function fixture(options?: NameBoxOptions) {
@@ -20,7 +20,7 @@ function fixture(options?: NameBoxOptions) {
   const host = document.createElement("div");
   document.body.append(host);
   const unmount = mountWorksheet(host, { rows: 4, columns: 4, presenter: p });
-  const label = host.querySelector<HTMLElement>(".dattam-value-bar strong")!;
+  const label = host.querySelector<HTMLElement>(".dattum-value-bar strong")!;
   const binding = bindNameBox(label, p, options);
   const input = host.querySelector<HTMLInputElement>(
     'input[aria-label="Name box"]',

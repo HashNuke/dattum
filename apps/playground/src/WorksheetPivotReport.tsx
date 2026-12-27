@@ -8,7 +8,7 @@ import type {
   SourceRecord,
   WorksheetPivot,
   WorksheetPivotReport,
-} from "@dattam/core";
+} from "@dattum/core";
 import { columnLabels } from "./column-labels";
 import { choiceLabels } from "./pivot-settings";
 

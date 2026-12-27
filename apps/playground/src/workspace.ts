@@ -15,7 +15,7 @@ import {
   type StoredValue,
   type Workbook,
   type WorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 
 function cells(rows: (StoredValue | undefined)[][]) {
   return rows.flatMap((values, row) =>

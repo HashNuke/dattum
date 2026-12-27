@@ -1,5 +1,5 @@
 import { formulaTokens, referenceAt, bad, limit } from "./formula-tokens.js";
-import type { Scalar, StoredValue } from "./workbook.js";
+import type { Scalar, StoredValue } from "./values.js";
 
 /** A zero-based A1 endpoint. Whole rows omit column and whole columns omit row. */
 export type ReferencePoint = Readonly<{
@@ -176,8 +176,7 @@ export function inspectExpression(
   });
 }
 
-// Count actual dynamic calls, including unobserved IF branches. A text token
-// that happens to spell INDIRECT must not affect coverage or edit warnings.
+/** Count INDIRECT calls in all branches, ignoring function names inside literal text. */
 export function dynamicCalls(parsed: ParsedFormula) {
   const stack = parsed.tree ? [parsed.tree] : [];
   let dynamic = 0;

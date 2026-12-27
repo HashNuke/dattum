@@ -1,12 +1,17 @@
 {
-  "entryPoints": ["packages/*/src/index.ts", "packages/xlsx/src/inspect.ts"],
+  "entryPoints": [
+    "packages/*/src/index.ts",
+    "packages/xlsx/src/inspect.ts",
+    "packages/formulas/src/operations.ts"
+  ],
   "tsconfig": "tsconfig.docs.json",
   "out": "dist/api",
   "packagesRequiringDocumentation": [
-    "@dattam/core",
-    "@dattam/dom",
-    "@dattam/react",
-    "@dattam/xlsx"
+    "@dattum/core",
+    "@dattum/dom",
+    "@dattum/formulas",
+    "@dattum/react",
+    "@dattum/xlsx"
   ],
   "validation": {
     "notDocumented": true

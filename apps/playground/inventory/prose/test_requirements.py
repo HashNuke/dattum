@@ -76,9 +76,9 @@ class SpanTests(unittest.TestCase):
         with self.assertRaises(ReviewError):
             inspect_rules(review, refs)
 
-    @unittest.skipUnless(os.environ.get("DATTAM_XSD_DIR"), "Local archives unavailable")
+    @unittest.skipUnless(os.environ.get("DATTUM_XSD_DIR"), "Local archives unavailable")
     def test_part_three_all_lines_anchored_and_no_rule_implicitly_verified(self):
-        source = check_sources(Path(os.environ["DATTAM_XSD_DIR"]), pins())[2]
+        source = check_sources(Path(os.environ["DATTUM_XSD_DIR"]), pins())[2]
         catalog = json.loads((HERE / "review.json").read_text(encoding="utf-8"))
         result = report(source, catalog)
         self.assertEqual(result, report(source, catalog))

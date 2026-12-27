@@ -32,7 +32,7 @@ export async function exerciseViews(browser: Browser, base: string) {
         await click(item);
       }
       const grid = page.getByRole("grid");
-      const viewport = page.locator(".dattam-viewport");
+      const viewport = page.locator(".dattum-viewport");
       const field = page.getByRole("textbox", { name: "Cell value" });
       const inline = page.getByRole("textbox", { name: "Edit cell" });
       const scale = () =>

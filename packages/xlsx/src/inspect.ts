@@ -9,7 +9,7 @@ export type {
   XlsxInspection,
 } from "./report.js";
 
-declare const __DATTAM_INSPECT_WORKER__: string;
+declare const __DATTUM_INSPECT_WORKER__: string;
 
 /** A local inventory with worker timing and approximate graph size. */
 export type XlsxInspectionResult = XlsxInspection &
@@ -33,7 +33,7 @@ export type XlsxInspectionResult = XlsxInspection &
  * @throws RangeError for a timeout outside 1 through 2147483647 milliseconds.
  * @example
  * ```ts
- * import { inspectXlsx } from "@dattam/xlsx/inspect";
+ * import { inspectXlsx } from "@dattum/xlsx/inspect";
  * const report = await inspectXlsx(await file.arrayBuffer(), { signal });
  * if (report.status === "indexed") {
  *   console.log(report.connections("package", "outgoing"));
@@ -49,7 +49,7 @@ export async function inspectXlsx(
     inspectMs: number;
     deliveryMs: number;
     reportBytes: number;
-  }>(() => __DATTAM_INSPECT_WORKER__, { bytes }, options);
+  }>(() => __DATTUM_INSPECT_WORKER__, { bytes }, options);
   return Object.freeze({
     ...readReport(report),
     inspectMs,

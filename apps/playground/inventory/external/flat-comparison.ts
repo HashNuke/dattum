@@ -1,4 +1,4 @@
-import type { Scalar, StoredValue } from "@dattam/core";
+import type { Scalar, StoredValue } from "@dattum/core";
 import type { Reading } from "./scoring.js";
 import type { Scenario } from "./grid.js";
 import { difference, grade, recorded } from "./source-comparisons.js";

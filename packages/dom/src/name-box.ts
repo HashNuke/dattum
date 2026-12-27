@@ -1,4 +1,4 @@
-import { createNameBox, type WorkbookPresenter } from "@dattam/core";
+import { createNameBox, type WorkbookPresenter } from "@dattum/core";
 import { focusTarget } from "./grid-focus.js";
 
 type Snapshot = ReturnType<WorkbookPresenter["getSnapshot"]>;
@@ -22,10 +22,10 @@ let nextId = 0;
 /**
  * Replace a live worksheet address label with an editable name box.
  * Pass the label element whose text the host keeps current. Include
- * `@dattam/dom/name-box.css` after the base styles. The presenter and
+ * `@dattum/dom/name-box.css` after the base styles. The presenter and
  * the label remain owned by the host. Dispose before unmounting either.
  * @example
- * const label = host.querySelector<HTMLElement>(".dattam-value-bar strong")!;
+ * const label = host.querySelector<HTMLElement>(".dattum-value-bar strong")!;
  * const binding = bindNameBox(label, presenter);
  * binding.dispose();
  */
@@ -47,7 +47,7 @@ export function bindNameBox(
   const display = label.style.display;
   label.style.display = "none";
   input.type = "text";
-  input.className = "dattam-name-box";
+  input.className = "dattum-name-box";
   input.autocomplete = "off";
   input.spellcheck = false;
   input.setAttribute("aria-label", "Name box");
@@ -56,9 +56,9 @@ export function bindNameBox(
     "Enter a cell or range like B2:E5. Press Escape to cancel.",
   );
   input.enterKeyHint = "go";
-  error.className = "dattam-address-error";
+  error.className = "dattum-address-error";
   error.setAttribute("role", "alert");
-  do error.id = "dattam-address-error-" + ++nextId;
+  do error.id = "dattum-address-error-" + ++nextId;
   while (doc.getElementById(error.id));
   error.hidden = true;
   label.after(input, error);
@@ -96,7 +96,7 @@ export function bindNameBox(
   }
   function restore(preserve: boolean) {
     const target = label
-      .closest(".dattam-sheet")
+      .closest(".dattum-sheet")
       ?.querySelector<HTMLElement>('td[tabindex="0"]');
     focusTarget(presenter, target ?? null, preserve);
   }

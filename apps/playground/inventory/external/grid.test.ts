@@ -106,7 +106,7 @@ it("fails cleanly without a local benchmark and rejects unknown suites", async (
   await expect(inventory("folder", ["unlisted"])).rejects.toThrow(/suite/i);
 });
 
-const root = process.env.DATTAM_GRID_DIR;
+const root = process.env.DATTUM_GRID_DIR;
 it.skipIf(!root)(
   "reconciles all physical fixtures and exclusions with the published Excel baseline",
   async () => {

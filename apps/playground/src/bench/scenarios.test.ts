@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SET_CELL_COMMAND } from "@dattam/core";
+import { SET_CELL_COMMAND } from "@dattum/core";
 import { fixture, cases, prepare, check, type Mode } from "./scenarios";
 
 it("replays seeded eight-column data with independent IDs and an empty final field", () => {

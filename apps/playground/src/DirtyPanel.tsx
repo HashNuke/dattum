@@ -10,7 +10,7 @@ import {
   type DirtyTracker,
   type ChangeSource,
   type SaveCheckpoint,
-} from "@dattam/core";
+} from "@dattum/core";
 import { bindDirtyMarkers } from "./markers";
 
 type Host = RefObject<HTMLElement | null>;

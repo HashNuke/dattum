@@ -5,7 +5,7 @@ import {
   createWorkbookEditor,
   createWorkbookPresenter,
   readStoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 import { mountWorksheet } from "./worksheet.js";
 import { bindFormulaBar } from "./formula-bar.js";
 
@@ -51,7 +51,7 @@ it("keeps the native editor and selection while toggling a multiline value", () 
 it("keeps the line count current on typed and host changes including read-only fields", () => {
   const host = document.createElement("div");
   host.innerHTML =
-    '<div class="dattam-formula-input"><textarea readonly wrap="hard"></textarea></div><button>Apply</button>';
+    '<div class="dattum-formula-input"><textarea readonly wrap="hard"></textarea></div><button>Apply</button>';
   const field = host.querySelector("textarea")!;
   const bar = bindFormulaBar(field);
   const button = host.querySelector("button")!;
@@ -82,7 +82,7 @@ it("does not rewrite a native LF field when a stored CRLF draft is republished",
   const host = document.body.appendChild(document.createElement("div"));
   const release = mountWorksheet(host, { presenter, rows: 4, columns: 3 });
   const field = host.querySelector<HTMLTextAreaElement>(
-    ".dattam-value-bar textarea",
+    ".dattum-value-bar textarea",
   )!;
   const bar = bindFormulaBar(field);
   try {
@@ -91,7 +91,7 @@ it("does not rewrite a native LF field when a stored CRLF draft is republished",
     const write = vi.spyOn(field, "value", "set");
     field.focus();
     field.setSelectionRange(2, 4);
-    host.querySelector<HTMLButtonElement>(".dattam-bar-toggle")!.click();
+    host.querySelector<HTMLButtonElement>(".dattum-bar-toggle")!.click();
     presenter.draft(value);
     expect(write).not.toHaveBeenCalled();
     expect([field.selectionStart, field.selectionEnd]).toEqual([2, 4]);

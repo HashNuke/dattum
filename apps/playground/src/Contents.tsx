@@ -28,7 +28,7 @@ export function useExample() {
   }, []);
   useLayoutEffect(() => {
     document.title =
-      (mode ? examplesByRoute[mode].title : "Playgrounds") + " · Dattam";
+      (mode ? examplesByRoute[mode].title : "Playgrounds") + " · Dattum";
     const main = document.querySelector<HTMLElement>("main");
     const target =
       !mode && hash === "#developer-demos"

@@ -2,7 +2,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Browser, Locator, Page } from "playwright";
-import { createWorkbook, readStoredCell } from "@dattam/core";
+import { createWorkbook, readStoredCell } from "@dattum/core";
 import { deferFileRead } from "./local-file-scenario.js";
 import { encodeXlsx } from "../../packages/xlsx/src/export.js";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
@@ -190,8 +190,8 @@ async function roundTrip(p: Page, blank: string) {
     ]);
     const buffer = await readFile(await download.path());
     const name = "added-sheets-" + profile + ".xlsx";
-    if (process.env.DATTAM_OUTPUT)
-      await download.saveAs(process.env.DATTAM_OUTPUT + "/" + name);
+    if (process.env.DATTUM_OUTPUT)
+      await download.saveAs(process.env.DATTUM_OUTPUT + "/" + name);
     checkWriterDialect(buffer, profile);
     const files = unzipSync(buffer);
     assert.match(strFromU8(files["xl/worksheets/sheet2.xml"]), /<f>A1\*2<\/f>/);

@@ -1,12 +1,12 @@
 import { address, columnName } from "./index.js";
+import { cellArea } from "@dattum/formulas/operations";
 import {
-  cellArea,
   type DependencyAccess,
   type DependencyArea,
   type DependencyMatch,
   type DependencyPage,
-} from "./dependencies.js";
-import { parseFormula } from "./expression.js";
+} from "@dattum/formulas";
+import { parseFormula } from "@dattum/formulas";
 import { formulaSession } from "./formula-session.js";
 import { expandRange, mergeAt } from "./layout.js";
 import { tableAt } from "./tables.js";

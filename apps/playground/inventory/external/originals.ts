@@ -102,7 +102,7 @@ export function originals(directory: string, suite: InputSuite) {
   const name = suite.name;
   const origin = origins[name];
   if ("generated" in origin) return;
-  if (!directory) throw Error("Supply a local DATTAM_SOURCES_DIR");
+  if (!directory) throw Error("Supply a local DATTUM_SOURCES_DIR");
   const files = paths(
     name,
     suite.workbooks.map((b) => b.file),

@@ -5,7 +5,7 @@ import {
   type ConditionalReview,
   type ReviewedCondition,
   type WorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 import { WorksheetPane } from "./WorksheetPane";
 import "./worksheet-conditions.css";
 

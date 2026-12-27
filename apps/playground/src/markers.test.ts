@@ -8,7 +8,7 @@ it("describes changed positions on reused rows and cleans up without deleting ho
   const { changes, presenter } = desk.getSnapshot().active;
   const host = document.createElement("section");
   host.innerHTML =
-    '<table class="dattam" data-sheet-id="sales"><tbody><tr><td data-row="1" data-column="2"></td></tr></tbody></table>';
+    '<table class="dattum" data-sheet-id="sales"><tbody><tr><td data-row="1" data-column="2"></td></tr></tbody></table>';
   const td = host.querySelector("td")!;
   const stop = bindDirtyMarkers(host, changes);
   presenter.draft("4");

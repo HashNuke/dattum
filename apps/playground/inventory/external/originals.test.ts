@@ -30,7 +30,7 @@ it("maps original source layouts without guessing by stem", () => {
 });
 
 it("checks a pinned tree and exact bytes while counting other tracked files separately", () => {
-  const root = mkdtempSync(join(tmpdir(), "dattam-checkout-"));
+  const root = mkdtempSync(join(tmpdir(), "dattum-checkout-"));
   const file = "books/source.xlsx";
   function git(...args: string[]) {
     return execFileSync(
@@ -87,12 +87,12 @@ it("checks a pinned tree and exact bytes while counting other tracked files sepa
   }
 });
 
-it.skipIf(!process.env.DATTAM_GRID_DIR || !process.env.DATTAM_SOURCES_DIR)(
+it.skipIf(!process.env.DATTUM_GRID_DIR || !process.env.DATTUM_SOURCES_DIR)(
   "accounts for all original files and keeps generated inputs distinct",
   async () => {
     const counts: Record<string, number> = {};
-    for (const suite of await inventory(process.env.DATTAM_GRID_DIR!)) {
-      const books = originals(process.env.DATTAM_SOURCES_DIR!, suite);
+    for (const suite of await inventory(process.env.DATTUM_GRID_DIR!)) {
+      const books = originals(process.env.DATTUM_SOURCES_DIR!, suite);
       if (!books) {
         counts.generated = (counts.generated ?? 0) + suite.workbooks.length;
         continue;

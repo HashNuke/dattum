@@ -142,10 +142,10 @@ export async function exerciseOffice(browser: Browser, base: string) {
         );
         const bytes = await download("Confirm download");
         checkCopy(bytes, dialect);
-        if (!touch && process.env.DATTAM_OUTPUT) {
+        if (!touch && process.env.DATTUM_OUTPUT) {
           await writeFile(
             join(
-              process.env.DATTAM_OUTPUT,
+              process.env.DATTUM_OUTPUT,
               "metadata-copy-" + dialect + ".xlsx",
             ),
             bytes,

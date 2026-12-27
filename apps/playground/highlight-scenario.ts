@@ -47,8 +47,8 @@ export async function exerciseHighlights(p: Page) {
       `td[data-column="${at.charCodeAt(0) - 65}"][data-row="${Number(at.slice(1)) - 1}"]`,
     );
   const bar = p.getByLabel("Cell value", { exact: true });
-  const top = p.locator(".dattam-value-bar .dattam-syntax");
-  const inside = p.locator("td .dattam-syntax");
+  const top = p.locator(".dattum-value-bar .dattum-syntax");
+  const inside = p.locator("td .dattum-syntax");
   await cell("G2").click();
   const source = "=E2+E2*F2";
   const refs = await colors(top, source);
