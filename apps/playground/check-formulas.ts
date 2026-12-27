@@ -156,7 +156,7 @@ try {
     await b("Cancel calculation").click();
     await see("Cancelled");
     for (const rows of ["50000", "100000"])
-      for (const mode of ["chain", "fanout", "independent"]) {
+      for (const mode of ["chain", "unary", "fanout", "independent"]) {
         await p.getByLabel("Formula rows").selectOption(rows);
         await p.getByLabel("Formula workload").selectOption(mode);
         await b("Run calculation").click();
@@ -164,6 +164,11 @@ try {
           '[data-scenario="formula.' + mode + '"][data-size="' + rows + '"]',
         );
         await report.waitFor({ timeout: 30000 });
+        if (mode === "unary")
+          assert.match(
+            await report.innerText(),
+            new RegExp(rows + " evaluated · result 02"),
+          );
         console.log(await report.innerText());
       }
     for (const rows of [50000, 100000]) {

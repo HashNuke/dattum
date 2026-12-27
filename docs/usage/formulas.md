@@ -7,6 +7,18 @@ the relative row and preserves the fixed axes. The new F3 source is
 `=$C3*D$2`. Enter a formula beginning with an equals sign in the formula
 input. Use the grid's value input for literal edits.
 
+## Preserve text in a formula
+
+1. Open **Spreadsheet** with the starter sales data. Type `=+B2` in A12. The cell displays **Tea**. Double-click A12 or select it and read the formula bar to see the expression.
+2. Select B2 and choose **Formulas → Trace Dependents**. A12 appears in the list. Close the trace and change B2. A12 follows the edit.
+3. Enter `=0^0` in B12. The result is `#NUM!`. Select B12, replace its expression in the formula bar with `=0^-2` and press Enter. The result changes to `#DIV/0!`. Undo to restore the previous expression and error.
+
+Prefix `+` retains a scalar's type. For example, `=+"02"` returns the text `02`. A further arithmetic operation such as `=+"02"+1` converts that text to a number and returns 3. A blank is interpreted by the enclosing operation. A top-level blank reference gives 0. Existing errors propagate through the prefix.
+
+When upgrading, check any custom formatters that expect a numeric result from prefix `+`. The calculation observer now returns the original text or Boolean. To request numeric conversion use a numeric operation. A zero base and zero exponent give a numeric error. A negative exponent with a zero base gives a division error. These two power outcomes follow the observed Excel behavior. LibreOffice Calc 26.2.7.3 produced 1 and a numeric error respectively in an independent check.
+
+These examples exercise local calculation. XLSX export currently accepts only [a restricted set of formula sources](workbooks.md#compatibility-evidence). The prefix and power examples are outside that set.
+
 ## Attach a calculation observer
 
 ```js
@@ -43,7 +55,9 @@ populated range entries. A limit failure produces #LIMIT!.
 
 The observer evaluates synchronously on the calling thread. Changes to
 one input can affect every result. Run **Developer details → Calculation benchmark** for
-independent, chained and fan-out fixtures in a separate worker. Reports
+independent, chained and fan-out fixtures in a separate worker.
+Choose **Unary plus chain** to carry the text `02` through 50,000 or
+100,000 formulas and verify the type at the last cell. Reports
 include initial calculation, edit time and number of evaluations. For
 large workloads consider owning the entire editor in a worker.
 

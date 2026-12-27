@@ -124,19 +124,25 @@ export function formulaModel() {
 /** Measure graph initialization and the first end-to-end single-input edit. */
 export function calculateWorkload(
   rows: 200 | 50000 | 100000,
-  mode: "chain" | "fanout" | "independent",
+  mode: "chain" | "fanout" | "independent" | "unary",
 ) {
+  // A correct unary chain preserves the leading zero through every cell.
+  const unary = mode === "unary";
   function* cells(): Generator<StoredCell> {
     for (let row = 0; row < rows; row++) {
       if (mode === "independent" || row === 0)
-        yield { row, column: 0, value: 1 };
+        yield { row, column: 0, value: unary ? "01" : 1 };
       const input =
         mode === "independent"
           ? "A" + (row + 1)
-          : mode === "chain" && row
+          : (mode === "chain" || unary) && row
             ? "B" + row
             : "A1";
-      yield { row, column: 1, value: { formula: input + "+1" } };
+      yield {
+        row,
+        column: 1,
+        value: { formula: unary ? "+" + input : input + "+1" },
+      };
     }
   }
   const editor = createSpreadsheet({
@@ -145,13 +151,13 @@ export function calculateWorkload(
   const start = performance.now(),
     calc = createCalculation(editor),
     ready = performance.now();
-  editor.apply(0, [{ ...at("A1"), value: 2 }]);
+  editor.apply(0, [{ ...at("A1"), value: unary ? "02" : 2 }]);
   const end = performance.now(),
     { evaluated } = calc.stats(),
     result = calc.read(at(mode === "independent" ? "B1" : "B" + rows));
   calc.dispose();
   if (
-    result !== (mode === "chain" ? rows + 2 : 3) ||
+    result !== (unary ? "02" : mode === "chain" ? rows + 2 : 3) ||
     evaluated !== (mode === "independent" ? 1 : rows)
   )
     throw Error("Incorrect recalculation");
