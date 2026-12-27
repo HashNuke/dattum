@@ -1,3 +1,4 @@
+import { FlatResults } from "./FlatResults";
 import { FormulaEvidence } from "./FormulaEvidence";
 import type { ReactNode } from "react";
 import type { Suite } from "../../inventory/external/grid";
@@ -39,6 +40,7 @@ export function SourceResults({
   labels: Record<Suite, string>;
 }) {
   const view = sourceView(report.suites, filter);
+  const calc = view.rows.find((r) => r.flat)?.flat;
   const origin =
     view.rows.length === 1 ? origins[view.rows[0].name] : undefined;
   const title = (name: Suite, kind: keyof typeof kinds) => (
@@ -161,9 +163,10 @@ export function SourceResults({
           </table>
         </div>
       </details>
-      {report.suites[0].assertions && (
+      {report.suites[0].assertions && !(calc && view.originals === 0) && (
         <FormulaEvidence suites={view.rows} labels={labels} />
       )}
+      {calc && <FlatResults summary={calc} />}
       <details>
         <summary>Source revisions and licenses</summary>
         <ul>

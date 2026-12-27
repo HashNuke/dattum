@@ -160,3 +160,21 @@
     padding-inline: 3px;
   }
 }
+.flat-evidence h3 {
+  margin: 20px 0 6px;
+  color: #1c3351;
+  font-size: 15px;
+}
+.flat-evidence .results {
+  margin-top: 12px;
+}
+.flat-evidence .results th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.flat-evidence .formula-total {
+  margin-top: 9px;
+}
+.flat-evidence .results td {
+  white-space: nowrap;
+}

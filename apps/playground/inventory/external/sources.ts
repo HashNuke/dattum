@@ -1,3 +1,4 @@
+import { planFlat } from "./flat-run.js";
 import { planAssertions } from "./assertion-run.js";
 import { prepareLoads, replayLoads, type InputSuite } from "./load.js";
 import { originals } from "./originals.js";
@@ -9,11 +10,14 @@ export async function inspectSources(
   directory: string,
   suite: InputSuite,
   withAssertions = false,
+  withCalc = false,
 ) {
   const name = suite.name;
   const saved = prepareLoads(suite);
   const inputs = originals(directory, suite);
   const plan = withAssertions ? planAssertions(suite, inputs) : undefined;
+  const calc =
+    withCalc && name === "libreoffice" ? planFlat(inputs) : undefined;
   const native =
     inputs?.flatMap(({ book, source, kind }) =>
       kind === "xlsx" ? [{ ...book, source }] : [],
@@ -35,5 +39,11 @@ export async function inspectSources(
       };
     }),
   );
-  return plan ? { ...summary, assertions: await plan() } : summary;
+  return plan
+    ? {
+        ...summary,
+        assertions: await plan(),
+        ...(calc ? { flat: await calc() } : {}),
+      }
+    : summary;
 }
