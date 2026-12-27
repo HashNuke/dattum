@@ -3,9 +3,8 @@ import type { PivotExport } from "./pivot-types.js";
 import {
   address,
   buildPivot,
-  createWorkbookEditor,
   createWorkbook,
-  createTableSource,
+  readTableSnapshot,
   type Workbook,
 } from "@dattum/core";
 import { strToU8 } from "fflate";
@@ -56,14 +55,9 @@ export function pivotParts(
   const binding = book.tables?.find((t) => t.name === spec.source);
   if (!binding || (binding.rows - 1) * binding.columns > pivotSourceCellLimit)
     unsupported();
-  const source = createTableSource(createWorkbookEditor(book), spec.source);
-  const input = (() => {
-    try {
-      return source.read();
-    } finally {
-      source.dispose();
-    }
-  })();
+  // The writer requires an exact name and checks the source size before
+  // calculating. Never trust values stored in the source formula caches.
+  const input = readTableSnapshot(book, spec.source);
   const { table: t, records } = input;
   const report = buildPivot(input, d);
   const row = t.fields.indexOf(d.row),
