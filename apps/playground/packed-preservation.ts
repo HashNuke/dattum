@@ -5,11 +5,18 @@ import type { Browser, Page } from "playwright";
 
 type Consumer = Pick<
   typeof import("@dattum/core"),
-  "createWorkbookEditor" | "readStoredCell"
+  | "createWorkbookPresenter"
+  | "createAuthoredWorkbook"
+  | "createWorkbookEditor"
+  | "readStoredCell"
 > &
   Pick<
     typeof import("@dattum/xlsx"),
-    "exportXlsx" | "importXlsx" | "inputLimit" | "XlsxError"
+    | "exportXlsx"
+    | "importXlsx"
+    | "createRestorableXlsx"
+    | "inputLimit"
+    | "XlsxError"
   > &
   Pick<typeof import("@dattum/xlsx/preserve"), "preparePreservedXlsx">;
 
@@ -158,6 +165,128 @@ async function checkHidden(page: Page) {
   }
 }
 
+/** Verify the client-side grant after a real worker transfer. In particular,
+ * Calc's sole hidden worksheet can become visible without clearing its source
+ * counts or making the original eligible for edited downloads. */
+async function checkRestoration(page: Page) {
+  for (const name of [
+    "hidden-links-strict",
+    "hidden-links-transitional",
+    "hidden-calc",
+  ]) {
+    await page.locator("input").setInputFiles({
+      name: name + ".xlsx",
+      mimeType: "application/octet-stream",
+      buffer: readFileSync(
+        new URL(
+          "../../packages/xlsx/fixtures/" + name + ".xlsx",
+          import.meta.url,
+        ),
+      ),
+    });
+    const report = await page.evaluate(async () => {
+      const {
+        importXlsx,
+        createRestorableXlsx,
+        exportXlsx,
+        XlsxError,
+        createWorkbookPresenter,
+        createAuthoredWorkbook,
+        preparePreservedXlsx,
+      } = (window as unknown as { workbooks: Consumer }).workbooks;
+      const bytes = await document
+        .querySelector("input")!
+        .files![0].arrayBuffer();
+      const input = await importXlsx(bytes, { includeHiddenSheets: true });
+      const check = {
+        refuses(file: typeof input) {
+          try {
+            createRestorableXlsx(file);
+            return false;
+          } catch (e) {
+            return e instanceof XlsxError && e.code === "invalid";
+          }
+        },
+      };
+      const clone = check.refuses(structuredClone(input));
+      const { visibility, editor } = createRestorableXlsx(input);
+      const view = createWorkbookPresenter(editor);
+      try {
+        const choices = visibility.listHidden();
+        const id = choices[0].id;
+        if (input.activeSheetId !== undefined)
+          view.activate(input.activeSheetId);
+        const first = view.getSnapshot().sheetId;
+        visibility.show(0, id);
+        const stayed = view.getSnapshot().sheetId === first;
+        view.activate(id);
+        const current = editor.getWorkbook();
+        const copy = await preparePreservedXlsx(bytes, current);
+        let fresh = false,
+          authored = false;
+        try {
+          await exportXlsx(current, { mode: "data-only", blocked: [] });
+        } catch (e) {
+          fresh = e instanceof XlsxError && e.code === "unsupported";
+        }
+        try {
+          createAuthoredWorkbook({
+            source: "new",
+            visibility: true,
+            workbook: structuredClone(current),
+          });
+        } catch (e) {
+          authored = e instanceof Error && /imported/i.test(e.message);
+        }
+        const visible = current.sheets.filter((s) => !s.visibility).length;
+        const activated = view.getSnapshot().sheetId === id;
+        const undone = editor.undo() && view.getSnapshot().sheetId !== id;
+        const redone = editor.redo() && visibility.listHidden().length === 0;
+        return {
+          clone,
+          reuse: check.refuses(input),
+          choices: choices.map((s) => s.label),
+          fromFirst: id === input.workbook.sheets[0].id,
+          canHide: "hide" in visibility,
+          stayed,
+          activated,
+          visible,
+          hidden: current.sourceHiddenSheets?.hidden,
+          original: input.workbook.sheets[0].visibility,
+          copy: copy.status,
+          fresh,
+          authored,
+          undone,
+          redone,
+        };
+      } finally {
+        view.dispose();
+      }
+    });
+    assert.deepEqual(
+      report,
+      {
+        clone: true,
+        reuse: true,
+        choices: ["Rates"],
+        fromFirst: true,
+        canHide: false,
+        stayed: true,
+        activated: true,
+        visible: 3,
+        hidden: 1,
+        original: "hidden",
+        copy: "refused",
+        fresh: true,
+        authored: true,
+        undone: true,
+        redone: true,
+      },
+      name,
+    );
+  }
+}
+
 /** Exercise the installed entry, including cancellation after dispatch and
  * the shared error class. Only an explicit edit can produce new bytes. */
 export async function checkPreservation(
@@ -169,9 +298,9 @@ export async function checkPreservation(
     stdin: {
       resolveDir: dir,
       contents: `
-    export { exportXlsx, importXlsx, inputLimit, XlsxError } from "@dattum/xlsx";
+    export { exportXlsx, importXlsx, createRestorableXlsx, inputLimit, XlsxError } from "@dattum/xlsx";
     export { preparePreservedXlsx } from "@dattum/xlsx/preserve";
-    export { createWorkbookEditor,readStoredCell } from "@dattum/core";`,
+    export { createAuthoredWorkbook,createWorkbookPresenter,createWorkbookEditor,readStoredCell } from "@dattum/core";`,
     },
     bundle: true,
     globalName: "workbooks",
@@ -301,6 +430,7 @@ export async function checkPreservation(
     });
     await checkOpening(page);
     await checkHidden(page);
+    await checkRestoration(page);
     assert.deepEqual(errors, []);
     assert(Number.isFinite(report.durationMs) && report.durationMs >= 0);
     const { durationMs, ...facts } = report;
