@@ -44,12 +44,33 @@ export async function exercisePreservationBenchmark(
       await panel.getByLabel("Result cells").selectOption(workload);
     };
     if (cancel) {
-      await choose(50000, "formulas");
+      await choose(rows, "formulas");
+      assert.equal(
+        await panel.getByLabel("XLSX rows").inputValue(),
+        String(rows),
+      );
+      if (rows === 200) {
+        // A small copy can finish between two Playwright calls. Cancel in the
+        // page as soon as the control mounts, before the next worker message.
+        await panel.evaluate((group) => {
+          const observer = new MutationObserver(() => {
+            const cancel = Array.from(group.querySelectorAll("button")).find(
+              (button) => button.textContent === "Cancel file benchmark",
+            );
+            if (!cancel) return;
+            observer.disconnect();
+            cancel.click();
+          });
+          observer.observe(group, { childList: true, subtree: true });
+        });
+      }
       await run.click();
-      await message.getByText("Checking the first row…").waitFor();
-      await panel
-        .getByRole("button", { name: "Cancel file benchmark" })
-        .click();
+      if (rows !== 200) {
+        await message.getByText("Checking the first row…").waitFor();
+        await panel
+          .getByRole("button", { name: "Cancel file benchmark" })
+          .click();
+      }
       await message.getByText("Cancelled. Run again to start fresh.").waitFor();
       assert.equal(await panel.getByRole("table").count(), 0);
     }

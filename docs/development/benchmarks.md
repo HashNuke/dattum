@@ -109,7 +109,9 @@ npm run --silent bench:preserve -- --rows 50000 --kind formulas --out /tmp/formu
 npm run --silent bench:preserve -- --rows 100000 --kind formulas --out /tmp/stress.json
 ```
 
-Each production run builds a Transitional workbook from the small Orders fixture with four populated cells per row across 52 columns. A contains shared text, B the row number, C a Boolean and AZ either a number or a local formula with a stored result. Two independent edits set B1 and the last populated B cell to −7. Each edit starts from the original. The check compares all seven uncompressed parts with independently generated expectations. A formula run must remove one saved result per row. The optional cancellation check interrupts an additional 50,000-row formula job before the requested run.
+With `--cancel-check`, the first attempt uses the requested row count and formulas. The 200-row check cancels as soon as the control appears. Larger runs cancel during first-row verification. After cancellation the walkthrough starts a fresh job with your chosen size and result type.
+
+Each production run builds a Transitional workbook from the small Orders fixture with four populated cells per row across 52 columns. A contains shared text, B the row number, C a Boolean and AZ either a number or a local formula with a stored result. Two independent edits set B1 and the last populated B cell to −7. Each edit starts from the original. The check compares all seven uncompressed parts with independently generated expectations. A formula run must remove one saved result per row.
 
 - `setupMs` and `openMs` cover sample generation and the initial import. `editMs` measures applying the value to the workbook.
 - `prepareMs` covers the public call, including a fresh worker, input transfer, reading, comparison, rewrite, compression, verification and reply. The inner stage timings omit some overhead. `checkMs` measures the separate byte comparison afterwards.
