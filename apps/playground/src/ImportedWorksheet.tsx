@@ -179,16 +179,12 @@ function ImportReport({
     >
       <h1>{doc.name}</h1>
       <p>
-        The original file stays unchanged. Edits live in this tab until you
-        close the workbook or reload.
+        The original excludes your edits. Only supported changes can be
+        downloaded. Edits stay in this tab until you close it or reload.
       </p>
       <p>
-        Sheet structure is read-only. You can switch sheets but cannot add
-        sheets to this file.
-      </p>
-      <p>
-        Formulas and errors are read-only. Saved formula results may be stale,
-        including after edits.
+        Sheet structure is read-only. Formulas and errors are read-only, and
+        saved results can be out of date.
       </p>
       {session.blocked.length > 0 && (
         <strong>Cannot make a data-only copy of this workbook.</strong>

@@ -172,6 +172,13 @@ export async function exerciseOffice(browser: Browser, base: string) {
           .getByText("Another app may show different cell values.")
           .waitFor();
         assert(await button("Download data-only copy").isDisabled());
+        if (main) {
+          const message = await page
+            .getByRole("dialog", { name: "Import details" })
+            .innerText();
+          assert.match(message, /The original excludes your edits/);
+          assert.match(message, /Only supported changes can be downloaded/);
+        }
         assert.deepEqual(await download("Download original"), mixed);
         assert.deepEqual(requests, []);
         assert.deepEqual(errors, []);
