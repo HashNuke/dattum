@@ -163,7 +163,24 @@ export type EntryActions = Transactions &
 type WriteMode = "scalar" | "entry" | "formula" | "formula-entry" | "history";
 export function workbookEditor(
   initial: Workbook,
-  attach?: (entry: EntryActions) => void,
+  attach?: (
+    references: EntryActions["references"],
+    proposals: (origin: "entry") => Transactions,
+    prepare: (
+      base: number,
+      writes: readonly Replacement[],
+      mode: "entry" | "formula-entry" | "history",
+      formats?: Formats,
+      layout?: Layout,
+      conditions?: Conditions,
+      tables?: Tables,
+      sheet?: SheetDelta,
+    ) => readonly CellChange[],
+    publish: (
+      changes: readonly CellChange[],
+      kind: "apply" | "entry" | "formula-entry",
+    ) => number,
+  ) => void,
   reconcile?: (delta: SheetDelta) => void,
 ): WorkbookEditor {
   let current = ownWorkbook(initial);
@@ -569,27 +586,8 @@ export function workbookEditor(
       },
     );
   }
-  attach?.({
-    references,
-    appendSheet: (base, sheet) =>
-      publish(
-        prepare(
-          base,
-          [],
-          "history",
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          sheet,
-        ),
-        "apply",
-      ),
-    ...proposals("entry"),
-    replace: (base, writes) =>
-      publish(prepare(base, writes, "formula-entry"), "formula-entry"),
-    apply: (base, writes) => publish(prepare(base, writes, "entry"), "entry"),
-  });
+  // Construct the extra writers only in the opt-in authored module.
+  attach?.(references, proposals, prepare, publish);
   return {
     ...proposals("apply"),
     ...commands(guard),

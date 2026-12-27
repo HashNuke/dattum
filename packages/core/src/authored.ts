@@ -145,8 +145,29 @@ export function createAuthoredWorkbook({
   let access!: EntryActions;
   const editor = workbookEditor(
     workbook,
-    (writer) => {
-      access = writer;
+    (references, proposals, prepare, publish) => {
+      access = {
+        references,
+        appendSheet: (base, sheet) =>
+          publish(
+            prepare(
+              base,
+              [],
+              "history",
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              sheet,
+            ),
+            "apply",
+          ),
+        ...proposals("entry"),
+        replace: (base, writes) =>
+          publish(prepare(base, writes, "formula-entry"), "formula-entry"),
+        apply: (base, writes) =>
+          publish(prepare(base, writes, "entry"), "entry"),
+      };
     },
     observers?.reconcile,
   );
