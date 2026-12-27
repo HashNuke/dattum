@@ -71,6 +71,13 @@ function Summary({ copy }: { copy: Omit<XlsxPreservedCopy, "bytes"> }) {
         {quantity(copy.changedCells, "cell")} changed on{" "}
         {quantity(copy.editedSheets, "sheet")}
       </strong>
+      {copy.retainedSheetDimensions !== undefined &&
+        copy.retainedSheetDimensions > 0 && (
+          <p>
+            {quantity(copy.retainedSheetDimensions, "saved worksheet range")}{" "}
+            kept.
+          </p>
+        )}
       {copy.sharedStrings && <p>{sharedLabelDetail(copy.sharedStrings)}</p>}
       <p>
         {quantity(copy.changedParts, "part")} updated. {copy.retainedParts} kept

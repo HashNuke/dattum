@@ -140,6 +140,42 @@ it.each([
   },
 );
 
+it.each([
+  [1, "1 saved worksheet range kept."],
+  [2, "2 saved worksheet ranges kept."],
+] as const)(
+  "shows %i verified ranges only while the copy is ready",
+  async (count, message) => {
+    const session = await fixture(
+      async () => ({
+        ...approved,
+        retainedSheetDimensions: count,
+      }),
+      [],
+      true,
+    );
+    const ui = panel();
+    try {
+      ui.show(session);
+      const status = () =>
+        ui.host.querySelector('[aria-label="Edited copy"] [role="status"]')!
+          .textContent;
+      ui.click("Check edited copy");
+      await vi.waitFor(() =>
+        expect(ui.button("Download edited copy")).toBeTruthy(),
+      );
+      expect(status()).toContain(message);
+      expect(status()).not.toContain("Private");
+      ui.click("Close review");
+      expect(status()).not.toContain("worksheet range");
+      expect(save).not.toHaveBeenCalled();
+    } finally {
+      ui.close();
+      session.presenter.dispose();
+    }
+  },
+);
+
 it("announces quantities, cache loss and private metadata before a separate confirmation", async () => {
   const worker = vi
     .fn<typeof preparePreservedXlsx>()
@@ -158,6 +194,7 @@ it("announces quantities, cache loss and private metadata before a separate conf
     )!;
     expect(status.textContent).toContain("1 cell changed on 1 sheet");
     expect(status.textContent).not.toContain("Shared labels");
+    expect(status.textContent).not.toContain("worksheet range");
     expect(status.textContent).toContain("2 parts updated");
     expect(status.textContent).toContain("5 kept byte for byte");
     expect(status.textContent).toContain("Repacked as ZIP32");
