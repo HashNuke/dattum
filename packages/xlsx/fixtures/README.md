@@ -170,3 +170,14 @@ Both files passed the applicable schemas and Open XML SDK checks. Those checks d
 | ---------------------------- | ---------------------------------------------------------------- |
 | dimensions-strict.xlsx       | fe962d28bbc28c4e3ddb565a29ec932cf8bc15e4e82ef8e92a055c2868e0aa2c |
 | dimensions-transitional.xlsx | 4a214f82c6d693745c82cc21f9c40bb1b60676ceae1378db93a476fac4efdb1c |
+
+### Exact worksheet ranges
+
+The same `dimensions.py` command builds two additional inputs for reviewed edits. Only the Catalog worksheet differs from the stale samples. Its saved range is A1:F9, and B3 holds 0.125 using the existing percentage style. Every cell record now represents a stored value or a formula. To isolate one stale declaration, change A1:F9 to A1:F8 while leaving B3 populated.
+
+Both original inputs passed the applicable schemas and both Open XML SDK policies. LibreOffice Calc 26.2.7.3 opened on Catalog with Water in F9 and 12.50% in B3. Orders C1:C3 showed 10, 16 and 12 before and after recalculation. Calc retained A1:E3 and A1:F9 on resave.
+
+| Input                          | SHA-256                                                          |
+| ------------------------------ | ---------------------------------------------------------------- |
+| exact-ranges-strict.xlsx       | 44e165e12227f0aa0a8a64bdebad9bc92cd73de40c1761976e8b2ec419f6ad7c |
+| exact-ranges-transitional.xlsx | d73d1863ed632ffac9b7a97b0d6631cf0848a6c41ea76c954b26a06a4230fdaf |
