@@ -1,7 +1,9 @@
 /** A pair of clocks in milliseconds. Use a wall clock for sleep and a
  * monotonic clock for measuring elapsed time across wall-clock corrections. */
 export type DeadlineClock = Readonly<{
+  /** Wall-clock milliseconds, including time spent suspended. Defaults to Date.now. */
   wall: () => number;
+  /** Monotonic milliseconds. Defaults to performance.now. */
   elapsed: () => number;
 }>;
 

@@ -24,6 +24,7 @@ export type ConfirmationAnswer = "accept" | "mute" | "cancel";
 /** The view must answer once or let disposal cancel the request. */
 export type ConfirmationRequest<Detail> = Confirmation<Detail> &
   Readonly<{
+    /** Reply once. Late replies are ignored and mute requires an offered label. */
     answer: (choice: ConfirmationAnswer) => void;
   }>;
 
