@@ -16,15 +16,37 @@ export function sheetObservers() {
   return {
     views,
     // Only the private grant creates sheet deltas. Keep the roster writer
-    // and its inverse out of editors which never grant sheet creation.
+    // and its inverse out of editors which have a fixed roster.
     apply(sheets: Worksheet[], delta: SheetDelta) {
-      if (delta.action === "add")
-        sheets.push(createWorkbook([delta]).sheets[0]);
-      // LIFO history rolls back every edit on this sheet before its creation.
-      else sheets.pop();
+      switch (delta.action) {
+        case "add":
+          sheets.push(createWorkbook([delta]).sheets[0]);
+          break;
+        case "remove":
+          // LIFO history rolls back every edit on this sheet before its creation.
+          sheets.pop();
+          break;
+        case "visibility": {
+          // A sheet's physical position, stored blocks and formula owners stay put.
+          const next = { ...sheets[delta.index] };
+          if (delta.value === "visible") delete next.visibility;
+          else next.visibility = delta.value;
+          sheets[delta.index] = Object.freeze(next);
+          break;
+        }
+      }
     },
     invert(delta: SheetDelta): SheetDelta {
-      return Object.freeze({ ...delta, action: "remove" });
+      if (delta.action === "visibility")
+        return Object.freeze({
+          ...delta,
+          previous: delta.value,
+          value: delta.previous,
+        });
+      return Object.freeze({
+        ...delta,
+        action: delta.action === "add" ? "remove" : "add",
+      });
     },
     reconcile(delta: SheetDelta) {
       const cleanup: (() => void)[] = [];

@@ -71,6 +71,9 @@ function index() {
   // Only an empty append and its inverse are possible. Toggling a
   // stable ID twice returns to the saved roster, even during a save.
   const roster = new Map<string, "add" | "remove">();
+  // Hiding preserves every stored cell. Compare visibility against its
+  // own save baseline, independently of creation/removal for the same ID.
+  const visibility = new Map<string, "hidden" | "visible">();
   let hidden = 0;
   function visible(target: DirtyRow) {
     return (
@@ -112,7 +115,12 @@ function index() {
         }
       }
     }
-    if (batch.sheet) {
+    if (batch.sheet?.action === "visibility") {
+      const { id, previous, value } = batch.sheet;
+      const saved = visibility.get(id) ?? previous;
+      if (value === saved) visibility.delete(id);
+      else visibility.set(id, saved);
+    } else if (batch.sheet) {
       const { id, action } = batch.sheet;
       // A save may include cells on a sheet that undo has just removed.
       // Preserve their baseline for redo but omit unreachable coordinates.
@@ -148,6 +156,9 @@ function index() {
     cells,
     rows,
     visible,
+    get changedVisibility() {
+      return visibility.size > 0;
+    },
     get changedSheets() {
       return roster.size > 0;
     },
@@ -179,6 +190,8 @@ function index() {
 
 /**
  * Establish a clean baseline at registration. Track only touched identities.
+ * The snapshot separates added or removed sheets (`sheets`) from net
+ * changes to existing tabs (`visibility`). Neither creates cell markers.
  * Undoing to the original value removes a marker. Saving starts a second
  * incremental index so later edits survive an acknowledgement, even if they
  * revert to the old baseline. Dispose before replacing the editor.
@@ -211,6 +224,7 @@ export function createDirtyTracker(editor: ChangeSource) {
       count,
       schema,
       sheets: current.changedSheets,
+      visibility: current.changedVisibility,
       tables: current.tables,
       conditions: current.conditions,
       layout: current.layout,
@@ -218,6 +232,7 @@ export function createDirtyTracker(editor: ChangeSource) {
       dirty:
         !!count ||
         current.changedSheets ||
+        current.changedVisibility ||
         schema ||
         current.formatting ||
         current.layout ||
