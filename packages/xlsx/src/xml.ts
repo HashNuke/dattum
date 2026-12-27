@@ -1,9 +1,10 @@
+import { NC_NAME_RE } from "xmlchars/xmlns/1.0/ed3.js";
+import { InputIssue } from "./input-issue.js";
 import { SaxesParser, type SaxesTagNS } from "saxes";
 
-export const sheetNS =
-  "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-export const relNS =
-  "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+import { strict, transitional } from "./vocabulary.js";
+import { markupCheck } from "./markup.js";
+export { sheetNS, relNS } from "./vocabulary.js";
 export const pkgNS =
   "http://schemas.openxmlformats.org/package/2006/relationships";
 export const typesNS =
@@ -27,34 +28,58 @@ export function scan(
   const bytes = parts.get(file);
   if (!bytes) throw Error("Missing workbook part " + file);
   const parser = new SaxesParser({ xmlns: true });
+  const vocabulary =
+    namespace === strict.sheetNS
+      ? strict
+      : namespace === transitional.sheetNS
+        ? transitional
+        : undefined;
+  const check =
+    vocabulary && markupCheck(vocabulary, (prefix) => parser.resolve(prefix));
   const stack: string[] = [];
+  // Keep only the last path per depth. Sibling cells and rows reuse it.
+  // The parent and local name must both match, including ignored namespaces.
+  const paths: { parent: string; name: string; path: string }[] = [];
   let text = "";
   parser.on("doctype", () => {
-    throw Error("DOCTYPE is unsupported");
+    throw new InputIssue("unsupported", "DOCTYPE is unsupported");
   });
   parser.on("opentag", (tag) => {
     if (["v", "f", "t"].includes(stack.at(-1) ?? ""))
       throw Error("Nested XML inside a cell value");
-    if (!stack.length && (tag.uri !== namespace || tag.local !== root))
-      throw Error("Unexpected XML root in " + file);
+    const attrs = Object.values(tag.attributes);
     if (
       stack.length >= 48 ||
       tag.local.length > 256 ||
-      Object.values(tag.attributes).some((a) => a.value.length > 32767)
+      attrs.some((a) => a.value.length > 32767)
     )
-      throw Error("XML limits exceeded");
-    stack.push(tag.uri === namespace ? tag.local : "?");
+      throw new InputIssue("limit", "XML limits exceeded");
+    check?.(tag, attrs, stack);
+    if (!stack.length && (tag.uri !== namespace || tag.local !== root))
+      throw Error("Unexpected XML root in " + file);
+    const depth = stack.length;
+    const name = tag.uri === namespace ? tag.local : "?";
+    const parent = depth ? paths[depth - 1].path : "";
+    let entry = paths[depth];
+    if (!entry) entry = paths[depth] = { parent: "", name: "", path: "" };
+    if (entry.name !== name || entry.parent !== parent) {
+      entry.name = name;
+      entry.parent = parent;
+      entry.path = depth ? parent + "/" + name : name;
+    }
+    stack.push(name);
     text = "";
-    open(stack.join("/"), tag);
+    open(entry.path, tag);
   });
   const append = (value: string) => {
     text += value;
-    if (text.length > 32767 * 7) throw Error("XML text limit exceeded");
+    if (text.length > 32767 * 7)
+      throw new InputIssue("limit", "XML text limit exceeded");
   };
   parser.on("text", append);
   parser.on("cdata", append);
   parser.on("closetag", () => {
-    close?.(stack.join("/"), text);
+    close?.(paths[stack.length - 1].path, text);
     stack.pop();
     text = "";
   });
@@ -66,23 +91,49 @@ export function scan(
   parser.write(decoder.decode()).close();
 }
 
-export function relationships(parts: Parts, file: string) {
+/** These package streams do not share the spreadsheet extension rules.
+ * The manifest has no compatibility processing. Be conservative about
+ * relationship extensions until the package processor can select them. */
+export function packageAttributes(tag: SaxesTagNS, ...allowed: string[]) {
+  for (const a of Object.values(tag.attributes)) {
+    if (
+      a.uri !== "http://www.w3.org/2000/xmlns/" &&
+      (a.uri || !allowed.includes(a.local))
+    )
+      throw new InputIssue(
+        "unsupported",
+        "Unsupported package XML attribute on " + tag.local,
+      );
+  }
+}
+
+export function relationships(parts: Parts, file: string, remaining = 65536) {
   const map = new Map<string, { type: string; target: string }>();
   scan(parts, file, pkgNS, "Relationships", (path, tag) => {
-    if (path === "Relationships") return;
+    if (path === "Relationships") return packageAttributes(tag);
+    packageAttributes(tag, "Id", "Target", "TargetMode", "Type");
     if (path !== "Relationships/Relationship")
-      throw Error("Unsupported relationship");
+      throw new InputIssue("unsupported", "Unsupported relationship");
+    if (map.size >= remaining)
+      throw new InputIssue("limit", "Too many package relationships");
     const id = attribute(tag, "Id"),
       type = attribute(tag, "Type"),
       target = attribute(tag, "Target");
+    if (!NC_NAME_RE.test(id) || map.has(id))
+      throw new InputIssue(
+        "corrupt",
+        "Invalid or duplicate relationship identifier",
+      );
     if (
-      map.has(id) ||
       (tag.attributes.TargetMode &&
         tag.attributes.TargetMode.value !== "Internal") ||
       /[:\\?#]/.test(target) ||
       target.startsWith("//")
     )
-      throw Error("External or ambiguous relationships are unsupported");
+      throw new InputIssue(
+        "unsupported",
+        "External or ambiguous relationships are unsupported",
+      );
     map.set(id, { type, target });
   });
   return map;

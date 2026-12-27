@@ -22,3 +22,16 @@ Both files are independent of the Dattam writer. Expect typed values in tests an
 - `calc-sum.xlsx` was created through LibreOffice Calc 26.2.7.3 UNO, en-US, with no Dattam input. On Local sums, enter 2 and 3 in A1 and A2. Set A3 to `=SUM(A1:A2)`, B1 to `=SUM($A1:A$2)` and B2 to `=SUM(A2:A1)`. Recalculate and save as XLSX. All three are 5. Calc writes B2 with ascending endpoints. SHA-256 `88586d34e764e08161cb15dc1c22dc5f46f12f869b0b99ad1e6a3b138c4ad258`.
 
 - `calc-row.xlsx` was produced independently with LibreOffice Calc 26.2.7.3 on Linux via UNO. Set column B to `0.0%`, row 2 to `0.00`, row 3 to `0.0%` and C3 to General. A2, B2, B3, C3, E3 and B4 each store 0.125. Expect 0.13 in B2 and 0.125 in C3. A new 0.125 at XFD3 displays 12.5%. SHA-256 is `df1e187024c19ec7f8e8877eb66119c91e13bb7706b53ca81e8f0894eddee26a`.
+
+## Dialect pair
+
+Run `python3 packages/xlsx/fixtures/dialects.py` from the checkout root to recreate the synthetic inputs. They use Python's standard library and fixed ZIP metadata. Keep application-saved copies separate.
+
+| File                      | Expected vocabulary    | SHA-256                                                          |
+| ------------------------- | ---------------------- | ---------------------------------------------------------------- |
+| dialect-strict.xlsx       | Strict with via:id     | 0f1ff1766311d3cef0ef5f45f05be3371202ebcf4477605d64ef2957ac6f2cc7 |
+| dialect-transitional.xlsx | Transitional with r:id | 3e945a4f2d6048503c9ab362d74480cb63aefef2177ebd3aed468b42c68ac021 |
+
+Each Orders sheet contains Coffee in A1, 5 in B1, a B1*2 formula with cached 10 in C1, TRUE in D1 and 0.125 displayed as 12.50% in E1. A2 and B2 literally contain the Strict and Transitional SpreadsheetML namespace URLs, in that order. Converting the workbook must preserve both strings.
+
+For each file the four SpreadsheetML parts passed their respective fifth edition ECMA-376 markup schemas. The two relationship parts and the type manifest passed the Part 2 schemas. The Open XML SDK 3.5.1 Microsoft365 validator reported zero errors. LibreOffice Calc 26.2.7.3 opened each without prompting and recalculated C1 to 28 after changing B1 to 14. Both the Calc Office Open XML and Calc MS Excel 2007 XML filters saved Transitional workbooks in this test. These are handmade fixtures. Application-produced Strict input and desktop Excel verification remain open.

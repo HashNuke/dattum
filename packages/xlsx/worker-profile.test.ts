@@ -1,0 +1,94 @@
+import { readFileSync } from "node:fs";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { expect, it, vi } from "vitest";
+import { importXlsx } from "./src/index.js";
+
+const source = () =>
+  new Uint8Array(
+    readFileSync(new URL("./fixtures/dialect-strict.xlsx", import.meta.url)),
+  );
+function mutate(before: string, after: string, key = "xl/workbook.xml") {
+  const files = unzipSync(source());
+  files[key] = strToU8(strFromU8(files[key]).replace(before, after));
+  return zipSync(files);
+}
+
+it("preserves observed package identity and stable import failures across structured clone", async () => {
+  const stub = {
+    postMessage: vi.fn(),
+    onmessage: undefined as
+      undefined | ((event: { data: unknown }) => Promise<void>),
+  };
+  vi.stubGlobal("self", stub);
+  vi.stubGlobal("__DATTAM_WORKER__", "");
+  const dispose = vi.fn();
+  vi.stubGlobal(
+    "Worker",
+    class {
+      terminate = dispose;
+      onmessage!: (e: { data: unknown }) => void;
+      postMessage(job: { bytes: ArrayBuffer }) {
+        stub.postMessage.mockImplementationOnce((result: unknown) =>
+          this.onmessage({ data: structuredClone(result) }),
+        );
+        void stub.onmessage!({
+          data: structuredClone(job, { transfer: [job.bytes] }),
+        });
+      }
+    },
+  );
+  try {
+    await import("./src/worker.js");
+    const bytes = source();
+    const result = await importXlsx(bytes.buffer);
+    expect(result).toMatchObject({
+      dialect: "strict",
+      edition: "unknown",
+      declaration: "strict",
+    });
+    expect(result.observedParts).toHaveLength(4);
+    expect(Object.isFrozen(result.observedParts)).toBe(true);
+    expect(result.observedParts.every(Object.isFrozen)).toBe(true);
+    expect(bytes).toEqual(source());
+    await expect(
+      importXlsx(
+        mutate('conformance="strict"', 'conformance="transitional"').buffer,
+      ),
+    ).rejects.toMatchObject({ name: "XlsxError", code: "conflict" });
+    await expect(
+      importXlsx(
+        mutate("<sheets>", '<workbookPr dateCompatibility="false"/><sheets>')
+          .buffer,
+      ),
+    ).rejects.toMatchObject({ name: "XlsxError", code: "unsupported" });
+    await expect(
+      importXlsx(mutate("</workbook>", "").buffer),
+    ).rejects.toMatchObject({ code: "corrupt" });
+    for (const [from, to] of [
+      ['<row r="2">', '<row hidden="1" r="2">'],
+      [
+        "<sheetData>",
+        '<cols><col min="4" max="4" hidden="1"/></cols><sheetData>',
+      ],
+      ["<f>", '<f t="array">'],
+    ]) {
+      await expect(
+        importXlsx(mutate(from, to, "xl/worksheets/sheet1.xml").buffer),
+      ).rejects.toMatchObject({ code: "unsupported" });
+    }
+    await expect(
+      importXlsx(mutate("Orders", "a".repeat(32768)).buffer),
+    ).rejects.toMatchObject({ code: "limit" });
+    await expect(
+      importXlsx(
+        mutate("Coffee", "a".repeat(32768), "xl/sharedStrings.xml").buffer,
+      ),
+    ).rejects.toMatchObject({ code: "limit" });
+    await expect(
+      importXlsx(mutate('sheetId="1"', 'state="hidden" sheetId="1"').buffer),
+    ).rejects.toMatchObject({ code: "unsupported" });
+    expect(dispose).toHaveBeenCalledTimes(10);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -1,10 +1,12 @@
+import { InputIssue } from "./input-issue.js";
+import type { Vocabulary } from "./vocabulary.js";
 import {
   numberFormats,
   type NumberFormatCode,
   type FormatRange,
   type Cell,
 } from "@dattam/core";
-import { type Parts, scan, sheetNS, relNS, attribute } from "./xml.js";
+import { type Parts, scan, attribute } from "./xml.js";
 
 // Avoid treating locale-dependent short dates (14) as ISO dates.
 const builtins = new Map<number, NumberFormatCode>([
@@ -28,21 +30,13 @@ function index(s: string) {
 }
 export function numericStyles(
   parts: Parts,
-  links: Map<string, { type: string; target: string }>,
+  path: string | undefined,
+  { sheetNS }: Vocabulary,
   warnings: Set<string>,
 ) {
-  const path = "xl/styles.xml";
-  const targets = [...links.values()].filter(
-    (r) => r.type === relNS + "/styles",
-  );
-  if (
-    targets.length !== Number(parts.has(path)) ||
-    targets.some((r) => !["styles.xml", "/" + path].includes(r.target))
-  )
-    throw Error("Invalid styles relationship");
   const codes = new Map<number, NumberFormatCode | undefined>(builtins),
     xfs: (NumberFormatCode | undefined)[] = [];
-  if (parts.has(path)) {
+  if (path) {
     warnings.add(
       "Only recognized cell number formats are read. Other style metadata is omitted.",
     );
@@ -53,7 +47,8 @@ export function numericStyles(
           throw Error("Invalid custom number format index");
         codes.set(id, recognize(attribute(tag, "formatCode")));
       } else if (node === "styleSheet/cellXfs/xf") {
-        if (xfs.length >= 65536) throw Error("Too many cell styles");
+        if (xfs.length >= 65536)
+          throw new InputIssue("limit", "Too many cell styles");
         xfs.push(
           ["0", "false"].includes(tag.attributes.applyNumberFormat?.value)
             ? undefined

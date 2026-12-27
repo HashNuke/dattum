@@ -1,0 +1,344 @@
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { numberFormatAt, storedCells } from "@dattam/core";
+import { decodeXlsx } from "./src/import.js";
+const NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const S = "http://purl.oclc.org/ooxml/spreadsheetml/main";
+const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const SR = "http://purl.oclc.org/ooxml/officeDocument/relationships";
+const MC = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+const workbook = "xl/workbook.xml",
+  worksheet = "xl/worksheets/sheet1.xml",
+  styles = "xl/styles.xml",
+  labels = "xl/sharedStrings.xml",
+  rels = "xl/_rels/workbook.xml.rels",
+  root = "_rels/.rels";
+function example(profile = "strict") {
+  const files = unzipSync(
+    new Uint8Array(
+      readFileSync(
+        new URL("./fixtures/dialect-" + profile + ".xlsx", import.meta.url),
+      ),
+    ),
+  );
+  function change(part: string, from: string | RegExp, to: string) {
+    const xml = strFromU8(files[part]);
+    const next = xml.replace(from, to);
+    expect(next).not.toBe(xml);
+    files[part] = strToU8(next);
+  }
+  return { files, change, read: () => decodeXlsx(zipSync(files)) };
+}
+it.each(["strict", "transitional"])(
+  "opens %s and describes exactly the ordinary parts it read",
+  async (dialect) => {
+    const result = await example(dialect).read();
+    expect(result).toMatchObject({
+      dialect,
+      declaration: dialect,
+      edition: "unknown",
+      blocked: [],
+    });
+    expect(result.observedParts.map((p) => p.path).sort()).toEqual(
+      [workbook, worksheet, styles, labels].sort(),
+    );
+    expect(
+      result.observedParts.find((p) => p.path === worksheet),
+    ).toMatchObject({
+      owner: workbook,
+      id: "first",
+      type: (dialect === "strict" ? SR : R) + "/worksheet",
+      contentType:
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
+    });
+    const sheet = result.workbook.sheets[0];
+    expect(sheet.name).toBe("Orders");
+    expect([...storedCells(sheet)].map((c) => c.value)).toEqual([
+      "Coffee",
+      5,
+      { formula: "B1*2", cached: 10 },
+      true,
+      0.125,
+      S,
+      NS,
+    ]);
+    expect(
+      numberFormatAt(result.workbook, { sheetId: sheet.id, row: 0, column: 4 }),
+    ).toBe("0.00%");
+  },
+);
+it("reads relocated parts from their actual relationship owners only", async () => {
+  const { files, change, read } = example();
+  const moved = "reports/book/Orders.main",
+    link = "reports/book/_rels/Orders.main.rels";
+  const names = {
+    [workbook]: moved,
+    [rels]: link,
+    [labels]: "labels.xml",
+    [styles]: "layout/data.dat",
+    [worksheet]: "reports/tab/Monthly%20Orders.xml",
+  };
+  for (const [from, to] of Object.entries(names)) {
+    files[to] = files[from];
+    delete files[from];
+    if (from !== rels) change("[Content_Types].xml", "/" + from, "/" + to);
+  }
+  change(root, workbook, "/reports/book/Orders.main");
+  change(link, "sharedStrings.xml", "../../labels.xml");
+  change(link, "styles.xml", "/layout/data.dat");
+  change(link, "worksheets/sheet1.xml", "../TAB/Monthly%20orders.xml");
+  const result = await read();
+  expect(result.observedParts.find((p) => p.id === "first")).toMatchObject({
+    path: names[worksheet],
+    owner: moved,
+  });
+  expect(result.workbook).toEqual((await example().read()).workbook);
+});
+it("preserves literal XML-looking text and formula tokens as imported data", async () => {
+  const { change, read } = example();
+  change(
+    worksheet,
+    '<c r="C1"><f>B1*2</f><v>10</v>',
+    '<c r="C1" t="str"><f>"' + NS + '"</f><v>' + NS + "</v>",
+  );
+  const result = await read();
+  expect([...storedCells(result.workbook.sheets[0])][2].value).toEqual({
+    formula: '"' + NS + '"',
+    cached: NS,
+  });
+  expect(result.blocked.join()).toMatch(/formula/i);
+});
+it("resolves aliases in the active scope, without requiring the r prefix", async () => {
+  const { change, read } = example("transitional");
+  change(
+    workbook,
+    'r:id="first"',
+    'xmlns:x="' + R + '" xmlns:r="urn:other" x:id="first"',
+  );
+  change(
+    worksheet,
+    '<c r="B1"><v>5</v></c>',
+    '<z:c xmlns:z="' + NS + '" r="B1"><z:v>5</z:v></z:c>',
+  );
+  expect((await read()).workbook).toEqual((await example().read()).workbook);
+});
+it.each(["strict", "transitional"])(
+  "keeps an absent %s declaration explicit",
+  async (dialect) => {
+    const { change, read } = example(dialect);
+    change(workbook, ' conformance="' + dialect + '"', "");
+    const result = await read();
+    expect(result.declaration).toBe("undeclared");
+    expect(result.dialect).toBe(dialect);
+    expect(result.warnings.join().includes("undeclared")).toBe(
+      dialect === "strict",
+    );
+  },
+);
+it.each([
+  [root, SR, R],
+  [workbook, S, NS],
+  [workbook, SR, R],
+  [workbook, 'conformance="strict"', 'conformance="transitional"'],
+  [workbook, 'conformance="strict"', 'conformance=""'],
+  [worksheet, S, NS],
+  [labels, S, NS],
+  [styles, S, NS],
+  [rels, SR, R],
+  [worksheet, '<c r="A1"', '<c xmlns="' + NS + '" r="A1"'],
+  [worksheet, '<row r="2">', '<row xmlns="' + NS + '" r="2">'],
+  [worksheet, "<v>5</v>", '<v xmlns="' + NS + '">5</v>'],
+  [styles, "<cellXfs", '<cellXfs xmlns="' + NS + '"'],
+  [labels, "<si>", '<si xmlns="' + NS + '">'],
+  [
+    workbook,
+    'via:id="first"',
+    'xmlns:bad="' + R + '" bad:id="another" via:id="first"',
+  ],
+] as const)(
+  "rejects a contradicting dialect signal in %s (%#)",
+  async (part, before, after) => {
+    const { change, read } = example();
+    change(part, before, after);
+    await expect(read()).rejects.toMatchObject({ code: "conflict" });
+  },
+);
+it.each(["strict", "transitional"])(
+  "refuses unsupported typed dates even in empty cells and conflicting date semantics in %s",
+  async (profile) => {
+    for (const replacement of [
+      '<c r="B1" t="d"/>',
+      '<c r="B1" t="d"><v>2026-01-03</v></c>',
+    ]) {
+      const { change, read } = example(profile);
+      change(worksheet, '<c r="B1"><v>5</v></c>', replacement);
+      await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+    }
+    const { change, read } = example(profile);
+    change(
+      workbook,
+      "<sheets>",
+      '<workbookPr dateCompatibility="false"/><sheets>',
+    );
+    await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+  },
+);
+it("allows opaque extensions and non-grid absPath choices without consuming them", async () => {
+  const { change, read } = example();
+  change(
+    workbook,
+    "<sheets>",
+    '<m:AlternateContent xmlns:m="' +
+      MC +
+      '" xmlns:x="urn:extra"><m:Choice Requires="x"><x:absPath url="/tmp"/></m:Choice></m:AlternateContent><sheets>',
+  );
+  change(
+    worksheet,
+    "<worksheet ",
+    '<worksheet xmlns:m="' +
+      MC +
+      '" xmlns:x="urn:test" m:Ignorable="x" x:flag="ok" ',
+  );
+  change(
+    worksheet,
+    "</worksheet>",
+    '<extLst><ext uri="urn:example"><row xmlns="' +
+      NS +
+      '"/></ext></extLst></worksheet>',
+  );
+  expect((await read()).workbook).toEqual((await example().read()).workbook);
+});
+it.each(['m:MustUnderstand="z"', 'm:ProcessContent="z:wrap"'])(
+  "refuses unhandled compatibility directives %s",
+  async (directive) => {
+    const { change, read } = example();
+    change(
+      worksheet,
+      "<worksheet ",
+      '<worksheet xmlns:m="' +
+        MC +
+        '" xmlns:z="urn:unknown" ' +
+        directive +
+        " ",
+    );
+    await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+  },
+);
+it("cannot silently drop a row in an unsupported compatibility choice", async () => {
+  const { change, read } = example();
+  change(
+    worksheet,
+    /<row r="2">[\s\S]*?<\/row>/,
+    '<m:AlternateContent xmlns:m="' +
+      MC +
+      '" xmlns:x="urn:extra"><m:Choice Requires="x">$&</m:Choice></m:AlternateContent>',
+  );
+  await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+});
+
+it("does not mistake a nested alias for the approved vocabulary", async () => {
+  const { change, read } = example();
+  change(worksheet, '<row r="2">', '<row xmlns:q="' + NS + '" r="2">');
+  change(worksheet, "<t>" + S + "</t>", "<q:t>" + S + "</q:t>");
+  await expect(read()).rejects.toMatchObject({ code: "conflict" });
+});
+it("will not discard a required workbook value hidden under a choice", async () => {
+  const { change, read } = example();
+  change(
+    workbook,
+    /<sheets>.*<\/sheets>/,
+    '<m:AlternateContent xmlns:m="' +
+      MC +
+      '" xmlns:x="urn:other"><m:Choice Requires="x">$&</m:Choice></m:AlternateContent>',
+  );
+  await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+});
+it("will not interpret known cell content under an unrecognized namespace", async () => {
+  const { change, read } = example("transitional");
+  change(worksheet, '<c r="B1">', '<c xmlns="urn:unknown" r="B1">');
+  await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+});
+it("rejects unresolved compatibility prefixes even when the branch is otherwise unused", async () => {
+  const { change, read } = example();
+  change(
+    worksheet,
+    "<worksheet ",
+    '<worksheet xmlns:mc="' + MC + '" mc:Ignorable="bogus" ',
+  );
+  await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+});
+it("accepts a known MustUnderstand prefix and scoped unused extensions", async () => {
+  const { change, read } = example();
+  change(
+    worksheet,
+    "<worksheet ",
+    '<worksheet xmlns:mc="' +
+      MC +
+      '" xmlns:u="' +
+      S +
+      '" mc:MustUnderstand="u" ',
+  );
+  const result = await read();
+  expect(result.workbook).toEqual((await example().read()).workbook);
+});
+
+it.each([
+  [worksheet, /<f>B1\*2<\/f>/, '<x:wrap xmlns:x="urn:required">$&</x:wrap>'],
+  [
+    worksheet,
+    /<row r="2">[\s\S]*?<\/row>/,
+    '<x:wrap xmlns:x="urn:required">$&</x:wrap>',
+  ],
+  [labels, /<t>Coffee<\/t>/, '<x:r xmlns:x="urn:required">$&</x:r>'],
+  [worksheet, 't="s"', 'xmlns:x="' + S + '" x:t="s"'],
+  [worksheet, 't="b"', 'xmlns:x="urn:required" x:t="b"'],
+  [worksheet, 't="b"', 'xmlns:x="' + SR + '" x:t="b"'],
+  [
+    worksheet,
+    "<worksheet ",
+    '<worksheet xmlns:m="' + MC + '" m:Ignorable="m" ',
+  ],
+  [
+    workbook,
+    "<sheets>",
+    '<m:AlternateContent xmlns:m="' +
+      MC +
+      '"><m:Choice Requires="m"/></m:AlternateContent><sheets>',
+  ],
+  [
+    workbook,
+    "<sheets>",
+    '<m:AlternateContent xmlns:m="' +
+      MC +
+      '"><m:Choice Requires=" "/></m:AlternateContent><sheets>',
+  ],
+] as const)(
+  "never drops content inside unknown required elements or confuses namespaced attributes with valid ones in %s (%#)",
+  async (file, before, after) => {
+    const { change, read } = example();
+    change(file, before, after);
+    await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+  },
+);
+it("handles empty compatibility lists, local aliases and the end of ignorable scope", async () => {
+  const { change, read } = example("transitional");
+  change(
+    worksheet,
+    "<worksheet ",
+    '<worksheet xmlns:m="' + MC + '" m:Ignorable="" m:MustUnderstand="   " ',
+  );
+  change(
+    worksheet,
+    '<row r="1">',
+    '<row xmlns:a="urn:optional" m:Ignorable="a" r="1" a:flag="true">',
+  );
+  change(worksheet, '<c r="A1"', '<a:row/><c a:hint="extra" r="A1"');
+  expect((await read()).workbook).toEqual((await example().read()).workbook);
+  change(
+    worksheet,
+    '<row r="2">',
+    '<row xmlns:a="urn:optional" r="2" a:flag="true">',
+  );
+  await expect(read()).rejects.toMatchObject({ code: "unsupported" });
+});

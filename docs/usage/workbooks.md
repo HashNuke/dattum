@@ -19,6 +19,37 @@ Double-click a cell or press F2 to edit in place. The value bar shares the same 
 
 **Download original** returns the unchanged input bytes. **Download data-only copy** requires confirmation and writes a new file from the current revision. Preserve the original separately. The data-only file omits formatting, document metadata, drawings and formula caches. Unsupported features can block the copy. A cancelled or failed import leaves the existing workbook open.
 
+## Identify a workbook's XML dialect
+
+1. Open [dialect-strict.xlsx](../../packages/xlsx/fixtures/dialect-strict.xlsx) through **File → Open XLSX**. On Orders, A1 says Coffee, B1 contains 5 and E1 displays 12.50%.
+2. Choose **Review import**. The report shows **XLSX Strict** and **Edition unknown**. Expand **4 source parts** to see where the reader found the workbook, sheet, styles and text. The focused example shows the same report above its downloads.
+3. Close the report. Edit B1 to 14. Undo restores 5. Redo brings back 14. C1 changes from 10 to **Stale** after editing and stays stale through undo and redo. The original source includes the cached 10.
+4. Reopen **Review import**. **Download original** returns the unchanged Strict input. Review the conversion notice for **Download data-only copy**. This creates a Transitional file without styles or formula caches. Close the report. Use **File → Open XLSX** to open the copy and inspect B1, C1 and the two literal URLs on row 2.
+5. Compare the [Transitional example](../../packages/xlsx/fixtures/dialect-transitional.xlsx). Its source label changes. It contains the same values and number format.
+
+The observed dialect comes from the relationship to the workbook and the XML namespaces of the parts read. The display also tells you whether the workbook explicitly declares its conformance class. If a Strict workbook omits that declaration, the reader warns about the Transitional default. A label alone cannot establish standards compliance, a particular edition or support for every part.
+
+### Read the observation in a host
+
+```ts
+import { importXlsx, inputLimit } from "@dattam/xlsx";
+
+async function openLocal(file: File, signal: AbortSignal) {
+  if (file.size > inputLimit) throw new RangeError("Workbook too large");
+  const original = await file.arrayBuffer();
+  const result = await importXlsx(original, { signal });
+  console.log(result.dialect, result.declaration, result.edition);
+  for (const part of result.observedParts) {
+    console.log(part.owner, part.id, part.path, part.contentType);
+  }
+  return { original, result };
+}
+```
+
+Relationship identifiers are local to the owner. Names identify ZIP entries. Treat names as untrusted text and keep them separate from local paths and network requests. Inspect `warnings` and `blocked` before offering a copy.
+
+A conflicting declaration or mixed workbook namespace raises `XlsxError` with code `conflict`. Unsupported constructs such as ISO date cells (`t="d"`), disabled date compatibility, hidden rows or unsupported compatibility directives can stop the import. The reader does not interpret Strict tables or pivot reports as editable objects. Opening ordinary worksheets with cached values does not imply that charts, embedded content or extensions can be saved.
+
 ## Compatibility evidence
 
 These observations are limited to the named fixtures and operations. No claim of full XLSX conformance or desktop Excel verification is made. ODS, XLS and macro-enabled workbooks are outside this adapter.
@@ -49,7 +80,7 @@ The independent `calc-sum.xlsx` fixture contains three formulas saved by LibreOf
 
 ### Import and test limits
 
-The importer enforces limits including 32 MiB compressed, 128 MiB expanded total, 96 MiB per part, 128 sheets and one million cell records. Other limits apply to XML, strings and compression ratios. Hidden sheets and hidden rows or columns, linked content and encrypted files can prevent import.
+The importer enforces limits including 32 MiB compressed, 128 MiB expanded total, 96 MiB per part, 4,096 ZIP entries, 65,536 relationships, 128 sheets and one million cell records. Other limits apply to XML, strings and compression ratios. Hidden sheets and hidden rows or columns, linked content and encrypted files can prevent import.
 
 Run `npm test -- packages/xlsx` for fixture tests. For the offline browser walkthrough, install Chromium with `npx playwright install chromium` or point `DATTAM_CHROMIUM` at its executable, then run `npm run test:xlsx`. Set `DATTAM_COPY` to an output path to retain the edited file for independent verification.
 

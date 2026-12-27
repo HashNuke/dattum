@@ -1,3 +1,4 @@
+import { InputIssue } from "./input-issue.js";
 import type { PivotExport } from "./pivot-types.js";
 import type { Workbook } from "@dattam/core";
 import { decodeXlsx } from "./import.js";
@@ -28,6 +29,12 @@ self.onmessage = async ({
     }
   } catch (error) {
     self.postMessage({
+      code:
+        error instanceof InputIssue
+          ? error.code
+          : "bytes" in data
+            ? "corrupt"
+            : "invalid",
       error: error instanceof Error ? error.message : "Invalid XLSX",
     });
   }

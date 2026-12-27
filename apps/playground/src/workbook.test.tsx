@@ -13,6 +13,19 @@ it("opens and inspects a typed sheet, preserving the previous session on failure
     { id: "s", name: "Stock", cells: [{ row: 0, column: 1, value: false }] },
   ]);
   const result = {
+    dialect: "strict",
+    declaration: "strict",
+    edition: "unknown",
+    observedParts: [
+      {
+        path: "xl/workbook.xml",
+        owner: "",
+        id: "book",
+        type: "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument",
+        contentType:
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+      },
+    ],
     workbook: book,
     decodeMs: 1,
     deliveryMs: 0,
@@ -73,6 +86,9 @@ it("opens and inspects a typed sheet, preserving the previous session on failure
       )?.textContent,
     ).toBe("FALSE");
     expect(host.textContent).toContain("cancelled");
+    expect(host.textContent).toContain("XLSX Strict");
+    expect(host.textContent).toContain("Edition unknown");
+    expect(host.textContent).toContain("xl/workbook.xml");
     expect(host.querySelector("aside")!.textContent).toContain("B1");
   } finally {
     root.unmount();
@@ -91,6 +107,10 @@ it("edits typed values across tabs, rejects invalid input, and undoes one revisi
     exportXlsx: vi.fn(),
     importXlsx: vi.fn(async () => ({
       workbook,
+      dialect: "transitional" as const,
+      declaration: "undeclared" as const,
+      edition: "unknown" as const,
+      observedParts: [],
       decodeMs: 1,
       deliveryMs: 0,
       warnings: [],
