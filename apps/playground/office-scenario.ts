@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { mixedMetadata } from "./office-files.js";
+import { strFromU8, unzipSync } from "fflate";
 import assert from "node:assert/strict";
 import type { Browser, Locator } from "playwright";
 import { checkWriterDialect } from "../../packages/xlsx/writer-contract.js";
@@ -8,16 +9,6 @@ import { fileAction } from "./starter-scenario.js";
 import { controls } from "./line-controls.js";
 
 const sheet = "xl/worksheets/sheet1.xml";
-
-/** Add one unknown attribute beside the omitted metrics. All cell values
- * and the input's other compatibility decisions should be unchanged. */
-export function mixedMetadata(input: Uint8Array) {
-  const files = unzipSync(input);
-  const xml = strFromU8(files[sheet]);
-  assert(xml.includes('<c r="B1"'));
-  files[sheet] = strToU8(xml.replace('<c r="B1"', '<c ac:new="1" r="B1"'));
-  return Buffer.from(zipSync(files, { mtime: new Date(2000, 0, 1) }));
-}
 
 function checkCopy(bytes: Buffer, dialect: "strict" | "transitional") {
   checkWriterDialect(bytes, dialect);
@@ -112,6 +103,7 @@ export async function exerciseOffice(browser: Browser, base: string) {
         await button("Orders").waitFor();
         assert.equal(await cell("B1").innerText(), "5");
         assert.equal(await cell("C1").innerText(), "10");
+        if (!touch) assert.equal(await cell("E1").innerText(), "12.50%");
         await cell("B1").dblclick();
         const inline = cell("B1").locator("textarea");
         await inline.fill("8");
@@ -164,6 +156,7 @@ export async function exerciseOffice(browser: Browser, base: string) {
         assert.equal(await cell("A1").innerText(), "Coffee");
         assert.equal(await cell("B1").innerText(), "8");
         await formula("C1", "B1*2");
+        if (!touch) assert.equal(await cell("E1").innerText(), "0.125");
         await review();
         assert.equal(
           await report.getByText(/Compatibility details/).count(),

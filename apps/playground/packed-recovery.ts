@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 import type { Browser } from "playwright";
 import { largeFixture } from "./src/bench/large-fixture.js";
+import { mixedMetadata } from "./office-files.js";
 import { recoveryFiles } from "./recovery-files.js";
 
 type Consumer = Pick<
@@ -77,9 +78,12 @@ export async function checkRecovery(browser: Browser, dir: string) {
             timeoutMs: mode === "timeout" ? 1 : 10000,
           });
           if (mode === "cancel") controller.abort();
-          const { workbook } = await job;
+          const { workbook, blocked, compatibility, warnings } = await job;
           report = {
             status: "opened",
+            copyBlocked: blocked.length > 0,
+            decisions: compatibility?.parts.map((p) => p.blocksCopy),
+            hasWarning: warnings.some((w) => w.includes("Office metadata")),
             sheets: workbook.sheets.map((s) => s.name),
             cells: workbook.sheets.map((s) =>
               Object.fromEntries(
@@ -119,6 +123,27 @@ export async function checkRecovery(browser: Browser, dir: string) {
     assert.equal(control.cells[0].A1, "Coffee");
     assert.equal(control.cells[1].B2, 17);
     assert.deepEqual(control.cells[1].C2, { formula: "B2*2" });
+    for (const dialect of ["strict", "transitional"]) {
+      const base = readFileSync(
+        new URL(
+          "../../packages/xlsx/fixtures/metadata-" + dialect + ".xlsx",
+          import.meta.url,
+        ),
+      );
+      for (const [buffer, blocked] of [
+        [base, false],
+        [mixedMetadata(base), true],
+      ] as const) {
+        const result = await read(buffer);
+        assert("cells" in result);
+        assert.deepEqual(result.sheets, ["Orders"]);
+        assert.equal(result.cells[0].B1, 5);
+        assert.deepEqual(result.cells[0].C1, { formula: "B1*2", cached: 10 });
+        assert.equal(result.copyBlocked, blocked);
+        assert.deepEqual(result.decisions, [false, false, blocked]);
+        assert.equal(result.hasWarning, true);
+      }
+    }
     const cases = [
       [truncated, "normal", "corrupt"],
       [missing, "normal", "corrupt"],

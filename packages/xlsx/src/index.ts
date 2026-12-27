@@ -45,7 +45,11 @@ export type XlsxImport = Readonly<{
   workbook: Workbook;
   /** Verified local sum report, if available. */
   pivot?: ImportedPivot;
+  /** Human-readable limitations, including Office metadata omitted from
+   * data-only downloads. Present these before asking for confirmation. */
   warnings: readonly string[];
+  /** All reasons preventing a data-only download, including omitted parts
+   * beyond the detail limit. Pass this list unchanged to exportXlsx. */
   blocked: readonly string[];
   decodeMs: number;
   /** Worker reply transit including structured cloning and main-thread scheduling. */

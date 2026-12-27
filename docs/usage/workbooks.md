@@ -42,6 +42,16 @@ A worksheet can provide several versions of a cell for readers with different ca
 
 Compatibility details can also show skipped attributes and sections, content read through optional wrappers and extensions kept only in the original file. An extension list in the workbook settings alone allows a confirmed data-only copy with a warning. Try [typed-calc.xlsx](../../packages/xlsx/fixtures/typed-calc.xlsx), change Items C2 to 15 and confirm the download. The copy omits the extension list. Other restrictions, such as a package signature marker, can still prevent an edited copy.
 
+### Keep an edit when Office metadata is omitted
+
+In the **Open an XLSX file** demo, choose **Return to sample** if a file is already open. Then choose **Open metadata sample**. In Spreadsheet, use **File → Open XLSX** with the [Strict](../../packages/xlsx/fixtures/metadata-strict.xlsx) or [Transitional](../../packages/xlsx/fixtures/metadata-transitional.xlsx) sample.
+
+1. In Orders, check that B1 is 5, C1 is 10 and E1 displays 12.50%. Change B1 to 8. C1 now shows **Stale** because 10 came from the file.
+2. In Spreadsheet, choose **Review import**. Expand **Compatibility details** in either view. The three entries describe workbook settings, formatting and the worksheet. **Download original** keeps the original B1 value and file metadata.
+3. Choose **Download data-only copy**. Check the losses, select a dialect and choose **Confirm download**. Opening the new copy gives you 8 in B1 and the formula `=B1*2` in C1 without a saved result. LibreOffice Calc 26.2.7.3 recalculated it to 16 in both sample copies. E1 keeps 0.125 and loses its percentage format.
+
+A data-only copy can omit known row and font metrics, worksheet and view IDs, a workbook revision pointer, an optional file location and the default slicer and timeline style names. Row heights may change. The original is the only download that keeps those details. Extra content in these structures, unknown worksheet attributes, cell metadata, iterative calculation or calculation at displayed precision can prevent a copy. Existing restrictions on signatures, names and formulas still apply.
+
 ### Show these decisions in a host
 
 `importXlsx` includes an optional `compatibility` report for affected parts the reader consumed. Its absence gives no information about unread parts. The report lists up to 128 affected parts in archive order. `index` is zero-based and matches the part in `inspectXlsx` for the same bytes. The playground displays the number starting at one.

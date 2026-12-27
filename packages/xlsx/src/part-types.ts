@@ -38,8 +38,10 @@ export type XlsxCompatibilityPart = Readonly<{
   noSelection: number;
   /** Direct Choice and Fallback branches skipped in processed groups. */
   skippedBranches: number;
-  /** Whether these omissions prevent an edited data-only copy.
-   * Always use the entire import's blocked list for export permission. */
+  /** Whether this part's compatibility decisions prevent a data-only copy.
+   * False can still mean lost layout, Office revision IDs or the original
+   * location. Display warnings and check the whole import's blocked list
+   * before offering a confirmed download. */
   blocksCopy: boolean;
 }>;
 
