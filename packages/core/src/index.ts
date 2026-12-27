@@ -692,3 +692,4 @@ export {
   resolveDestination,
   type WorksheetDestination,
 } from "./destination.js";
+export { createNameBox, type NameBoxState } from "./name-box.js";

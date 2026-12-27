@@ -1,3 +1,4 @@
+import type { ActiveDrafts } from "./name-box.js";
 import type { WorksheetDestination } from "./destination.js";
 import type { SheetDelta } from "./changes.js";
 import { sheetViews } from "./sheet-creation.js";
@@ -17,6 +18,8 @@ import { previewPaste, rectangle } from "./paste.js";
 import type { TransactionPreview } from "./proposals.js";
 
 import { projectWorksheet, type WorksheetWindow } from "./worksheet.js";
+// Only populated while an optional name box holds an active draft.
+export const addressDrafts = new WeakMap<object, ActiveDrafts>();
 let nextPaste = 0;
 
 function same(a: Cell, b: Cell) {
@@ -235,11 +238,18 @@ export function createWorkbookPresenter(
     });
   }
   let state = snapshot();
+  // Private sheet reconciliation can happen before a normal notification.
+  // Expire drafts here so a nested undo/redo cannot bring one back.
+  function update() {
+    state = snapshot();
+    addressDrafts.get(guardSelection)?.update(state);
+    return state;
+  }
   function refresh(interactive = true) {
     // A passive publication changes snapshot identity too. Keep explicit
     // view requests distinct so later choices beat automatic navigation.
     if (interactive) intent++;
-    const published = (state = snapshot());
+    const published = update();
     // A view observer cannot undo publication or skip later observers.
     for (const listener of listeners) {
       try {
@@ -276,7 +286,7 @@ export function createWorkbookPresenter(
   function reconcile(delta: SheetDelta) {
     const cleanup =
       delta.action === "remove" ? forget(delta.id, delta.index) : undefined;
-    state = snapshot();
+    update();
     return cleanup;
   }
   const stop = editor.subscribe(() => refresh(false));
@@ -567,6 +577,10 @@ export function createWorkbookPresenter(
     selectRow(row: number, extend = false) {
       return selectAxis("row", row, extend);
     },
+    /** Check that the selected target is still live before a navigation
+     * handoff. Throws if the presenter is stale, closed, editing or reviewing.
+     * Always pass the same snapshot to navigate after the handoff. */
+    assertSelection: guardSelection,
     /** Atomically jump to a resolved cell or range. The moving endpoint
      * receives the focus. A synchronous subscriber can supersede the
      * result, in which case this returns undefined and the host should
