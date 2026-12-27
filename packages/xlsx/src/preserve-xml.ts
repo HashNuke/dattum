@@ -20,7 +20,7 @@ export function requireProfile(ok: unknown, reason: Refusal): asserts ok {
   if (!ok) throw new PreservationIssue(reason);
 }
 
-type OpenElement = {
+export type OpenElement = {
   tag: SaxesTagNS;
   /** Raw local names. Callers must also compare each namespace URI. */
   path: string;
@@ -33,13 +33,17 @@ export type ElementSpan = OpenElement & {
   close: number;
   end: number;
 };
-type Edit = {
+export type Edit = {
   source: string;
   /** Submit ordered, non-overlapping replacements against the original text. */
   replace(from: number, to: number, value: string): void;
 };
 type Visitor = {
-  open?(node: OpenElement, edit: Edit): void;
+  open?(
+    node: OpenElement,
+    edit: Edit,
+    resolve: (prefix: string) => string | undefined,
+  ): void;
   close?(node: ElementSpan, edit: Edit): void;
 };
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
@@ -133,6 +137,7 @@ export function changeXml(bytes: Uint8Array, visitor: Visitor) {
     requireProfile(at >= 0 && source[parser.position - 1] === ">", "xml");
     return at;
   }
+  const resolve = (prefix: string) => parser.resolve(prefix);
   parser.on("opentag", (tag) => {
     if (stack.length >= 64) refuse();
     const parent = stack.at(-1);
@@ -143,7 +148,7 @@ export function changeXml(bytes: Uint8Array, visitor: Visitor) {
       content: parser.position,
     };
     stack.push(node);
-    visitor.open?.(node, edit);
+    visitor.open?.(node, edit, resolve);
   });
   parser.on("closetag", (tag) => {
     const node = stack.pop()!;
