@@ -1,3 +1,4 @@
+import { exercisePivotMeasurements } from "./pivot-measurements.js";
 import { exercisePivotFiles } from "./pivot-file-scenario.js";
 import { exerciseTableFileMeasurements } from "./table-file-scenario.js";
 import { readFile } from "node:fs/promises";
@@ -240,6 +241,7 @@ try {
         );
       console.log(JSON.stringify(report));
     }
+    await exercisePivotMeasurements(p);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
