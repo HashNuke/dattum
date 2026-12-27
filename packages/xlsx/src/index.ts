@@ -29,7 +29,10 @@ export type XlsxImport = Readonly<{
   declaration: XlsxDialect | "undeclared";
   /** A markup namespace alone cannot identify the standards edition. */
   edition: "unknown";
-  /** Workbook, worksheets, styles, strings and table parts reached through package relationships. */
+  /** Workbook, worksheets, styles, strings, tables and pivot parts reached
+   * through package relationships. A shared path can occur more than once.
+   * For example, the workbook and report reference the same cache.
+   * Identify each relationship by owner and id. */
   observedParts: readonly XlsxObservedPart[];
   workbook: Workbook;
   /** Verified local sum report, if available. */

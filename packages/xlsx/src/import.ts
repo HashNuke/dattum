@@ -400,10 +400,14 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
   let pivot: ImportedPivot | undefined;
   if (blocked.has(preservePivot)) {
     try {
-      if (profile === strict || main.path !== "xl/workbook.xml")
-        throw Error(preservePivot);
-      if (blocked.has(unsupportedFormula)) throw Error(unsupportedFormula);
-      pivot = readPivot(parts, workbook, [...used]);
+      pivot = readPivot(
+        parts,
+        workbook,
+        [...used],
+        pkg,
+        observedParts,
+        !blocked.has(unsupportedFormula),
+      );
     } catch (error) {
       if (error instanceof InputIssue) throw error;
       warnings.add(

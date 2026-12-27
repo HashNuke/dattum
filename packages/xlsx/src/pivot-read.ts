@@ -6,43 +6,34 @@ import {
   storedCells,
   type Workbook,
 } from "@dattam/core";
-import { transitional } from "./vocabulary.js";
+import type { Vocabulary } from "./vocabulary.js";
+import type { XlsxObservedPart as PartLink } from "./part-types.js";
+import type { openPackage } from "./opc.js";
 import { pivotParts } from "./pivot-parts.js";
-import {
-  scan,
-  relationships,
-  attribute,
-  sheetNS,
-  relNS,
-  typesNS,
-  type Parts,
-} from "./xml.js";
+import { scan, attribute, type Parts } from "./xml.js";
 
 function check(ok: unknown): asserts ok {
   if (!ok) throw Error("Unsupported pivot");
 }
-const cache = "xl/pivotCache/pivotCacheDefinition1.xml",
-  report = "xl/pivotTables/pivotTable1.xml",
-  records = "xl/pivotCache/pivotCacheRecords1.xml";
+// Paths in the fresh verification package only. Input paths are resolved
+// by the package graph, including both owners of the cache definition.
 const entries = [
-  [cache, "pivotCacheDefinition"],
-  [report, "pivotTableDefinition"],
-  [records, "pivotCacheRecords"],
+  ["xl/pivotCache/pivotCacheDefinition1.xml", "pivotCacheDefinition"],
+  ["xl/pivotTables/pivotTable1.xml", "pivotTableDefinition"],
+  ["xl/pivotCache/pivotCacheRecords1.xml", "pivotCacheRecords"],
 ] as const;
-function relId(tag: Parameters<typeof attribute>[0]) {
-  return Object.values(tag.attributes).find(
-    (a) => a.uri === relNS && a.local === "id",
-  )?.value;
-}
 // Compare typed dictionaries, record indexes and item order against an independent
 // recomputation from the cells. Ignore only known presentation differences in Calc.
-function signature(parts: Parts, file: string, root: string) {
+function signature(
+  parts: Parts,
+  file: string,
+  root: string,
+  { sheetNS, relNS }: Vocabulary,
+) {
   const tokens: string[] = [];
   scan(parts, file, sheetNS, root, (path, tag) => {
     check(tokens.length < 200000);
     if (path === "pivotTableDefinition/pivotTableStyleInfo") return;
-    if (tag.local === "pivotTableDefinition")
-      check(["0", "false"].includes(tag.attributes.dataOnRows?.value ?? "0"));
     const attrs = Object.values(tag.attributes).flatMap((a) => {
       if (
         a.name.startsWith("xmlns") ||
@@ -85,88 +76,82 @@ function signature(parts: Parts, file: string, root: string) {
   });
   return tokens.join("\n");
 }
+/** Resolve one local worksheet report. The worksheet, workbook and report
+ * must form a single graph with one definition and one set of records. */
 export function readPivot(
   parts: Parts,
   book: Workbook,
   files: string[],
+  pkg: ReturnType<typeof openPackage>,
+  observed: PartLink[],
+  supportedFormulas: boolean,
 ): ImportedPivot {
-  const links = new Map<string, string>();
-  for (const file of parts.keys()) {
-    if (!file.endsWith(".rels")) continue;
-    for (const [id, r] of relationships(parts, file)) {
-      if (r.mode === "external" || !r.type.includes("/pivot")) continue;
-      const key = file + "|" + r.type.slice(relNS.length + 1);
-      check(r.type.startsWith(relNS + "/") && !links.has(key));
-      links.set(key, id + "|" + r.target);
+  const { profile, workbook: main } = pkg;
+  const { sheetNS, relNS } = profile;
+  const links: PartLink[] = [];
+  const roots = new Map<string, string>();
+  const kinds = ["pivotCacheDefinition", "pivotTable", "pivotCacheRecords"];
+  for (const group of pkg.links.values())
+    for (const link of group.values()) {
+      if (!link.type.includes("/pivot")) continue;
+      links.push(link);
+      const index = kinds.findIndex((k) => link.type === relNS + "/" + k);
+      if (index !== -1) roots.set(link.path, entries[index][1]);
     }
+  // Check every distinct recognized part, including a second definition
+  // or report. Unsupported graphs need no retained record signatures.
+  const input = new Map<string, string>();
+  for (const [file, root] of roots) {
+    if (roots.size === 3 && links.length === 4)
+      input.set(file, signature(parts, file, root, profile));
+    else scan(parts, file, sheetNS, root, () => {});
   }
-  function linked(file: string, type: string, target: string, id?: string) {
-    const key = file + "|" + type;
-    const value = links.get(key);
-    check(value && value === (id ?? value.split("|")[0]) + "|" + target);
-    links.delete(key);
+  check(input.size === 3);
+  function related(owner: string, kind: string) {
+    const hits = links.filter(
+      (link) => link.owner === owner && link.type === relNS + "/" + kind,
+    );
+    check(hits.length === 1);
+    return hits[0];
+  }
+  const definitionLink = related(main.path, "pivotCacheDefinition");
+  const reports = links.filter((x) => x.type === relNS + "/pivotTable");
+  check(reports.length === 1);
+  const report = reports[0].path;
+  const target = files.indexOf(reports[0].owner);
+  const cache = definitionLink.path;
+  const recordsLink = related(cache, "pivotCacheRecords");
+  const paths = [cache, report, recordsLink.path];
+  const reportCache = related(report, "pivotCacheDefinition");
+  check(target >= 0 && reportCache.path === cache);
+  for (const [name, type] of pkg.types)
+    if (type.toLowerCase().includes(".pivot")) check(paths.includes(name));
+  function relId(tag: Parameters<typeof attribute>[0]) {
+    return Object.values(tag.attributes).find(
+      (a) => a.uri === relNS && a.local === "id",
+    )?.value;
   }
   let count = 0;
-  scan(parts, "xl/workbook.xml", sheetNS, "workbook", (path, t) => {
+  scan(parts, main.path, sheetNS, "workbook", (path, t) => {
     if (path !== "workbook/pivotCaches/pivotCache") return;
-    check(++count === 1 && attribute(t, "cacheId") === "1" && relId(t));
-    linked(
-      "xl/_rels/workbook.xml.rels",
-      "pivotCacheDefinition",
-      "pivotCache/pivotCacheDefinition1.xml",
-      relId(t),
+    check(
+      ++count === 1 &&
+        attribute(t, "cacheId") === "1" &&
+        relId(t) === definitionLink.id,
     );
   });
   check(count === 1);
-  linked(
-    "xl/pivotTables/_rels/pivotTable1.xml.rels",
-    "pivotCacheDefinition",
-    "../pivotCache/pivotCacheDefinition1.xml",
-  );
   let range = "",
     sheet = "";
   scan(parts, cache, sheetNS, "pivotCacheDefinition", (path, t) => {
-    if (path === "pivotCacheDefinition") {
-      check(relId(t));
-      linked(
-        "xl/pivotCache/_rels/pivotCacheDefinition1.xml.rels",
-        "pivotCacheRecords",
-        "pivotCacheRecords1.xml",
-        relId(t),
-      );
-    }
+    if (path === "pivotCacheDefinition") check(relId(t) === recordsLink.id);
     if (path === "pivotCacheDefinition/cacheSource/worksheetSource") {
       sheet = attribute(t, "sheet");
       range = attribute(t, "ref");
     }
   });
-  const target = files.findIndex((f) =>
-    links.has(
-      f.replace("worksheets/", "worksheets/_rels/") + ".rels|pivotTable",
-    ),
-  );
-  check(target >= 0);
-  linked(
-    files[target].replace("worksheets/", "worksheets/_rels/") + ".rels",
-    "pivotTable",
-    "../pivotTables/pivotTable1.xml",
-  );
-  check(!links.size);
-  const types = new Set<string>();
-  scan(parts, "[Content_Types].xml", typesNS, "Types", (_, t) => {
-    const mime = t.attributes.ContentType?.value;
-    if (!mime?.includes(".pivot")) return;
-    const name = attribute(t, "PartName").slice(1);
-    check(
-      entries.some(([f]) => f === name) &&
-        !types.has(name) &&
-        mime ===
-          "application/vnd.openxmlformats-officedocument.spreadsheetml." +
-            name.split("/").at(-1)!.replace("1.xml", "+xml"),
-    );
-    types.add(name);
-  });
-  check(types.size === 3);
+  observed.push(definitionLink, reports[0], reportCache, recordsLink);
+  check(supportedFormulas);
   const src = book.sheets.find((s) => s.name === sheet),
     dest = book.sheets[target];
   check(src && src !== dest);
@@ -205,6 +190,8 @@ export function readPivot(
     column = "",
     value = "";
   scan(parts, report, sheetNS, "pivotTableDefinition", (path, t) => {
+    if (path === "pivotTableDefinition")
+      check(["0", "false"].includes(t.attributes.dataOnRows?.value ?? "0"));
     if (path.endsWith("/rowFields/field"))
       row = table.fields[Number(attribute(t, "x"))];
     if (path.endsWith("/colFields/field"))
@@ -226,11 +213,12 @@ export function readPivot(
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll('"', "&quot;"),
-    transitional,
+    profile,
   );
   const expected = new Map(Object.entries(rebuilt.files));
-  for (const [file, root] of entries)
-    check(signature(parts, file, root) === signature(expected, file, root));
+  entries.forEach(([file, root], i) =>
+    check(input.get(paths[i]) === signature(expected, file, root, profile)),
+  );
   check(
     JSON.stringify([...storedCells(dest)]) ===
       JSON.stringify([...storedCells(rebuilt.book.sheets[target])]),
