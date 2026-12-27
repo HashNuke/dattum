@@ -134,6 +134,7 @@ async function readArchive(
       length = u32(p + 20),
       size = u32(p + 24),
       nameLength = u16(p + 28),
+      headerSize = 46 + nameLength + u16(p + 30) + u16(p + 32),
       local = u32(p + 42);
     if (u16(p + 34))
       throw new InputIssue(
@@ -144,7 +145,9 @@ async function readArchive(
       throw new InputIssue("unsupported", "ZIP64 workbooks are unsupported");
     if (method !== 0 && method !== 8 && method !== 99)
       throw new InputIssue("unsupported", "Unsupported ZIP compression method");
-    if (p + 46 + nameLength > end) throw Error("Invalid ZIP name bounds");
+    // OPC §7.3.6 constrains the whole central file header, including comments.
+    if (headerSize > 65535 || p + headerSize > end)
+      throw Error("Invalid ZIP file header size");
     if (nameLength > 1024)
       throw new InputIssue("limit", "ZIP name exceeds 1024 bytes");
     const name = text(p + 46, nameLength);
@@ -170,7 +173,9 @@ async function readArchive(
     if (
       local + 30 > directory ||
       u32(local) !== 0x04034b50 ||
+      u16(local + 4) !== u16(p + 6) ||
       u16(local + 6) !== flags ||
+      u32(local + 10) !== u32(p + 12) ||
       u16(local + 8) !== method ||
       u16(local + 26) !== nameLength ||
       text(local + 30, nameLength) !== name
@@ -211,7 +216,7 @@ async function readArchive(
     if (next > directory) throw Error("Invalid ZIP bounds");
     entries.push({ name, local, next, start, length, size, method, crc });
     names.add(asciiLower(name));
-    p += 46 + nameLength + u16(p + 30) + u16(p + 32);
+    p += headerSize;
   }
   const ordered = [...entries].sort((a, b) => a.local - b.local);
   if (

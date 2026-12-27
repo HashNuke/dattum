@@ -55,6 +55,11 @@ export function indexNames(paths: Iterable<string>) {
   const entries = new Map<string, string>();
   for (const file of paths) {
     if (file === "[Content_Types].xml" || file.endsWith("/")) continue;
+    if (/\/\[\d+\]\.(?:last\.)?piece$/i.test(file))
+      throw new InputIssue(
+        "unsupported",
+        "Interleaved package streams are unsupported",
+      );
     const k = key(file);
     if (entries.has(k))
       throw new InputIssue("conflict", "Duplicate package part");
