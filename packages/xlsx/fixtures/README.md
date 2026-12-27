@@ -57,3 +57,14 @@ Run `python3 packages/xlsx/fixtures/alternatives.py` after rebuilding the dialec
 | alternate-transitional.xlsx | 54d2e4461bb75462b533d7e3d72035daa98d900ab89debbef14deddb34e808d4 |
 
 B1 offers 91 for a synthetic future namespace, 5 for the sheet vocabulary and a fallback of 37. C1 offers 98 for the future namespace and a fallback formula `=B1*2` with a stored result of 10. Dattam understands the matching sheet vocabulary in this part. It selects 5 and reads the formula and its stored result. This matches the hand-authored dialect pair exactly. A reader selecting 37 can recalculate the same formula as 74. That difference is intentional in the inputs. See [the independent checks](../../../docs/development/release-checks.md#compare-alternate-cell-values) before interpreting a successful schema validation.
+
+## Office metadata in a data-only copy
+
+Run `python3 packages/xlsx/fixtures/office_metadata.py` after rebuilding the Orders dialect pair. Both variants are synthetic. Each adds an optional path, revision fields, calculation engine information, worksheet and view identifiers, row metrics, a font flag and two default style names. The markup follows the observed extension shapes described in [MS-XLSX](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/), including the two different vocabularies used by the path choice and its leaf. The Strict variant tests the same inputs against a different host vocabulary. Neither file was created with desktop Excel.
+
+| Source                     | SHA-256                                                          |
+| -------------------------- | ---------------------------------------------------------------- |
+| metadata-strict.xlsx       | 95b6f5dba4e270ba884fc154c57213f2fde308aba3a960724fb1a5984f8c2914 |
+| metadata-transitional.xlsx | 5c2528159a1aa66569d2c76ee73a40a64905090b7848a1a5e942da0dcfd36800 |
+
+The independent controls have Orders A1 = Coffee, B1 = 5, C1 = `B1*2` with saved result 10 and E1 = 0.125. LibreOffice Calc 26.2.7.3 reopened both new files and recalculated 10. The Open XML SDK 3.5.1 validator reported zero errors for the Microsoft 365 target. The SDK selected B1 = 5 and C1 = `B1*2` with cache 10 when processing all parts for Office 2007 and Microsoft 365.
