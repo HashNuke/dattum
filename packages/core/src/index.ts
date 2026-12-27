@@ -665,3 +665,17 @@ export {
   type ConditionalDraft,
   type ReviewedCondition,
 } from "./conditional-review.js";
+export {
+  createDeadlines,
+  type DeadlineClock,
+  type Deadlines,
+} from "./deadlines.js";
+export {
+  createFeedback,
+  type Confirmation,
+  type ConfirmationRequest,
+  type ConfirmationAnswer,
+  type FeedbackMessage,
+  type Feedback,
+  type FeedbackOptions,
+} from "./feedback.js";
