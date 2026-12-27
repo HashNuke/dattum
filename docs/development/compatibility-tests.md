@@ -1,6 +1,6 @@
 # Check the external Excel reference set
 
-Use the [GRID Spreadsheet Benchmark v1](https://github.com/GRID-is/spreadsheet-benchmark/tree/7b6278e39e38453a0420d5c0b3786ca860f3064d) for a fixed set of workbooks recalculated by Excel for Windows 16.0 build 20527. This inventory establishes which test cases are available. It gives no reader, calculation or round-trip score.
+Use the [GRID Spreadsheet Benchmark v1](https://github.com/GRID-is/spreadsheet-benchmark/tree/7b6278e39e38453a0420d5c0b3786ca860f3064d) for a fixed set of workbooks recalculated by Excel for Windows 16.0 build 20527. Inventory counts available inputs. Replay measures file acceptance and calculation on those inputs.
 
 ## Run locally
 
@@ -12,17 +12,57 @@ git clone https://github.com/GRID-is/spreadsheet-benchmark.git "$DATTAM_GRID_DIR
 git -C "$DATTAM_GRID_DIR" checkout --detach 7b6278e39e38453a0420d5c0b3786ca860f3064d
 npm run --silent bench:compatibility -- inventory > ../formula-inventory.json
 npm run --silent bench:compatibility -- inventory poi libreoffice > ../two-suites.json
-npm test -- apps/playground/inventory/external
 npm run test:compatibility
 ```
 
 The inventory reads the local checkout indicated by `DATTAM_GRID_DIR`. It verifies the revision, the benchmark's model code, its dependencies, the catalogue, the manifests, the compressed reference records and every Excel file in each selected suite. The digest covers relative UTF-8 paths in byte order and file hashes. It then imports the pinned upstream classifier locally to obtain the exclusion reason. No upstream dependency installation is needed. The classifier's pass and fail results and competitors' answers stay out of Dattam's reports. Data is read only after the checksum for its group matches. Return to an unchanged checkout if it fails.
 
-The unit tests include the complete inventory when the variable is set. Otherwise the tests that require upstream files are skipped. To exercise a freshly generated full summary through the browser as well, supply its path in `DATTAM_GRID_REPORT` when running the final command.
+The optional integration tests use the complete inventory and a short replay when the variable is set. Prepare the dependency below before running them. Without a local reference, the tests requiring external files are skipped. To exercise a freshly generated full summary through the browser as well, supply its path in `DATTAM_GRID_REPORT` when running the final command.
+
+## Run Excel comparisons
+
+For the optional developer replay install [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. Cache the pinned openpyxl dependency once, then use offline mode. The spreadsheet editor and playground continue to work with npm alone.
+
+```sh
+dir=apps/playground/inventory/external
+uv run --script "$dir/projection.py" . < /dev/null
+npm test -- apps/playground/inventory/external
+PYTHONDONTWRITEBYTECODE=1 uv run --offline --with openpyxl==3.1.5 python -m unittest discover -s "$dir"
+npm run --silent bench:compatibility -- replay fast-formula-parser > ../small-run.json
+npm run --silent bench:compatibility -- replay --save-cases ../before-cases.json > ../before.json
+```
+
+The first example exercises ten workbooks. Use one or more suite names from the table below to target a change. Omit the names for the full check before release. The CLI runs each suite sequentially. Every workbook has a 60-second evaluation deadline including the control reads. A terminated worker counts as a failure and the next file starts in a fresh process. Original reader limits apply. Preparing a suite's independent inputs has its own 60-second deadline.
+
+After making a change, compare the same suite selection with the saved observations.
+
+```sh
+npm run --silent bench:compatibility -- replay --compare ../before-cases.json --save-cases ../after-cases.json > ../after.json
+```
+
+- Exit 0 indicates a valid run with no detected losses against the supplied comparison. Omitting `--compare` measures a baseline without a regression check.
+- Exit 1 indicates an invalid run. Check the source pin, offline dependency cache, file paths and case selection.
+- Exit 2 indicates a lost match or a workbook that no longer opens. An exact match becoming a tolerance match counts as a loss. Improved results elsewhere cannot cancel losses. Read the counts and example identifiers from stderr. Stdout still contains the current summary.
+
+Case files store opaque identifiers, source pins, build identifiers and individual outcome categories. Save them to unused paths outside the checkout. Keep them private. Changing the input, coordinates, eligibility, scoring method or reference release calls for a fresh baseline. Use clean Git commits for publishable comparisons. A source tree with local changes is labeled in the summary.
+
+### How to interpret a measurement
+
+1. **Dattam XLSX reader** uses the product decoder on the original Excel file. It checks every sheet and the stored typed data against independent XML extraction. The score includes all eligible rows in refused files as failures. File counts include workbooks that have no scored cases. A successful load can still have warnings and editing restrictions.
+2. **Independent reader** uses the same calculation engine with input from a separate Python XML reader. The reader keeps serial dates numeric, distinguishes errors from strings, reads the known rich error metadata and translates shared formulas using openpyxl. This route helps isolate formula gaps from import gaps.
+3. **Both routes** calculate a fresh workbook without saved formula answers. Each runs again with changed cache types and changed spill output values. A difference in calculated answers invalidates the run. Unsupported formula owners and unverified arrays propagate a distinct dependency error. The current diagnostic gives no credit for array annotations or spill results. These need independent shape and all-cell verification. This adapter is specific to the pinned release. For example, it guards literal INDIRECT ranges, while indirectly constructed range text still needs additional coverage.
+4. **Exact** requires the expected type and value at the expected address. A separate count includes exact matches plus numeric differences strictly below `5e-8` or `5e-8 * hypot(x, y)`, and accepts blank and empty text as equivalent. A matching fallback error from an unsupported expression earns no credit. The calculation clock uses 9 November 2026 at 00:00 UTC and the en-US locale. The real start time, elapsed time, machine configuration, revision and lockfile digest remain in each report.
+5. **Result details** includes the alternative denominator that counts otherwise excluded cases in unreadable files. The headline weights cases equally. The suite mean gives each included suite the same weight. GRID's function tags can overlap, so a case mentioning two functions belongs to both filters. These are upstream tags, with parameter names and ambiguous cell-like tags grouped separately. They do not prove a function is implemented.
+
+These measurements cover formula cases in Excel-saved files. Keep them separate from desktop Excel round trips, schema conformance, writing quality and GRID's published leaderboard.
 
 ## Read the report
 
 Run `npm run dev` and open the local playground at `/demos/benchmarks/#excel`, or choose **Excel compatibility** in the benchmark playground. Use **Open summary** for the JSON output above. The page checks the version, source, reference engine, build metadata, suite identities and totals. Earlier revisions or locally changed builds are labeled separately. The **Test suite** control filters the table and command. **Show reference** returns to the complete inventory.
+
+Select **Calculation input** and **Function tag** to examine a replay. Expand **Result details**, **Workbook loading** and **Run details** for counts and methodology. Opening a local report does not upload it. An invalid report leaves the last valid view intact.
+
+A host can explicitly publish a clean, aggregate replay with a static build. `DATTAM_GRID_SAMPLE="$PWD/../before.json" npm run build` includes the validated summary as a same-origin JSON asset. **View recorded run** fetches it on request. Omit the variable to keep a build free of recorded results. The browser check accepts `DATTAM_GRID_REPLAY` for opening a local full replay through the file picker. Set both variables to full reports to exercise both paths in `npm run test:compatibility`.
 
 The reference contains 1,796 physical files and 103,758 case records. Thirteen files lack a formula case and still belong in the file-load count. For sources originally named with an XLS suffix the Excel fixture has an XLSX suffix. This gives no evidence about opening the binary XLS format.
 

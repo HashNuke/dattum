@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";
-import { baseline, inventoryReport } from "./inventory/external/summary.js";
+import {
+  baseline,
+  inventoryReport,
+  replayReport,
+  parseSummary,
+} from "./inventory/external/summary.js";
 import { readFileSync } from "node:fs";
 
 const server = process.env.DATTAM_URL
@@ -30,6 +35,52 @@ try {
       exact: true,
     });
     await tab.press("Enter");
+    if (process.env.DATTAM_GRID_SAMPLE) {
+      const recorded = page.getByRole("button", { name: "View recorded run" });
+      const expected = parseSummary(
+        readFileSync(process.env.DATTAM_GRID_SAMPLE, "utf8"),
+      );
+      const received = page.waitForResponse((r) =>
+        r.url().endsWith("/demos/benchmarks/recorded.json"),
+      );
+      await recorded.press("Enter");
+      assert.deepEqual(await (await received).json(), expected);
+      const summary = page.getByRole("table", { name: "Formula results" });
+      await summary.waitFor();
+      assert.equal(
+        await summary.locator("tbody tr").count(),
+        expected.suites.length,
+      );
+      assert.ok(
+        await page
+          .getByRole("button", { name: "Open summary" })
+          .evaluate((n) => n === document.activeElement),
+        "Keep focus in the results toolbar",
+      );
+      await page.getByRole("button", { name: "Show reference" }).click();
+      await summary.waitFor({ state: "detached" });
+      // The response can arrive long after the keyboard user moved on.
+      const license = page.getByRole("link", {
+        name: "CC BY 4.0",
+        exact: true,
+      });
+      await page.route(
+        "**/demos/benchmarks/recorded.json",
+        async (request) => {
+          await license.focus();
+          await request.continue();
+        },
+        { times: 1 },
+      );
+      await recorded.press("Enter");
+      await summary.waitFor();
+      assert.ok(
+        await license.evaluate((n) => document.activeElement === n),
+        "Do not steal focus on a late response",
+      );
+      await page.getByRole("button", { name: "Show reference" }).click();
+      await summary.waitFor({ state: "detached" });
+    }
     await page.context().setOffline(true);
     const panel = page.getByRole("region", { name: "Excel formula tests" });
     await panel.getByText("102,516", { exact: true }).first().waitFor();
@@ -94,6 +145,121 @@ try {
         "The results table needs the full benchmark width",
       );
     }
+    // Small synthetic partition for the ordinary offline npm walkthrough.
+    const fp = baseline.find((s) => s.name === "fast-formula-parser")!;
+    const metrics = {
+      ...fp,
+      loads: { loaded: 4, unsupported: 6 },
+      warnings: 1,
+      blocked: 0,
+      failedSkips: 3,
+      changed: 1470,
+      file: { exact: 2, tolerance: 1, load: 1462 },
+      engine: { exact: 4, tolerance: 1, unsupported: 1460 },
+      functions: [
+        {
+          name: "SUM",
+          eligible: 3,
+          file: { exact: 2, tolerance: 1 },
+          engine: { exact: 2, tolerance: 1 },
+        },
+        {
+          name: "IF",
+          eligible: 1462,
+          file: { load: 1462 },
+          engine: { exact: 2, unsupported: 1460 },
+        },
+      ],
+    };
+    const observed = replayReport([metrics], sample.build, {
+      node: "v26.1.0",
+      platform: "linux",
+      arch: "x64",
+      cpus: 4,
+      memoryMiB: 4096,
+      started: "2026-01-01T22:00:00.000Z",
+      elapsedMs: 2400,
+    });
+    await load(JSON.stringify(observed));
+    const table = panel.getByRole("table", { name: "Formula results" });
+    await table.waitFor();
+    assert.match(await table.innerText(), /0.14%/);
+    const route = panel.getByLabel("Calculation input");
+    const tag = panel.getByLabel("Function tag");
+    const header = await Promise.all(
+      [suite, tag, route].map((el) => el.boundingBox()),
+    );
+    assert.ok(
+      header.every((pos) => pos && Math.abs(pos.y - header[0]!.y) < 2),
+      "Align the three selectors at desktop width",
+    );
+    await tag.selectOption("SUM");
+    assert.match(await table.innerText(), /66.67%/);
+    await tag.selectOption("IF");
+    assert.match(await table.innerText(), /0.00%/);
+    await route.selectOption("engine");
+    assert.match(await table.innerText(), /0.14%/);
+    await panel.getByText("Result details", { exact: true }).click();
+    assert.match(await panel.innerText(), /Unsupported formula/);
+    await load(
+      JSON.stringify({
+        ...observed,
+        suites: [{ ...metrics, engine: { exact: 0 } }],
+      }),
+    );
+    await panel.getByRole("alert").waitFor();
+    assert.equal(await route.inputValue(), "engine");
+    assert.equal(await tag.inputValue(), "IF");
+    assert.match(await table.innerText(), /0.14%/);
+    await load(JSON.stringify(observed));
+    await panel.getByRole("alert").waitFor({ state: "detached" });
+    assert.equal(await route.inputValue(), "file");
+    assert.equal(await tag.inputValue(), "");
+    await panel.getByText("Run details", { exact: true }).click();
+    assert.match(await panel.innerText(), /1,470/);
+    if (process.env.DATTAM_GRID_REPLAY) {
+      const recorded = readFileSync(process.env.DATTAM_GRID_REPLAY, "utf8");
+      const source = parseSummary(recorded);
+      if (source.mode !== "replay") throw Error("Expected a replay summary");
+      await load(recorded);
+      const first = source.suites[0];
+      await panel
+        .getByText(source.environment.started)
+        .waitFor({ state: "attached" });
+      assert.equal(
+        await table.locator("tbody tr").count(),
+        source.suites.length,
+      );
+      await suite.selectOption(first.name);
+      assert.equal(await table.locator("tbody tr").count(), 1);
+      assert.ok(
+        (await table.innerText()).includes(
+          first.eligible.toLocaleString("en-US"),
+        ),
+      );
+      await suite.selectOption("");
+      await route.selectOption("engine");
+      const name = first.functions[0].name;
+      await tag.selectOption(name);
+      const n = source.suites.reduce(
+        (s, row) =>
+          s + (row.functions.find((f) => f.name === name)?.engine.exact ?? 0),
+        0,
+      );
+      assert.match(
+        await panel.locator(".formula-total").innerText(),
+        new RegExp(n.toLocaleString("en-US") + " exact"),
+      );
+    }
+    await page.setViewportSize({ width: 375, height: 760 });
+    assert.ok(
+      await panel.evaluate(
+        (n) =>
+          n.scrollWidth <= n.clientWidth + 1 &&
+          n.getBoundingClientRect().right <= innerWidth + 1,
+      ),
+    );
+    await page.setViewportSize({ width: 1280, height: 800 });
     await panel.getByRole("button", { name: "Show reference" }).click();
     await panel.getByText("102,516", { exact: true }).first().waitFor();
     assert.ok(
@@ -115,7 +281,7 @@ try {
     );
     assert.deepEqual(errors, []);
     console.log(
-      "Offline GRID input inventory, filters, report validation and recovery passed",
+      "Offline GRID inventory, formula measurements, tag and suite filters, report validation and recovery passed",
     );
   } finally {
     await browser.close();

@@ -3,15 +3,35 @@ import { examplesByRoute } from "./src/routes.ts";
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { parseSummary } from "./inventory/external/summary.ts";
 import { revision } from "./revision.ts";
 export default defineConfig(({ command }) => ({
-  define: { __BUILD__: JSON.stringify(revision()) },
+  define: {
+    __BUILD__: JSON.stringify(revision()),
+    __RECORDED_GRID__: JSON.stringify(
+      command === "build" && !!process.env.DATTAM_GRID_SAMPLE,
+    ),
+  },
   plugins: [
     react(),
     {
       name: "static-playgrounds",
       enforce: "post",
       generateBundle(_, bundle) {
+        // Publishing a historic replay is opt-in. The explicit local report
+        // is parsed and re-serialized to keep private observations out.
+        if (process.env.DATTAM_GRID_SAMPLE) {
+          const sample = parseSummary(
+            readFileSync(process.env.DATTAM_GRID_SAMPLE, "utf8"),
+          );
+          if (sample.mode !== "replay" || sample.build.dirty !== false)
+            throw Error("Provide a replay measured at a clean revision");
+          this.emitFile({
+            type: "asset",
+            fileName: "demos/benchmarks/recorded.json",
+            source: JSON.stringify(sample),
+          });
+        }
         this.emitFile({
           type: "asset",
           fileName: "THIRD_PARTY_NOTICES.txt",

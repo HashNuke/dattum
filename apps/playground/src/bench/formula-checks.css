@@ -83,3 +83,34 @@
     overflow-wrap: anywhere;
   }
 }
+.formula-routes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-top: 12px;
+}
+.formula-suite,
+.formula-routes label {
+  min-width: 0;
+}
+.formula-checks .formula-note {
+  margin: 6px 0 15px;
+  font-size: 14px;
+}
+.formula-checks .formula-total {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 650px) {
+  .formula-suite,
+  .formula-routes label {
+    width: 100%;
+  }
+  .formula-checks .formula-total {
+    font-size: 15px;
+  }
+}
+.formula-suite {
+  display: grid;
+  gap: 6px;
+}
