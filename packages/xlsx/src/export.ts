@@ -175,7 +175,7 @@ export function encodeXlsx(
   let total = files["xl/styles.xml"]?.length ?? 0;
   let cache = "";
   if (pivot) {
-    const p = pivotParts(book, pivot, escape, profile);
+    const p = pivotParts(book, pivot, escapeXml, profile);
     book = p.book;
     cache = p.cache;
     types += p.types;
@@ -187,7 +187,7 @@ export function encodeXlsx(
     const id = index + 1;
     const path = "worksheets/sheet" + id + ".xml";
     const native = table?.tables?.length
-      ? tableParts(table.tables, sheet.id, escape, profile)
+      ? tableParts(table.tables, sheet.id, escapeXml, profile)
       : undefined;
     if (native?.refs) {
       Object.assign(files, native.files);

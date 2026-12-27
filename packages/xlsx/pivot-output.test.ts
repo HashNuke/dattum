@@ -99,3 +99,25 @@ for (const dialect of ["strict", "transitional"] as const) {
     expect(book.sheets[1].rows).toBe(0);
   });
 }
+
+it("escapes XML in the table and pivot dictionaries without URL-encoding labels", () => {
+  const model = salesTable(false, [
+    ["North & South", 'Café <Tea> "B"', 2, 4.5],
+    ["West", "Coffee", 1, 6],
+  ]);
+  const book = model.editor.getWorkbook();
+  const files = unzipSync(
+    encodeXlsx(book, "formatted", {
+      source: "SalesData",
+      sheetId: "summary",
+      revision: book.revision,
+      definition: model.getSnapshot().pivot.definition,
+    }),
+  );
+  const table = strFromU8(files["xl/tables/table1.xml"]);
+  const cache = strFromU8(files["xl/pivotCache/pivotCacheDefinition1.xml"]);
+  expect.soft(table).toContain('name="Unit price"');
+  expect.soft(table).toContain("SalesData[[#This Row],[Unit price]]");
+  expect.soft(cache).toContain('v="North &amp; South"');
+  expect.soft(cache).toContain('v="Café &lt;Tea&gt; &quot;B&quot;"');
+});
