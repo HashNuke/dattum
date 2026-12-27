@@ -55,6 +55,10 @@ export function FormulaChecks() {
     report?.mode === "sources"
       ? baseline.filter((s) => report.suites.some((x) => x.name === s.name))
       : (report?.suites ?? baseline);
+  const calc =
+    report?.mode === "sources" &&
+    (!filter || filter === "libreoffice") &&
+    report.suites.some((s) => s.flat);
   const rows = available.filter((s) => !filter || s.name === filter);
   const totalsForView = totals(rows);
   const skips = new Map<string, number>();
@@ -327,6 +331,7 @@ export function FormulaChecks() {
           Set DATTAM_GRID_DIR to the pinned checkout.{" "}
           {report?.mode === "sources" &&
             "Set DATTAM_SOURCES_DIR to the parent folder of the original checkouts. "}
+          {calc && "Set DATTAM_SOFFICE to your local LibreOffice executable. "}
           Save the command output as a JSON file and select Open summary. Files
           stay on this device.
         </p>
@@ -336,7 +341,9 @@ export function FormulaChecks() {
             ? ""
             : " " + rows.map((s) => s.name).join(" ")}
           {report?.mode === "sources" && report.suites[0].assertions
-            ? " --assertions"
+            ? calc
+              ? " --assertions --calc"
+              : " --assertions"
             : ""}
         </code>
       </details>

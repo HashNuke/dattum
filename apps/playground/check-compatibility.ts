@@ -1,3 +1,4 @@
+import { inspectCalc, sampleCalc } from "./check-calc-evidence.js";
 import assert from "node:assert/strict";
 import {
   aggregate,
@@ -516,6 +517,35 @@ try {
           n.getBoundingClientRect().right <= innerWidth + 1,
       ),
     );
+    await load(
+      JSON.stringify(
+        sourceReport([...withEvidence.suites, sampleCalc()], sample.build),
+      ),
+    );
+    await inspectCalc(page, panel, true);
+    await load(
+      JSON.stringify(
+        sourceReport([withEvidence.suites[1], sampleCalc()], sample.build),
+      ),
+    );
+    await panel.getByRole("region", { name: "Calc expectations" }).waitFor();
+    assert.doesNotMatch(
+      await panel.innerText(),
+      /no direct formula comparison/,
+    );
+    await panel.getByText("Case details", { exact: true }).click();
+    assert.match(await panel.innerText(), /Interrupted cases.*20/);
+    if (process.env.DATTAM_SOURCES_SAMPLE) {
+      const recorded = readFileSync(process.env.DATTAM_SOURCES_SAMPLE, "utf8");
+      const source = parseSourceReport(recorded);
+      if (
+        source.suites.some((s) => s.flat) &&
+        source.suites.some((s) => s.name === "gnumeric")
+      ) {
+        await load(recorded);
+        await inspectCalc(page, panel, false);
+      }
+    }
     await load(JSON.stringify(sources));
     await evidence.waitFor({ state: "detached" });
     assert.equal(await answers.count(), 0);
