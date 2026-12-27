@@ -5,12 +5,12 @@ import type { createWorksheetMenus } from "@dattam/core";
 import {
   Baseline,
   Bold,
-  ClipboardPaste,
+  Clipboard,
   Copy,
   Grid2x2,
   Italic,
   PaintBucket,
-  Redo2,
+  Redo,
   Sigma,
   SquareFunction,
   RemoveFormatting,
@@ -19,7 +19,7 @@ import {
   TextAlignEnd,
   TextAlignStart,
   Underline,
-  Undo2,
+  Undo,
   WrapText,
   type IconNode,
 } from "lucide";
@@ -29,7 +29,7 @@ import {
 const icons: Record<string, IconNode> = {
   autoSum: Sigma,
   showFormulas: SquareFunction,
-  paste: ClipboardPaste,
+  paste: Clipboard,
   copy: Copy,
   copyCsv: Table2,
   bold: Bold,
@@ -42,8 +42,8 @@ const icons: Record<string, IconNode> = {
   center: TextAlignCenter,
   right: TextAlignEnd,
   wrap: WrapText,
-  undo: Undo2,
-  redo: Redo2,
+  undo: Undo,
+  redo: Redo,
   clearStyle: RemoveFormatting,
 };
 const captions: Record<string, string> = {
