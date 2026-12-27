@@ -13,7 +13,39 @@ export function collectReport(read: (name: string) => Uint8Array) {
   const references = sources.flatMap((pin) =>
     linkSchemas(schemas.filter((file) => file.part === pin.part)),
   );
-  return { sources, schemas, references };
+  return {
+    sources,
+    schemas,
+    references,
+    extensions: extensionDeclarations(schemas),
+  };
+}
+
+/** Link Part 1 §10 and Part 3 §8 to the local SpreadsheetML declarations.
+ * The expanded element name, target type and namespace must agree. Each
+ * occurrence keeps its own path for follow-up review of allowed contexts. */
+export function extensionDeclarations(schemas: Schema[]) {
+  return schemas.flatMap(({ file, part, namespace, nodes }) => {
+    if (file !== "sml.xsd" || (part !== 1 && part !== 4)) return [];
+    const index = new Map(nodes.map((node) => [node.id, node]));
+    const declaration = "{" + namespace + "}extLst";
+    return nodes.flatMap((node) => {
+      if (
+        node.kind !== "element" ||
+        node.name !== declaration ||
+        reference(node, "type") !== "{" + namespace + "}CT_ExtensionList"
+      )
+        return [];
+      let parent = node.parent ? index.get(node.parent) : undefined;
+      while (parent && !parent.name && parent.parent)
+        parent = index.get(parent.parent);
+      if (!parent?.name)
+        throw Error("Missing extension-list owner at " + node.path);
+      return [
+        { part, declaration, owner: parent.name, id: node.id, path: node.path },
+      ];
+    });
+  });
 }
 
 const examples = new Set([
@@ -101,8 +133,15 @@ function dialect(schemas: Schema[], part: number) {
   const sample = globals
     .filter((n) => examples.has(n.attributes.name))
     .map((root) => example(root, schema.nodes, referents));
+  const declarations = extensionDeclarations([schema]);
   const keys = globals.map((n) => n.kind + "/" + n.attributes.name);
   return {
+    extensions: {
+      count: declarations.length,
+      worksheet: declarations.find(
+        (item) => item.owner === "{" + schema.namespace + "}CT_Worksheet",
+      ),
+    },
     namespace: schema.namespace,
     file: schema.file,
     part,
