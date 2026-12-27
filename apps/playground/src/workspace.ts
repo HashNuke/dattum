@@ -1,6 +1,7 @@
 import { readLocalXlsx, type Codec, type ImportedSession } from "./local-xlsx";
 import {
   createAuthoredWorkbook,
+  createDeadlines,
   createWorkbook,
   createWorkbookPresenter,
   createWorksheetChanges,
@@ -169,14 +170,17 @@ function authored(id: number, name: string, book: Workbook) {
   });
   const changes = createWorksheetChanges(editor, presenter);
   const release = registerCopyPolicy(presenter, () => true);
+  const deadlines = createDeadlines<symbol>();
   return {
     id,
     name,
     origin: "authored" as const,
+    deadlines,
     changes,
     editor,
     presenter,
     dispose() {
+      deadlines.dispose();
       changes.dispose();
       release();
       presenter.dispose();

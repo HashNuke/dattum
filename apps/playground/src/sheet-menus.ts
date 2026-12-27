@@ -9,7 +9,10 @@ import type {
 import {
   cellTools,
   deletionTools,
-  type DeletionOptions,
+  type DeletionSummary,
+  type MergeSummary,
+  type Feedback,
+  reviewedMerge,
   insertionTools,
   fontTools,
   formulaTools,
@@ -19,6 +22,7 @@ import {
   type MenuCommand,
   type TraceDirection,
 } from "@dattam/core";
+import { confirmDeletion } from "./DeletionEffects";
 import { save } from "./save";
 
 export type WorksheetTool =
@@ -39,18 +43,40 @@ export function sheetMenus(
   doc: AuthoredDocument,
   documents: readonly WorkspaceDocument[],
   pick: () => void,
-  confirm: DeletionOptions["confirm"],
+  feedback: Feedback<DeletionSummary | MergeSummary>,
   showSteps: () => void,
   goTo: () => void,
   tool: (kind: WorksheetTool) => void,
 ): WorksheetMenuOptions {
-  const cells = cellTools(),
+  const cells = cellTools({
+      merge: reviewedMerge({ feedback, deadlines: doc.deadlines }),
+    }),
     inserts = insertionTools(),
-    deletions = deletionTools({ confirm }),
+    deletions = deletionTools({ confirm: confirmDeletion(feedback) }),
     fonts = fontTools({ repeatColors: true }),
     numbers = numberTools(),
     view = viewTools(doc.presenter),
     formulas = formulaTools();
+  // Report errors from either command surface in the same live region.
+  function report(command: MenuCommand): MenuCommand {
+    return {
+      ...command,
+      async run(context) {
+        try {
+          await command.run(context);
+        } catch (error) {
+          if (!context.closed?.())
+            feedback.notify({
+              severity: "error",
+              summary:
+                error instanceof Error
+                  ? error.message
+                  : "This edit could not be applied.",
+            });
+        }
+      },
+    };
+  }
   // Let the codec check the captured revision, including native object support.
   // Both actions share the same errors and never retry with a different dialect.
   function download(dialect: XlsxDialect): MenuCommand {
@@ -124,6 +150,9 @@ export function sheetMenus(
           "percent",
           "groupDigits",
           null,
+          "mergeCells",
+          "unmergeCells",
+          null,
           "format:conditions",
           "clearStyle",
         ],
@@ -179,9 +208,9 @@ export function sheetMenus(
         label: "Review changes",
         run: () => tool("changes"),
       },
-      ...cells.commands,
+      ...cells.commands.map(report),
       ...inserts.commands,
-      ...deletions.commands,
+      ...deletions.commands.map(report),
       ...toolbar.commands,
       ...view.commands,
       {

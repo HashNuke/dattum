@@ -9,10 +9,12 @@ import {
   createFeedback,
   type ConfirmationRequest,
   type DeletionSummary,
+  type MergeSummary,
   type Feedback,
 } from "@dattam/core";
 import { ConfirmationDialog } from "./ConfirmationDialog";
-import { confirmDeletion, DeletionEffects } from "./DeletionEffects";
+import { WorksheetNotice, type Notice, MergeEffects } from "./WorksheetNotice";
+import { DeletionEffects } from "./DeletionEffects";
 import { PivotPane } from "./PivotPane";
 import { TablePane } from "./TablePane";
 import {
@@ -191,7 +193,8 @@ function AuthoredWorksheet({
   const [exercise, setExercise] = useState<{ index: number; visit: number }>();
   const [guiding, setGuiding] = useState(false);
   const [decision, setDecision] =
-    useState<ConfirmationRequest<DeletionSummary>>();
+    useState<ConfirmationRequest<DeletionSummary | MergeSummary>>();
+  const [notice, setNotice] = useState<Notice>();
   const [menuDocuments, setMenuDocuments] = useState(documents);
   const [menus, setMenus] = useState<ReturnType<typeof sheetMenus>>();
   const { presenter } = doc;
@@ -216,14 +219,27 @@ function AuthoredWorksheet({
   // second file can change the menu while a decision is still outstanding.
   const lifetime = useRef<{
     signal: AbortSignal;
-    feedback: Feedback<DeletionSummary>;
+    feedback: Feedback<DeletionSummary | MergeSummary>;
   } | null>(null);
   useLayoutEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    const feedback = createFeedback<DeletionSummary>({
+    const feedback = createFeedback<DeletionSummary | MergeSummary>({
       signal,
-      present: (request) => setDecision(request),
+      notify(message) {
+        const snapshot = doc.presenter.getSnapshot();
+        const { revision, sheetId } = snapshot;
+        setNotice({
+          message,
+          revision,
+          sheetId,
+          failedAt: message.severity === "error" ? snapshot : undefined,
+        });
+      },
+      present(request) {
+        setNotice(undefined);
+        setDecision(request);
+      },
       dismiss: (request) => {
         // Consume the reply before releasing deferred File menu changes.
         // Never let an old request dismiss a new question.
@@ -251,7 +267,7 @@ function AuthoredWorksheet({
         doc,
         menuDocuments,
         pick,
-        confirmDeletion(feedback),
+        feedback,
         () => {
           setGuiding(true);
           guide.current?.showModal();
@@ -336,6 +352,18 @@ function AuthoredWorksheet({
             columns={26}
           />
         )}
+        {notice && (
+          <WorksheetNotice
+            notice={notice}
+            presenter={presenter}
+            dismiss={(restore) => {
+              setNotice((current) =>
+                current === notice ? undefined : current,
+              );
+              if (restore) focusSelection();
+            }}
+          />
+        )}
         <SheetStatus document={doc} />
         {jumping && (
           <GoToCell
@@ -347,8 +375,22 @@ function AuthoredWorksheet({
           />
         )}
         {decision && (
-          <ConfirmationDialog request={decision} region="Effects of deletion">
-            <DeletionEffects summary={decision.detail} />
+          <ConfirmationDialog
+            request={decision}
+            region={
+              "axis" in decision.detail
+                ? "Effects of deletion"
+                : "Effects of merge"
+            }
+          >
+            {"axis" in decision.detail ? (
+              <DeletionEffects summary={decision.detail} />
+            ) : (
+              <MergeEffects
+                summary={decision.detail}
+                message={decision.message}
+              />
+            )}
           </ConfirmationDialog>
         )}
         <dialog

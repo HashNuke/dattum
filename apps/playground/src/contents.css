@@ -119,14 +119,27 @@ main.workspace-main,
 .workspace-sheet > div > div:has(> .dattam-sheet),
 .workspace-sheet .dattam-sheet {
   flex: 1;
-  min-height: 215px;
   display: flex;
   flex-direction: column;
+}
+main.workspace-main,
+.workspace-sheet {
+  min-height: 0;
+}
+/* Let the toolbar, formula editor and grid contribute their actual minimum
+   heights once, so a short viewport scrolls before controls can overlap. */
+.workspace-sheet > div:has(> div > .dattam-sheet),
+.workspace-sheet > div > div:has(> .dattam-sheet),
+.workspace-sheet .dattam-sheet {
+  min-height: auto;
 }
 .workspace-sheet .dattam-viewport {
   flex: 1;
   height: auto;
-  min-height: 215px;
+  /* Reserve the sticky header and one row even at 200% worksheet zoom.
+     Exclude the full height of the table from the flex size calculation. */
+  contain: size;
+  min-height: 120px;
 }
 .workspace-sheet footer {
   margin: 0;
