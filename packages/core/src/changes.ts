@@ -63,7 +63,7 @@ export interface ChangeSource {
 
 // Capture recipients at commit time. A listener may synchronously perform
 // another edit. Deliver it only after all observers have seen this revision.
-export function changeFeed() {
+export function changeFeed(reconcile?: (delta: SheetDelta) => void) {
   const listeners = new Set<(e: ChangeSet) => void>();
   const queue: { event: ChangeSet; targets: typeof listeners }[] = [];
   let delivering = false;
@@ -75,16 +75,21 @@ export function changeFeed() {
     };
   }
   function emit(batch: ChangeSet) {
-    if (!listeners.size) return;
+    if (!listeners.size && !batch.sheet) return;
     const event = Object.freeze({
       ...batch,
       changes: Object.freeze(batch.changes.map((c) => Object.freeze(c))),
       schema: batch.schema && Object.freeze(batch.schema),
     });
     queue.push({ event, targets: new Set(listeners) });
-    if (delivering) return;
+    const nested = delivering;
     delivering = true;
     try {
+      // The exact roster transition belongs to the current revision, even
+      // when a consumer is still receiving a previous event. Reserve this
+      // event's queue position first so follow-up edits stay ordered.
+      if (event.sheet) reconcile?.(event.sheet);
+      if (nested) return;
       for (const { event, targets } of queue)
         for (const listener of targets) {
           if (!listeners.has(listener)) continue;
@@ -95,8 +100,10 @@ export function changeFeed() {
           }
         }
     } finally {
-      queue.length = 0;
-      delivering = false;
+      if (!nested) {
+        queue.length = 0;
+        delivering = false;
+      }
     }
   }
   return { subscribeChanges, emit, active: () => listeners.size > 0 };

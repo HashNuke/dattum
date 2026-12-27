@@ -1,4 +1,8 @@
-import { sheetCreation, type SheetCreation } from "./sheet-creation.js";
+import {
+  sheetCreation,
+  sheetObservers,
+  type SheetCreation,
+} from "./sheet-creation.js";
 import { bindEntrySession } from "./formula-session.js";
 import { formulaInput } from "./formula-input.js";
 import { createCalculation, type Calculation } from "./calculation.js";
@@ -137,12 +141,17 @@ export function createAuthoredWorkbook({
     throw Error("Expected a Boolean formulas option");
   if (source !== "new")
     throw Error("Typed entry requires an authored workbook");
+  const observers = sheets ? sheetObservers() : undefined;
   let access!: EntryActions;
-  const editor = workbookEditor(workbook, (writer) => {
-    access = writer;
-  });
-  const grant = sheets
-    ? { sheets: sheetCreation(editor, access.appendSheet) }
+  const editor = workbookEditor(
+    workbook,
+    (writer) => {
+      access = writer;
+    },
+    observers?.reconcile,
+  );
+  const grant = observers
+    ? { sheets: sheetCreation(editor, access.appendSheet, observers.views) }
     : {};
   const entry: WorkbookEntry = {
     editor,

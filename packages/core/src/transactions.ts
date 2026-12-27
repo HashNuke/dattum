@@ -221,9 +221,10 @@ type WriteMode = "scalar" | "entry" | "formula" | "formula-entry" | "history";
 export function workbookEditor(
   initial: Workbook,
   attach?: (entry: EntryActions) => void,
+  reconcile?: (delta: SheetDelta) => void,
 ): WorkbookEditor {
   let current = ownWorkbook(initial);
-  const feed = changeFeed();
+  const feed = changeFeed(reconcile);
   type Batch = readonly CellChange[];
   // Tie sparse before/after metadata to the same history entry as its cell changes.
   type Metadata = Pick<

@@ -1,5 +1,37 @@
 import type { EntryActions, WorkbookEditor } from "./transactions.js";
 
+import type { SheetDelta } from "./changes.js";
+
+// Keep roster observers private to the authored workbook. View state is
+// reset before public subscribers, even when a nested change is queued.
+type Reconcile = (delta: SheetDelta) => (() => void) | undefined;
+export const sheetViews = new WeakMap<
+  WorkbookEditor["getChangeRevision"] | WorkbookEditor["subscribeChanges"],
+  Set<Reconcile>
+>();
+
+export function sheetObservers() {
+  const views = new Set<Reconcile>();
+  return {
+    views,
+    reconcile(delta: SheetDelta) {
+      const cleanup: (() => void)[] = [];
+      for (const view of [...views]) {
+        if (!views.has(view)) continue;
+        try {
+          const cancel = view(delta);
+          if (cancel) cleanup.push(cancel);
+        } catch {
+          console.error("Sheet view refresh failed");
+        }
+      }
+      // A host may implement paste cleanup by submitting another change.
+      // Defer those callbacks until every view has reset the removed sheet.
+      for (const cancel of cleanup) cancel();
+    },
+  };
+}
+
 /** Only hosts that explicitly request sheet creation on a new workbook
  * receive this capability. Keep it separate from cell and formula entry. */
 export type SheetCreation = Readonly<{
@@ -19,7 +51,10 @@ export type SheetCreation = Readonly<{
 export function sheetCreation(
   editor: WorkbookEditor,
   append: EntryActions["appendSheet"],
+  views: Set<Reconcile>,
 ): SheetCreation {
+  sheetViews.set(editor.getChangeRevision, views);
+  sheetViews.set(editor.subscribeChanges, views);
   return Object.freeze({
     editor,
     add(base: number) {

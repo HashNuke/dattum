@@ -1,3 +1,5 @@
+import type { SheetDelta } from "./changes.js";
+import { sheetViews } from "./sheet-creation.js";
 import { coversArea } from "./geometry.js";
 import { tableAt } from "./tables.js";
 import { entryPermission, type WorkbookEntry } from "./authored.js";
@@ -52,6 +54,7 @@ export function createWorkbookPresenter(
       throw Error("Edit in progress");
   }
   let visit = 0;
+  let intent = 0;
   let sheetId = editor.getWorkbook().sheets[0].id;
   const positions = new Map<string, Cell>();
   const listeners = new Set<() => void>();
@@ -73,14 +76,22 @@ export function createWorkbookPresenter(
     proposal = undefined;
   }
   function snapshot() {
-    const book = editor.getWorkbook();
+    let book = editor.getWorkbook(),
+      sheet = sheetById(book, sheetId);
+    // A facade wrapping both observable handles cannot be enrolled in
+    // the private sheet observer. Re-read after its cleanup, which can
+    // throw or publish a newer revision synchronously.
+    if (!sheet) {
+      forget(sheetId, book.sheets.length)?.();
+      book = editor.getWorkbook();
+      sheet = sheetById(book, sheetId)!;
+    }
     const anchor = (at: Cell) => {
       const m = mergeAt(book, { ...at, sheetId });
       return m ? Object.freeze({ row: m.row, column: m.column }) : at;
     };
     const last = extents.get(sheetId),
       extent = last && anchor(last);
-    const sheet = sheetById(book, sheetId)!;
     const selection = anchor(
       positions.get(sheetId) ?? Object.freeze({ row: 0, column: 0 }),
     );
@@ -179,7 +190,10 @@ export function createWorkbookPresenter(
     });
   }
   let state = snapshot();
-  function refresh() {
+  function refresh(interactive = true) {
+    // A passive publication changes snapshot identity too. Keep explicit
+    // view requests distinct so later choices beat automatic navigation.
+    if (interactive) intent++;
     state = snapshot();
     // A view observer cannot undo publication or skip later observers.
     for (const listener of listeners) {
@@ -190,18 +204,72 @@ export function createWorkbookPresenter(
       }
     }
   }
-  const stop = editor.subscribe(refresh);
+  function forget(id: string, index: number) {
+    positions.delete(id);
+    extents.delete(id);
+    bands.delete(id);
+    if (sheetId === id) {
+      visit++;
+      const siblings = editor.getWorkbook().sheets;
+      sheetId = (siblings[index - 1] ?? siblings.at(-1)!).id;
+      error =
+        draft || proposal
+          ? "This sheet was removed. Its pending edit was cancelled."
+          : "";
+      draft = undefined;
+      const stale = proposal;
+      proposal = undefined;
+      if (stale)
+        return () => {
+          try {
+            paste.cancelPreview(stale.previewId);
+          } catch {
+            // The edit target is gone, even if the host is already closed.
+          }
+        };
+    }
+  }
+  function reconcile(delta: SheetDelta) {
+    const cleanup =
+      delta.action === "remove" ? forget(delta.id, delta.index) : undefined;
+    state = snapshot();
+    return cleanup;
+  }
+  const stop = editor.subscribe(() => refresh(false));
+  const views =
+    sheetViews.get(editor.getChangeRevision) ??
+    sheetViews.get(editor.subscribeChanges);
+  views?.add(reconcile);
   function history(direction: "undo" | "redo") {
     active();
     if (proposal) return;
     draft = undefined;
     error = "";
     try {
+      const before = state,
+        request = ++intent;
       if (!editor[direction]()) refresh();
+      else if (
+        !disposed &&
+        intent === request &&
+        state.revision === before.revision + 1 &&
+        state.book.sheets.length > before.book.sheets.length
+      )
+        activate(state.book.sheets.at(-1)!.id);
     } catch (e) {
       error = e instanceof Error ? e.message : "History blocked";
       refresh();
     }
+  }
+  function activate(id: string) {
+    active();
+    // Change-feed callbacks can run before the normal view subscription.
+    if (!sheetById(editor.getWorkbook(), id)) throw Error("Unknown sheet");
+    intent++;
+    if (id === sheetId) return;
+    visit++;
+    sheetId = id;
+    cancel();
   }
   function cancel() {
     discard();
@@ -442,16 +510,7 @@ export function createWorkbookPresenter(
       };
     },
     /** Return to a sheet and restore its last selection. */
-    activate(id: string) {
-      active();
-      if (id === sheetId) return;
-      if (!sheetById(state.book, id)) throw Error("Unknown sheet");
-      // Record the transition before notifying listeners. An earlier listener
-      // can switch right back before an open worksheet tool sees the change.
-      visit++;
-      sheetId = id;
-      cancel();
-    },
+    activate,
     /** Select an entire zero-based column, optionally extending from the anchor.
      * Keeps the focused row in view. Returns false during editing, paste review
      * or when the selection would cut through a merged cell. Escape via cancel().
@@ -472,6 +531,7 @@ export function createWorkbookPresenter(
     select(position: Cell) {
       active();
       const at = point(position);
+      intent++;
       if (
         !extents.has(sheetId) &&
         at.row === state.selection.row &&
@@ -597,6 +657,7 @@ export function createWorkbookPresenter(
       // releasing any resources so a rejected close leaves this view usable.
       writable(editor);
       stop();
+      views?.delete(reconcile);
       calculation?.dispose();
       formats.dispose();
       discard();
@@ -610,6 +671,7 @@ export function createWorkbookPresenter(
       calculation,
       closed: presenter.isDisposed,
       visit: () => visit,
+      intent: () => intent,
       current() {
         active();
         return state;
