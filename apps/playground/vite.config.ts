@@ -15,9 +15,17 @@ export default defineConfig(({ command }) => ({
         this.emitFile({
           type: "asset",
           fileName: "THIRD_PARTY_NOTICES.txt",
-          source: readFileSync(
-            new URL("../../packages/dom/THIRD_PARTY_NOTICES", import.meta.url),
-          ),
+          source: ["dom", "xlsx"]
+            .map((name) =>
+              readFileSync(
+                new URL(
+                  "../../packages/" + name + "/THIRD_PARTY_NOTICES",
+                  import.meta.url,
+                ),
+                "utf8",
+              ),
+            )
+            .join("\n"),
         });
         const index = bundle["index.html"];
         if (index?.type !== "asset") throw Error("Missing playground index");

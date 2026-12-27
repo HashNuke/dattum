@@ -10,6 +10,8 @@ import {
 } from "@dattam/core";
 export { inputLimit } from "./limit.js";
 declare const __DATTAM_WORKER__: string;
+// Both operations must refer to one bundled worker program.
+const codecSource = () => __DATTAM_WORKER__;
 
 import { runJob, XlsxError, type XlsxOptions } from "./job.js";
 export { XlsxError, type XlsxOptions } from "./job.js";
@@ -55,7 +57,7 @@ export async function importXlsx(
   { signal, timeoutMs = 60000 }: XlsxOptions = {},
 ): Promise<XlsxImport> {
   const result = await runJob<XlsxImport>(
-    () => __DATTAM_WORKER__,
+    codecSource,
     { bytes },
     { signal, timeoutMs },
   );
@@ -125,7 +127,7 @@ export async function exportXlsx(
   )
     throw new XlsxError("invalid", "Export must be explicitly permitted");
   return runJob<ArrayBuffer>(
-    () => __DATTAM_WORKER__,
+    codecSource,
     { workbook, mode, pivot: mode === "formatted" ? options.pivot : undefined },
     options,
   );

@@ -3,12 +3,17 @@
   "version": "0.0.0",
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "THIRD_PARTY_NOTICES"
   ],
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
+    },
+    "./inspect": {
+      "types": "./dist/inspect.d.mts",
+      "import": "./dist/inspect.mjs"
     }
   },
   "scripts": {
