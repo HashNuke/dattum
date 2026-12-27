@@ -141,6 +141,7 @@ export function readTables(
       let name = "",
         ref = "",
         unsupported = false,
+        filterSeen = false,
         formula: string | undefined,
         count = 0;
       const fields: string[] = [];
@@ -170,6 +171,12 @@ export function readTables(
               (tag.attributes.totalsRowCount?.value ?? "0") !== "0"
             )
               unsupported = true;
+          } else if (node === "table/autoFilter") {
+            // The core represents only an unfiltered full-width table with no
+            // totals. A missing ref is legal XML but leaves the scope unknown.
+            if (filterSeen || tag.attributes.ref?.value !== ref)
+              unsupported = true;
+            filterSeen = true;
           } else if (node === "table/tableColumns")
             count = Number(attribute(tag, "count"));
           else if (node === "table/tableColumns/tableColumn") {
@@ -193,11 +200,7 @@ export function readTables(
               !["false", "0"].includes(tag.attributes.array?.value ?? "0")
             )
               unsupported = true;
-          } else if (
-            node !== "table/autoFilter" &&
-            node !== "table/tableStyleInfo"
-          )
-            unsupported = true;
+          } else if (node !== "table/tableStyleInfo") unsupported = true;
         },
         (node, text) => {
           if (node === "table/tableColumns/tableColumn/calculatedColumnFormula")

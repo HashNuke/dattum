@@ -108,3 +108,36 @@ it.each([
   const result = await modified(table, pattern, replacement);
   expect(result.workbook.tables?.length ?? 0).toBe(0);
 });
+
+it.each(["A2+B2", "A3*B3", "A2*B3", "B2*A2"])(
+  "rejects a product binding with a divergent row %s",
+  async (formula) => {
+    const result = await modified(
+      sheet,
+      /<f>A2\*B2<\/f>/,
+      "<f>" + formula + "</f>",
+    );
+    expect(result.workbook.tables?.length ?? 0).toBe(0);
+    expect(result.blocked.join()).toContain("binding omitted");
+  },
+);
+it("never backfills an overridden product on import", async () => {
+  const result = await modified(sheet, /<f>A2\*B2<\/f>/, "<v>9</v>");
+  expect(result.workbook.tables?.length ?? 0).toBe(0);
+  expect(result.blocked.join()).toContain("binding omitted");
+});
+it.each([
+  ['<autoFilter ref="A2:C3"/>'],
+  ['<autoFilter ref="A1:B3"/>'],
+  ['<autoFilter ref="A1:C3"/><autoFilter ref="A1:C3"/>'],
+  ["<autoFilter/>"],
+  ['<autoFilter ref="A1:C3"><filterColumn colId="0"/></autoFilter>'],
+])("omits a conflicting or unsupported table filter %s", async (filter) => {
+  const result = await modified(table, /<autoFilter ref="A1:C3"\/>/, filter);
+  expect(result.workbook.tables?.length ?? 0).toBe(0);
+  expect(result.blocked.join()).toContain("binding omitted");
+});
+it("binds a table without the optional filter", async () => {
+  const result = await modified(table, /<autoFilter ref="A1:C3"\/>/, "");
+  expect(result.workbook.tables?.[0]?.name).toBe("SalesData");
+});
