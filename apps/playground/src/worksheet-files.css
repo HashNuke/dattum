@@ -66,26 +66,6 @@
   flex: 1;
   height: auto;
 }
-.workspace-import .sheet-tabs {
-  order: 1;
-  gap: 0;
-  border-top: 1px solid #d6deea;
-  background: #f6f8fb;
-  padding: 0 12px;
-}
-.workspace-import .sheet-tabs button {
-  border: none;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
-  padding: 8px 16px;
-  background: transparent;
-  font-weight: 600;
-}
-.workspace-import .sheet-tabs button[aria-pressed="true"] {
-  border-color: #285ed5;
-  color: #1848ab;
-  background: white;
-}
 .workspace-guide.import-report {
   box-sizing: border-box;
   width: min(486px, calc(100vw - 24px));

@@ -44,6 +44,7 @@ export function sheetMenus(
   documents: readonly WorkspaceDocument[],
   pick: () => void,
   feedback: Feedback<DeletionSummary | MergeSummary>,
+  addSheet: MenuCommand,
   showSteps: () => void,
   goTo: () => void,
   tool: (kind: WorksheetTool) => void,
@@ -138,7 +139,7 @@ export function sheetMenus(
         ...toolbar.group,
         items: [...toolbar.group.items, null, ...view.group.items],
       },
-      inserts.group,
+      { ...inserts.group, items: [...inserts.group.items, null, addSheet.id] },
       {
         label: "Format",
         items: [
@@ -210,6 +211,7 @@ export function sheetMenus(
       },
       ...cells.commands.map(report),
       ...inserts.commands,
+      report(addSheet),
       ...deletions.commands.map(report),
       ...toolbar.commands,
       ...view.commands,

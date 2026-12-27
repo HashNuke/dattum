@@ -410,25 +410,7 @@ async function pendingImport(
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const defer = async () => {
-    await page.locator("input[type=file]").evaluate((element) => {
-      const input = element as HTMLInputElement;
-      input.addEventListener(
-        "change",
-        () => {
-          const file = input.files![0];
-          const gate = new Promise<void>((resolve) => {
-            document.addEventListener("resume-read", () => resolve(), {
-              once: true,
-            });
-          });
-          file.arrayBuffer = async () => {
-            await gate;
-            return Blob.prototype.arrayBuffer.call(file);
-          };
-        },
-        { capture: true, once: true },
-      );
-    });
+    await deferFileRead(page);
     await open("packages/xlsx/fixtures/typed-calc.xlsx");
     await button("Cancel import").waitFor();
   };
@@ -583,4 +565,27 @@ async function checkExpandedSelection(page: Page) {
     el.scrollTop = 0;
   });
   await settle();
+}
+
+/** Hold the next real file read until the browser test dispatches resume-read. */
+export async function deferFileRead(page: Page) {
+  await page.locator("input[type=file]").evaluate((element) => {
+    const input = element as HTMLInputElement;
+    input.addEventListener(
+      "change",
+      () => {
+        const file = input.files![0];
+        const gate = new Promise<void>((resolve) => {
+          document.addEventListener("resume-read", () => resolve(), {
+            once: true,
+          });
+        });
+        file.arrayBuffer = async () => {
+          await gate;
+          return Blob.prototype.arrayBuffer.call(file);
+        };
+      },
+      { capture: true, once: true },
+    );
+  });
 }
