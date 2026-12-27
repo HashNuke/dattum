@@ -31,6 +31,7 @@
     "test:contents": "npm run build && tsx apps/playground/check-contents.ts",
     "test:agents": "npm run build && tsx apps/playground/check-agents.ts",
     "test:formulas": "npm run build && tsx apps/playground/check-formulas.ts",
+    "bench:preserve": "npm run build >&2 && tsx apps/playground/bench-preserve.ts",
     "bench:xlsx": "npm run build >&2 && tsx apps/playground/bench-xlsx.ts",
     "bench:compare": "npm run build -w @dattum/formulas >&2 && npm run build -w @dattum/core >&2 && tsx apps/playground/bench-compare.ts",
     "test:packed": "npm run build:packages && tsx apps/playground/check-packed.ts",

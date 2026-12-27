@@ -135,3 +135,26 @@
     min-width: 0;
   }
 }
+.file-benchmark summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 10px;
+}
+.file-benchmark .results :is(th, td):not(:first-child) {
+  text-align: right;
+  width: 23%;
+}
+@media (max-width: 550px) {
+  .bench .file-benchmark fieldset label {
+    grid-column: span 2;
+    min-width: 0;
+  }
+  .file-benchmark .results :is(th, td) {
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+  .file-benchmark .results :is(th, td):first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
