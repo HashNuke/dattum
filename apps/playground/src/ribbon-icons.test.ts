@@ -43,9 +43,14 @@ it("renders Lucide artwork inside the host document and leaves custom command la
       expect(svg.getAttribute("aria-hidden")).toBe("true");
       expect(svg.getAttribute("focusable")).toBe("false");
       expect(svg.querySelector("use,script,image")).toBeNull();
-      expect(svg.children.length).toBeGreaterThan(0);
+      expect(svg.children).toHaveLength(1);
+      expect(svg.firstElementChild?.localName).toBe("path");
+      expect(svg.firstElementChild?.getAttribute("d")).toMatch(/^M/);
     }
-    expect(button("copy").querySelector("rect")).toBeTruthy();
+    // Include both rounded rectangles of the Copy icon in a single path.
+    expect(
+      button("copy").querySelector("path")!.getAttribute("d")!.match(/M/g),
+    ).toHaveLength(2);
     expect(button("custom").textContent).toBe("Custom action");
     expect(button("custom").querySelector("svg")).toBeNull();
     const bold = button("bold").firstElementChild;
