@@ -111,3 +111,14 @@ TZ=UTC java --class-path "$CLASSPATH" packages/xlsx/fixtures/zip64/ArchiveContro
 Both Always modes include a single-disk ZIP64 version 1 end record, its locator and an ordinary end record with matching fields. Always includes a redundant zero disk number in the central extension. The AsNeeded controls use ordinary ZIP32 end records. In each mode the uncompressed part contents must match `dialect-transitional.xlsx`. Compare entry values and the actual uncompressed bytes separately from compressed lengths.
 
 All six passed Open XML SDK 3.5.1 validation with markup compatibility processing off and on. Calc 26.2.7.3 showed 10 in C1 on open and after recalculation. These tests cover packaging. The independent ZIP producers reused the synthetic XML in the repository.
+
+## Shared product labels
+
+Rebuild the dialect pair first, then run `python3 packages/xlsx/fixtures/shared_labels.py`. The two synthetic workbooks share a six-reference, four-item table. Orders uses Coffee, Coffee and Tea. Catalog uses Cocoa, Water and Coffee. Its Water entry uses an XML character reference. This makes changes in spelling observable when an entry moves. Neither file contains private data.
+
+| Input                    | SHA-256                                                          |
+| ------------------------ | ---------------------------------------------------------------- |
+| labels-strict.xlsx       | 1e4456cb673a4aa3d65c45fcee036d5963869909ab8764901bb41d1d88ab779a |
+| labels-transitional.xlsx | e63dee67e54a80fe207c2c5709f8bd3b2b17b3e05227b5ea29205c29a47bcbc4 |
+
+Both eight-part controls passed the applicable ECMA-376 markup and package schema checks and Open XML SDK 3.5.1 validation. LibreOffice Calc 26.2.7.3 read the six labels above and the five saved results. Orders C1 through C3 were 10, 16 and 12. Catalog C1 and D1 were 6 and 8. The same results appeared after full recalculation. These are source observations. Desktop Excel verification is pending.
