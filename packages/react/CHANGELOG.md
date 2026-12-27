@@ -1,0 +1,12 @@
+# @dattum/react
+
+## Unreleased
+
+### Added
+
+- Embed a spreadsheet, a record grid or a workbook sheet in React 18 or 19.
+- Compose a custom view from a provider, hooks and grids. Reuse an existing presenter to preserve edit targets through sorting and show validation feedback.
+
+### Changed
+
+- Local checkout users should import `DattumProvider` from `@dattum/react` and the matching stylesheet from `@dattum/dom`.

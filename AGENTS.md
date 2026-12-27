@@ -81,6 +81,30 @@ consider what work belongs on the server.
   use the review checklist in `~/notes/dattam/docs/formula-dependencies.md`.
   Apply it to structural edits and data imports as well as formula code.
 
+## Changelogs and releases
+
+Keep a separate `CHANGELOG.md` in each public package. The root
+`CHANGELOG.md` links to those histories. For every new feature, add a
+bullet under `## Unreleased` in `### Added` in each affected package.
+Use `### Changed`, `### Fixed` or `### Removed` for other user-visible
+changes. Create headings only when needed. Explain what callers can do,
+what changed for existing hosts and how to migrate. When refining an
+unreleased feature, revise its bullet so readers get one accurate entry.
+
+Stage the entries with the code, tests, docs and relevant changeset. Review
+`git diff --cached -- 'packages/*/CHANGELOG.md'` and include the entries in
+the same commit as the change. Use Changesets to plan versions. Keep the
+package histories hand-written to avoid duplicate generated entries.
+
+Release all public packages together at the same version. Before publishing,
+verify every package version and exact internal dependency, then replace
+`## Unreleased` in each history with `## X.Y.Z - YYYY-MM-DD` using the
+release date. For a package with no direct changes, briefly record the
+dependency update or version alignment. Commit the histories and versions
+together in the release PR. Start a new Unreleased section with the first
+user-facing change after release. Publish only verified archives from the
+merged, tested main branch with explicit authorization.
+
 ## Pull requests
 
 Write each PR as a short changelog. Group concrete changes under Added,

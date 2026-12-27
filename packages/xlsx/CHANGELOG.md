@@ -1,0 +1,13 @@
+# @dattum/xlsx
+
+## Unreleased
+
+### Added
+
+- Read selected Strict and Transitional XLSX features in local browser workers. Inspect package parts and review unsupported content before saving a copy.
+- Export supported values and formulas to a new file. Export newly authored formatting, merges, tables and one local sum PivotTable within the supported subset.
+- Cancel work or set a timeout. Keep the original file for unchanged downloads and show warnings before a data-only export.
+
+### Changed
+
+- Local checkout users should import from `@dattum/xlsx` and `@dattum/xlsx/inspect`. New pivot reports use the name `DattumPivot`.
