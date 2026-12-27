@@ -4,7 +4,7 @@ import {
   exportRoster,
   checkRoster,
   type ExportAccess,
-} from "./export-roster.js";
+} from "./worksheet-roster.js";
 import { pivotParts } from "./pivot-parts.js";
 import type { PivotExport } from "./pivot-types.js";
 import { tableParts } from "./table-parts.js";
@@ -18,7 +18,7 @@ import {
 import { strToU8, zipSync } from "fflate";
 import { inputLimit } from "./archive.js";
 import { pkgNS, typesNS } from "./xml.js";
-import { exportDialect, exportPivot } from "./export-policy.js";
+import { exportDialect, exportPivot } from "./transfer-policy.js";
 import { strict, transitional, type Vocabulary } from "./vocabulary.js";
 import { safeFormula } from "./formula.js";
 import { escapeXml, encodeText } from "./text.js";

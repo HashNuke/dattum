@@ -1,4 +1,4 @@
-import { exportAccess } from "./export-roster.js";
+import { exportAccess } from "./worksheet-roster.js";
 import { inputFailure } from "./input-issue.js";
 import { XlsxError, type WorkbookJob } from "./job.js";
 import { decodeXlsx } from "./import.js";

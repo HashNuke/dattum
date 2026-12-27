@@ -46,7 +46,7 @@ To select a sheet in a new data-only or formatted file, pass the worksheet ID as
 
 Use matching builds of `@dattum/core` and `@dattum/xlsx` from this checkout or a release that includes `visibleSheets` and `includeHiddenSheets`. Version 0.0.1 lacks these APIs.
 
-By default, `importXlsx(bytes)` refuses files with hidden sheets. To retain them, use `importXlsx(bytes, { includeHiddenSheets: true })`. Build tabs from `visibleSheets(result.workbook)` or `worksheetTabs(presenter.getSnapshot())` in `@dattum/core`. Keep the complete workbook for references. A hidden opening tab sets `openingIssue` to `"hidden"`. The presenter starts on the first visible sheet.
+By default, `importXlsx(bytes)` refuses files with hidden sheets. To retain them, use `importXlsx(bytes, { includeHiddenSheets: true })`. Supply the option as an own enumerable data property. A getter, inherited option or non-enumerable flag is rejected before loading. Build tabs from `visibleSheets(result.workbook)` or `worksheetTabs(presenter.getSnapshot())` in `@dattum/core`. Keep the complete workbook for references. A hidden opening tab sets `openingIssue` to `"hidden"`. The presenter starts on the first visible sheet.
 
 Warn before sharing the original. It still contains all hidden data, and visible formulas may reveal names or results. Hidden sheets have no access controls. Files opened with hidden sheets cannot be saved as edited, formatted or data-only copies even after showing every sheet. Hidden rows, columns and a hidden first workbook window remain unsupported.
 

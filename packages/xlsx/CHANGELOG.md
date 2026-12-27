@@ -19,6 +19,8 @@
 
 ### Fixed
 
+- Check the worksheet list, opening tab, hidden counts, dialect declaration, pivot fields and report endpoints before handing a worker result to the editor. Pass `includeHiddenSheets` as an ordinary option on import and export. Inherited properties and getters cannot grant access.
+
 - Handle unsupported cell values, tables and formatting through the export error code. Cell errors point to an address without exposing a hidden worksheet’s name. Total cell count, combined text length, formatting expansion and archive size limits use the `limit` code.
 - New XLSX downloads check the original document revision, ordered worksheet IDs, names, visibility, opening choice, permission, mode and dialect after worker transfer. Use a core workbook snapshot with normal data properties. Inherited or computed worksheet metadata now rejects before transfer.
 - Cancelling an import immediately after worker delivery now stops the result from opening.

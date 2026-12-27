@@ -1,7 +1,17 @@
-import { exportAccess, exportRoster } from "./export-roster.js";
+import {
+  checkImportRoster,
+  hiddenChoice,
+  exportAccess,
+  exportRoster,
+} from "./worksheet-roster.js";
 import { restorable } from "./restore.js";
 export { createRestorableXlsx } from "./restore.js";
-import { exportDialect, exportPivot } from "./export-policy.js";
+import {
+  checkedDialect,
+  pivotFields,
+  exportDialect,
+  exportPivot,
+} from "./transfer-policy.js";
 import type { XlsxCompatibility, XlsxObservedPart } from "./part-types.js";
 export type {
   XlsxCompatibility,
@@ -31,7 +41,8 @@ export type XlsxDialect = "strict" | "transitional";
 /** Options for reading a local file. Export and inspection have separate policies. */
 export type ImportOptions = XlsxOptions & {
   /** Keep hidden and veryHidden worksheets in the full workbook. Defaults
-   * to false, which refuses these files. Pass true only when the host uses
+   * to false, which refuses these files. Supply it as an own enumerable
+   * data property. Pass true only when the host uses
    * visibleSheets or worksheetTabs for navigation and can warn about hidden
    * content before sharing the original. Visibility does not restrict reads.
    * Copies with edits are unavailable for these workbooks.
@@ -99,17 +110,10 @@ export type XlsxImport = Readonly<{
  */
 export async function importXlsx(
   bytes: ArrayBuffer,
-  {
-    signal,
-    timeoutMs = 60000,
-    includeHiddenSheets = false,
-  }: ImportOptions = {},
+  options: ImportOptions = {},
 ): Promise<XlsxImport> {
-  if (typeof includeHiddenSheets !== "boolean")
-    throw new XlsxError(
-      "invalid",
-      "Expected a boolean for includeHiddenSheets",
-    );
+  const includeHiddenSheets = hiddenChoice(options);
+  const { signal, timeoutMs = 60000 } = options;
   const result = await runJob<XlsxImport>(
     codecSource,
     { bytes, includeHiddenSheets },
@@ -120,8 +124,18 @@ export async function importXlsx(
   if (signal?.aborted)
     throw new XlsxError("cancelled", "Workbook operation cancelled");
   const { workbook, compatibility } = result;
+  checkImportRoster(result, includeHiddenSheets);
+  if (
+    result.declaration !== "undeclared" &&
+    result.declaration !== result.dialect
+  )
+    throw new XlsxError(
+      "invalid",
+      "Workbook conformance disagrees with its dialect",
+    );
   const opened: XlsxImport = Object.freeze({
     ...result,
+    dialect: checkedDialect(result.dialect),
     observedParts: Object.freeze(
       result.observedParts.map((part) => Object.freeze(part)),
     ),
@@ -137,7 +151,7 @@ export async function importXlsx(
       result.pivot &&
       Object.freeze({
         ...result.pivot,
-        definition: Object.freeze(result.pivot.definition),
+        definition: Object.freeze(pivotFields(result.pivot.definition)),
       }),
     warnings: Object.freeze(result.warnings),
     blocked: Object.freeze(result.blocked),

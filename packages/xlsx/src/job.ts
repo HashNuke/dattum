@@ -1,4 +1,4 @@
-import type { ExportAccess } from "./export-roster.js";
+import type { ExportAccess } from "./worksheet-roster.js";
 import type { XlsxDialect } from "./index.js";
 import type { PivotExport } from "./pivot-types.js";
 import type { Workbook } from "@dattum/core";

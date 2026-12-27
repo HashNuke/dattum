@@ -1,5 +1,5 @@
 import { createWorkbook, type Workbook } from "@dattum/core";
-import type { XlsxDialect } from "./index.js";
+import type { XlsxDialect, XlsxImport } from "./index.js";
 import { XlsxError } from "./job.js";
 
 function invalid(): never {
@@ -29,14 +29,26 @@ export type ExportAccess = {
   includeHiddenSheets?: boolean | undefined;
 };
 
+/** Require the same explicit opt-in on each side of a file transfer. */
+export function hiddenChoice(
+  options: Pick<ExportAccess, "includeHiddenSheets">,
+) {
+  const choice = field(options, "includeHiddenSheets");
+  if (choice === undefined) return false;
+  if (typeof choice !== "boolean")
+    throw new XlsxError(
+      "invalid",
+      "Expected a boolean for includeHiddenSheets",
+    );
+  return choice;
+}
+
 /** Capture permission from own plain fields. Repeat after worker transfer. */
 export function exportAccess(access: ExportAccess) {
   const source = field(access, "source");
-  const choice = field(access, "includeHiddenSheets");
-  const includeHiddenSheets = choice === undefined ? false : choice;
+  const includeHiddenSheets = hiddenChoice(access);
   if (
     (source !== undefined && source !== "new") ||
-    typeof includeHiddenSheets !== "boolean" ||
     (includeHiddenSheets && source !== "new")
   )
     throw new XlsxError(
@@ -44,6 +56,101 @@ export function exportAccess(access: ExportAccess) {
       "Choose an explicit source for hidden worksheet export.",
     );
   return { source, includeHiddenSheets };
+}
+
+/** Validate physical positions and opening tab in both directions. Inspect
+ * only the sheet directory. Core restores the worksheet contents separately. */
+function worksheetRoster(
+  book: Workbook,
+  id: string | undefined,
+  include: boolean,
+) {
+  const sheets = field(book, "sheets");
+  const revision = field(book, "revision");
+  if (
+    !Array.isArray(sheets) ||
+    sheets.length < 1 ||
+    sheets.length > 128 ||
+    typeof revision !== "number" ||
+    !Number.isSafeInteger(revision) ||
+    revision < 0
+  )
+    invalid();
+  const entries = Array.from({ length: sheets.length }, (_, i) => {
+    const sheet = field(sheets, i);
+    if (!sheet) invalid();
+    const id = field(sheet, "id"),
+      name = field(sheet, "name"),
+      visibility = field(sheet, "visibility");
+    if (typeof name !== "string" || typeof id !== "string") invalid();
+    if (!include && visibility !== undefined && visibility !== "visible")
+      throw new XlsxError(
+        "unsupported",
+        "Hidden worksheets require explicit permission.",
+      );
+    return {
+      id,
+      name,
+      visibility: visibility === undefined ? "visible" : visibility,
+    };
+  });
+  // Reuse core identity and name validation without copying any cell data.
+  try {
+    createWorkbook(entries);
+  } catch {
+    invalid();
+  }
+  const hidden = entries.filter((s) => s.visibility === "hidden").length;
+  const veryHidden = entries.filter(
+    (s) => s.visibility === "veryHidden",
+  ).length;
+  // XLSX counts physical positions, including any leading hidden tabs.
+  // Leave the entire view absent for an ordinary default export.
+  const first =
+    hidden || veryHidden
+      ? entries.findIndex((sheet) => sheet.visibility === "visible")
+      : undefined;
+  const active =
+    id === undefined ? first : entries.findIndex((sheet) => sheet.id === id);
+  if (active !== undefined && entries[active]?.visibility !== "visible")
+    invalid();
+  return { entries, revision, first, active, hidden, veryHidden };
+}
+
+/** At the point of import the source counts must match the physical
+ * states exactly. Later, Show changes those states but keeps the counts. */
+export function checkImportRoster(
+  { workbook: book, activeSheetId: id, pivot }: XlsxImport,
+  include: boolean,
+) {
+  const { entries, hidden, veryHidden } = worksheetRoster(book, id, include);
+  // Match the source and report requirements of the pivot reader. Hidden
+  // sheets may coexist with a report but cannot be either endpoint.
+  if (pivot !== undefined) {
+    const visible = (id: string) =>
+      entries.some((s) => s.id === id && s.visibility === "visible");
+    if (
+      !pivot ||
+      typeof pivot.range !== "string" ||
+      !pivot.range ||
+      !visible(pivot.sheetId) ||
+      !visible(pivot.sourceSheetId) ||
+      pivot.sheetId === pivot.sourceSheetId
+    )
+      throw new XlsxError(
+        "invalid",
+        "Invalid PivotTable source or report worksheet.",
+      );
+  }
+  const marker = field(book, "sourceHiddenSheets");
+  if (hidden || veryHidden) {
+    if (
+      !marker ||
+      field(marker, "hidden") !== hidden ||
+      field(marker, "veryHidden") !== veryHidden
+    )
+      invalid();
+  } else if (marker !== undefined) invalid();
 }
 
 /** Capture a value independent of the sheets before structured cloning.
@@ -67,56 +174,16 @@ export function exportRoster(
       "unsupported",
       "Cannot copy a workbook opened with hidden worksheets.",
     );
-  const sheets = field(book, "sheets");
-  const revision = field(book, "revision");
-  if (
-    !Array.isArray(sheets) ||
-    sheets.length < 1 ||
-    sheets.length > 128 ||
-    typeof revision !== "number" ||
-    !Number.isSafeInteger(revision) ||
-    revision < 0
-  )
-    invalid();
-  const entries = Array.from({ length: sheets.length }, (_, i) => {
-    const sheet = field(sheets, i);
-    if (!sheet) invalid();
-    const id = field(sheet, "id"),
-      name = field(sheet, "name"),
-      visibility = field(sheet, "visibility");
-    if (typeof name !== "string" || typeof id !== "string") invalid();
-    if (!include && visibility !== undefined && visibility !== "visible")
-      throw new XlsxError(
-        "unsupported",
-        "Cannot save hidden worksheets in a new file.",
-      );
-    return {
-      id,
-      name,
-      visibility: visibility === undefined ? "visible" : visibility,
-    };
-  });
-  // Reuse core identity and name validation without copying any cell data.
-  try {
-    createWorkbook(entries);
-  } catch {
-    invalid();
-  }
-  // XLSX counts physical positions, including any leading hidden tabs.
-  // Leave the entire view absent for an ordinary default export.
-  const hidden = entries.some((sheet) => sheet.visibility !== "visible");
-  if (hidden && target.pivot !== undefined)
+  const { entries, revision, first, active } = worksheetRoster(
+    book,
+    id,
+    include,
+  );
+  if (first !== undefined && target.pivot !== undefined)
     throw new XlsxError(
       "unsupported",
       "PivotTable export requires every worksheet to be visible.",
     );
-  const first = hidden
-    ? entries.findIndex((sheet) => sheet.visibility === "visible")
-    : undefined;
-  const active =
-    id === undefined ? first : entries.findIndex((sheet) => sheet.id === id);
-  if (active !== undefined && entries[active]?.visibility !== "visible")
-    invalid();
   // JSON keeps the manifest by value even if a host reuses mutable arrays.
   // A null marker denotes the only admissible source, with no hidden original.
   const manifest = JSON.stringify({
