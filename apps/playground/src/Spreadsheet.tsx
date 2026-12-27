@@ -5,7 +5,7 @@ import { GoToCell } from "./GoToCell";
 import { focusWorkbook } from "./worksheet-files";
 import { ImportedWorksheet } from "./ImportedWorksheet";
 import "./worksheet-files.css";
-import "@dattam/dom/sheets.css";
+import "@dattum/dom/sheets.css";
 import {
   createFeedback,
   sheetCommand,
@@ -13,7 +13,7 @@ import {
   type DeletionSummary,
   type MergeSummary,
   type Feedback,
-} from "@dattam/core";
+} from "@dattum/core";
 import { ConfirmationDialog } from "./ConfirmationDialog";
 import { WorksheetNotice, type Notice, MergeEffects } from "./WorksheetNotice";
 import { DeletionEffects } from "./DeletionEffects";
@@ -26,7 +26,7 @@ import {
   bindFormulaHighlights,
   bindWorksheetView,
   createWorksheetToolbar,
-} from "@dattam/dom";
+} from "@dattum/dom";
 import { TracePane } from "./TracePane";
 import { ListPane, WorksheetList, type ListSession } from "./WorksheetList";
 import { WorkbookExercise } from "./WorkbookExercise";
@@ -40,7 +40,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { WorksheetGrid, SheetStrip } from "@dattam/react";
+import { WorksheetGrid, SheetStrip } from "@dattum/react";
 import { sheetMenus, type WorksheetTool } from "./sheet-menus";
 import {
   createWorkspace,

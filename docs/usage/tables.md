@@ -25,7 +25,7 @@ Use one type per input field and supply a value in each row. The calculated fiel
 ### Embed the controller
 
 ```ts
-import { createWorksheetTables } from "@dattam/core";
+import { createWorksheetTables } from "@dattum/core";
 
 // Use a presenter for a trusted, newly authored workbook with formula entry.
 const tables = createWorksheetTables(presenter);
@@ -67,7 +67,7 @@ The report adds values in worksheet order before formatting. A single shared num
 ### Use the worksheet controller
 
 ```ts
-import { createWorksheetPivot } from "@dattam/core";
+import { createWorksheetPivot } from "@dattum/core";
 
 // Use a presenter with formula entry enabled on a trusted, authored workbook.
 // To bind a named source instead, pass { table: "Orders" }.
@@ -103,7 +103,7 @@ Change C2 to 4, save, then append West Tea. The table total goes from
 Undo removes the entire new row including its calculated amount. Under **Developer details**, choose **Try duplicate headers** to see a rejected definition.
 
 ```ts
-import { createTableSource } from "@dattam/core";
+import { createTableSource } from "@dattum/core";
 
 // The Sales worksheet has headers in A1:E1 and four input records.
 editor.defineTable(editor.getChangeRevision(), {
@@ -197,7 +197,7 @@ Desktop Excel behavior remains unverified.
    Count to count nonempty values. Sum requires a numeric measure.
 
 ```ts
-import { buildPivot, filterRecords, createTableSource } from "@dattam/core";
+import { buildPivot, filterRecords, createTableSource } from "@dattum/core";
 
 const sales = createTableSource(editor, "SalesData");
 const input = sales.read();

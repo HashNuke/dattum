@@ -1,4 +1,4 @@
-import { address, type WorkbookPresenter } from "@dattam/core";
+import { address, type WorkbookPresenter } from "@dattum/core";
 import { useLayoutEffect, useRef, useState } from "react";
 import { parseDestination } from "./go-to";
 

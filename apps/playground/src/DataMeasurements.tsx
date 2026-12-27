@@ -2,7 +2,7 @@ import type { addressWorkload } from "./bench/worksheet-addresses";
 import type { sheetWorkload } from "./bench/worksheet-sheets";
 import type { mergeWorkload } from "./bench/worksheet-merge";
 import type { pivotFileWorkload } from "./bench/pivot-files";
-import type { XlsxDialect } from "@dattam/xlsx";
+import type { XlsxDialect } from "@dattum/xlsx";
 import type { tableFileWorkload } from "./bench/table-files";
 import type { reviewWorkload } from "./bench/change-review";
 import type { clearWorkload } from "./bench/worksheet-clear";

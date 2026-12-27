@@ -10,12 +10,12 @@ import {
   createWorkbookPresenter,
   type WorkbookPresenter,
   type WorkbookEditor,
-} from "@dattam/core";
-import { WorksheetGrid } from "@dattam/react";
+} from "@dattum/core";
+import { WorksheetGrid } from "@dattum/react";
 import { historyPaste } from "./bench/history";
 import { browserEnvironment, downloadJson } from "./bench/browser";
 
-import { mountWorksheet } from "@dattam/dom";
+import { mountWorksheet } from "@dattum/dom";
 import { inventory, installRestock, stockRule, RESTOCK } from "./inventory";
 function Plain({ presenter }: { presenter: WorkbookPresenter }) {
   const ref = useRef<HTMLDivElement>(null);

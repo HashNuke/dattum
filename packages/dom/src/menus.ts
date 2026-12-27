@@ -6,7 +6,7 @@ import {
   createWorksheetMenus,
   type WorkbookPresenter,
   type WorksheetMenuConfig,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Headless menu configuration with an optional DOM toolbar presentation. */
 export type WorksheetMenuOptions = WorksheetMenuConfig & {

@@ -9,7 +9,7 @@ import {
   readStoredCell,
   type Scalar,
   type StoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 function display(value: Scalar | undefined) {
   return typeof value === "object" ? value.error : String(value ?? "");
 }

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
-import { numberFormatAt, storedCells } from "@dattam/core";
+import { numberFormatAt, storedCells } from "@dattum/core";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 

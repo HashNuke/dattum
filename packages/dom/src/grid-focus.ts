@@ -1,4 +1,4 @@
-import type { WorkbookPresenter } from "@dattam/core";
+import type { WorkbookPresenter } from "@dattum/core";
 
 // Native focus treats a cell behind sticky headings as visible. Measure
 // against the actual corner after focusing, including a zoomed viewport.

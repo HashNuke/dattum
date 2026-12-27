@@ -17,8 +17,8 @@ import {
   type GridPresenter,
   type SpreadsheetConfig,
   type DataGridConfig,
-} from "@dattam/core";
-import { mountGrid, bindSheetStrip, type SheetStripOptions } from "@dattam/dom";
+} from "@dattum/core";
+import { mountGrid, bindSheetStrip, type SheetStripOptions } from "@dattum/dom";
 
 const Context = createContext<Editor | null>(null);
 /** Supply a host-owned editor to descendant controls and grids. */
@@ -59,7 +59,7 @@ export function Grid({ presenter }: { presenter?: GridPresenter } = {}) {
   );
   return createElement("div", { ref: host, className: "dattam-viewport" });
 }
-/** Ready-to-use sheet. The initial configuration is read on mount. Import `@dattam/dom/style.css` once. */
+/** Ready-to-use sheet. The initial configuration is read on mount. Import `@dattum/dom/style.css` once. */
 export function Spreadsheet({
   initialConfig,
 }: {
@@ -93,7 +93,7 @@ import {
   mountWorksheet,
   bindWorksheetMenus,
   type WorksheetOptions,
-} from "@dattam/dom";
+} from "@dattum/dom";
 /** Render the shared worksheet controls. The host owns the supplied presenter. */
 export function WorksheetGrid(options: WorksheetOptions) {
   return createElement(WorksheetSurface, options);
@@ -222,8 +222,8 @@ import {
   createRecordPresenter,
   type StrictConfig,
   type RecordPresenter,
-} from "@dattam/core";
-import { mountRecords } from "@dattam/dom";
+} from "@dattum/core";
+import { mountRecords } from "@dattum/dom";
 /** Render a strict record view with a host-owned presenter. */
 export function RecordGrid({ presenter }: { presenter: RecordPresenter }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -244,8 +244,8 @@ function StrictPreset({ config }: { config: StrictConfig }) {
   return createElement("div", { ref });
 }
 
-import { mountFilterGrid } from "@dattam/dom";
-import type { FilterView } from "@dattam/core";
+import { mountFilterGrid } from "@dattum/dom";
+import type { FilterView } from "@dattum/core";
 /** Render the same bounded header filters and sidebar as mountFilterGrid. */
 export function FilterGrid({ view }: { view: FilterView }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -257,10 +257,10 @@ import {
   createWorkbookPresenter,
   type WorkbookEditor,
   type WorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 /** Ready-to-use worksheet with a Home ribbon and in-cell editing.
  * The caller owns the editor. Replacing it resets selection and any draft.
- * Import @dattam/dom/style.css once. Override menus to customize the ribbon.
+ * Import @dattum/dom/style.css once. Override menus to customize the ribbon.
  */
 export function WorkbookSheet({
   editor,
@@ -277,7 +277,7 @@ export function WorkbookSheet({
 }
 
 /** Worksheet actions, scrollable tabs and a searchable modal picker.
- * Import `@dattam/dom/sheets.css`. Memoize options to avoid dismissing an
+ * Import `@dattum/dom/sheets.css`. Memoize options to avoid dismissing an
  * open picker on parent renders. The presenter stays owned by the caller.
  * The component releases its listeners and any host hold when unmounted.
  * @example

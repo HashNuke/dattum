@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
-import type { RecordPresenter } from "@dattam/core";
+import type { RecordPresenter } from "@dattum/core";
 import { reserved, stockFormatters } from "./stock-formatters.js";
 
 export function FormatPanel({ view }: { view: RecordPresenter }) {

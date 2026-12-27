@@ -57,7 +57,7 @@ A data-only copy can omit known row and font metrics, worksheet and view IDs, a 
 `importXlsx` includes an optional `compatibility` report for affected parts the reader consumed. Its absence gives no information about unread parts. The report lists up to 128 affected parts in archive order. `index` is zero-based and matches the part in `inspectXlsx` for the same bytes. The playground displays the number starting at one.
 
 ```ts
-import type { XlsxImport } from "@dattam/xlsx";
+import type { XlsxImport } from "@dattum/xlsx";
 
 function reviewImport(result: XlsxImport) {
   const report = result.compatibility;
@@ -97,8 +97,8 @@ Dates remain numbers in the original date system. In a data-only copy they lose 
 After a user confirms a data-only copy, pass the blocked reasons through unchanged. An omitted `dialect` selects `"transitional"`. To explicitly keep the observed source dialect, set `dialect: imported.dialect`.
 
 ```ts
-import { exportXlsx, type XlsxImport, type XlsxDialect } from "@dattam/xlsx";
-import type { Workbook } from "@dattam/core";
+import { exportXlsx, type XlsxImport, type XlsxDialect } from "@dattum/xlsx";
+import type { Workbook } from "@dattum/core";
 
 function confirmedCopy(
   book: Workbook,
@@ -130,7 +130,7 @@ The observed dialect comes from the relationship to the workbook and the XML nam
 ### Read the observation in a host
 
 ```ts
-import { importXlsx, inputLimit } from "@dattam/xlsx";
+import { importXlsx, inputLimit } from "@dattum/xlsx";
 
 async function openLocal(file: File, signal: AbortSignal) {
   if (file.size > inputLimit) throw new RangeError("Workbook too large");
@@ -165,7 +165,7 @@ Files with a package signature marker are restricted to **Download original**. T
 Load the inspector entry before going offline. A file with an unreadable package graph can yield a partial inventory. A damaged archive can reject the operation before any parts are available.
 
 ```ts
-import { inspectXlsx, XlsxError } from "@dattam/xlsx/inspect";
+import { inspectXlsx, XlsxError } from "@dattum/xlsx/inspect";
 
 async function listSheets(file: File, signal: AbortSignal) {
   try {
@@ -252,7 +252,7 @@ C2. The original cached result is now labeled stale. The original file
 remains available. This fixture blocks data-only export.
 
 ```js
-import { inspectExpression, readStoredCell } from "@dattam/core";
+import { inspectExpression, readStoredCell } from "@dattum/core";
 
 const stored = readStoredCell(sheet, { row: 1, column: 2 });
 const info = inspectExpression(stored, workbook.revision);

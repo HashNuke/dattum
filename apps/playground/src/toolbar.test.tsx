@@ -8,9 +8,9 @@ import {
   createWorkbookPresenter,
   fontTools,
   appearanceAt,
-} from "@dattam/core";
-import { createWorksheetToolbar, mountWorksheet } from "@dattam/dom";
-import { WorksheetGrid } from "@dattam/react";
+} from "@dattum/core";
+import { createWorksheetToolbar, mountWorksheet } from "@dattum/dom";
+import { WorksheetGrid } from "@dattum/react";
 
 it.each(["dom", "react"])(
   "uses a single set of controls for both layouts with independent palette buttons in %s",

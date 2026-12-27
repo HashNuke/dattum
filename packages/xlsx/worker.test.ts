@@ -68,7 +68,7 @@ it("normalizes copy and worker transport failures and cleans up", async () => {
   }
 });
 import { exportXlsx } from "./src/index.js";
-import { createWorkbook } from "@dattam/core";
+import { createWorkbook } from "@dattum/core";
 it("requires a data-only decision and rejects blocked or cancelled exports", async () => {
   const book = createWorkbook([{ id: "s", name: "Test" }]);
   await expect(

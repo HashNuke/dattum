@@ -1,6 +1,6 @@
 import { it, expect, vi } from "vitest";
 import { createWorkspace } from "./workspace";
-import { createWorkbook, copySelection } from "@dattam/core";
+import { createWorkbook, copySelection } from "@dattum/core";
 import { clipboardJob, selectionLabel } from "./clipboard-job";
 
 it("keeps a labelled in-flight operation and its outcome across switches without retaining any payload", () => {

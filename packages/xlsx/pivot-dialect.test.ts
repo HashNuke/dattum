@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { expect, it } from "vitest";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 import { salesTable } from "../../apps/playground/src/sales-table.js";
 import { encodeXlsx } from "./src/export.js";
 import { decodeXlsx } from "./src/import.js";

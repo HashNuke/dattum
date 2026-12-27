@@ -47,7 +47,7 @@ it("detects an ignored interaction and a skipped presenter cleanup", async () =>
     host.remove();
   }
 });
-import { SET_FIELD_COMMAND } from "@dattam/core";
+import { SET_FIELD_COMMAND } from "@dattum/core";
 it.each(["other cell", "probe"] as const)(
   "fails a false positive for %s",
   async (problem) => {

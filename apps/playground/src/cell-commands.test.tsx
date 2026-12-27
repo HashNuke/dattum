@@ -8,9 +8,9 @@ import {
   createWorkbook,
   createWorkbookPresenter,
   readStoredCell,
-} from "@dattam/core";
-import { mountWorksheet, createWorksheetToolbar } from "@dattam/dom";
-import { WorksheetGrid } from "@dattam/react";
+} from "@dattum/core";
+import { mountWorksheet, createWorksheetToolbar } from "@dattum/dom";
+import { WorksheetGrid } from "@dattum/react";
 
 function setup(mode: "react" | "dom", authorized = true) {
   const host = document.body.appendChild(document.createElement("div"));

@@ -2,9 +2,9 @@ import { DataMeasurements } from "./DataMeasurements";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { FormattedCopy } from "./FormattedCopy";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { numberFormats, type CellAppearance } from "@dattam/core";
-import { WorksheetGrid } from "@dattam/react";
-import { mountWorksheet } from "@dattam/dom";
+import { numberFormats, type CellAppearance } from "@dattum/core";
+import { WorksheetGrid } from "@dattum/react";
+import { mountWorksheet } from "@dattum/dom";
 import { formatDemo, formatWorkload } from "./formatting";
 
 export function Formatting() {

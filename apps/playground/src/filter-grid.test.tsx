@@ -3,9 +3,9 @@ import { it, expect } from "vitest";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { createFilterView } from "@dattam/core";
-import { mountFilterGrid } from "@dattam/dom";
-import { FilterGrid } from "@dattam/react";
+import { createFilterView } from "@dattum/core";
+import { mountFilterGrid } from "@dattum/dom";
+import { FilterGrid } from "@dattum/react";
 it.each(["dom", "react"])(
   "applies filters, restores focus and edits inline in %s",
   (mode) => {

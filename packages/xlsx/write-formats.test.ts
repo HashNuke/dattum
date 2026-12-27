@@ -6,7 +6,7 @@ import {
   numberFormatAt,
   storedCells,
   type NumberFormatCode,
-} from "@dattam/core";
+} from "@dattum/core";
 import { encodeXlsx } from "./src/export.js";
 import { decodeXlsx } from "./src/import.js";
 import { exportXlsx } from "./src/index.js";
@@ -207,7 +207,7 @@ it("blocks saving unverified conditional rules", () => {
   expect(() => encodeXlsx(e.getWorkbook(), "data-only")).toThrow(/conditional/);
 });
 it("writes typed TSV fields as scalars and a pasted equals expression as literal text", async () => {
-  const { createAuthoredWorkbook } = await import("@dattam/core");
+  const { createAuthoredWorkbook } = await import("@dattum/core");
   const { editor, entry } = createAuthoredWorkbook({
     source: "new",
     workbook: createWorkbook([{ id: "s", name: "Sheet" }]),

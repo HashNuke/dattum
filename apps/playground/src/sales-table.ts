@@ -9,7 +9,7 @@ import {
   createSpreadsheet,
   createTableSource,
   formatNumber,
-} from "@dattam/core";
+} from "@dattum/core";
 const name = "SalesData",
   sheetId = "sales";
 const records = [

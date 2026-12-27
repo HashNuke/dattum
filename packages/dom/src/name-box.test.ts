@@ -6,7 +6,7 @@ import {
   createWorkbookPresenter,
   parseAddress,
   selectionAddress,
-} from "@dattam/core";
+} from "@dattum/core";
 import { bindNameBox, mountWorksheet, type NameBoxOptions } from "./index.js";
 
 function fixture(options?: NameBoxOptions) {

@@ -1,5 +1,5 @@
-import type { XlsxDialect } from "@dattam/xlsx";
-import type { WorksheetMenuOptions, createWorksheetToolbar } from "@dattam/dom";
+import type { XlsxDialect } from "@dattum/xlsx";
+import type { WorksheetMenuOptions, createWorksheetToolbar } from "@dattum/dom";
 import { fileMenu } from "./worksheet-files";
 import type {
   AuthoredDocument,
@@ -21,7 +21,7 @@ import {
   worksheetMenus,
   type MenuCommand,
   type TraceDirection,
-} from "@dattam/core";
+} from "@dattum/core";
 import { confirmDeletion } from "./DeletionEffects";
 import { save } from "./save";
 

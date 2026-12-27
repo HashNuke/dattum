@@ -17,9 +17,9 @@ export async function checkWorkbookHosts(
         resolveDir: dir,
         contents: `
         import {mount} from "./hosts/${kind}.js";
-        import {createWorkbook,createWorkbookEditor,createCalculation,homeRibbon,numberTools} from "@dattam/core";
-        import "@dattam/dom/style.css";
-        import "@dattam/dom/compact.css";
+        import {createWorkbook,createWorkbookEditor,createCalculation,homeRibbon,numberTools} from "@dattum/core";
+        import "@dattum/dom/style.css";
+        import "@dattum/dom/compact.css";
         const editor=createWorkbookEditor(createWorkbook([{name:"Orders",id:"s",cells:[
           {row:0,column:0,value:"Product"},{row:0,column:1,value:"Amount"},
           {row:1,column:0,value:"Tea"},{row:1,column:1,value:6},

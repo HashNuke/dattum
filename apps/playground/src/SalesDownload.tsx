@@ -1,11 +1,11 @@
-import type { XlsxDialect } from "@dattam/xlsx";
+import type { XlsxDialect } from "@dattum/xlsx";
 import { useLayoutEffect, useState, useId } from "react";
 import {
   createSpreadsheet,
   createTableSource,
   type Workbook,
   type PivotReport,
-} from "@dattam/core";
+} from "@dattum/core";
 import { save } from "./save";
 import { money } from "./sales-table";
 /** Reopen the exact bytes in a fresh worker and check the table, layout
@@ -45,7 +45,7 @@ export function SalesDownload({
     start({ controller: task, withReport });
     report(withReport ? "Writing PivotTable…" : "Writing table…");
     try {
-      const { exportXlsx, importXlsx } = await import("@dattam/xlsx");
+      const { exportXlsx, importXlsx } = await import("@dattum/xlsx");
       // Extend the sample’s currency range to cover every appended row.
       const formats = book.formats?.map((range) => ({
         ...range,

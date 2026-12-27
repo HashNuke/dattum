@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
-import { storedCells } from "@dattam/core";
+import { storedCells } from "@dattum/core";
 import { encodeXlsx } from "./src/export.js";
 import { decodeXlsx } from "./src/import.js";
 import { writerSample } from "./writer-sample.js";

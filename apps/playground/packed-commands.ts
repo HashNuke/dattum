@@ -5,13 +5,13 @@ import { build } from "esbuild";
 /** Prove a packed standalone consumer can omit the other model's commands. */
 export async function checkCommands(dir: string) {
   const sheet = `
-  import {createSpreadsheet, SET_CELL_COMMAND} from "@dattam/core";
+  import {createSpreadsheet, SET_CELL_COMMAND} from "@dattum/core";
   const editor=createSpreadsheet();
   if(!editor.dispatchCommand(SET_CELL_COMMAND,{row:0,column:0,value:"Tea"})||
     editor.getState().data.cells.A1!=="Tea")throw Error("Standalone cell");
  `;
   const table = `
-  import {createDataGrid, SET_FIELD_COMMAND} from "@dattam/core";
+  import {createDataGrid, SET_FIELD_COMMAND} from "@dattum/core";
   const editor=createDataGrid({columns:[{field:"name",title:"Name"}],rows:[{id:"a",name:"Tea"}]});
   if(!editor.dispatchCommand(SET_FIELD_COMMAND,{id:"a",field:"name",value:"Apple"})||
     editor.getState().data.rows[0].name!=="Apple")throw Error("Record field");

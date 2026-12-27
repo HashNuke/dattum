@@ -1,4 +1,4 @@
-import type { DirtyTracker } from "@dattam/core";
+import type { DirtyTracker } from "@dattum/core";
 
 /** Optional host plugin. Only inspect the cells currently painted by a bounded view. */
 export function bindDirtyMarkers(

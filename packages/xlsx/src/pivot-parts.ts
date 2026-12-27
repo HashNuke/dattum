@@ -7,7 +7,7 @@ import {
   createWorkbook,
   createTableSource,
   type Workbook,
-} from "@dattam/core";
+} from "@dattum/core";
 import { strToU8 } from "fflate";
 import { pkgNS } from "./xml.js";
 import type { Vocabulary } from "./vocabulary.js";

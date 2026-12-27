@@ -12,7 +12,7 @@ import {
   createWorkbook,
   storedCells,
   type Workbook,
-} from "@dattam/core";
+} from "@dattum/core";
 export { inputLimit, pivotSourceCellLimit } from "./limit.js";
 declare const __DATTAM_WORKER__: string;
 // Both operations must refer to one bundled worker program.

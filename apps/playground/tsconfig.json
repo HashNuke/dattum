@@ -6,9 +6,9 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "node"],
     "paths": {
-      "@dattam/core": ["../../packages/core/src/index.ts"],
-      "@dattam/react": ["../../packages/react/src/index.ts"],
-      "@dattam/dom": ["../../packages/dom/src/index.ts"]
+      "@dattum/core": ["../../packages/core/src/index.ts"],
+      "@dattum/react": ["../../packages/react/src/index.ts"],
+      "@dattum/dom": ["../../packages/dom/src/index.ts"]
     },
     "allowImportingTsExtensions": true,
     "allowJs": true,

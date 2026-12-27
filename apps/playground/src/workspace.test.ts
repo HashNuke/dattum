@@ -1,6 +1,6 @@
 import { it, expect, vi } from "vitest";
 import { createWorkspace } from "./workspace";
-import { copySelection } from "@dattam/core";
+import { copySelection } from "@dattum/core";
 
 it("starts from real, undoable Sales calculations and a separately editable Inventory sheet", () => {
   const desk = createWorkspace();

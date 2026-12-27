@@ -1,4 +1,4 @@
-import type { XlsxCompatibility } from "@dattam/xlsx";
+import type { XlsxCompatibility } from "@dattum/xlsx";
 import { compatibilityReview } from "./compatibility-review";
 
 /** Shared by the spreadsheet's import review and the workbook example. */

@@ -7,7 +7,7 @@ import {
   SORT_COMMAND,
   type Editor,
   type TableRow,
-} from "@dattam/core";
+} from "@dattum/core";
 
 export type Mode = "spreadsheet" | "table";
 export const names = [

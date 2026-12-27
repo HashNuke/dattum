@@ -4,7 +4,7 @@ Choose **Embedding** in the playground to switch between plain JavaScript, compo
 
 ## Packages
 
-Use matching builds of `@dattam/core` and `@dattam/dom`. Import `@dattam/dom/style.css` once. For React, also install `@dattam/react`, React and matching React DOM. Use one copy of core across the app so command objects retain identity. These ESM packages are verified from local tarballs. See [release checks](../development/release-checks.md) for evidence and setup.
+Use matching builds of `@dattum/core` and `@dattum/dom`. Import `@dattum/dom/style.css` once. For React, also install `@dattum/react`, React and matching React DOM. Use one copy of core across the app so command objects retain identity. These ESM packages are verified from local tarballs. See [release checks](../development/release-checks.md) for evidence and setup.
 
 ## Start with React
 
@@ -12,9 +12,9 @@ Create the editor once per document. The application owns the editor. The prebui
 
 ```tsx
 import { useState } from "react";
-import { createSpreadsheet, createWorkbook } from "@dattam/core";
-import { WorkbookSheet } from "@dattam/react";
-import "@dattam/dom/style.css";
+import { createSpreadsheet, createWorkbook } from "@dattum/core";
+import { WorkbookSheet } from "@dattum/react";
+import "@dattum/dom/style.css";
 
 export function Inventory() {
   const [editor] = useState(() =>
@@ -45,9 +45,9 @@ import {
   createWorkbookEditor,
   createWorkbook,
   createWorkbookPresenter,
-} from "@dattam/core";
-import { mountWorksheet } from "@dattam/dom";
-import "@dattam/dom/style.css";
+} from "@dattum/core";
+import { mountWorksheet } from "@dattum/dom";
+import "@dattum/dom/style.css";
 
 const editor = createWorkbookEditor(
   createWorkbook([{ id: "items", name: "Inventory" }]),
@@ -73,8 +73,8 @@ stylesheet once. The binding takes over the address label while the
 worksheet continues to own the formula input.
 
 ```js
-import { bindNameBox } from "@dattam/dom";
-import "@dattam/dom/name-box.css";
+import { bindNameBox } from "@dattum/dom";
+import "@dattum/dom/name-box.css";
 
 function addressView(root, presenter) {
   const label = root.querySelector(".dattam-value-bar strong");
@@ -99,7 +99,7 @@ function that releases the hold on blur or disposal.
 ### Navigate without a browser
 
 ```js
-import { resolveDestination, selectionAddress } from "@dattam/core";
+import { resolveDestination, selectionAddress } from "@dattum/core";
 
 function jump(presenter, text) {
   const before = presenter.getSnapshot();
@@ -116,7 +116,7 @@ addresses. A valid identifier without a binding returns `unknown`.
 the edit mode before publishing once. It throws on a stale or invalid request.
 If a subscriber has already moved elsewhere, it returns `undefined`.
 
-For a custom address field, `createNameBox(presenter)` from `@dattam/core`
+For a custom address field, `createNameBox(presenter)` from `@dattum/core`
 owns the text and validation errors separately from cell edits. Call
 `input(text)`, `submit()` or `cancel()` and then `read()`. Read again on
 presenter updates. Use the returned landing only while it is current.
@@ -135,10 +135,10 @@ import {
   createWorkbook,
   createWorkbookPresenter,
   sheetCommand,
-} from "@dattam/core";
-import { bindSheetStrip, mountWorksheet } from "@dattam/dom";
-import "@dattam/dom/style.css";
-import "@dattam/dom/sheets.css";
+} from "@dattum/core";
+import { bindSheetStrip, mountWorksheet } from "@dattum/dom";
+import "@dattum/dom/style.css";
+import "@dattum/dom/sheets.css";
 
 const { editor, entry, sheets } = createAuthoredWorkbook({
   source: "new",
@@ -168,7 +168,7 @@ function closeWorkbook() {
 }
 ```
 
-In React, render `SheetStrip` next to `WorksheetGrid` from `@dattam/react`.
+In React, render `SheetStrip` next to `WorksheetGrid` from `@dattum/react`.
 Pass both the same `presenter`. Supply `menus`, `rows={12}` and `columns={8}`
 to the grid. Give `SheetStrip`
 a stable `options` object such as `useMemo(() => ({ add }), [add])`, with
@@ -193,4 +193,4 @@ display name with a different ID. Each presenter remembers its own selection.
 
 Existing `Spreadsheet`, `DataGrid` and `Grid` imports still work. Keep record editors when stable IDs and field keys identify writes. For a coordinate-based workbook, convert initial values to zero-based stored cells and call `createWorkbook`. Replace basic string commands with revisioned workbook edits. Replace `mountGrid` with `mountWorksheet` or use the React components above. Register validators and observe changes on the workbook editor. A fresh editor starts a new history.
 
-The optional `@dattam/xlsx` entry handles [browser file exchange](workbooks.md). Load it before disconnecting if the host must work offline. No server, React runtime or transport is required for the plain DOM example.
+The optional `@dattum/xlsx` entry handles [browser file exchange](workbooks.md). Load it before disconnecting if the host must work offline. No server, React runtime or transport is required for the plain DOM example.

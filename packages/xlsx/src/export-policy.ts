@@ -1,5 +1,5 @@
 import { pivotSourceCellLimit } from "./limit.js";
-import type { Workbook } from "@dattam/core";
+import type { Workbook } from "@dattum/core";
 import { XlsxError } from "./job.js";
 import type { PivotExport } from "./pivot-types.js";
 import type { Vocabulary } from "./vocabulary.js";

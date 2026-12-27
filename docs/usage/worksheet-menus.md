@@ -91,8 +91,8 @@ Both surfaces are optional. The shared DOM renderer supplies keyboard
 navigation, placement, clipboard access and cleanup for React too.
 
 ```ts
-import { mountWorksheet } from "@dattam/dom";
-import "@dattam/dom/style.css";
+import { mountWorksheet } from "@dattum/dom";
+import "@dattum/dom/style.css";
 
 const unmount = mountWorksheet(host, {
   presenter,
@@ -116,7 +116,7 @@ A null separates groups. Omit a surface to keep its defaults or use
 an empty list to turn it off.
 
 ```ts
-import { worksheetMenus, type WorksheetMenuConfig } from "@dattam/core";
+import { worksheetMenus, type WorksheetMenuConfig } from "@dattum/core";
 
 const menus: WorksheetMenuConfig = {
   bar: [
@@ -168,10 +168,10 @@ To enable both layouts in a DOM or React host, create the toolbar once and
 pass it with your menu configuration.
 
 ```ts
-import { fontTools, worksheetMenus } from "@dattam/core";
-import { createWorksheetToolbar } from "@dattam/dom";
-import "@dattam/dom/style.css";
-import "@dattam/dom/toolbar.css";
+import { fontTools, worksheetMenus } from "@dattum/core";
+import { createWorksheetToolbar } from "@dattum/dom";
+import "@dattum/dom/style.css";
+import "@dattum/dom/toolbar.css";
 
 const toolbar = createWorksheetToolbar();
 const fonts = fontTools({ repeatColors: true });
@@ -222,10 +222,10 @@ Use a presenter you own. Include the optional stylesheet and binding on
 each surface that should reflect its display settings.
 
 ```ts
-import { viewTools } from "@dattam/core";
-import { bindWorksheetView, mountWorksheet } from "@dattam/dom";
-import "@dattam/dom/style.css";
-import "@dattam/dom/view.css";
+import { viewTools } from "@dattum/core";
+import { bindWorksheetView, mountWorksheet } from "@dattum/dom";
+import "@dattum/dom/style.css";
+import "@dattum/dom/view.css";
 
 const display = viewTools(presenter);
 const options = {
@@ -275,7 +275,7 @@ To add these commands to a worksheet with an authored entry capability,
 include the group and commands in the menu configuration.
 
 ```ts
-import { insertionTools } from "@dattam/core";
+import { insertionTools } from "@dattum/core";
 
 const insert = insertionTools();
 const menus = {
@@ -322,7 +322,7 @@ entire affected lines, occupied cells outside the selection, geometry,
 broken references and undo warnings. The callback may return a Promise.
 
 ```ts
-import { deletionTools, type DeletionSummary } from "@dattam/core";
+import { deletionTools, type DeletionSummary } from "@dattum/core";
 
 function deleteMenus(ask: (details: DeletionSummary) => Promise<boolean>) {
   const commands = deletionTools({ confirm: ask });
@@ -379,10 +379,10 @@ import {
   cellTools,
   createAuthoredWorkbook,
   createWorkbookPresenter,
-} from "@dattam/core";
-import { createWorksheetToolbar } from "@dattam/dom";
-import "@dattam/dom/style.css";
-import "@dattam/dom/toolbar.css";
+} from "@dattum/core";
+import { createWorksheetToolbar } from "@dattum/dom";
+import "@dattum/dom/style.css";
+import "@dattum/dom/toolbar.css";
 
 const { editor, entry } = createAuthoredWorkbook({
   source: "new",
@@ -436,7 +436,7 @@ import {
   type ConfirmationRequest,
   type FeedbackMessage,
   type MergeSummary,
-} from "@dattam/core";
+} from "@dattum/core";
 
 // The host supplies these UI callbacks.
 declare function show(request: ConfirmationRequest<MergeSummary>): void;
@@ -498,7 +498,7 @@ Use `menus={{ ribbon: true }}` in React or `menus: { ribbon: true }` in
 a DOM mount. A custom ribbon can use the same commands as the menus.
 
 ```ts
-import { homeRibbon, type WorksheetMenuConfig } from "@dattam/core";
+import { homeRibbon, type WorksheetMenuConfig } from "@dattum/core";
 
 const compact: WorksheetMenuConfig = {
   ribbon: [
@@ -530,7 +530,7 @@ The palette marks the current cell's color. Press Down on the paint button
 or its arrow to open the palette. Use arrows to move, Enter to apply or Escape
 to return. Each worksheet presenter remembers the last successful choice
 even through Undo or a reset. The starting colors are Yellow and Red. A custom
-renderer can call `paintColors(presenter).getSnapshot()` from `@dattam/core`
+renderer can call `paintColors(presenter).getSnapshot()` from `@dattum/core`
 to read the remembered fill and text colors. Its `subscribe(listener)` method
 returns a cleanup function. With `repeatColors` enabled, keep the built-in
 palette keys or supply your own command handlers for additional colors.
@@ -541,7 +541,7 @@ different values. Custom means the selection shares a color outside the
 palette. A selection with hidden styles under a merge may disable formatting.
 
 ```ts
-import { fontTools, type WorksheetMenuConfig } from "@dattam/core";
+import { fontTools, type WorksheetMenuConfig } from "@dattum/core";
 
 const home = fontTools();
 const menus: WorksheetMenuConfig = {
@@ -552,7 +552,7 @@ const menus: WorksheetMenuConfig = {
 ```
 
 Pass `menus` to `mountWorksheet`, `WorksheetGrid` or `WorkbookSheet`. Use
-`fontTools()` directly for all four groups. Load `@dattam/dom/style.css`.
+`fontTools()` directly for all four groups. Load `@dattum/dom/style.css`.
 The exported `fontFamilies` and `fontSizes` list the supported local fonts
 and point sizes. Missing fonts use a local fallback. Fresh formatted XLSX
 exports include selected names, sizes and RGB colors. Opening an existing
@@ -659,7 +659,7 @@ import {
   createWorkbookPresenter,
   fontTools,
   numberTools,
-} from "@dattam/core";
+} from "@dattum/core";
 
 const { editor, entry } = createAuthoredWorkbook({
   source: "new",
@@ -690,5 +690,5 @@ The shared DOM and React ribbon renders built-in actions with selected
 and tooltips. Custom commands use their labels. The number shortcuts and
 drop-down values remain text. Import the standard Dattam stylesheet for
 theme colors and sizing. No icon service or additional runtime install is
-required. Include `@dattam/dom`'s `THIRD_PARTY_NOTICES` file with redistributed
+required. Include `@dattum/dom`'s `THIRD_PARTY_NOTICES` file with redistributed
 artwork. It contains the [Lucide and Feather notices](https://lucide.dev/license).

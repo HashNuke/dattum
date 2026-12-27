@@ -1,7 +1,7 @@
 import { checkWriterDialect } from "./writer-contract.js";
 import { it, expect } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
-import { createWorkbook, readStoredCell } from "@dattam/core";
+import { createWorkbook, readStoredCell } from "@dattum/core";
 import { salesTable } from "../../apps/playground/src/sales-table.js";
 import { encodeXlsx } from "./src/export.js";
 import { decodeXlsx } from "./src/import.js";

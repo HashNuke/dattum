@@ -3,7 +3,7 @@ import {
   createSpreadsheet,
   previewPaste,
   readStoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** One fresh replay. Fixture generation and correctness checks stay outside timed regions. */
 export function historyPaste(rows: 100 | 1000) {

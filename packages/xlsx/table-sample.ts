@@ -2,7 +2,7 @@ import {
   createSpreadsheet,
   createWorkbook,
   type StoredValue,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Two independent worksheet relationships. The first table grows away
  * from the origin. The second keeps a doubled space inside a header. */

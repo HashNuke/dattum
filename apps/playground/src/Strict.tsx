@@ -12,9 +12,9 @@ import {
   formatField,
   validateRecords,
   type StrictSnapshot,
-} from "@dattam/core";
-import { mountRecords } from "@dattam/dom";
-import { RecordGrid, DataGrid } from "@dattam/react";
+} from "@dattum/core";
+import { mountRecords } from "@dattum/dom";
+import { RecordGrid, DataGrid } from "@dattum/react";
 
 const config = {
   strict: true,

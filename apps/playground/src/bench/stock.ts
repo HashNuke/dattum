@@ -1,4 +1,4 @@
-import { createWorkbook } from "@dattam/core";
+import { createWorkbook } from "@dattum/core";
 import { hash } from "./scenarios.ts";
 
 /** One-based source shared with the XLSX workload. The last populated column is AZ. */

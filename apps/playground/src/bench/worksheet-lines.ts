@@ -5,7 +5,7 @@ import {
   createWorkbook,
   readStoredCell,
   type StoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 
 type Rows = 200 | 50000 | 100000;
 

@@ -4,7 +4,7 @@ import {
   type EditReceipt,
   type RoomSnapshot,
   type ReplicaState,
-} from "@dattam/core";
+} from "@dattum/core";
 import { amount, room, salesBook, units, guestActor } from "./shared-room";
 
 type Reply = {

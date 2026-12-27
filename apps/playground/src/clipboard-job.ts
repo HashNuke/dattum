@@ -1,4 +1,4 @@
-import { address } from "@dattam/core";
+import { address } from "@dattum/core";
 import type { WorkspaceDocument } from "./workspace";
 
 /** The permission prompt can outlive the source view. Retain a label only,

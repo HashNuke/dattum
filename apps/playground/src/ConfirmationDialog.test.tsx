@@ -3,7 +3,7 @@ import { expect, it, vi, afterEach } from "vitest";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { createFeedback, type ConfirmationRequest } from "@dattam/core";
+import { createFeedback, type ConfirmationRequest } from "@dattum/core";
 import { ConfirmationDialog } from "./ConfirmationDialog";
 
 const dialogPrototype = HTMLDialogElement.prototype;

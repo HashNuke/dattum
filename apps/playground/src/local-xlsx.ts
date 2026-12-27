@@ -3,14 +3,14 @@ import {
   createWorkbookPresenter,
   type WorkbookPresenter,
   type WorksheetChangeSource,
-} from "@dattam/core";
-import type { XlsxError, XlsxImport } from "@dattam/xlsx";
+} from "@dattum/core";
+import type { XlsxError, XlsxImport } from "@dattum/xlsx";
 
 /** Lazy codec boundary shared by the standalone example and the worksheet. */
 export type Codec = Pick<
-  typeof import("@dattam/xlsx"),
+  typeof import("@dattum/xlsx"),
   "inputLimit" | "importXlsx" | "exportXlsx"
-> & { inspectXlsx?: typeof import("@dattam/xlsx/inspect").inspectXlsx };
+> & { inspectXlsx?: typeof import("@dattum/xlsx/inspect").inspectXlsx };
 export type SheetSession = {
   started: number;
   firstGridMs?: number;

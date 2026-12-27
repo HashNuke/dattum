@@ -47,7 +47,7 @@ function pack() {
         root,
       ]),
     );
-    const data = packed[0] ?? packed["@dattam/" + name];
+    const data = packed[0] ?? packed["@dattum/" + name];
     for (const path of [
       "dist/index.mjs",
       "dist/index.d.mts",
@@ -79,16 +79,16 @@ function instance(dir: string) {
     run(cwd, process.execPath, [
       "--input-type=module",
       "-e",
-      'console.log(import.meta.resolve("@dattam/core"))',
+      'console.log(import.meta.resolve("@dattum/core"))',
     ]).trim();
   const core = locate(dir);
   for (const name of names) {
-    const folder = realpathSync(join(dir, "node_modules/@dattam", name));
+    const folder = realpathSync(join(dir, "node_modules/@dattum", name));
     assert(folder.startsWith(join(dir, "node_modules")));
     assert.equal(locate(join(folder, "dist")), core, "Duplicate core");
   }
-  const root = join(dir, "node_modules/@dattam");
-  const duplicate = join(root, "dom/node_modules/@dattam/core");
+  const root = join(dir, "node_modules/@dattum");
+  const duplicate = join(root, "dom/node_modules/@dattum/core");
   cpSync(join(root, "core"), duplicate, { recursive: true });
   try {
     assert.notEqual(
@@ -107,7 +107,7 @@ function install(dir: string, major: number, tarballs: string[]) {
     JSON.stringify({ name: "consumer", type: "module", private: true }),
   );
   // Keep Dattam dependencies local, including any transitive fallback.
-  writeFileSync(join(dir, ".npmrc"), "@dattam:registry=http://127.0.0.1:1/\n");
+  writeFileSync(join(dir, ".npmrc"), "@dattum:registry=http://127.0.0.1:1/\n");
   const v =
     major === 18
       ? ["18.3.1", "18.3.33", "18.3.7"]
@@ -136,7 +136,7 @@ function install(dir: string, major: number, tarballs: string[]) {
     "@types/react-dom": v[2],
   };
   for (const name of names)
-    packages["@dattam/" + name] = version(resolve("packages", name));
+    packages["@dattum/" + name] = version(resolve("packages", name));
   for (const [name, expected] of Object.entries(packages))
     assert.equal(
       version(join(dir, "node_modules", name)),
@@ -151,11 +151,11 @@ function install(dir: string, major: number, tarballs: string[]) {
     join(dir, "headless.mjs"),
     `
  import assert from "node:assert/strict";
- import {createSpreadsheet,SET_CELL_COMMAND,readCell} from "@dattam/core";
- import {mountWorksheet} from "@dattam/dom";
- import {WorkbookSheet} from "@dattam/react";
- import {exportXlsx,XlsxError} from "@dattam/xlsx";
- import {inspectXlsx,XlsxError as InspectError} from "@dattam/xlsx/inspect";
+ import {createSpreadsheet,SET_CELL_COMMAND,readCell} from "@dattum/core";
+ import {mountWorksheet} from "@dattum/dom";
+ import {WorkbookSheet} from "@dattum/react";
+ import {exportXlsx,XlsxError} from "@dattum/xlsx";
+ import {inspectXlsx,XlsxError as InspectError} from "@dattum/xlsx/inspect";
  assert(mountWorksheet && WorkbookSheet && exportXlsx && inspectXlsx && InspectError===XlsxError);
  const e=createSpreadsheet();const at={row:0,column:0};
  assert(e.dispatchCommand(SET_CELL_COMMAND,{...at,value:"Tea"}));
@@ -166,23 +166,23 @@ function install(dir: string, major: number, tarballs: string[]) {
   const types = resolve("node_modules/typescript/bin/tsc");
   writeFileSync(
     join(dir, "styles.d.ts"),
-    'declare module "@dattam/dom/style.css";',
+    'declare module "@dattum/dom/style.css";',
   );
   writeFileSync(
     join(dir, "consumer.ts"),
-    `import {importXlsx,exportXlsx,type ExportOptions,type XlsxDialect} from "@dattam/xlsx";
+    `import {importXlsx,exportXlsx,type ExportOptions,type XlsxDialect} from "@dattum/xlsx";
     export const target:XlsxDialect="strict";
     export const copy:ExportOptions={mode:"data-only",blocked:[],dialect:target};
     export const fresh:ExportOptions={mode:"formatted",source:"new",blocked:[],dialect:"transitional"};
     // @ts-expect-error Only the two supported target vocabularies are accepted.
     export const invalid:ExportOptions={mode:"data-only",blocked:[],dialect:"default"};
     export const write=exportXlsx;
-    import {inspectXlsx,type XlsxConnection} from "@dattam/xlsx/inspect";
+    import {inspectXlsx,type XlsxConnection} from "@dattum/xlsx/inspect";
     export async function root(bytes:ArrayBuffer):Promise<readonly XlsxConnection[]>{
       const data=await inspectXlsx(bytes);
       return data.connections("package","outgoing");
     }
-    import {fontTools} from "@dattam/core";
+    import {fontTools} from "@dattum/core";
     export const read=importXlsx;
     const args:Parameters<typeof fontTools>=[];
     const fonts:ReturnType<typeof fontTools>=fontTools(...args);
@@ -255,7 +255,7 @@ async function browserFixture(
  document.getElementById("stop").onclick=stop
  ${
    full
-     ? `import {exportXlsx,importXlsx} from "@dattam/xlsx";
+     ? `import {exportXlsx,importXlsx} from "@dattum/xlsx";
  document.getElementById("file").onclick=async()=>{
  for(const dialect of ["strict",undefined]){
   const bytes=await exportXlsx(editor.getWorkbook(),{mode:"formatted",source:"new",blocked:[],dialect});
@@ -281,7 +281,7 @@ async function browserFixture(
   });
   const inputs = Object.keys(result.metafile.inputs);
   assert.equal(
-    inputs.some((f) => /@dattam\/xlsx|fflate|saxes/.test(f)),
+    inputs.some((f) => /@dattum\/xlsx|fflate|saxes/.test(f)),
     full,
   );
   if (plain) assert(!inputs.some((f) => f.includes("/react")));

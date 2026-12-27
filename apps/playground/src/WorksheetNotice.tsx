@@ -3,7 +3,7 @@ import type {
   FeedbackMessage,
   MergeSummary,
   WorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 import { CircleAlert, TriangleAlert, X } from "lucide-react";
 import "./worksheet-notice.css";
 

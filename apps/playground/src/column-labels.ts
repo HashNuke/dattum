@@ -1,4 +1,4 @@
-import { columnName, parseAddress } from "@dattam/core";
+import { columnName, parseAddress } from "@dattum/core";
 
 /** Native controls collapse runs of whitespace. Keep the exact header as
  * the value and add worksheet letters when two rendered labels would match.

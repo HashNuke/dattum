@@ -1,7 +1,7 @@
 // @ts-check
 
 /** Trusted JavaScript callbacks installed by the embedding application.
- * @satisfies {Record<string, import("@dattam/core").CellFormatter>}
+ * @satisfies {Record<string, import("@dattum/core").CellFormatter>}
  */
 export const stockFormatters = {
   units: ({ value, context }) => value + " " + context.unit,
@@ -16,5 +16,5 @@ export const stockFormatters = {
   },
 };
 
-/** @type {import("@dattam/core").CellFormatter} */
+/** @type {import("@dattum/core").CellFormatter} */
 export const reserved = ({ value }) => "Reserved · " + value;

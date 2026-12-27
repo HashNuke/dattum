@@ -2,7 +2,7 @@ import type {
   PivotDefinition,
   PivotKey,
   WorksheetPivotField,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Initial arrangement only. The user can change every grouping and the measure. */
 export function initialPivot(

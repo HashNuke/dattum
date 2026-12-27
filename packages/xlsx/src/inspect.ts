@@ -33,7 +33,7 @@ export type XlsxInspectionResult = XlsxInspection &
  * @throws RangeError for a timeout outside 1 through 2147483647 milliseconds.
  * @example
  * ```ts
- * import { inspectXlsx } from "@dattam/xlsx/inspect";
+ * import { inspectXlsx } from "@dattum/xlsx/inspect";
  * const report = await inspectXlsx(await file.arrayBuffer(), { signal });
  * if (report.status === "indexed") {
  *   console.log(report.connections("package", "outgoing"));

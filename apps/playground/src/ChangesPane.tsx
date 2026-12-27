@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from "react";
-import type { WorksheetChanges } from "@dattam/core";
+import type { WorksheetChanges } from "@dattum/core";
 import { bindDirtyMarkers } from "./markers";
 import { WorksheetPane } from "./WorksheetPane";
 import type { Workspace, WorkspaceDocument } from "./workspace";

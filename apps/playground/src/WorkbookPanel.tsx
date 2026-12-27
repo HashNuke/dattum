@@ -1,5 +1,5 @@
-import { sheetLabels } from "@dattam/core";
-import type { XlsxDialect } from "@dattam/xlsx";
+import { sheetLabels } from "@dattum/core";
+import type { XlsxDialect } from "@dattum/xlsx";
 import { WorkbookSource } from "./WorkbookSource";
 import { parseDestination } from "./go-to";
 import { DeveloperDetails } from "./DeveloperDetails";
@@ -7,7 +7,7 @@ import { save } from "./save";
 import metadataUrl from "../../../packages/xlsx/fixtures/metadata-transitional.xlsx?url&inline";
 import alternateUrl from "../../../packages/xlsx/fixtures/alternate-transitional.xlsx?url&inline";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
-import { inspectExpression, readStoredCell } from "@dattam/core";
+import { inspectExpression, readStoredCell } from "@dattum/core";
 import { CopyPanel } from "./CopyPanel";
 import {
   bindCellEditing,
@@ -16,9 +16,9 @@ import {
   bindNameBox,
   type FormulaBarBinding,
   type NameBoxOptions,
-} from "@dattam/dom";
+} from "@dattum/dom";
 import { dimensions, useResizeHandles } from "./sizing";
-import { bindRangeDrag, handleLineBreak } from "@dattam/dom";
+import { bindRangeDrag, handleLineBreak } from "@dattum/dom";
 import { FixtureEvidence } from "./FixtureEvidence";
 import {
   useId,
@@ -29,7 +29,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { projectWorksheet, address, type Cell } from "@dattam/core";
+import { projectWorksheet, address, type Cell } from "@dattum/core";
 import { windowAt, jumpTo } from "./window";
 import {
   readLocalXlsx,

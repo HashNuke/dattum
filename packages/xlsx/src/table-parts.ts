@@ -6,7 +6,7 @@ import {
   readStoredCell,
   type Workbook,
   type WorkbookTable,
-} from "@dattam/core";
+} from "@dattum/core";
 import { strToU8 } from "fflate";
 import { attribute, pkgNS, scan, type Parts } from "./xml.js";
 import type { Vocabulary } from "./vocabulary.js";

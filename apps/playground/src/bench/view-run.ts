@@ -1,4 +1,4 @@
-import { address, readStoredCell, type WorkbookEditor } from "@dattam/core";
+import { address, readStoredCell, type WorkbookEditor } from "@dattum/core";
 import { cellBound, type Metric, type ViewReport } from "./compare";
 import type { SheetSession } from "../WorkbookPanel";
 

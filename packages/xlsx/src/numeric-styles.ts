@@ -5,7 +5,7 @@ import {
   type NumberFormatCode,
   type FormatRange,
   type Cell,
-} from "@dattam/core";
+} from "@dattum/core";
 import { type Parts, scan, attribute } from "./xml.js";
 
 // Avoid treating locale-dependent short dates (14) as ISO dates.

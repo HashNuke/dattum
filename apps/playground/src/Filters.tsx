@@ -1,7 +1,7 @@
 import { DataMeasurements } from "./DataMeasurements";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { useLayoutEffect, useState } from "react";
-import { FilterGrid } from "@dattam/react";
+import { FilterGrid } from "@dattum/react";
 import {
   createDataGrid,
   createSpreadsheet,
@@ -11,7 +11,7 @@ import {
   createFilterView,
   type FilterSource,
   type FilterView,
-} from "@dattam/core";
+} from "@dattum/core";
 const items = ["Tea", "Coffee", "Green tea", "Cocoa"].map((Item, i) => ({
   id: String(i + 2),
   Item,

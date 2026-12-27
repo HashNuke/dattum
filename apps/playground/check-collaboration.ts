@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import assert from "node:assert/strict";

@@ -10,8 +10,8 @@ Attach formatters to the presenter that the view renders. No React import
 is required. Here is a strict record example.
 
 ```js
-import { createRecordPresenter } from "@dattam/core";
-import { mountRecords } from "@dattam/dom";
+import { createRecordPresenter } from "@dattum/core";
+import { mountRecords } from "@dattum/dom";
 
 const view = createRecordPresenter(grid);
 const unmount = mountRecords(container, view);

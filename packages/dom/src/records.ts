@@ -4,7 +4,7 @@ import { sortHeader } from "./sort.js";
 import { sizeTable } from "./resize.js";
 import { handleLineBreak } from "./newline.js";
 import { bindRangeDrag } from "./drag.js";
-import type { RecordPresenter } from "@dattam/core";
+import type { RecordPresenter } from "@dattum/core";
 
 /** Mount a bounded typed grid with a native editor for the active field.
  * The caller owns the presenter. Call the returned cleanup before releasing it.

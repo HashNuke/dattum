@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { createWorkbook, readStoredCell } from "@dattam/core";
+import { createWorkbook, readStoredCell } from "@dattum/core";
 import { decodeXlsx } from "./src/import.js";
 import { encodeXlsx } from "./src/export.js";
 

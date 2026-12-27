@@ -1,7 +1,7 @@
 import { actionButton } from "./button.js";
 import { arrowDelta, actionTarget } from "./keys.js";
 import { artwork } from "./artwork.js";
-import type { createWorksheetMenus } from "@dattam/core";
+import type { createWorksheetMenus } from "@dattum/core";
 import type { IconNode } from "lucide";
 // Home artwork adapted from Lucide 1.96 (ISC and MIT, see
 // THIRD_PARTY_NOTICES). Join strokes into one path per icon, share the

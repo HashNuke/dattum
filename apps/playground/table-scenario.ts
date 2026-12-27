@@ -1,7 +1,7 @@
 import { checkWriterDialect } from "../../packages/xlsx/writer-contract.js";
 import { readFile } from "node:fs/promises";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
-import { createCalculation, createWorkbookEditor } from "@dattam/core";
+import { createCalculation, createWorkbookEditor } from "@dattum/core";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 

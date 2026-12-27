@@ -5,7 +5,7 @@ import {
   createWorkbookEditor,
   createWorkbookPresenter,
   readStoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 import { mountWorksheet } from "./worksheet.js";
 import { bindFormulaBar } from "./formula-bar.js";
 

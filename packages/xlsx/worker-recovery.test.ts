@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createWorkbook } from "@dattam/core";
+import { createWorkbook } from "@dattum/core";
 import { importXlsx, type XlsxImport } from "./src/index.js";
 
 const success: XlsxImport = {

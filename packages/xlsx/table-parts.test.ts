@@ -5,7 +5,7 @@ import {
   createWorkbook,
   createSpreadsheet,
   createTableSource,
-} from "@dattam/core";
+} from "@dattum/core";
 import { decodeXlsx } from "./src/import.js";
 import { encodeXlsx } from "./src/export.js";
 function fixture() {

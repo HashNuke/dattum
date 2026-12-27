@@ -1,7 +1,17 @@
 {
-  "name": "@dattam/react",
-  "version": "0.0.0",
+  "name": "@dattum/react",
+  "version": "0.0.1",
+  "description": "React components and hooks for Dattum spreadsheets and record grids",
+  "author": "Akash Manohar John",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HashNuke/dattum.git",
+    "directory": "packages/react"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "files": [
     "dist",
@@ -19,8 +29,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@dattam/core": "0.0.0",
-    "@dattam/dom": "0.0.0"
+    "@dattum/core": "0.0.1",
+    "@dattum/dom": "0.0.1"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"

@@ -3,7 +3,7 @@ import { exercisePivotFiles } from "./pivot-file-scenario.js";
 import { exerciseTableFileMeasurements } from "./table-file-scenario.js";
 import { readFile } from "node:fs/promises";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
-import { numberFormatAt } from "@dattam/core";
+import { numberFormatAt } from "@dattum/core";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";

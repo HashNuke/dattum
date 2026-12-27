@@ -3,12 +3,12 @@ import { it, expect } from "vitest";
 import { StrictMode, Suspense } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { WorkbookSheet } from "@dattam/react";
+import { WorkbookSheet } from "@dattum/react";
 import {
   createWorkbook,
   createSpreadsheet,
   type WorkbookEditor,
-} from "@dattam/core";
+} from "@dattum/core";
 function sample(value: string) {
   const editor = createSpreadsheet({
     workbook: createWorkbook([

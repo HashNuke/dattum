@@ -1,7 +1,7 @@
 import { cellBound } from "./compare";
 import { it, expect } from "vitest";
 import { stock } from "./stock";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 it("replays typed A, B, C and AZ values with a stable workload fingerprint", () => {
   const a = stock(101),
     b = stock(102);

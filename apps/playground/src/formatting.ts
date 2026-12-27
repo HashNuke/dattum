@@ -12,7 +12,7 @@ import {
   readStoredCell,
   type NumberFormatCode,
   type StoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 const sheetId = "sales";
 function session(cells: Iterable<StoredCell>, system: 1900 | 1904) {
   const editor = createSpreadsheet({

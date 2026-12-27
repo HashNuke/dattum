@@ -9,7 +9,7 @@ import {
   type Editor,
   type GridPresenter,
   type GridSnapshot,
-} from "@dattam/core";
+} from "@dattum/core";
 
 const arrows = {
   ArrowLeft: "left",
@@ -19,7 +19,7 @@ const arrows = {
 } as const;
 
 /**
- * Append a table to a host. Import `@dattam/dom/style.css` for the default styles.
+ * Append a table to a host. Import `@dattum/dom/style.css` for the default styles.
  * @param supplied - Optional host-owned presenter for this editor. Its draft survives unmount.
  * @returns Detach the table and dispose only the internally created presenter.
  * @example

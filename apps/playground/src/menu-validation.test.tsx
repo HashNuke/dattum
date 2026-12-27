@@ -6,8 +6,8 @@ import {
   createWorkbook,
   createWorkbookPresenter,
   type MenuChoiceCommand,
-} from "@dattam/core";
-import { WorksheetGrid } from "@dattam/react";
+} from "@dattum/core";
+import { WorksheetGrid } from "@dattum/react";
 
 it("validates the host commands on render before wrapping their callbacks", () => {
   const p = createWorkbookPresenter(

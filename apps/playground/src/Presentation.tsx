@@ -3,9 +3,9 @@ import {
   createGridPresenter,
   type Editor,
   type GridPresenter,
-} from "@dattam/core";
-import { mountGrid } from "@dattam/dom";
-import { DattamProvider, Grid } from "@dattam/react";
+} from "@dattum/core";
+import { mountGrid } from "@dattum/dom";
+import { DattamProvider, Grid } from "@dattum/react";
 
 /** Make subscription lifetime explicit even when React replays effects in StrictMode. */
 export function Presentation({ editor }: { editor: Editor }) {

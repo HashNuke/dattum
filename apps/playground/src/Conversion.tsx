@@ -6,7 +6,7 @@ import {
   previewImport,
   type SchemaSession,
   type StrictRecord,
-} from "@dattam/core";
+} from "@dattum/core";
 import { browserEnvironment, downloadJson } from "./bench/browser";
 import { schemaWorkload, sortWorkload, dirtyWorkload } from "./bench/schema";
 

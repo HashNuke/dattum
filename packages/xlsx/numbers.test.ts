@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
-import { storedCells, projectWorksheet, numberFormatAt } from "@dattam/core";
+import { storedCells, projectWorksheet, numberFormatAt } from "@dattum/core";
 import { decodeXlsx } from "./src/import.js";
 const calc = () =>
   new Uint8Array(

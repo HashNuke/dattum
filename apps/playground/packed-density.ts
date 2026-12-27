@@ -8,11 +8,11 @@ export async function checkDensity(browser: Browser, dir: string) {
     stdin: {
       resolveDir: dir,
       contents: `
- import {createWorkbookEditor,createWorkbook,createWorkbookPresenter} from "@dattam/core";
- import {mountWorksheet,bindNameBox} from "@dattam/dom";
- import "@dattam/dom/name-box.css";
- import "@dattam/dom/style.css";
- import "@dattam/dom/compact.css";
+ import {createWorkbookEditor,createWorkbook,createWorkbookPresenter} from "@dattum/core";
+ import {mountWorksheet,bindNameBox} from "@dattum/dom";
+ import "@dattum/dom/name-box.css";
+ import "@dattum/dom/style.css";
+ import "@dattum/dom/compact.css";
  const editor=createWorkbookEditor(createWorkbook([{name:"Data",id:"s"},{name:"Notes",id:"n"}]));
  const p=createWorkbookPresenter(editor);
  const host=document.querySelector("main");

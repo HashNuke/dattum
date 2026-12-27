@@ -13,7 +13,7 @@ it("checks the minimal embed does not load the optional file adapter", async () 
   const output = await build({
     stdin: {
       contents:
-        'export {createSpreadsheet} from "@dattam/core";export {mountGrid} from "@dattam/dom"',
+        'export {createSpreadsheet} from "@dattum/core";export {mountGrid} from "@dattum/dom"',
       resolveDir: process.cwd(),
     },
     bundle: true,
@@ -21,8 +21,8 @@ it("checks the minimal embed does not load the optional file adapter", async () 
     write: false,
     platform: "browser",
     alias: {
-      "@dattam/core": "./packages/core/src/index.ts",
-      "@dattam/dom": "./packages/dom/src/index.ts",
+      "@dattum/core": "./packages/core/src/index.ts",
+      "@dattum/dom": "./packages/dom/src/index.ts",
     },
   });
   expect(

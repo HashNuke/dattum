@@ -6,7 +6,7 @@ import {
   createWorksheetMenus,
   readStoredCell,
   storedCells,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Time the same menu command used by Delete. Exclude fixture creation and result checks. */
 export async function clearWorkload(rows: number) {

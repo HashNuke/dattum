@@ -10,7 +10,7 @@ import {
   address,
   copyWorksheetText,
   type WorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Size of the visible window and the host-owned controller. At most 10,000 visible cells. */
 export type WorksheetOptions = {
@@ -19,7 +19,7 @@ export type WorksheetOptions = {
   columns: number;
   /** Opt into the default menu surfaces with true, or supply a layout and commands. */
   menus?: boolean | WorksheetMenuOptions;
-  /** Bind independent display preferences with bindWorksheetView and @dattam/dom/view.css. */
+  /** Bind independent display preferences with bindWorksheetView and @dattum/dom/view.css. */
   view?: typeof import("./view.js").bindWorksheetView;
   /** Supply bindFormulaHighlights to color the two native formula editors. */
   highlight?: typeof import("./formula-highlights.js").bindFormulaHighlights;
@@ -27,7 +27,7 @@ export type WorksheetOptions = {
 
 /**
  * Mount a worksheet with a value editor, rectangular clipboard review and history.
- * Import @dattam/dom/style.css for the default styles.
+ * Import @dattum/dom/style.css for the default styles.
  * @returns A cleanup function. The caller retains ownership of the presenter.
  */
 export function mountWorksheet(

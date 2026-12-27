@@ -5,7 +5,7 @@ import {
   createWorkbookPresenter,
   createSpreadsheet,
   sheetLabels,
-} from "@dattam/core";
+} from "@dattum/core";
 
 it("keeps literal names and uses matching sheet positions when speech labels collide", () => {
   const sheets = [

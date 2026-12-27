@@ -11,7 +11,7 @@ import {
   type Scalar,
   type StoredValue,
   type Workbook,
-} from "@dattam/core";
+} from "@dattum/core";
 import type { Scenario } from "./grid.js";
 
 /** Only data needed to build a second, independent input. No competing

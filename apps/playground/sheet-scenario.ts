@@ -2,7 +2,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import type { Browser, Locator, Page } from "playwright";
-import { createWorkbook, readStoredCell } from "@dattam/core";
+import { createWorkbook, readStoredCell } from "@dattum/core";
 import { deferFileRead } from "./local-file-scenario.js";
 import { encodeXlsx } from "../../packages/xlsx/src/export.js";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";

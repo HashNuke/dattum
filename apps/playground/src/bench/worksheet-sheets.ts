@@ -6,7 +6,7 @@ import {
   sheetCommand,
   createWorksheetChanges,
   address,
-} from "@dattam/core";
+} from "@dattum/core";
 
 /** Time sheet creation, history and the same 100 switches with and without
  * the appended sheet. Use identical views and formula observers throughout.

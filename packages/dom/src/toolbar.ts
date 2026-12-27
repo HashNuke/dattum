@@ -10,7 +10,7 @@ import {
   paintColors,
   type MenuCommand,
   type WorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 import { artwork } from "./artwork.js";
 
 /** A single row of tools or a ribbon with group captions. */
@@ -128,7 +128,7 @@ function bindCellCommands(
 
 /**
  * Add a switchable presentation to an existing worksheet menu configuration.
- * Supply the result as `menus.toolbar` and import `@dattam/dom/toolbar.css`
+ * Supply the result as `menus.toolbar` and import `@dattum/dom/toolbar.css`
  * after the base styles. Defaults to a compact single row. Group order,
  * commands, shortcuts and selection are shared by both layouts.
  * Include the optional View group and commands to let users switch layouts.

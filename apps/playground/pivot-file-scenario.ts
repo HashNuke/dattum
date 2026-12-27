@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
 import { checkWriterDialect } from "../../packages/xlsx/writer-contract.js";
 

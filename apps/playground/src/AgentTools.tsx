@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { WorksheetGrid } from "@dattam/react";
+import { WorksheetGrid } from "@dattum/react";
 import { salesTools, queryWorkload } from "./agent-tools";
 import { browserEnvironment, downloadJson } from "./bench/browser";
 

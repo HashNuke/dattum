@@ -17,7 +17,7 @@ import {
   createSpreadsheet,
   createWorkbook,
   createWorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 
 const editor = createSpreadsheet({
   workbook: createWorkbook([
@@ -82,7 +82,7 @@ to write a fresh package. The host declares its origin. Never pass an
 imported workbook as new. Dattam cannot reconstruct all source parts.
 
 ```ts
-import { exportXlsx } from "@dattam/xlsx";
+import { exportXlsx } from "@dattum/xlsx";
 
 const bytes = await exportXlsx(editor.getWorkbook(), {
   mode: "formatted",
@@ -251,7 +251,7 @@ Use a trusted formula-enabled presenter for an authored workbook.
 A preview evaluates just the first cell, even for an entire column.
 
 ```ts
-import { reviewConditionalFormatting } from "@dattam/core";
+import { reviewConditionalFormatting } from "@dattum/core";
 
 const review = reviewConditionalFormatting(presenter);
 try {

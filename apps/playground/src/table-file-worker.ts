@@ -3,8 +3,8 @@ import {
   importXlsx,
   pivotSourceCellLimit,
   XlsxError,
-} from "@dattam/xlsx";
-import { inspectXlsx } from "@dattam/xlsx/inspect";
+} from "@dattum/xlsx";
+import { inspectXlsx } from "@dattum/xlsx/inspect";
 import { tableFileWorkload } from "./bench/table-files";
 import { pivotFileWorkload } from "./bench/pivot-files";
 

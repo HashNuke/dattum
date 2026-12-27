@@ -3,15 +3,15 @@ import {
   createWorkbook,
   readStoredCell,
   createCalculation,
-} from "@dattam/core";
-import type { XlsxInspection } from "@dattam/xlsx/inspect";
-import type { XlsxDialect, XlsxObservedPart } from "@dattam/xlsx";
+} from "@dattum/core";
+import type { XlsxInspection } from "@dattum/xlsx/inspect";
+import type { XlsxDialect, XlsxObservedPart } from "@dattum/xlsx";
 import type { TableFileCodec } from "./table-files";
 import { pivotCells } from "./pivot-input";
 
 export type PivotFileCodec = Omit<TableFileCodec, "inspectXlsx"> & {
   inspectXlsx(bytes: ArrayBuffer): Promise<XlsxInspection>;
-} & Pick<typeof import("@dattam/xlsx"), "pivotSourceCellLimit" | "XlsxError">;
+} & Pick<typeof import("@dattum/xlsx"), "pivotSourceCellLimit" | "XlsxError">;
 
 /** Export the same five-column source as the in-memory benchmark. A size
  * refusal measures admission only and never counts as a successful write. */

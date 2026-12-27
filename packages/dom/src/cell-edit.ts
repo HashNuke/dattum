@@ -1,5 +1,5 @@
 import { arrowDelta } from "./keys.js";
-import type { WorkbookPresenter } from "@dattam/core";
+import type { WorkbookPresenter } from "@dattum/core";
 import { handleLineBreak } from "./newline.js";
 
 // Keep native undo separate for each input while both edit the same draft.

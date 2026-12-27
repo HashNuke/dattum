@@ -1,5 +1,5 @@
-import { mountGrid } from "@dattam/dom";
-import { Grid, DattamProvider } from "@dattam/react";
+import { mountGrid } from "@dattum/dom";
+import { Grid, DattamProvider } from "@dattum/react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Mount } from "./replay";

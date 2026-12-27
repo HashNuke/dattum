@@ -5,7 +5,7 @@ import {
   createSpreadsheet,
   numberFormatAt,
   type Workbook,
-} from "@dattam/core";
+} from "@dattum/core";
 import { encodeXlsx } from "./src/export.js";
 import { decodeXlsx } from "./src/import.js";
 const rate = {

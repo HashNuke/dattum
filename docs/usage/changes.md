@@ -33,7 +33,7 @@ Create one review with the document. Reuse it across view mounts and
 dispose it before disposing the presenter.
 
 ```ts
-import { createWorksheetChanges } from "@dattam/core";
+import { createWorksheetChanges } from "@dattum/core";
 
 const changes = createWorksheetChanges(editor, presenter);
 function refresh() {
@@ -122,7 +122,7 @@ write. Read the batch itself for exact transitions.
 ## Track a save checkpoint
 
 ```js
-import { createDirtyTracker } from "@dattam/core";
+import { createDirtyTracker } from "@dattum/core";
 
 const tracker = createDirtyTracker(editor);
 const unsubscribe = tracker.subscribe(() => {

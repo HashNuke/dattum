@@ -1,7 +1,7 @@
 import { CompatibilityReview } from "./CompatibilityReview";
-import { sheetLabels } from "@dattam/core";
+import { sheetLabels } from "@dattum/core";
 import { columnLabels } from "./column-labels";
-import { address, type Workbook } from "@dattam/core";
+import { address, type Workbook } from "@dattum/core";
 import { InspectFile } from "./FileContents";
 import type { ImportedSession } from "./local-xlsx";
 import "./workbook-source.css";

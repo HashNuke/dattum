@@ -7,9 +7,9 @@ import {
   createWorkbook,
   createWorkbookPresenter,
   viewTools,
-} from "@dattam/core";
-import { mountWorksheet, bindWorksheetView } from "@dattam/dom";
-import { WorksheetGrid } from "@dattam/react";
+} from "@dattum/core";
+import { mountWorksheet, bindWorksheetView } from "@dattum/dom";
+import { WorksheetGrid } from "@dattum/react";
 
 function setup() {
   const editor = createWorkbookEditor(

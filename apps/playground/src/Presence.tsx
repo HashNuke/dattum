@@ -7,8 +7,8 @@ import {
   type PresenceMessage,
   type PresenceSession,
   type WorkbookPresenter,
-} from "@dattam/core";
-import { WorksheetGrid } from "@dattam/react";
+} from "@dattum/core";
+import { WorksheetGrid } from "@dattum/react";
 import { inventory } from "./inventory";
 
 // An in-memory channel passes only presence packets between independent editors.

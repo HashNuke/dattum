@@ -8,12 +8,12 @@ export async function checkView(browser: Browser, dir: string) {
     stdin: {
       resolveDir: dir,
       contents: `
-    import {createAuthoredWorkbook,createWorkbook,createWorkbookPresenter,viewTools} from "@dattam/core";
-    import {bindWorksheetView,bindFormulaHighlights,mountWorksheet} from "@dattam/dom";
-    import "@dattam/dom/style.css";
-    import "@dattam/dom/compact.css";
-    import "@dattam/dom/view.css";
-    import "@dattam/dom/formula.css";
+    import {createAuthoredWorkbook,createWorkbook,createWorkbookPresenter,viewTools} from "@dattum/core";
+    import {bindWorksheetView,bindFormulaHighlights,mountWorksheet} from "@dattum/dom";
+    import "@dattum/dom/style.css";
+    import "@dattum/dom/compact.css";
+    import "@dattum/dom/view.css";
+    import "@dattum/dom/formula.css";
     const workbook=createWorkbook([{id:"s",name:"Sales",cells:[
     {row:0,column:0,value:1},{row:0,column:1,value:{formula:"A1+1"}}
     ]},{id:"n",name:"Notes"}],1900,[{sheetId:"s",row:0,column:0,rows:1,columns:1,appearance:{border:"#112233"}}]);

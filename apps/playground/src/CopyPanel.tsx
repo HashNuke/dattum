@@ -5,7 +5,7 @@ import {
   copySelection,
   type CopyOptions,
   type CopyView,
-} from "@dattam/core";
+} from "@dattum/core";
 
 type Output = ReturnType<typeof copySelection>;
 type Delivery = { current: ((copied: boolean) => void) | null };

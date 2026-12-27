@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { ColumnFilter } from "@dattam/core";
+import type { ColumnFilter } from "@dattum/core";
 import type { SalesTable } from "./sales-table";
 export function SalesFilters({
   model,

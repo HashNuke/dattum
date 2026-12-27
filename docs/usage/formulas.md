@@ -22,7 +22,7 @@ These examples exercise local calculation. XLSX export currently accepts only [a
 ## Attach a calculation observer
 
 ```js
-import { createCalculation, copyFormula } from "@dattam/core";
+import { createCalculation, copyFormula } from "@dattum/core";
 
 const results = createCalculation(editor);
 const e2 = { sheetId: "sales", row: 1, column: 4 };
@@ -217,7 +217,7 @@ The editor’s public insertion and retarget preview is independent. A real
 change to the workbook invalidates both kinds of review.
 
 ```ts
-import { reviewDeletion } from "@dattam/core";
+import { reviewDeletion } from "@dattum/core";
 
 const review = reviewDeletion(presenter, "row");
 try {
@@ -264,7 +264,7 @@ copy still requires a host policy. The value bar shows source for a selected
 formula. Live display alone leaves formula cells read-only.
 
 ```ts
-import { createCalculation, createWorkbookPresenter } from "@dattam/core";
+import { createCalculation, createWorkbookPresenter } from "@dattum/core";
 
 const presenter = createWorkbookPresenter(editor, {
   calculate: createCalculation,
@@ -311,7 +311,7 @@ import {
   createAuthoredWorkbook,
   createWorkbook,
   createWorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 
 const { editor, entry } = createAuthoredWorkbook({
   source: "new",
@@ -352,9 +352,9 @@ trusted workbook first. Import the optional stylesheet after the base
 styles. The following example uses the live presenter before disposal.
 
 ```ts
-import { bindFormulaHighlights, mountWorksheet } from "@dattam/dom";
-import "@dattam/dom/style.css";
-import "@dattam/dom/formula.css";
+import { bindFormulaHighlights, mountWorksheet } from "@dattum/dom";
+import "@dattum/dom/style.css";
+import "@dattum/dom/formula.css";
 
 const unmount = mountWorksheet(host, {
   presenter,
@@ -383,7 +383,7 @@ a draft, including partially typed formulas. Check the result of Enter
 for validation errors.
 
 For a custom renderer, call `highlightFormula(presenter.getSnapshot(), sheetName)`
-from `@dattam/core`. Slice the original draft with each span's `start`
+from `@dattum/core`. Slice the original draft with each span's `start`
 and exclusive `end` in UTF-16 units. Offsets include the leading equals
 sign. The six reference colors repeat in order of appearance. Case,
 dollar signs and reversed range endpoints share the same color.
@@ -405,12 +405,12 @@ the draft. Enter applies the edit. Escape cancels it. Changing the height
 does neither. A read-only formula can also be expanded for inspection.
 
 Use `bindFormulaBar` to opt in on a mounted worksheet. Import the base
-stylesheet and `@dattam/dom/formula.css` as shown above. Install the
+stylesheet and `@dattum/dom/formula.css` as shown above. Install the
 binding after any syntax highlighting so the line indicator sits outside
 the highlighted field.
 
 ```ts
-import { bindFormulaBar } from "@dattam/dom";
+import { bindFormulaBar } from "@dattum/dom";
 
 const field = host.querySelector<HTMLTextAreaElement>(
   ".dattam-value-bar textarea",
@@ -460,7 +460,7 @@ Use the same group in a plain JavaScript or React embed with the
 formula-enabled presenter above.
 
 ```ts
-import { formulaTools, homeRibbon, worksheetMenus } from "@dattam/core";
+import { formulaTools, homeRibbon, worksheetMenus } from "@dattum/core";
 
 const { group, commands } = formulaTools();
 const menus = {
@@ -512,7 +512,7 @@ Use the [authored presenter](#enable-direct-formula-entry) before disposal.
 The same controller works without React or a browser.
 
 ```ts
-import { createFormulaTrace } from "@dattam/core";
+import { createFormulaTrace } from "@dattum/core";
 
 const trace = createFormulaTrace(presenter, { limit: 25 });
 try {

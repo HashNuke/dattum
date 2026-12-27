@@ -9,9 +9,9 @@ import {
   SET_FIELD_COMMAND,
   SELECT_CELL_COMMAND,
   type Editor,
-} from "@dattam/core";
-import { mountGrid } from "@dattam/dom";
-import { Grid, DattamProvider } from "@dattam/react";
+} from "@dattum/core";
+import { mountGrid } from "@dattum/dom";
+import { Grid, DattamProvider } from "@dattum/react";
 
 function setup() {
   const editor = createDataGrid({

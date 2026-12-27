@@ -1,7 +1,7 @@
 import { ChangesPane, useChangeMarkers } from "./ChangesPane";
 import { WorksheetCopy } from "./WorksheetCopy";
-import { bindWorksheetMenus, type SheetStripOptions } from "@dattam/dom";
-import { SheetStrip } from "@dattam/react";
+import { bindWorksheetMenus, type SheetStripOptions } from "@dattum/dom";
+import { SheetStrip } from "@dattum/react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Downloads, WorkbookView } from "./WorkbookPanel";
 import { fileMenu, focusWorkbook } from "./worksheet-files";

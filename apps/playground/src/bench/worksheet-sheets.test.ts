@@ -1,4 +1,4 @@
-import * as core from "@dattam/core";
+import * as core from "@dattum/core";
 import { vi } from "vitest";
 import { expect, it } from "vitest";
 import { sheetWorkload } from "./worksheet-sheets";

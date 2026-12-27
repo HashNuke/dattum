@@ -2,7 +2,7 @@
 import { it, expect } from "vitest";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { createDataGrid } from "@dattam/core";
+import { createDataGrid } from "@dattum/core";
 import { Presentation } from "./Presentation";
 
 it("shows a committed value beside an independent draft and toggles the DOM peer", () => {

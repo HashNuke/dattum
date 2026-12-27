@@ -5,7 +5,7 @@ import {
   type FilterView,
   type ColumnFilter,
   type Cell,
-} from "@dattam/core";
+} from "@dattum/core";
 import { sizeTable } from "./resize.js";
 import { bindRangeDrag } from "./drag.js";
 import { handleLineBreak } from "./newline.js";

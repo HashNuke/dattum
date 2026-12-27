@@ -1,4 +1,4 @@
-import { copySelection, type CopyView } from "@dattam/core";
+import { copySelection, type CopyView } from "@dattum/core";
 /**
  * Bind native copy to the presenter selection. Editors keep text selection
  * and native copy. On failure dispatch a bubbling dattam-copy-error event

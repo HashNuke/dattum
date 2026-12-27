@@ -5,8 +5,8 @@ import {
   createWorkbook,
   createWorkbookPresenter,
   homeRibbon,
-} from "@dattam/core";
-import { createWorksheetToolbar, mountWorksheet } from "@dattam/dom";
+} from "@dattum/core";
+import { createWorksheetToolbar, mountWorksheet } from "@dattum/dom";
 
 it("renders Lucide artwork inside the host document and leaves custom command labels readable", async () => {
   const frame = document.body.appendChild(document.createElement("iframe"));

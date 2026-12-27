@@ -1,9 +1,9 @@
-import type { XlsxDialect } from "@dattam/xlsx";
+import type { XlsxDialect } from "@dattum/xlsx";
 import { DataMeasurements } from "./DataMeasurements";
 import { ListFilter } from "lucide-react";
 import { DeveloperDetails } from "./DeveloperDetails";
 import example from "../../../packages/xlsx/fixtures/calc-pivot.xlsx?url&inline";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 import { PivotBenchmark } from "./bench/PivotBenchmark";
 import { PivotReport } from "./PivotReport";
 import { SalesFilters } from "./SalesFilters";
@@ -38,7 +38,7 @@ function Session({ reset }: { reset: () => void }) {
     const controller = new AbortController();
     task.current = controller;
     try {
-      const { importXlsx } = await import("@dattam/xlsx");
+      const { importXlsx } = await import("@dattum/xlsx");
       const { signal } = controller;
       const { pivot, workbook } = await importXlsx(
         await (await fetch(example, { signal })).arrayBuffer(),

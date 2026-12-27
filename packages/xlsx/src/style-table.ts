@@ -7,7 +7,7 @@ import {
   type NumberFormatCode,
   type CellAppearance,
   type Layout,
-} from "@dattam/core";
+} from "@dattum/core";
 import type { Vocabulary } from "./vocabulary.js";
 
 function layoutXml(

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createWorkbook } from "@dattam/core";
-import type { XlsxImport } from "@dattam/xlsx";
+import { createWorkbook } from "@dattum/core";
+import type { XlsxImport } from "@dattum/xlsx";
 import * as local from "./local-xlsx";
 import { createWorkspace, type Workspace } from "./workspace";
 

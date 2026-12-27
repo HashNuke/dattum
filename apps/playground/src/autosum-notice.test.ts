@@ -4,8 +4,8 @@ import {
   createWorksheetMenus,
   sheetCommand,
   parseAddress,
-} from "@dattam/core";
-import { createWorksheetToolbar } from "@dattam/dom";
+} from "@dattum/core";
+import { createWorksheetToolbar } from "@dattum/dom";
 import { createWorkspace } from "./workspace";
 import { sheetMenus } from "./sheet-menus";
 

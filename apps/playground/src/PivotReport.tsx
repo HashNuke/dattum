@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { PivotCell, PivotDefinition } from "@dattam/core";
+import type { PivotCell, PivotDefinition } from "@dattum/core";
 import { money, type SalesTable } from "./sales-table";
 const slots = ["row", "column", "value"] as const;
 const labels = { row: "Rows", column: "Columns", value: "Values" };

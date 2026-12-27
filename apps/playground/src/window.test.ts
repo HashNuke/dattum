@@ -24,7 +24,7 @@ it("can jump to representative and stress rows, preserving fractional scroll off
     expect(left).toBeLessThanOrEqual(pos.left);
   }
 });
-import { createAxis } from "@dattam/dom";
+import { createAxis } from "@dattum/dom";
 it("maps sparse pixel overrides in both directions without enumerating the sheet", () => {
   const axis = createAxis(36, 100000);
   expect(axis.offset(99999)).toBe(99999 * 36);

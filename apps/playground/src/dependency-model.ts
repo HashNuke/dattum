@@ -8,7 +8,7 @@ import {
   readStoredCell,
   type StoredCell,
   type DependencyPage,
-} from "@dattam/core";
+} from "@dattum/core";
 const at = (s: string) => ({ ...parseAddress(s), sheetId: "sales" });
 const f = (s: string, formula: string) => ({ ...at(s), value: { formula } });
 

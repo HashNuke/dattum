@@ -1,5 +1,5 @@
 import { Check, Search, X } from "lucide";
-import { worksheetTabs, type WorkbookPresenter } from "@dattam/core";
+import { worksheetTabs, type WorkbookPresenter } from "@dattum/core";
 import { artwork } from "./artwork.js";
 
 let serial = 0;

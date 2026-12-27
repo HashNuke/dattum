@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { createSpreadsheet, createWorkbook } from "@dattam/core";
+import { createSpreadsheet, createWorkbook } from "@dattum/core";
 import { exportXlsx, pivotSourceCellLimit } from "./src/index.js";
 import { encodeXlsx } from "./src/export.js";
 

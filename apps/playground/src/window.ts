@@ -1,5 +1,5 @@
-import { createAxis, type Axis } from "@dattam/dom";
-import type { Cell } from "@dattam/core";
+import { createAxis, type Axis } from "@dattum/dom";
+import type { Cell } from "@dattum/core";
 
 /** Physical layout for the workbook demo. All dimensions include column and row headers. */
 export type Bounds = {

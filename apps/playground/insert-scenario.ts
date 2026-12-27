@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
-import { readStoredCell } from "@dattam/core";
+import { readStoredCell } from "@dattum/core";
 import { fileAction } from "./starter-scenario.js";
 
 /** Insert into the Sales series. Preserve formatting and protect an unrelated merge. */

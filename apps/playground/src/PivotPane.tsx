@@ -7,7 +7,7 @@ import {
   type WorkbookPresenter,
   type WorksheetPivot,
   type WorksheetPivotReport,
-} from "@dattam/core";
+} from "@dattum/core";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { initialPivot } from "./pivot-settings";
 import { PivotFields, PivotMatrix, PivotRecords } from "./WorksheetPivotReport";

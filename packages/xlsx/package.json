@@ -1,7 +1,17 @@
 {
-  "name": "@dattam/xlsx",
-  "version": "0.0.0",
+  "name": "@dattum/xlsx",
+  "version": "0.0.1",
+  "description": "Offline XLSX import, inspection and export in browser workers for Dattum",
+  "author": "Akash Manohar John",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HashNuke/dattum.git",
+    "directory": "packages/xlsx"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "files": [
     "dist",
@@ -24,7 +34,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@dattam/core": "^0.0.0",
+    "@dattum/core": "0.0.1",
     "@noble/hashes": "^2.5.1",
     "fflate": "^0.8.4",
     "saxes": "^6.0.0",

@@ -1,4 +1,4 @@
-import { createNameBox, type WorkbookPresenter } from "@dattam/core";
+import { createNameBox, type WorkbookPresenter } from "@dattum/core";
 import { focusTarget } from "./grid-focus.js";
 
 type Snapshot = ReturnType<WorkbookPresenter["getSnapshot"]>;
@@ -22,7 +22,7 @@ let nextId = 0;
 /**
  * Replace a live worksheet address label with an editable name box.
  * Pass the label element whose text the host keeps current. Include
- * `@dattam/dom/name-box.css` after the base styles. The presenter and
+ * `@dattum/dom/name-box.css` after the base styles. The presenter and
  * the label remain owned by the host. Dispose before unmounting either.
  * @example
  * const label = host.querySelector<HTMLElement>(".dattam-value-bar strong")!;

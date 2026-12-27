@@ -2,14 +2,14 @@
 import { it, expect } from "vitest";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { mountWorksheet } from "@dattam/dom";
-import { WorksheetGrid } from "@dattam/react";
+import { mountWorksheet } from "@dattum/dom";
+import { WorksheetGrid } from "@dattum/react";
 import {
   createWorkbookPresenter,
   createAuthoredWorkbook,
   createSpreadsheet,
   createWorkbook,
-} from "@dattam/core";
+} from "@dattum/core";
 function key(target: Element, key: string, mods: KeyboardEventInit = {}) {
   const event = new KeyboardEvent("keydown", {
     key,
@@ -147,7 +147,7 @@ it.each([24, false])("keeps modified Enter out of %s", (value) => {
   }
 });
 it("copies the entire selection, leaves local text copy alone and fails closed on denial", async () => {
-  const { registerCopyPolicy } = await import("@dattam/core");
+  const { registerCopyPolicy } = await import("@dattum/core");
   const p = createWorkbookPresenter(
     createSpreadsheet({
       workbook: createWorkbook([

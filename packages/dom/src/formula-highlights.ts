@@ -3,7 +3,7 @@ import {
   highlightFormula,
   type FormulaHighlight,
   type WorkbookPresenter,
-} from "@dattam/core";
+} from "@dattum/core";
 
 type Field = HTMLTextAreaElement;
 
@@ -89,7 +89,7 @@ function layer(field: Field, inline: boolean) {
 /**
  * Optional worksheet highlighting for a formula-enabled presenter. Pass as
  * the highlight option to mountWorksheet or WorksheetGrid and import
- * @dattam/dom/formula.css after the base stylesheet. The worksheet owns
+ * @dattum/dom/formula.css after the base stylesheet. The worksheet owns
  * cleanup. The input remains native during composition and forced colors.
  *
  * @example

@@ -12,7 +12,7 @@ import {
   type PresenceMessage,
   type SharedEdit,
   type Workbook,
-} from "@dattam/core";
+} from "@dattum/core";
 import { salesTable } from "./sales-table";
 export const room = {
   version: 1,

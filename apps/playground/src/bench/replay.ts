@@ -6,7 +6,7 @@ import {
   SORT_COMMAND,
   type GridPresenter,
   type Editor,
-} from "@dattam/core";
+} from "@dattum/core";
 import { columns, fixture, hash } from "./scenarios";
 
 export const paths = ["core", "presenter", "dom", "react"] as const;

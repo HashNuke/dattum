@@ -6,7 +6,7 @@ import {
   storedCells,
   createSpreadsheet,
   readStoredCell,
-} from "@dattam/core";
+} from "@dattum/core";
 import { decodeXlsx } from "./src/import.js";
 import { encodeXlsx } from "./src/export.js";
 

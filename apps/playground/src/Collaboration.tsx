@@ -1,11 +1,11 @@
 import { useRef } from "react";
-import { bindGridResize } from "@dattam/dom";
+import { bindGridResize } from "@dattum/dom";
 import { money } from "./sales-table";
 import { save } from "./save";
 import { Guest } from "./Guest";
 import { replay } from "./guest-session";
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
-import { address, readStoredCell } from "@dattam/core";
+import { address, readStoredCell } from "@dattum/core";
 import { sharedRoom, type SharedRoom, amount } from "./shared-room";
 
 export function Collaboration() {
@@ -231,7 +231,7 @@ function Reports({ model }: { model: SharedRoom }) {
     job.current = task;
     try {
       const { workbook, pivot } = model.exportReport();
-      const { exportXlsx } = await import("@dattam/xlsx");
+      const { exportXlsx } = await import("@dattum/xlsx");
       const bytes = await exportXlsx(workbook, {
         mode: "formatted",
         source: "new",

@@ -5,7 +5,7 @@ import { unzipSync, strFromU8 } from "fflate";
 import { encodeXlsx } from "./src/export.js";
 import { decodeXlsx } from "./src/import.js";
 import { writerSample } from "./writer-sample.js";
-import { storedCells } from "@dattam/core";
+import { storedCells } from "@dattum/core";
 
 function hashParts(bytes: Uint8Array) {
   const hash = createHash("sha256");

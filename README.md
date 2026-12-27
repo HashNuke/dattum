@@ -20,8 +20,8 @@ These two basic editors accept strings. For typed cells use the [workbook API](d
 Import the shared CSS once. The ready-to-use components read their initial configuration on mount.
 
 ```tsx
-import "@dattam/dom/style.css";
-import { DataGrid, Spreadsheet } from "@dattam/react";
+import "@dattum/dom/style.css";
+import { DataGrid, Spreadsheet } from "@dattum/react";
 
 export function Example() {
   return (
@@ -43,9 +43,9 @@ For custom behavior, create an editor once and render `<DattamProvider editor={e
 ## Plain JavaScript
 
 ```js
-import { createSpreadsheet, SET_CELL_COMMAND } from "@dattam/core";
-import { mountGrid } from "@dattam/dom";
-import "@dattam/dom/style.css";
+import { createSpreadsheet, SET_CELL_COMMAND } from "@dattum/core";
+import { mountGrid } from "@dattum/dom";
+import "@dattum/dom/style.css";
 
 const editor = createSpreadsheet();
 const unmount = mountGrid(document.querySelector("#sheet"), editor);
@@ -63,7 +63,7 @@ Run `npm run docs:api` to validate the public TSDoc comments and generate the re
 
 ## Custom views
 
-Use `createGridPresenter(editor)` from `@dattam/core` for a browser-free view model. Read `getSnapshot()`, subscribe to updates, and send actions such as `{ type: "beginEdit" }` and `{ type: "commit" }`. Pass a host-owned presenter to `mountGrid(host, editor, presenter)` or `<Grid presenter={presenter} />` and call `presenter.dispose()` when finished. The playground's **Presenter** demo lets you sort during an edit with Alt + S and compare both views.
+Use `createGridPresenter(editor)` from `@dattum/core` for a browser-free view model. Read `getSnapshot()`, subscribe to updates, and send actions such as `{ type: "beginEdit" }` and `{ type: "commit" }`. Pass a host-owned presenter to `mountGrid(host, editor, presenter)` or `<Grid presenter={presenter} />` and call `presenter.dispose()` when finished. The playground's **Presenter** demo lets you sort during an edit with Alt + S and compare both views.
 
 ## License
 

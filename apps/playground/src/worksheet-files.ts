@@ -1,4 +1,4 @@
-import type { MenuCommand, MenuGroup } from "@dattam/core";
+import type { MenuCommand, MenuGroup } from "@dattum/core";
 import { navigate } from "./Contents";
 import type { Workspace, WorkspaceDocument } from "./workspace";
 

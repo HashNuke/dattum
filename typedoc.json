@@ -3,10 +3,10 @@
   "tsconfig": "tsconfig.docs.json",
   "out": "dist/api",
   "packagesRequiringDocumentation": [
-    "@dattam/core",
-    "@dattam/dom",
-    "@dattam/react",
-    "@dattam/xlsx"
+    "@dattum/core",
+    "@dattum/dom",
+    "@dattum/react",
+    "@dattum/xlsx"
   ],
   "validation": {
     "notDocumented": true

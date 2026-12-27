@@ -6,9 +6,9 @@ types. Exporting ordinary worksheet values cannot preserve these schema
 rules.
 
 ```ts
-import { createDataGrid, createRecordPresenter } from "@dattam/core";
-import { mountRecords } from "@dattam/dom";
-import "@dattam/dom/style.css";
+import { createDataGrid, createRecordPresenter } from "@dattum/core";
+import { mountRecords } from "@dattum/dom";
+import "@dattum/dom/style.css";
 
 const config = {
   strict: true,
@@ -50,7 +50,7 @@ presenter.dispose();
 ```
 
 JavaScript callers can omit the TypeScript `as const` assertion. React hosts
-can render `<RecordGrid presenter={presenter} />` from `@dattam/react`, or
+can render `<RecordGrid presenter={presenter} />` from `@dattum/react`, or
 use `<DataGrid initialConfig={config} />` for a self-contained grid.
 Remount to replace initial data. The shared binding renders at most 20
 records and 12 columns around the active field. Use arrows to move and
@@ -96,7 +96,7 @@ import {
   createRecordPresenter,
   copySelection,
   formatNumber,
-} from "@dattam/core";
+} from "@dattum/core";
 
 // Column definition in the strict grid config
 const rate = {
@@ -140,7 +140,7 @@ Use a separate dynamic schema session if field types can change. Typed
 access on this session returns the union of possible field values.
 
 ```ts
-import { createSchemaSession } from "@dattam/core";
+import { createSchemaSession } from "@dattum/core";
 
 const session = createSchemaSession({
   strict: true,

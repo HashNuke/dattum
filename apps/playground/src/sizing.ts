@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { bindGridResize, createAxis, type Axis } from "@dattam/dom";
-import { columnName, type Cell } from "@dattam/core";
+import { bindGridResize, createAxis, type Axis } from "@dattum/dom";
+import { columnName, type Cell } from "@dattum/core";
 
 type Dimensions = {
   heights: Axis;

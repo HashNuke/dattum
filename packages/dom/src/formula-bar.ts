@@ -14,7 +14,7 @@ export type FormulaBarBinding = Readonly<{
  * Make an existing worksheet textarea one line tall with an accessible
  * expand button. The caller retains the field, its draft and its input events.
  * A native textarea keeps embedded newlines intact even in compact mode.
- * Import `@dattam/dom/formula.css` after the base styles.
+ * Import `@dattum/dom/formula.css` after the base styles.
  *
  * @example
  * const bar = bindFormulaBar(field);

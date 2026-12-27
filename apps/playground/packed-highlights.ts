@@ -5,10 +5,10 @@ import type { Browser } from "playwright";
 /** Load the optional stylesheet from the tarball and exercise the plain JS mount. */
 export async function checkHighlights(browser: Browser, dir: string) {
   const source = `
- import {createAuthoredWorkbook,createWorkbook,createWorkbookPresenter} from "@dattam/core";
- import {mountWorksheet,bindFormulaHighlights} from "@dattam/dom";
- import "@dattam/dom/style.css";
- import "@dattam/dom/formula.css";
+ import {createAuthoredWorkbook,createWorkbook,createWorkbookPresenter} from "@dattum/core";
+ import {mountWorksheet,bindFormulaHighlights} from "@dattum/dom";
+ import "@dattum/dom/style.css";
+ import "@dattum/dom/formula.css";
  const workbook=createWorkbook(["Sales","Stock"].map(name=>({
  id:name,name,cells:[{row:0,column:0,value:{formula:"Sales!B1+B1"}},{row:0,column:1,value:2},{row:1,column:0,value:{formula:"1+\\r\\n2"}}]
  })),1900,[{sheetId:"Sales",row:0,column:0,rows:1,columns:1,

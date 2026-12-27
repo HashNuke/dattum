@@ -6,7 +6,7 @@ import type { insertionWorkload } from "./transform-model";
 import { DependencyPanel } from "./DependencyPanel";
 import type { dependencyWorkload } from "./dependency-model";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { WorksheetGrid } from "@dattam/react";
+import { WorksheetGrid } from "@dattum/react";
 import { formulaModel, type calculateWorkload } from "./formulas";
 import { browserEnvironment, downloadJson } from "./bench/browser";
 type Model = ReturnType<typeof formulaModel>;
