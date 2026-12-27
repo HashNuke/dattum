@@ -4,7 +4,7 @@ Choose **Embedding** in the playground to switch between plain JavaScript, compo
 
 ## Packages
 
-Use matching builds of `@dattum/core` and `@dattum/dom`. Import `@dattum/dom/style.css` once. For React, also install `@dattum/react`, React and matching React DOM. Use one copy of core across the app so command objects retain identity. These ESM packages are verified from local tarballs. See [release checks](../development/release-checks.md) for evidence and setup.
+Use matching builds of `@dattum/core` and `@dattum/dom`. Import `@dattum/dom/style.css` once. For React, also install `@dattum/react`, React and matching React DOM. Use one copy of core across the app so command objects retain identity. Use matching versions of these ESM packages. The [standalone formula engine](formulas.md#calculate-without-the-editor) is installed automatically as a dependency of core. See [release checks](../development/release-checks.md) for evidence and setup.
 
 ## Start with React
 
@@ -77,7 +77,7 @@ import { bindNameBox } from "@dattum/dom";
 import "@dattum/dom/name-box.css";
 
 function addressView(root, presenter) {
-  const label = root.querySelector(".dattam-value-bar strong");
+  const label = root.querySelector(".dattum-value-bar strong");
   const box = bindNameBox(label, presenter);
   return () => box.dispose();
 }

@@ -13,7 +13,7 @@ const room = {
   version: 1,
   document: "sales",
   epoch: "session-1",
-  engine: "dattam-1",
+  engine: "dattum-1",
 } as const;
 const host = createWorkbookAuthority(room, workbook, canWrite);
 const client = createReplica(room, authenticatedUser, host.snapshot());

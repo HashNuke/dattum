@@ -3,23 +3,23 @@
 - `stock.xlsx` was hand-authored as OOXML and packaged with Python zipfile. Stock contains 茶 pot, numeric 0, Boolean false, a gap, literal =text and 007 in A1:F1. A3 is empty text and B3 an error. Orders has 5 in B2, B2*2 with a cached 10 in C2 and B2+1 without a cache in D2. Empty has no values.
 - `calc.xlsx` was converted from the CSV line `id,cell` using LibreOffice Calc 26.2.7.3 on Linux. Its ZIP uses data descriptors.
 
-Both files are independent of the Dattam writer. Expect typed values in tests and keep reference inputs unchanged across round trips.
+Both files are independent of the Dattum writer. Expect typed values in tests and keep reference inputs unchanged across round trips.
 
 - `typed-calc.xlsx` was created through LibreOffice Calc 26.2.7.3's UNO API using the Calc Office Open XML filter. The independent inputs are Items A1 text Café, C2 number 12 and D2 formula =C2*2, plus an empty sheet Spare. Expect 24 as the formula cache. SHA-256 is `a18f083ea1c2635a56939f8324697cb781ab2ce2570e8ed0947871b8d5315d71`.
 
-- `edited-output.xlsx` is a saved Dattam output from the offline walkthrough. It is the artifact inspected independently in LibreOffice Calc, openpyxl and the Transitional schema checks. Do not use this output as the source of expected results. The usage guide and browser assertions describe the independent expectations.
+- `edited-output.xlsx` is a saved Dattum output from the offline walkthrough. It is the artifact inspected independently in LibreOffice Calc, openpyxl and the Transitional schema checks. Do not use this output as the source of expected results. The usage guide and browser assertions describe the independent expectations.
 
 - `formulas.xlsx` extends the hand-authored stock workbook with Orders E2 containing UNKNOWN(B2) and a cached #NAME? error, and F2 containing literal text =B2*2. Use it to verify offline source inspection and blocked data-only export. It has no desktop Excel verification.
 
 - `calc-numbers.xlsx` was created independently through LibreOffice Calc 26.2.7.3 UNO, en-US. Sales A1:E1 contains 0.125, 1234.5, 45352, 0.5 and 45.25. Expected displays are 12.5%, $1,234.50, 2024-03-01, 12:00:00 and 45.25. SHA-256 `257e9187c9238b35904b673e4a91f6067f00fac67eeb8d108e2c143356b0c584`.
 
-- `numbers-1900.xlsx` and `numbers-1904.xlsx` are Dattam outputs from **Formatting**. Both were opened independently in Calc and checked against the pinned Transitional schemas. See the [numeric display guide](../../../docs/usage/number-formats.md) for expectations and the serial 60 difference. SHA-256 digests in date system order are `56b85a4d1daeff1a08d01e7dd535dcb05712e6941f0a68c4c4551f12b6bd8b46` and `af083ae23d2a067cebdf6f6e8dc3d2a15771e68e1c6303232c2ce1cd7ac220ca`.
+- `numbers-1900.xlsx` and `numbers-1904.xlsx` are Dattum outputs from **Formatting**. Both were opened independently in Calc and checked against the pinned Transitional schemas. See the [numeric display guide](../../../docs/usage/number-formats.md) for expectations and the serial 60 difference. SHA-256 digests in date system order are `56b85a4d1daeff1a08d01e7dd535dcb05712e6941f0a68c4c4551f12b6bd8b46` and `af083ae23d2a067cebdf6f6e8dc3d2a15771e68e1c6303232c2ce1cd7ac220ca`.
 
-- `styles.xlsx` is the Dattam browser output from the styled blank and layout check. C6:D6 share an XF. A6:B7 is merged. A stores a nominal 220 CSS pixel width. SHA-256 `3cbfa75ae457753841990dccf7ecd16cce903e4533c118ffbde944de3c82e537`. This historical file predates the font order correction. The [Open XML SDK check](../../../docs/development/release-checks.md#check-xlsx-with-the-open-xml-sdk) rejects the third font. Keep its original bytes as a negative control.
+- `styles.xlsx` is the Dattum browser output from the styled blank and layout check. C6:D6 share an XF. A6:B7 is merged. A stores a nominal 220 CSS pixel width. SHA-256 `3cbfa75ae457753841990dccf7ecd16cce903e4533c118ffbde944de3c82e537`. This historical file predates the font order correction. The [Open XML SDK check](../../../docs/development/release-checks.md#check-xlsx-with-the-open-xml-sdk) rejects the third font. Keep its original bytes as a negative control.
 
 - `calc-column.xlsx` was produced independently with LibreOffice Calc 26.2.7.3 through UNO. Sales column B has format `0.0%`. B1 contains Rate. A2, B2 and B3 hold 0.125. B3 has an explicit General override. Expect B2 to display 12.5%, A2 and B3 to display 0.125, B4 to contain text 007 and B5 through B1048576 to retain the percentage default. Calc also confirmed a missing cell style inherits the default while explicit `s="0"` restores General in this fixture. SHA-256 `5325577f6f3571c869f8c494d39a248f600acb38a79c4fb6f032378c562c9504`.
 
-- `calc-sum.xlsx` was created through LibreOffice Calc 26.2.7.3 UNO, en-US, with no Dattam input. On Local sums, enter 2 and 3 in A1 and A2. Set A3 to `=SUM(A1:A2)`, B1 to `=SUM($A1:A$2)` and B2 to `=SUM(A2:A1)`. Recalculate and save as XLSX. All three are 5. Calc writes B2 with ascending endpoints. SHA-256 `88586d34e764e08161cb15dc1c22dc5f46f12f869b0b99ad1e6a3b138c4ad258`.
+- `calc-sum.xlsx` was created through LibreOffice Calc 26.2.7.3 UNO, en-US, with no Dattum input. On Local sums, enter 2 and 3 in A1 and A2. Set A3 to `=SUM(A1:A2)`, B1 to `=SUM($A1:A$2)` and B2 to `=SUM(A2:A1)`. Recalculate and save as XLSX. All three are 5. Calc writes B2 with ascending endpoints. SHA-256 `88586d34e764e08161cb15dc1c22dc5f46f12f869b0b99ad1e6a3b138c4ad258`.
 
 - `calc-row.xlsx` was produced independently with LibreOffice Calc 26.2.7.3 on Linux via UNO. Set column B to `0.0%`, row 2 to `0.00`, row 3 to `0.0%` and C3 to General. A2, B2, B3, C3, E3 and B4 each store 0.125. Expect 0.13 in B2 and 0.125 in C3. A new 0.125 at XFD3 displays 12.5%. SHA-256 is `df1e187024c19ec7f8e8877eb66119c91e13bb7706b53ca81e8f0894eddee26a`.
 
@@ -56,7 +56,7 @@ Run `python3 packages/xlsx/fixtures/alternatives.py` after rebuilding the dialec
 | alternate-strict.xlsx       | eda6870c5c903a697f0dfa10ebad39d6ce7d3efc67517eeca14a89947b665be3 |
 | alternate-transitional.xlsx | 54d2e4461bb75462b533d7e3d72035daa98d900ab89debbef14deddb34e808d4 |
 
-B1 offers 91 for a synthetic future namespace, 5 for the sheet vocabulary and a fallback of 37. C1 offers 98 for the future namespace and a fallback formula `=B1*2` with a stored result of 10. Dattam understands the matching sheet vocabulary in this part. It selects 5 and reads the formula and its stored result. This matches the hand-authored dialect pair exactly. A reader selecting 37 can recalculate the same formula as 74. That difference is intentional in the inputs. See [the independent checks](../../../docs/development/release-checks.md#compare-alternate-cell-values) before interpreting a successful schema validation.
+B1 offers 91 for a synthetic future namespace, 5 for the sheet vocabulary and a fallback of 37. C1 offers 98 for the future namespace and a fallback formula `=B1*2` with a stored result of 10. Dattum understands the matching sheet vocabulary in this part. It selects 5 and reads the formula and its stored result. This matches the hand-authored dialect pair exactly. A reader selecting 37 can recalculate the same formula as 74. That difference is intentional in the inputs. See [the independent checks](../../../docs/development/release-checks.md#compare-alternate-cell-values) before interpreting a successful schema validation.
 
 ## Office metadata in a data-only copy
 

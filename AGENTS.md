@@ -1,9 +1,9 @@
-# Dattam
+# Dattum
 
-Dattam is an embeddable spreadsheet editor package. Think TinyMCE or Lexical
+Dattum is an embeddable spreadsheet editor package. Think TinyMCE or Lexical
 for spreadsheets.
 
-Support both ways of using Dattam:
+Support both ways of using Dattum:
 
 - Give developers a Lexical-style extensible architecture so they can compose
   their own spreadsheet editor and add custom behavior.
@@ -12,15 +12,15 @@ Support both ways of using Dattam:
 
 ## Project notes
 
-Use `~/notes/dattam/` for shared project notes, regardless of the checkout
+Use `~/notes/dattum/` for shared project notes, regardless of the checkout
 directory name. Follow `~/notes/AGENTS.md` for labnotes. For example, run
-`~/notes/bin/create-labnotes dattam "benchmark editor baseline"` and record
+`~/notes/bin/create-labnotes dattum "benchmark editor baseline"` and record
 checkpoints and verification in the generated file.
 
 Reserve `docs/usage/` and `docs/development/` for future usage and contributor
 guides. Keep the current API reference, designs, proposals and research in
-`~/notes/dattam/docs/`. Keep implementation briefs and progress checklists
-in `~/notes/dattam/milestones/`. Its `index.md` owns implementation order.
+`~/notes/dattum/docs/`. Keep implementation briefs and progress checklists
+in `~/notes/dattum/milestones/`. Its `index.md` owns implementation order.
 Use unnumbered milestone filenames and titles. Follow `~/notes/AGENTS.md`
 when maintaining those records.
 
@@ -46,7 +46,7 @@ Plan each incremental milestone as a runnable vertical slice. Demonstrate the
 new behavior end to end in the playground. Each milestone and sub-slice,
 including benchmarks and headless APIs, needs interactive controls, visible
 results and a reproducible browser walkthrough. See the playground
-requirement in `~/notes/dattam/milestones/index.md`.
+requirement in `~/notes/dattum/milestones/index.md`.
 
 ## Performance
 
@@ -57,10 +57,12 @@ consider what work belongs on the server.
 
 ## Working in this repo
 
-- For planned work, start with `~/notes/dattam/milestones/index.md` and the
-  linked designs. Check `~/notes/dattam/docs/public-api.md`, the README,
+- For planned work, start with `~/notes/dattum/milestones/index.md` and the
+  linked designs. Check `~/notes/dattum/docs/public-api.md`, the README,
   source and tests for current behavior.
-- Keep document behavior in `packages/core`, browser interactions in
+- Keep parsing, calculation and dependency inspection in `packages/formulas`.
+  This package must work without the editor, framework or DOM. Keep workbook
+  storage and revision policy in `packages/core`, browser interactions in
   `packages/dom`, and React bindings in `packages/react`. Exercise public
   entry points in `apps/playground`. Preserve plain JavaScript embedding.
 - Prefer open-source Lucide icons for controls. Import only the icons used,
@@ -75,10 +77,10 @@ consider what work belongs on the server.
   playground, and `npm test -- <file>` for focused checks. Before handoff run
   `npm test`, `npm run typecheck`, `npm run lint`, `npm run format:check`, and
   `npm run build` as relevant. Report unverified checks and the demo steps.
-- For Excel work, follow `~/notes/dattam/docs/excel-compatibility.md`.
-  Use synthetic fixtures. Keep reference results independent of Dattam's output.
+- For Excel work, follow `~/notes/dattum/docs/excel-compatibility.md`.
+  Use synthetic fixtures. Keep reference results independent of Dattum's output.
 - For changes affecting formula dependencies or reference-bearing features,
-  use the review checklist in `~/notes/dattam/docs/formula-dependencies.md`.
+  use the review checklist in `~/notes/dattum/docs/formula-dependencies.md`.
   Apply it to structural edits and data imports as well as formula code.
 
 ## Changelogs and releases

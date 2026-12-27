@@ -1,6 +1,6 @@
 # Verify an embedding build
 
-Use Node, npm and Chromium. Run from the repository root. Set `DATTAM_CHROMIUM` to an existing Chromium executable or install the browser for the workspace Playwright version.
+Use Node, npm and Chromium. Run from the repository root. Set `DATTUM_CHROMIUM` to an existing Chromium executable or install the browser for the workspace Playwright version.
 
 ```sh
 npm ci
@@ -13,13 +13,51 @@ npm run test:embedding
 npm run test:packed
 ```
 
-The packaged check builds all four workspaces, creates local tarballs and installs them into two temporary projects. External dependencies may require npm registry access. Dattam registry fallback is disabled. Install scripts are disabled in the temporary projects. Each consumer imports the package exports, runs a headless edit, checks for one physical core module and tests its declarations with TypeScript in NodeNext and Bundler modes with library checking enabled. The harness also creates a duplicate core fixture to verify detection. It removes its temporary files on exit.
+The packaged check builds all five public workspaces. It installs the formulas tarball alone and checks its README example, runtime and declarations without DOM types. It then installs all five into two isolated projects with React 18 and 19. Each consumer uses the package exports and one physical copy of core and formulas. The harness verifies that a duplicate copy would be detected. It checks declarations in NodeNext and Bundler modes with library checking enabled. External dependencies may require npm registry access. Dattum registry fallback and install scripts are disabled in these projects.
+
+## Prepare a synchronized release
+
+Use one version across the five public workspaces. The root and playground stay private. Check the [package changelogs](../../CHANGELOG.md) for user-facing changes and migration steps.
+
+1. With the first user-facing change, add an entry to each affected package’s `CHANGELOG.md` under **Unreleased**. Group entries by Added, Changed, Fixed and Removed as needed. Run `npm run changeset` and commit the relevant changeset alongside the entry, code and tests.
+2. Review `npx changeset status --since=origin/main` before versioning. The five packages form a fixed group. Run `npx changeset version` once for a planned bump, check all exact sibling dependencies and refresh the root lockfile with `npm install --package-lock-only --ignore-scripts`. Changesets updates versions. Keep the histories hand-written.
+3. Date the new version in every history using `## X.Y.Z - YYYY-MM-DD`. Describe a dependency-only update or a version alignment when a package has no direct changes. Review the staged histories and version changes together. The initial 0.0.1 release consolidates the development changesets manually.
+4. Commit through a release pull request, run all checks, then merge with a merge commit. Build again from a clean checkout of the resulting remote main revision. Verify the commit and a clean worktree before publishing. Check that `npx changeset status --since=HEAD` lists no further releases.
+
+### Retain tested archives
+
+Run the checks at the top of this page from the repository root. To save the exact archives that pass the installed tests, set `DATTUM_PACK_DIR` to a new directory outside the checkout. Its parent must already exist.
+
+```sh
+release_dir=$(mktemp -d)
+DATTUM_PACK_DIR="$release_dir/packages" npm run test:packed
+```
+
+The check compares each archive with npm’s SHA-512 integrity value, checks distributable files and rejects an existing output directory. It saves the tested bytes only after both React consumers pass. Inspect the tarballs, version, authorship, notices, exported files and dependency graph. Check the public registry account and organization membership before any upload.
+
+```sh
+npm whoami --registry=https://registry.npmjs.org/
+npm org ls dattum --registry=https://registry.npmjs.org/
+for package in formulas core dom react xlsx
+do
+  npm publish "$release_dir/packages/dattum-$package-"*.tgz --ignore-scripts --access public --registry=https://registry.npmjs.org/ --dry-run
+done
+```
+
+Only publish with explicit authorization. Use the same tested archives in dependency order, starting with formulas and core. After each upload, verify the public version, latest tag and `dist.integrity` against the local archive before continuing. On interruption, reconcile published versions and their integrity first. Stop on a mismatch. A published version cannot be replaced. Finally install all five versions in a new project outside the repository and repeat the editor and file smoke tests.
+
+## Migrate a local checkout from Dattam
+
+- Replace `@dattam/` with `@dattum/` in imports, stylesheet paths, dependencies and build aliases. Use `DattumProvider` in place of `DattamProvider`. Keep one installed copy each of core and formulas.
+- Update host selectors, custom properties, data attributes and events such as `dattum-copy-error` to the `dattum` prefix. Treat generated transaction IDs as opaque identifiers.
+- Change development environment variables from `DATTAM_*` to `DATTUM_*` and reinstall with `npm ci`. The scoring identifier in archived benchmark reports and the namespaces in historical synthetic inputs remain stable. Existing files do not need a product-name rewrite.
+- Core continues to export formula parsing, reference copying, highlighting and the workbook calculation adapter. For standalone calculation, see the [formulas guide](../usage/formulas.md#calculate-without-the-editor).
 
 ## Verified feature matrix
 
 | Area                                                                                   | Verified behavior                                                                                          | Boundary                                                                                      |
 | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| [Embedding](../usage/embedding.md)                                                     | Node ESM, plain browser DOM, composed and prebuilt React, CSS export, editor replacement and cleanup       | Local tarballs, no registry publication or CommonJS check                                     |
+| [Embedding](../usage/embedding.md)                                                     | Node ESM, plain browser DOM, composed and prebuilt React, CSS export, editor replacement and cleanup       | Installed ESM tarballs. CommonJS is outside this check                                        |
 | Keyboard and accessibility                                                             | F2, Enter, focus return with Escape, toolbar arrows, Ctrl+B, named controls, validation failure and retry  | Chromium smoke checks only. Screen readers and complete WCAG conformance remain unverified    |
 | [Records](../usage/strict-records.md) and [filters](../usage/filters.md)               | Typed fields, ID-based writes, visible selection and copy                                                  | Filtering is opt-in. The basic grid mounts every cell                                         |
 | [Calculation](../usage/formulas.md) and [formatting](../usage/number-formats.md)       | Supported expression grammar, dependency queries and selected number and visual formats                    | Partial Excel semantics. Literal cell entry does not automatically execute formulas           |
@@ -30,7 +68,7 @@ The packaged check builds all four workspaces, creates local tarballs and instal
 
 The production contents check runs the two [worksheet exercises](../usage/spreadsheet.md#follow-an-exercise-beside-the-grid)
 on desktop and touch. To keep the four synthetic downloads, set
-`DATTAM_OUTPUT` to an existing local directory before running
+`DATTUM_OUTPUT` to an existing local directory before running
 `node --import tsx apps/playground/check-contents.ts`. The output also
 includes files from the other walkthroughs. Use an empty directory.
 
@@ -149,7 +187,7 @@ Run `dotnet run --` followed by the four local paths. Open the originals separat
 
 | Reader and setting                      | Plain B1 | Alternate B1 | Alternate C1    |
 | --------------------------------------- | -------: | -----------: | --------------- |
-| Dattam, matching spreadsheet vocabulary |        5 |            5 | Stored 10       |
+| Dattum, matching spreadsheet vocabulary |        5 |            5 | Stored 10       |
 | Open XML SDK 3.5.1, Office 2007         |        5 |            5 | Stored 10       |
 | Open XML SDK 3.5.1, Microsoft 365       |        5 |           37 | Stored 10       |
 | LibreOffice Calc 26.2.7.3               |        5 |           37 | Recalculated 74 |

@@ -1,4 +1,26 @@
-# Dattam
+# Dattum
+
+Dattum is an embeddable spreadsheet editor and record grid. Use the headless engine directly or add a browser view. Workbooks can be edited locally without a backend.
+
+## Install
+
+Choose the packages your application imports. All five are ESM modules with TypeScript declarations and share one release version.
+
+| Package                                         | Use it for                                                           |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| [@dattum/formulas](packages/formulas/README.md) | Standalone calculation, parsing, highlighting and dependency queries |
+| [@dattum/core](packages/core/README.md)         | Revisioned workbooks, record grids and presenters                    |
+| [@dattum/dom](packages/dom/README.md)           | Plain JavaScript views, controls and styles                          |
+| [@dattum/react](packages/react/README.md)       | React 18 or 19 components and hooks                                  |
+| [@dattum/xlsx](packages/xlsx/README.md)         | Local browser workers for a subset of Strict and Transitional XLSX   |
+
+```sh
+npm install @dattum/core @dattum/dom
+```
+
+For React, install `@dattum/react` with matching versions of React and React DOM. To calculate without an editor, install only `@dattum/formulas`. See [changes by package](CHANGELOG.md), [checkout migration](docs/development/release-checks.md#migrate-a-local-checkout-from-dattam) and the [Apache-2.0 license](LICENSE).
+
+## Run the playground
 
 Run `npm ci` and `npm run dev` to open the React playground. Choose **Spreadsheet** for a sales workbook with live formulas and an inventory sheet. Click C2, type 4 and press Enter to see the total rise to $99.00. Use **File → New blank workbook** to start from scratch. Choose **Go to → Show steps** for an exercise. Use **File → All playgrounds** to return or **File → Developer demos** for independent examples. See the [spreadsheet guide](docs/usage/spreadsheet.md) for what carries over. Committed changes and undo history in the workspace survive these same-tab visits until reload. **Open an XLSX file** and **Data grid** start with separate copies of the same inventory. Try editing a material in the data grid, then sort by item and watch the record ID in the inspector.
 
@@ -38,7 +60,7 @@ export function Example() {
 }
 ```
 
-For custom behavior, create an editor once and render `<DattamProvider editor={editor}><Grid /></DattamProvider>`. Descendants can use `useEditor()` to dispatch commands and `useEditorState()` to subscribe to immutable snapshots. See [the playground](apps/playground/src/main.tsx) for the inspector and sort control.
+For custom behavior, create an editor once and render `<DattumProvider editor={editor}><Grid /></DattumProvider>`. Descendants can use `useEditor()` to dispatch commands and `useEditorState()` to subscribe to immutable snapshots. See [the playground](apps/playground/src/main.tsx) for the inspector and sort control.
 
 ## Plain JavaScript
 

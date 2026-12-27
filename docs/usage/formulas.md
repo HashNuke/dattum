@@ -475,7 +475,7 @@ the highlighted field.
 import { bindFormulaBar } from "@dattum/dom";
 
 const field = host.querySelector<HTMLTextAreaElement>(
-  ".dattam-value-bar textarea",
+  ".dattum-value-bar textarea",
 )!;
 const bar = bindFormulaBar(field);
 const unsubscribe = presenter.subscribe(bar.refresh);

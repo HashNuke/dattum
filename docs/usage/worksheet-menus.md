@@ -189,7 +189,7 @@ using `createWorksheetToolbar({ layout: "ribbon" })`. Read `toolbar.getLayout()`
 or call `toolbar.setLayout("compact")` to switch every surface using this
 controller. Omit the View group and its commands if your host handles switching.
 Both layouts render the configured items in the same keyboard order. Override
-`--dattam-tool-bg` on `.dattam-toolbar` to change the compact strip's tint.
+`--dattum-tool-bg` on `.dattum-toolbar` to change the compact strip's tint.
 
 The toolbar controller supplies short captions for currency, percent
 and digit grouping. A custom ribbon without the controller uses the
@@ -585,7 +585,7 @@ serials. For example, 0.5 with Time displays as 12:00:00.
 | Type 0.1 into a blank Percentage (0%) cell |           0.1 |     10% |
 
 The empty-cell examples follow [Microsoft’s guide to percentages](https://support.microsoft.com/en-us/excel/format-numbers-as-percentages-in-excel).
-Dattam divides a directly entered magnitude of at least one by 100 in an empty
+Dattum divides a directly entered magnitude of at least one by 100 in an empty
 percentage cell. Editing a populated number starts from the raw value. In a
 percentage cell you can also type a numeric value ending in `%` to divide it
 by 100 explicitly. A format change, undo or reviewed paste never performs
@@ -688,7 +688,7 @@ replicas keep their existing editing policies.
 The shared DOM and React ribbon renders built-in actions with selected
 [Lucide](https://lucide.dev/) icons. Buttons keep their accessible names
 and tooltips. Custom commands use their labels. The number shortcuts and
-drop-down values remain text. Import the standard Dattam stylesheet for
+drop-down values remain text. Import the standard Dattum stylesheet for
 theme colors and sizing. No icon service or additional runtime install is
 required. Include `@dattum/dom`'s `THIRD_PARTY_NOTICES` file with redistributed
 artwork. It contains the [Lucide and Feather notices](https://lucide.dev/license).
