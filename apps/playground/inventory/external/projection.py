@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["openpyxl==3.1.5"]
 # ///
-"""Independent cell projection for the pinned, Excel-saved GRID fixtures only.
+"""Independent cell projection for pinned original and Excel-saved XLSX fixtures.
 
 Use raw XML types so dates stay serials, errors differ from strings and missing
 cache entries remain distinct from empty strings. openpyxl expands shared A1
@@ -271,6 +271,19 @@ def project(data):
             and rel.get("TargetMode", "Internal") == "Internal"
         }
         book = ET.fromstring(archive.read("xl/workbook.xml"))
+        # A cell projection cannot prove equality of external inputs or
+        # named expressions. A calcId alone only identifies a calculation
+        # engine. Treat other calculation choices conservatively.
+        calculation = book.find(S + "calcPr")
+        result["unmodelled"] = (
+            book.find(S + "definedNames") is not None
+            or book.find(S + "externalReferences") is not None
+            or any(
+                name.startswith(("xl/tables/", "xl/externalLinks/"))
+                for name in archive.namelist()
+            )
+            or (calculation is not None and bool(set(calculation.attrib) - {"calcId"}))
+        )
         properties = book.find(S + "workbookPr")
         result["dateSystem"] = (
             1904

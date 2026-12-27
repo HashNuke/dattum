@@ -32,12 +32,12 @@ ROWS = """<row r="1">
  </row>"""
 
 
-def book(rows=ROWS):
+def book(rows=ROWS, workbook_extra="", extra_parts=()):
     stream = BytesIO()
     with ZipFile(stream, "w") as archive:
         archive.writestr(
             "xl/workbook.xml",
-            f'<workbook xmlns="{NS}" xmlns:r="{REL}"><sheets><sheet name="Local" r:id="doc"/></sheets></workbook>',
+            f'<workbook xmlns="{NS}" xmlns:r="{REL}"><sheets><sheet name="Local" r:id="doc"/></sheets>{workbook_extra}</workbook>',
         )
         archive.writestr(
             "xl/_rels/workbook.xml.rels",
@@ -51,11 +51,31 @@ def book(rows=ROWS):
             "xl/worksheets/other.xml",
             f'<worksheet xmlns="{NS}"><sheetData>{rows}</sheetData></worksheet>',
         )
+        for name in extra_parts:
+            archive.writestr(name, b"<extra/>")
         archive.writestr("unchanged", b"data")
     return stream.getvalue()
 
 
 class ProjectionTests(unittest.TestCase):
+    def test_unprojected_inputs_prevent_comparing_complete_cell_inputs(self):
+        for extra, parts in [
+            (
+                '<definedNames><definedName name="tax">5</definedName></definedNames>',
+                (),
+            ),
+            ("<externalReferences/>", ()),
+            ('<calcPr iterate="1"/>', ()),
+            ('<calcPr fullPrecision="0"/>', ()),
+            ("", ("xl/tables/table1.xml",)),
+            ("", ("xl/externalLinks/externalLink1.xml",)),
+        ]:
+            with self.subTest(extra=extra, parts=parts):
+                result, _ = project(book(workbook_extra=extra, extra_parts=parts))
+                self.assertTrue(result["unmodelled"])
+        result, _ = project(book(workbook_extra='<calcPr calcId="44"/>'))
+        self.assertFalse(result["unmodelled"])
+
     def test_typed_projection_and_whole_file_control(self):
         original, changed = project(book())
         view = original["sheets"][0]
