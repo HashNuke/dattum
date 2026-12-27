@@ -47,7 +47,8 @@ export function preserveSheet(
 ) {
   const stored = storedCells(source);
   let rows = false,
-    metrics = false;
+    metrics = false,
+    identifiers = false;
   let row = 0,
     type = "",
     ref = "",
@@ -64,16 +65,17 @@ export function preserveSheet(
       switch (path) {
         case sheet:
           selected = optionalOffice(tag, names, "worksheet");
-          checkAttributes(
-            tag,
-            [],
-            "worksheet",
-            (a) =>
-              ignorable(a) ||
-              (selected.has(a.uri) &&
-                officeAttribute("", "worksheet", a) &&
-                identifier.test(a.value)),
-          );
+          checkAttributes(tag, [], "worksheet", (a) => {
+            if (ignorable(a)) return true;
+            if (
+              !selected.has(a.uri) ||
+              !officeAttribute("", "worksheet", a) ||
+              !identifier.test(a.value)
+            )
+              return false;
+            identifiers = true;
+            return true;
+          });
           break;
         case sheet + "/sheetFormatPr":
           check(!metrics && !rows);
@@ -237,5 +239,5 @@ export function preserveSheet(
     },
   });
   check(rows && stored.next().done && changed === (edits?.size ?? 0));
-  return { bytes: output, formulas, caches };
+  return { bytes: output, formulas, caches, identifiers };
 }

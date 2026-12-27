@@ -1,0 +1,163 @@
+import { storedCells, type Workbook } from "@dattum/core";
+import { zipSync } from "fflate";
+import { inputLimit, unpack } from "./archive.js";
+import { decodeParts } from "./import.js";
+import { InputIssue } from "./input-issue.js";
+import { preserveBook } from "./preserve-book.js";
+import { preservedChanges, type ValueChanges } from "./preserve-changes.js";
+import { styleCount, stringCount } from "./preserve-indexes.js";
+import { preservationGraph } from "./preserve-package.js";
+import { preserveSheet } from "./preserve-sheet.js";
+import { PreservationIssue, requireProfile } from "./preserve-xml.js";
+import type { Parts } from "./xml.js";
+
+function rewrite(
+  parts: Parts,
+  opened: ReturnType<typeof decodeParts>,
+  changes: ValueChanges,
+) {
+  const graph = preservationGraph(parts, opened);
+  const { styles, strings, book, sheets, profile } = graph;
+  const indexes = {
+    styles: styles ? styleCount(parts.get(styles)!, profile) : 0,
+    strings: strings ? stringCount(parts.get(strings)!, profile) : 0,
+  };
+  const expected = new Map(parts);
+  let removedCaches = 0,
+    changedCells = 0,
+    changedParts = 0,
+    recalculation = false,
+    documentIds = false;
+  function replace(path: string, bytes: Uint8Array) {
+    if (bytes === parts.get(path)) return;
+    expected.set(path, bytes);
+    changedParts++;
+  }
+  for (const [index, { path }] of sheets.entries()) {
+    const source = opened.document.workbook.sheets[index];
+    const edits = changes.get(source.id);
+    const sheet = preserveSheet(
+      indexes,
+      parts.get(path)!,
+      profile,
+      source,
+      edits,
+    );
+    replace(path, sheet.bytes);
+    changedCells += edits?.size ?? 0;
+    removedCaches += sheet.caches;
+    recalculation ||= sheet.formulas > 0;
+    documentIds ||= sheet.identifiers;
+  }
+  const main = preserveBook(parts.get(book)!, profile, recalculation);
+  requireProfile(
+    main.sheets.length === sheets.length &&
+      sheets.every(({ id }, index) => id === main.sheets[index]),
+    "workbook",
+  );
+  requireProfile(!opened.document.blocked.length, "package");
+  replace(book, main.bytes);
+  const files: Record<string, Uint8Array> = Object.create(null);
+  let total = 0;
+  for (const [path, bytes] of expected) {
+    total += bytes.length;
+    if (total > 128 * 1024 * 1024)
+      throw new InputIssue("limit", "Edited workbook exceeds expansion limits");
+    files[path] = bytes;
+  }
+  // No ZIP-level metadata is preserved. Use one fixed local timestamp for
+  // both headers and give repeated jobs on identical inputs the same output.
+  const bytes = zipSync(files, { level: 3, mtime: new Date(2000, 0, 1) });
+  if (bytes.length > inputLimit)
+    throw new InputIssue("limit", "Edited workbook exceeds 32 MiB");
+  return {
+    expected,
+    bytes,
+    summary: {
+      dialect: profile.dialect,
+      changedCells,
+      editedSheets: changes.size,
+      changedParts,
+      retainedParts: parts.size - changedParts,
+      removedCaches,
+      recalculation,
+      sourceLocation: main.location,
+      documentIds: documentIds || main.identifiers,
+    },
+  };
+}
+
+/** Compare every uncompressed entry independent of the workbook importer.
+ * Re-reading alone cannot notice dropped metadata or altered XML spelling. */
+async function verify(
+  bytes: Uint8Array<ArrayBuffer>,
+  expected: Parts,
+  current: Workbook,
+) {
+  const check = await unpack(bytes);
+  requireProfile(check.size === expected.size, "verification");
+  for (const [path, source] of expected) {
+    const value = check.get(path);
+    requireProfile(value?.length === source.length, "verification");
+    for (let i = 0; i < source.length; i++)
+      if (value[i] !== source[i]) throw new PreservationIssue("verification");
+  }
+  const { document } = decodeParts(check);
+  requireProfile(
+    !document.blocked.length &&
+      preservedChanges(document.workbook, current)?.size === 0,
+    "verification",
+  );
+  // The diff intentionally ignores caches in the editor snapshot. Verify the
+  // actual file independently so an old result can never be offered as fresh.
+  for (const sheet of document.workbook.sheets)
+    for (const { value } of storedCells(sheet)) {
+      if (typeof value === "object" && "formula" in value)
+        requireProfile(value.cached === undefined, "verification");
+    }
+}
+
+/** Reopen the original on every call. Nothing the caller reports about
+ * eligibility, omitted features or individual edits grants permission. */
+export async function preservedXlsx(
+  bytes: Uint8Array<ArrayBuffer>,
+  current: Workbook,
+) {
+  const start = performance.now();
+  const parts = await unpack(bytes),
+    opened = decodeParts(parts);
+  const decoded = performance.now();
+  let changes: ValueChanges | undefined;
+  try {
+    changes = preservedChanges(opened.document.workbook, current);
+  } catch {
+    // Structurally typed callers can pass an invalid sparse container.
+    changes = undefined;
+  }
+  if (!changes) return { status: "refused", reason: "edit" } as const;
+  if (!changes.size) return { status: "unchanged" } as const;
+  const compared = performance.now();
+  try {
+    const candidate = rewrite(parts, opened, changes);
+    const rewritten = performance.now();
+    try {
+      await verify(candidate.bytes, candidate.expected, current);
+    } catch (error) {
+      if (error instanceof InputIssue && error.code === "limit") throw error;
+      throw new PreservationIssue("verification");
+    }
+    return {
+      status: "ready",
+      ...candidate.summary,
+      bytes: candidate.bytes.buffer,
+      decodeMs: decoded - start,
+      compareMs: compared - decoded,
+      rewriteMs: rewritten - compared,
+      verifyMs: performance.now() - rewritten,
+    } as const;
+  } catch (error) {
+    if (error instanceof PreservationIssue)
+      return { status: "refused", reason: error.reason } as const;
+    throw error;
+  }
+}
