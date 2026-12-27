@@ -3,8 +3,7 @@ import {
   sheetObservers,
   type SheetCreation,
 } from "./sheet-creation.js";
-import { bindEntrySession } from "./formula-session.js";
-import { formulaInput } from "./formula-input.js";
+import { prepareEntrySession } from "./formula-session.js";
 import { createCalculation, type Calculation } from "./calculation.js";
 import { parseFormula } from "@dattum/formulas";
 import { numberFormatAt } from "./styles.js";
@@ -25,12 +24,11 @@ import { readStoredCell, type StoredValue, type Workbook } from "./workbook.js";
 type Permission = {
   editor: WorkbookEditor;
   references: EntryActions["references"];
-  bind: typeof bindEntrySession;
+  present: typeof prepareEntrySession;
   writeLiteral: EntryActions["apply"];
   formulas?: {
     entry: FormulaEntry;
     calculate: () => Calculation;
-    input: typeof formulaInput;
     replace: EntryActions["replace"];
   };
 };
@@ -235,11 +233,10 @@ export function createAuthoredWorkbook({
     owners.set(authorized, {
       editor,
       references: access.references,
-      bind: bindEntrySession,
+      present: prepareEntrySession,
       writeLiteral: access.apply,
       formulas: {
         entry: authorized,
-        input: formulaInput,
         replace: access.replace,
         calculate: () => createCalculation(editor),
       },
@@ -249,7 +246,7 @@ export function createAuthoredWorkbook({
   owners.set(entry, {
     editor,
     references: access.references,
-    bind: bindEntrySession,
+    present: prepareEntrySession,
     writeLiteral: access.apply,
   });
   return Object.freeze({ editor, ...grant, entry: Object.freeze(entry) });
