@@ -1,7 +1,7 @@
 import { pivotSourceCellLimit } from "./limit.js";
 import type { ImportedPivot } from "./pivot-types.js";
 import {
-  createSpreadsheet,
+  createWorkbookEditor,
   createWorkbook,
   parseAddress,
   storedCells,
@@ -164,12 +164,10 @@ export function readPivot(
   );
   const sheets = book.sheets.slice();
   sheets[target] = createWorkbook([{ id: dest.id, name: dest.name }]).sheets[0];
-  const editor = createSpreadsheet({
-    workbook: {
-      ...book,
-      sheets,
-      formats: book.formats?.filter((f) => f.sheetId !== dest.id),
-    },
+  const editor = createWorkbookEditor({
+    ...book,
+    sheets,
+    formats: book.formats?.filter((f) => f.sheetId !== dest.id),
   });
   const matches = book.tables?.filter(
     (t) =>

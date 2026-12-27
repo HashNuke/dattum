@@ -3,7 +3,7 @@ import type { PivotExport } from "./pivot-types.js";
 import {
   address,
   buildPivot,
-  createSpreadsheet,
+  createWorkbookEditor,
   createWorkbook,
   createTableSource,
   type Workbook,
@@ -56,10 +56,7 @@ export function pivotParts(
   const binding = book.tables?.find((t) => t.name === spec.source);
   if (!binding || (binding.rows - 1) * binding.columns > pivotSourceCellLimit)
     unsupported();
-  const source = createTableSource(
-    createSpreadsheet({ workbook: book }),
-    spec.source,
-  );
+  const source = createTableSource(createWorkbookEditor(book), spec.source);
   const input = (() => {
     try {
       return source.read();

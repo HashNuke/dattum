@@ -4,7 +4,7 @@ export type { XlsxObservedPart } from "./part-types.js";
 import type { ImportedPivot, PivotExport } from "./pivot-types.js";
 export type { ImportedPivot, PivotExport } from "./pivot-types.js";
 import {
-  createSpreadsheet,
+  createWorkbookEditor,
   createWorkbook,
   storedCells,
   type Workbook,
@@ -82,7 +82,7 @@ export async function importXlsx(
     warnings: Object.freeze(result.warnings),
     blocked: Object.freeze(result.blocked),
     workbook: workbook.tables?.length
-      ? createSpreadsheet({ workbook }).getWorkbook()
+      ? createWorkbookEditor(workbook).getWorkbook()
       : createWorkbook(
           workbook.sheets.map((sheet) => ({
             ...sheet,
