@@ -20,6 +20,7 @@ import { scan, attribute, type Parts } from "./xml.js";
 import { openPackage } from "./opc.js";
 import { strict, type Vocabulary } from "./vocabulary.js";
 import { InputIssue } from "./input-issue.js";
+import { observeDimensions, type XlsxSheetDimension } from "./dimensions.js";
 import { openingView } from "./opening.js";
 import { decodeText } from "./text.js";
 import { expandedTextLimit, cellLimit } from "./limit.js";
@@ -125,7 +126,9 @@ function worksheet(
     protected: boolean;
   },
   view: ReturnType<typeof openingView>,
+  reports: XlsxSheetDimension[],
 ) {
+  const dimensions = observeDimensions(sheetId);
   const cells: StoredCell[] = [];
   const columns = new Set<number>();
   let tableCount: number | null | undefined;
@@ -142,6 +145,7 @@ function worksheet(
     sheetNS,
     "worksheet",
     (path, tag) => {
+      dimensions.open(path, tag.attributes.ref?.value);
       if (path === "worksheet/sheetViews/sheetView") view.sheet(sheetId, tag);
       if (path === "worksheet/sheetProtection")
         budget.protected ||= locked(tag, "sheet", "objects", "scenarios");
@@ -254,6 +258,7 @@ function worksheet(
       else if (path === cellPath + "/is/rPh") warnings.add(phonetic);
     },
     (path, text) => {
+      dimensions.close(path, text);
       if (path === cellPath + "/v") {
         if (raw !== undefined || type === "inlineStr")
           throw Error("Invalid duplicate value");
@@ -271,6 +276,11 @@ function worksheet(
           (raw === "" && type !== "str" && type !== "inlineStr")
             ? undefined
             : literal(type, raw, shared);
+        // Record the position even if a style-only cell has no scalar to store.
+        dimensions.record(
+          position,
+          scalar !== undefined || formula !== undefined,
+        );
         if (typeof scalar === "string") budget.text += scalar.length;
         if (budget.text > expandedTextLimit)
           throw new InputIssue(
@@ -291,6 +301,7 @@ function worksheet(
   )
     throw Error("Invalid table count");
   if (!hasData) throw Error("Missing worksheet data");
+  reports.push(dimensions.finish());
   return cells;
 }
 
@@ -386,6 +397,7 @@ function readWorkbook(
   const styles = numericStyles(parts, mapped("styles"), profile, warnings);
   const shared = strings(parts, mapped("sharedStrings"), profile, warnings);
   const sources: SheetSource[] = [];
+  const reports: XlsxSheetDimension[] = [];
   const used = new Set<string>();
   const budget = { cells: 0, text: 0, blocked, protected: false };
   let hidden = 0,
@@ -482,6 +494,7 @@ function readWorkbook(
         refs,
         budget,
         view,
+        reports,
       ),
     });
     if (refs.length) {
@@ -588,6 +601,7 @@ function readWorkbook(
           }),
         })
       : workbook,
+    sheetDimensions: Object.freeze(reports),
     ...view.resolve(workbook, warnings),
     pivot,
     dialect,
