@@ -5,8 +5,9 @@ import {
   createWorkbook,
   createWorkbookPresenter,
   sheetCommand,
+  sheetVisibilityCommands,
 } from "@dattum/core";
-import { bindSheetStrip } from "@dattum/dom";
+import { bindSheetStrip, chooseHiddenSheet } from "@dattum/dom";
 import { SheetStrip } from "@dattum/react";
 
 /**
@@ -16,14 +17,26 @@ import { SheetStrip } from "@dattum/react";
  * @param {HTMLElement} react
  */
 export function mountSheets(plain, react) {
-  const { editor, entry, sheets } = createAuthoredWorkbook({
+  const { editor, entry, sheets, visibility } = createAuthoredWorkbook({
     source: "new",
     workbook: createWorkbook([{ id: "s", name: "Sales" }]),
     sheets: true,
+    visibility: true,
   });
   const a = createWorkbookPresenter(editor, { entry });
   const b = createWorkbookPresenter(editor, { entry });
-  const strip = bindSheetStrip(plain, a, { add: sheetCommand(sheets, a) });
+  const lifetime = new globalThis.AbortController();
+  /**
+   * @param {import("@dattum/core").WorkbookPresenter} presenter
+   * @param {HTMLElement} host
+   */
+  const options = (presenter, host) => ({
+    add: sheetCommand(sheets, presenter),
+    visibility: sheetVisibilityCommands(visibility, presenter, (search) =>
+      chooseHiddenSheet(host.ownerDocument.body, search, lifetime.signal),
+    ),
+  });
+  const strip = bindSheetStrip(plain, a, options(a, plain));
   const root = createRoot(react);
   root.render(
     createElement(
@@ -31,11 +44,12 @@ export function mountSheets(plain, react) {
       null,
       createElement(SheetStrip, {
         presenter: b,
-        options: { add: sheetCommand(sheets, b) },
+        options: options(b, react),
       }),
     ),
   );
   return () => {
+    lifetime.abort();
     root.unmount();
     strip.dispose();
     a.dispose();
