@@ -44,9 +44,14 @@ export function scan(
         ? transitional
         : undefined;
   const changes = effects();
+  // Part 2 §6.5.3 gives Relationships only its own namespace. The media
+  // types stream (§7.2.3.2.2) disallows compatibility processing entirely.
   const project =
-    vocabulary &&
-    markupCheck(vocabulary, changes, (prefix) => parser.resolve(prefix));
+    vocabulary || namespace === pkgNS
+      ? markupCheck(namespace, vocabulary, changes, (prefix) =>
+          parser.resolve(prefix),
+        )
+      : undefined;
   // Physical depth enforces input limits even for content never emitted.
   // Effective paths and value text advance only on retained tags.
   const raw: Action[] = [];
@@ -68,6 +73,8 @@ export function scan(
       attrs.some((a) => a.value.length > 32767)
     )
       throw new InputIssue("limit", "XML limits exceeded");
+    if (namespace === typesNS && tag.uri !== typesNS)
+      throw new InputIssue("unsupported", "Unsupported media types element");
     const parent = depth ? paths[depth - 1] : undefined;
     const action =
       raw[raw.length - 1] === "drop"
@@ -98,7 +105,9 @@ export function scan(
     if (run > limit || (!drop && text.length + value.length > limit))
       throw new InputIssue("limit", "XML text limit exceeded");
     if (drop) return;
-    if (depth) text += value;
+    // Both OPC streams have element-only content. Check each surviving
+    // chunk before an adjacent link or type declaration can reset it.
+    if (depth && namespace !== pkgNS && namespace !== typesNS) text += value;
     else if (/[^ \t\n\r]/.test(value)) malformed();
   };
   parser.on("text", append);
@@ -160,9 +169,8 @@ export function scan(
     parts.compatibility.set(file, changes);
 }
 
-/** These package streams do not share the spreadsheet extension rules.
- * The manifest has no compatibility processing. Be conservative about
- * relationship extensions until the package processor can select them. */
+/** Check the original manifest or the effective Relationships attributes.
+ * Neither allows xml:base to change the resolution of package targets. */
 export function packageAttributes(tag: SaxesTagNS, ...allowed: string[]) {
   for (const a of Object.values(tag.attributes)) {
     if (

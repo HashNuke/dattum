@@ -52,11 +52,12 @@ function tokens(value: string) {
 /** Project raw start tags to the events the spreadsheet reader can consume.
  * Opaque payloads stay in the original ZIP. No replacement XML is built. */
 export function markupCheck(
-  profile: Vocabulary,
+  namespace: string,
+  profile: Vocabulary | undefined,
   changes: Effects,
   resolve: (prefix: string) => string | undefined,
 ) {
-  const other = profile === strict ? transitional : strict;
+  const other = profile && (profile === strict ? transitional : strict);
   let choiceDepth = 0;
   const scopes: Scope[] = [];
   function prefix(name: string) {
@@ -66,10 +67,10 @@ export function markupCheck(
     return uri;
   }
   function understands(uri: string) {
-    return uri === profile.sheetNS || uri === profile.relNS;
+    return uri === namespace || uri === profile?.relNS;
   }
   function checkDialect(uri: string) {
-    if (uri === other.sheetNS || uri === other.relNS) conflict();
+    if (other && (uri === other.sheetNS || uri === other.relNS)) conflict();
   }
   function declare(base: Scope, ignore: string, process: string): Scope {
     // Only copy on declaration. Resolve Ignorable first even when it follows
@@ -107,7 +108,7 @@ export function markupCheck(
     if (choiceDepth && n < choiceDepth) choiceDepth = 0;
     // The extension starts at the extLst tag itself, including its
     // attributes. Saxes still checks well-formedness of the entire subtree.
-    if (tag.uri === profile.sheetNS && tag.local === "extLst") {
+    if (profile && tag.uri === namespace && tag.local === "extLst") {
       if (choiceDepth || !extensionOwners.has(parent)) unsupported();
       changes.extensions++;
       return "drop";
@@ -162,7 +163,7 @@ export function markupCheck(
         return "unwrap";
       if (
         n === choiceDepth + 1 &&
-        tag.uri !== profile.sheetNS &&
+        tag.uri !== namespace &&
         tag.local === "absPath"
       )
         return "drop";
@@ -178,12 +179,12 @@ export function markupCheck(
     checkDialect(tag.uri);
     // XML attribute order is immaterial. Inspect every surviving name for
     // dialect conflicts before reporting an otherwise unsupported feature.
-    let unknown = tag.uri !== profile.sheetNS;
+    let unknown = tag.uri !== namespace;
     if (qualified)
       for (const a of attrs) {
         if (!a.uri || a.uri === mc || a.uri === xmlns) continue;
         if (
-          a.uri === profile.relNS &&
+          a.uri === profile?.relNS &&
           ["id", "embed", "link"].includes(a.local)
         )
           continue;
