@@ -52,6 +52,16 @@ A shared label can appear on multiple worksheets. Each cell remains independentl
 
 When the workbook includes supported formulas, the copy keeps the expressions, removes saved numeric results on all sheets and requests calculation on open. The ZIP is rebuilt in the source dialect. **Download original** is the option for an exact copy of the complete file.
 
+### Change one repeated product name
+
+Choose **Open product sample** in the workbook demo. In Spreadsheet use **File → Open XLSX** with the [Strict](../../packages/xlsx/fixtures/labels-strict.xlsx) or [Transitional](../../packages/xlsx/fixtures/labels-transitional.xlsx) sample.
+
+1. On Orders, change A1 from Coffee to Mocha. A2 still reads Coffee.
+2. Select the Catalog tab. In Spreadsheet you can also enter `Catalog!A3` in the name box. A3 still reads Coffee.
+3. In Spreadsheet open **Review import**. Choose **Check edited copy** in either view. One cell changed, and the number of shared labels grew from four to five.
+4. Choose **Download edited copy**. Open it in an app that recalculates formulas. Check both Coffee cells and the 12.50% display in Orders E1.
+5. In Spreadsheet, close **Review import**. Return to Orders in the original document and undo the edit. Replace Tea in A3 with Coffee. In Spreadsheet reopen **Review import**. Choose **Check edited copy** again. One cell changed, the number of labels fell to three, and two references changed in the file. The second reference belongs to Catalog A2, which still reads Water.
+
 ### Prepare a reviewed copy in a browser host
 
 Use a build from this checkout or a later release that exports `@dattum/xlsx/preserve`. The published 0.0.1 package predates this entry. Hosts that only read files or build data-only copies can keep their existing imports. Keep each original with its own document. Two files can produce the same cells and carry different private metadata.

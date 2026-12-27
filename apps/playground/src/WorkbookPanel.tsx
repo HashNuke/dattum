@@ -6,6 +6,7 @@ import { parseDestination } from "./go-to";
 import { DeveloperDetails } from "./DeveloperDetails";
 import { save } from "./save";
 import metadataUrl from "../../../packages/xlsx/fixtures/metadata-transitional.xlsx?url&inline";
+import productUrl from "../../../packages/xlsx/fixtures/labels-transitional.xlsx?url&inline";
 import zip64Url from "../../../packages/xlsx/fixtures/zip64/Always-stream.xlsx?url&inline";
 import alternateUrl from "../../../packages/xlsx/fixtures/alternate-transitional.xlsx?url&inline";
 import sampleUrl from "../../../packages/xlsx/fixtures/formulas.xlsx?url&inline";
@@ -167,6 +168,13 @@ export function WorkbookPanel({
               label: "Open metadata sample",
               loaded:
                 "Change A2 to Tea and B1 to 8. Choose Check edited copy to review both changes and keep the formatting.",
+            },
+            {
+              url: productUrl,
+              name: "Products.xlsx",
+              label: "Open product sample",
+              loaded:
+                "Change A1 to Mocha. A2 and Catalog!A3 should still say Coffee. Choose Check edited copy.",
             },
             {
               url: zip64Url,
