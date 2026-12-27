@@ -39,7 +39,11 @@ Use the same Chromium setup as the presentation benchmark. Run one fresh browser
 ```sh
 npm run bench:xlsx -- --rows 50000 --out ../xlsx-50k.json
 npm run bench:xlsx -- --rows 100000 --out ../xlsx-100k.json
+npm run bench:xlsx -- --rows 50000 --dialect strict --out ../strict-50k.json
+npm run bench:xlsx -- --rows 100000 --dialect strict --out ../strict-100k.json
 ```
+
+The input is identical for both targets. The optional `--dialect` selects `transitional` (default) or `strict` for the data-only copy. Each run records `outputDialect` and checks that the reopened copy has the requested vocabulary. Compare default output with older reports first. Compare different targets separately.
 
 The deterministic Stock worksheet spans 52 columns. A, B, C and AZ hold text, a row number, a Boolean and three times the row number. Orders adds three populated cells. The script opens the file offline, jumps to the last AZ value, applies -7, scrolls to the top left, returns to the edited cell, downloads a data-only copy and reopens it. At both large presets it cancels another export and another import and checks the previous edit.
 
