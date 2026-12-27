@@ -21,6 +21,9 @@ function rewrite(
   changes: ValueChanges,
 ) {
   const graph = preservationGraph(parts, opened);
+  // Recovery is acceptable for viewing. A reviewed copy must retain one
+  // consistent source window, regardless of the live presenter selection.
+  requireProfile(!opened.document.openingIssue, "workbook");
   const { styles, strings, book, sheets, profile } = graph;
   // Charge untouched parts first, then each sheet and workbook in output
   // order. A later sheet cannot reclaim bytes of an already retained part.
@@ -60,6 +63,7 @@ function rewrite(
     reindexedCells = 0,
     changedCells = 0,
     changedParts = 0,
+    hasView = false,
     recalculation = false,
     documentIds = false;
   function replace(path: string, bytes: Uint8Array) {
@@ -79,6 +83,7 @@ function rewrite(
       edits,
     );
     replace(path, sheet.bytes);
+    hasView ||= sheet.hasView;
     changedCells += edits?.size ?? 0;
     reindexedCells += sheet.reindexed;
     removedCaches += sheet.caches;
@@ -87,7 +92,8 @@ function rewrite(
   }
   const main = preserveBook(parts.get(book)!, profile, recalculation, budget);
   requireProfile(
-    main.sheets.length === sheets.length &&
+    (!hasView || main.views === 1) &&
+      main.sheets.length === sheets.length &&
       sheets.every(({ id }, index) => id === main.sheets[index]),
     "workbook",
   );
@@ -150,6 +156,7 @@ async function verify(
   expected: Parts,
   current: Workbook,
   shared: ReturnType<typeof rewrite>["shared"],
+  source: ReturnType<typeof decodeParts>,
 ) {
   const check = await unpack(bytes);
   requireProfile(check.size === expected.size, "verification");
@@ -180,6 +187,9 @@ async function verify(
   }
   requireProfile(
     !document.blocked.length &&
+      !document.openingIssue &&
+      document.activeSheetId === source.document.activeSheetId &&
+      reopened.view.verificationKey() === source.view.verificationKey() &&
       preservedChanges(document.workbook, current)?.size === 0,
     "verification",
   );
@@ -230,6 +240,7 @@ export async function preservedXlsx(
         candidate.expected,
         current,
         candidate.shared,
+        opened,
       );
     } catch (error) {
       if (error instanceof InputIssue && error.code === "limit") throw error;

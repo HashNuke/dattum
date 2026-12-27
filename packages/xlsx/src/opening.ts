@@ -23,9 +23,17 @@ const messages = {
 export function openingView() {
   let containers = 0,
     views = 0,
+    firstSheet: number | undefined,
+    sheetViews = 0,
     position: number | undefined;
-  const selection = new Map<string, boolean>();
+  const selection = new Map<string, boolean | undefined>();
   return {
+    // At most one entry per sheet, including views without a selection
+    // flag. A reference to a missing window drops its entry even if the
+    // workbook's activeTab still points at the same sheet.
+    verificationKey() {
+      return JSON.stringify([firstSheet, sheetViews, ...selection]);
+    },
     workbook(path: string, { attributes }: SaxesTagNS) {
       if (path === "workbook/bookViews") containers++;
       if (path !== "workbook/bookViews/workbookView") return;
@@ -33,17 +41,19 @@ export function openingView() {
       if (views !== 1) return;
       if ((attributes.visibility?.value ?? "visible") !== "visible")
         throw new InputIssue("unsupported", "Unsupported workbook window");
+      if (attributes.firstSheet)
+        firstSheet = tabIndex(attributes.firstSheet.value);
       if (attributes.activeTab) position = tabIndex(attributes.activeTab.value);
     },
     sheet(id: string, { attributes }: SaxesTagNS) {
+      sheetViews++;
       if (tabIndex(attributes.workbookViewId?.value) !== 0) return;
       // The last definition for this window replaces all earlier flags.
-      if (attributes.tabSelected)
-        selection.set(
-          id,
+      selection.set(
+        id,
+        attributes.tabSelected &&
           /^(1|true)$/.test(attributes.tabSelected.value.trim()),
-        );
-      else selection.delete(id);
+      );
     },
     resolve(
       { sheets }: Workbook,
@@ -63,7 +73,8 @@ export function openingView() {
       }
       if (views > 1) warn("multiple");
       for (const [id, selected] of selection) {
-        if ((id === current.id) !== selected) warn("selection");
+        if (selected !== undefined && (id === current.id) !== selected)
+          warn("selection");
       }
       return {
         ...(issue && { openingIssue: issue }),

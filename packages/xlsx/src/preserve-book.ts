@@ -1,4 +1,5 @@
 import type { SaxesTagNS } from "saxes";
+import { tabIndex } from "./opening.js";
 import {
   officeOmissions,
   officeShape,
@@ -99,6 +100,8 @@ export function preserveBook(
     last = -1,
     afterSheets = -1;
   let views = 0,
+    first = 0,
+    active = 0,
     hasCalculation = false,
     identifiers = false;
   let alternate: OfficeShape | undefined;
@@ -178,7 +181,9 @@ export function preserveBook(
           break;
         case "workbook/bookViews/workbookView":
           book(++views === 1);
-          checkAttributes(tag, [], "workbook", (a) => {
+          first = tabIndex(attrs.firstSheet?.value ?? "0");
+          active = tabIndex(attrs.activeTab?.value ?? "0");
+          checkAttributes(tag, ["activeTab", "firstSheet"], "workbook", (a) => {
             if (
               a.uri !== namespaces[1] ||
               !selected.has(a.uri) ||
@@ -266,6 +271,13 @@ export function preserveBook(
       }
     },
   });
-  book(sheets.length);
-  return { bytes: output, sheets, location: omissions.paths > 0, identifiers };
+  // Both positions address the full list, which follows bookViews.
+  book(sheets[first] && sheets[active]);
+  return {
+    bytes: output,
+    sheets,
+    views,
+    location: omissions.paths > 0,
+    identifiers,
+  };
 }
