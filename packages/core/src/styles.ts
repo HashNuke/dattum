@@ -1,6 +1,10 @@
-import { coversArea, coversCell, validArea } from "./geometry.js";
+import { coversArea, validArea } from "./geometry.js";
 import { intersects } from "./layout.js";
-import { internAppearance, type CellAppearance } from "./appearance.js";
+import {
+  internAppearance,
+  lastFormat,
+  type CellAppearance,
+} from "./appearance.js";
 import { checkCode, formatNumber, type NumberFormatCode } from "./numbers.js";
 import { sheetById, type Workbook } from "./workbook.js";
 import type { Insertion } from "./structural.js";
@@ -35,15 +39,7 @@ export function numberFormatAt(
   book: Workbook,
   at: Cell & { sheetId: string },
 ): NumberFormatCode {
-  const { sheetId, row, column } = at;
-  const ranges = book.formats ?? emptyFormats;
-  for (let i = ranges.length - 1; i >= 0; i--)
-    if (
-      ranges[i].code !== undefined &&
-      coversCell(ranges[i], sheetId, row, column)
-    )
-      return ranges[i].code!;
-  return "General";
+  return lastFormat(book, at, "code")?.code ?? "General";
 }
 export function numericText(
   book: Workbook,

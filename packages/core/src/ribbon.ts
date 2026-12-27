@@ -1,3 +1,4 @@
+import { sameCell } from "./geometry.js";
 import { splitsMerge } from "./styles.js";
 import { appearanceAt, type CellAppearance } from "./appearance.js";
 import type { MenuContext, MenuCommand, MenuGroup } from "./menus.js";
@@ -24,53 +25,41 @@ export function styleBlocks<T>(
     right = r.column + r.columns;
   const ys = new Set([r.row, end]),
     xs = new Set([r.column, right]);
-  for (const s of book.formats ?? []) {
-    if (s.sheetId !== sheetId || s[layer] === undefined || !intersects(r, s))
-      continue;
-    ys.add(Math.max(s.row, r.row));
-    ys.add(Math.min(s.row + s.rows, end));
-    xs.add(Math.max(s.column, r.column));
-    xs.add(Math.min(s.column + s.columns, right));
-    if ((ys.size - 1) * (xs.size - 1) > 1024) return;
+  function partition(area: typeof r & { sheetId: string }) {
+    if (area.sheetId !== sheetId || !intersects(r, area)) return true;
+    ys.add(Math.max(area.row, r.row)).add(Math.min(area.row + area.rows, end));
+    xs.add(Math.max(area.column, r.column)).add(
+      Math.min(area.column + area.columns, right),
+    );
+    return (ys.size - 1) * (xs.size - 1) <= 1024;
   }
-  for (const merge of book.layout ?? []) {
-    if (
-      merge.kind !== "merge" ||
-      merge.sheetId !== sheetId ||
-      !intersects(r, merge)
-    )
-      continue;
-    ys.add(merge.row);
-    ys.add(merge.row + merge.rows);
-    xs.add(merge.column);
-    xs.add(merge.column + merge.columns);
-    if ((ys.size - 1) * (xs.size - 1) > 1024) return;
-  }
+  for (const style of book.formats ?? [])
+    if (style[layer] !== undefined && !partition(style)) return;
+  // formatRange already includes the full extent of intersecting merges.
+  for (const merge of book.layout ?? [])
+    if (merge.kind === "merge" && !partition(merge)) return;
   const y = [...ys].sort((a, b) => a - b),
     x = [...xs].sort((a, b) => a - b);
-  let hiddenStyles = false;
-  const result = y.slice(0, -1).flatMap((row, i) =>
-    x.slice(0, -1).flatMap((column, j) => {
-      const merge = mergeAt(book, { sheetId, row, column });
-      if (merge && (merge.row !== row || merge.column !== column)) {
-        // A whole-merge write would destroy hidden formatting on unmerge.
-        if (read(book, { sheetId, row, column }) !== read(book, merge))
-          hiddenStyles = true;
-        return [];
+  const blocks = [];
+  for (let i = 0; i < y.length - 1; i++) {
+    for (let j = 0; j < x.length - 1; j++) {
+      const at = { sheetId, row: y[i], column: x[j] };
+      const merge = mergeAt(book, at);
+      const value = read(book, at);
+      if (merge && !sameCell(at, merge)) {
+        // A partial write would overwrite covered formatting on unmerge.
+        if (value !== read(book, merge)) return;
+        continue;
       }
-      return [
-        {
-          sheetId,
-          row,
-          column,
-          rows: merge?.rows ?? y[i + 1] - row,
-          columns: merge?.columns ?? x[j + 1] - column,
-          value: read(book, { sheetId, row, column }),
-        },
-      ];
-    }),
-  );
-  return hiddenStyles ? undefined : result;
+      blocks.push({
+        ...at,
+        rows: merge?.rows ?? y[i + 1] - at.row,
+        columns: merge?.columns ?? x[j + 1] - at.column,
+        value,
+      });
+    }
+  }
+  return blocks;
 }
 const cache = new WeakMap<
   Snapshot,
