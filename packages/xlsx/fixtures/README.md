@@ -35,3 +35,9 @@ Run `python3 packages/xlsx/fixtures/dialects.py` from the checkout root to recre
 Each Orders sheet contains Coffee in A1, 5 in B1, a B1*2 formula with cached 10 in C1, TRUE in D1 and 0.125 displayed as 12.50% in E1. A2 and B2 literally contain the Strict and Transitional SpreadsheetML namespace URLs, in that order. Converting the workbook must preserve both strings.
 
 For each file the four SpreadsheetML parts passed their respective fifth edition ECMA-376 markup schemas. The two relationship parts and the type manifest passed the Part 2 schemas. The Open XML SDK 3.5.1 Microsoft365 validator reported zero errors. LibreOffice Calc 26.2.7.3 opened each without prompting and recalculated C1 to 28 after changing B1 to 14. Both the Calc Office Open XML and Calc MS Excel 2007 XML filters saved Transitional workbooks in this test. These are handmade fixtures. Application-produced Strict input and desktop Excel verification remain open.
+
+## Local hyperlink example
+
+`calc-catalog.xlsx` comes from LibreOffice Calc 26.2.7.3 via UNO on Linux, en-US. Create **Catalog** from an empty spreadsheet, insert a URL field in A1 displaying **View catalog** with the reserved test destination `https://example.invalid/fixture/catalog`, enter 5 in B1 and `=B1*2` in C1. Recalculate and save using **Calc Office Open XML**. Calc reopened the source without prompting, showing 10 in C1. The source passed Open XML SDK 3.5.1 validation for Microsoft 365. The source hash and the external relationship are checked in `catalog.test.ts`.
+
+The expected import shows the label, 5 and a cached 10. Only the original keeps the link. A data-only copy after editing B1 to 14 should retain the label and formula, with a recalculated result of 28 in Calc. Never follow the link during verification.
