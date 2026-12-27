@@ -136,3 +136,26 @@ For an independent producer, use LibreOffice Calc 26.2.7.3. Name the first sheet
 | opening-transitional.xlsx | 1669927ca43d9efaac6b8260905b01d3bd14bc465f8b213a001ef3bf91271a37 |
 
 Calc opened all three files on Catalog. Open XML SDK 3.5.1 accepted all three in both validation modes. All eight parts in each synthetic workbook passed the applicable schemas. The Calc workbook, worksheets and styles passed the raw Transitional schema. Calc wrote `xml:space` on shared text, which the raw schema rejected. Keep this producer case separate from the schema-positive pair.
+
+## Hidden worksheet controls
+
+Run `python3 packages/xlsx/fixtures/hidden_tabs.py` from the repository root to reproduce four synthetic files without invoking the product reader or writer. In each workbook, the fourth worksheet is selected, the first visible one is Orders and the relationships start with Catalog. The workbook order governs the saved index. The **hidden-links** pair tests calculation across worksheet boundaries. The **hidden** pair has only local arithmetic.
+
+| Worksheet |  ID | State              | A1         |  B2 | C2 local      | C2 with links           |
+| --------- | --: | ------------------ | ---------- | --: | ------------- | ----------------------- |
+| Rates     |  61 | hidden             | Duty       |   3 | B2*2 gives 6  | Orders!B2*2 gives 10    |
+| Orders    |   7 | visible by default | Coffee     |   5 | B2*2 gives 10 | Internal!B2+B2 gives 12 |
+| Internal  |  99 | veryHidden         | Adjustment |   7 | B2*2 gives 14 | B2*2 gives 14           |
+| Catalog   |  13 | visible explicitly | Cocoa      |  11 | B2*2 gives 22 | Rates!C2+B2 gives 21    |
+
+Each synthetic file passed the eight part schemas and Open XML SDK 3.5.1 validation. Calc 26.2.7.3 opened on Catalog and recalculated all four C2 values. With links, changing Orders B2 to 8 yielded 16, 15, 14 and 27. Saving again in Calc changed Internal to ordinary hidden in all four files. Verify the XML directly when checking the two states.
+
+The independent **hidden-calc.xlsx** was created in LibreOffice Calc 26.2.7.3. Add Rates, Orders and Catalog in order. Use the same A1 and B2 values and local formulas from the table. Hide Rates, select Catalog and save as Office Open XML. The SDK accepted this file. The raw Transitional schema accepted the workbook, worksheets and styles. Its shared-string xml:space attribute failed the raw schema.
+
+| Input                          | SHA-256                                                          |
+| ------------------------------ | ---------------------------------------------------------------- |
+| hidden-calc.xlsx               | b9f0def78908f4a75fa34326666a66b3f4da5fa1ff13a6c412d60db42a35643b |
+| hidden-links-strict.xlsx       | b8cd554c03d4e41437fb7d5c55983bc155b6fb655da022defc0a51cc247facff |
+| hidden-links-transitional.xlsx | 87263cbb8ba140cb607f4e6371ad5a3492672727f734e6da2878efe28e03fe6b |
+| hidden-strict.xlsx             | 1864e66a305781b39bb8dd1cd8f8b047220c6440a0b026be851aad7e6efc9b59 |
+| hidden-transitional.xlsx       | c5752d56e475a2c78f4b92deb053387423693243191b60ba5565d621a1da023f |
