@@ -45,3 +45,19 @@ git diff -- apps/playground/src/schema-summary.json
 For a new source revision retain the previous source identity and results separately. Recount each file independently. The `counts` digest covers the UTF-8 compact JSON array ordered by file name. Each row holds the file name and raw XSD counts of element, attribute, simpleType, complexType and enumeration nodes in that order. Include local declarations and references. Check the total of all XSD nodes independently too.
 
 The totals include other Office vocabularies. Some requirements exist only in prose, including Part 3. Other editions, implementation differences, extensions, application behavior and worksheet fidelity need separate evidence. See [the fixture example](../usage/workbooks.md#compare-declarations) and [workbook release checks](release-checks.md#reproduce-the-workbook-exercises).
+
+## Check an imported workbook
+
+Rebuild the two synthetic inputs with `python3 packages/xlsx/fixtures/dialects.py`. The [fixture register](../../packages/xlsx/fixtures/README.md#dialect-pair) identifies their hashes, expected values, creator and separate verification steps. Use `npm test -- packages/xlsx` to check the original XML, relationship types, owner-relative resolution, matching dialects, cell values and negative cases.
+
+Set `DATTAM_OUTPUT` to an existing scratch directory and run `npm run test:xlsx` with Chromium available. The browser test opens the Strict input, edits B1, attempts to open a contradictory workbook, verifies that undo still works, restores the edit and downloads the unchanged original and an explicitly converted data-only copy. It compares original bytes and reopens the converted file offline. The file retained as `strict-copy.xlsx` is the **Transitional** output of this exercise.
+
+To verify these cases independently, inspect the raw XML before opening a file in a spreadsheet application.
+
+1. Unzip the nested schema archives specified by the source pins into separate directories. Preserve each archive's relative file names for XSD imports. Use Part 2 for both dialects.
+2. With a namespace-aware XML Schema validator, validate `[Content_Types].xml` against `opc-contentTypes.xsd`, and the two relationship parts against `opc-relationships.xsd`. Resolve the unique officeDocument target. Check that the relationship type and the workbook root namespace identify the same dialect.
+3. Check each sample's workbook, worksheet, styles and shared strings directly against Part 1 `sml.xsd` for Strict and Part 4 `sml.xsd` for Transitional. Each workbook must fail against the other dialect. The data-only conversion includes just the workbook and worksheet in addition to the three package parts.
+4. Check the original ZIPs separately with the Open XML SDK. Its reader may present normalized XML. Keep the raw namespace checks independent of SDK validation.
+5. Open the converted file in Calc. B1 should be 14 and C1 should calculate 28. After changing B1 to 18, C1 should calculate 36. E1 is 0.125 with its percent style removed. Check A2 and B2 against the literal text in the source files. Repeat in Excel before claiming Excel results.
+
+These steps describe the synthetic pair. Other packages can include many additional parts with their own schemas, relationship rules and extension processing.
