@@ -295,5 +295,6 @@ export { mountFilterGrid } from "./filter-grid.js";
 export { bindWorksheetView } from "./view.js";
 export { bindFormulaHighlights } from "./formula-highlights.js";
 export { bindFormulaBar, type FormulaBarBinding } from "./formula-bar.js";
+export { chooseHiddenSheet } from "./sheet-picker.js";
 export { bindSheetStrip, type SheetStripOptions } from "./sheet-strip.js";
 export { bindNameBox, type NameBoxOptions } from "./name-box.js";

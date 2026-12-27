@@ -1,3 +1,4 @@
+import { freeze, empty } from "./immutable.js";
 import { coversCell } from "./geometry.js";
 import { sheetById, readStoredCell, type Workbook } from "./workbook.js";
 import type { Cell } from "./index.js";
@@ -21,7 +22,6 @@ export type LayoutEdit =
   | Merge
   | Readonly<Position & { kind: "unmerge" }>
   | Readonly<Omit<ColumnWidth, "pixels"> & { pixels: number | null }>;
-export const emptyLayout: Layout = Object.freeze([]);
 /** Find the area containing a position, including its anchor. */
 export function mergeAt(book: Workbook, at: Position): Merge | undefined {
   return book.layout?.find(
@@ -51,7 +51,7 @@ export function patchLayout(
 ): Layout {
   if (!Array.isArray(edits) || edits.length > 256)
     throw Error("Invalid layout batch");
-  const result = [...(book.layout ?? [])];
+  const result = [...(book.layout ?? empty)];
   let visits = 0;
   for (let i = 0, length = edits.length; i < length; i++) {
     const edit: LayoutEdit = edits[i],
@@ -77,7 +77,7 @@ export function patchLayout(
       )
         throw Error("Invalid column width");
       if (restore && previous >= 0) throw Error("Duplicate column width");
-      result[previous < 0 ? result.length : previous] = Object.freeze({
+      result[previous < 0 ? result.length : previous] = freeze({
         kind,
         sheetId,
         column,
@@ -109,7 +109,7 @@ export function patchLayout(
       (visits += rows * columns) > 100000
     )
       throw Error("Invalid merge dimensions or batch limit");
-    const area = Object.freeze({ kind, sheetId, row, column, rows, columns });
+    const area = freeze({ kind, sheetId, row, column, rows, columns });
     if (
       result.some(
         (r) =>
@@ -143,7 +143,7 @@ export function patchLayout(
       : a.column - b.column ||
         (a.kind === "merge" ? a.row : -1) - (b.kind === "merge" ? b.row : -1),
   );
-  return Object.freeze(result);
+  return freeze(result);
 }
 export function insertLayout(
   book: Workbook,
@@ -163,11 +163,9 @@ export function insertLayout(
     if (restricted) throw Error("Protected layout");
     if (start + length + count > (axis === "column" ? 16384 : 1048576))
       throw Error("Layout overflow");
-    return Object.freeze({ ...r, [axis]: start + count });
+    return freeze({ ...r, [axis]: start + count });
   });
-  return next.every((r, i) => book.layout![i] === r)
-    ? undefined
-    : Object.freeze(next);
+  return next.every((r, i) => book.layout![i] === r) ? undefined : freeze(next);
 }
 
 // Expanding to include one merge may intersect another. Every additional
@@ -190,7 +188,7 @@ export function expandRange(
         columns =
           Math.max(m.column + m.columns, range.column + range.columns) - column;
       if (rows === range.rows && columns === range.columns) continue;
-      range = Object.freeze({ row, column, rows, columns });
+      range = freeze({ row, column, rows, columns });
       changed = true;
     }
   }

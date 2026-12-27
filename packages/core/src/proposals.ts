@@ -1,3 +1,4 @@
+import { freeze } from "./immutable.js";
 import { isLiteral } from "./workbook.js";
 import { coordinate } from "./structural.js";
 import type { CellChange, CellWrite } from "./transactions.js";
@@ -106,7 +107,7 @@ function capture(request: TransactionRequest) {
     if (units > 4 * 1024 * 1024)
       fail("tooLarge", "operations", "Transaction text limit exceeded", i);
     writes.push(
-      Object.freeze({ kind: "setCell", row, column, sheetId, expected, value }),
+      freeze({ kind: "setCell", row, column, sheetId, expected, value }),
     );
   }
   // Fixed field order, finite scalars and explicit blank fields make this representation unambiguous.
@@ -170,16 +171,16 @@ export function localTransactions(
             "Transaction ID reused with different intent",
           );
         if (saved)
-          return Object.freeze({
+          return freeze({
             ok: true,
             previewId: saved.previewId,
-            changes: Object.freeze([]),
+            changes: freeze([]),
             receipt: saved.receipt,
           });
         const changes = prepare(baseRevision, writes);
         const previewId = open?.previewId ?? Symbol(transactionId);
         remember(pending, transactionId, { ...input, previewId }, 16);
-        return Object.freeze({ ok: true, changes, previewId });
+        return freeze({ ok: true, changes, previewId });
       } catch (error) {
         return {
           ok: false,
@@ -208,13 +209,13 @@ export function localTransactions(
       if (!plan) throw Error("Unknown or expired preview");
       const { transactionId, intent, baseRevision, writes } = plan;
       const batch = prepare(baseRevision, writes);
-      const affected = Object.freeze(batch.map(coordinate));
+      const affected = freeze(batch.map(coordinate));
       let receipt!: TransactionReceipt;
       // Record acceptance before notifying observers, including for no-ops.
       publish(
         batch,
         (revision) => {
-          receipt = Object.freeze({ transactionId, revision, affected });
+          receipt = freeze({ transactionId, revision, affected });
           pending.delete(transactionId);
           remember(
             accepted,

@@ -87,19 +87,26 @@ export function internAppearance(
   pool.set(key, style);
   return style;
 }
+// The two formatting layers have the same ordering and rectangle rules.
+// Only the requested layer participates. In particular a null appearance
+// clears an earlier style without also clearing its number format.
+export function lastFormat(
+  book: Workbook,
+  { sheetId, row, column }: Cell & { sheetId: string },
+  layer: "appearance" | "code",
+) {
+  const ranges = book.formats;
+  if (!ranges) return;
+  for (let i = ranges.length - 1; i >= 0; i--) {
+    const range = ranges[i];
+    if (range[layer] !== undefined && coversCell(range, sheetId, row, column))
+      return range;
+  }
+}
 /** Resolve the shared visual style without merging numeric codes or custom display callbacks. */
 export function appearanceAt(
   book: Workbook,
   at: Cell & { sheetId: string },
 ): CellAppearance | undefined {
-  const ranges = book.formats;
-  if (!ranges) return;
-  for (let i = ranges.length - 1; i >= 0; i--) {
-    const r = ranges[i];
-    if (
-      r.appearance !== undefined &&
-      coversCell(r, at.sheetId, at.row, at.column)
-    )
-      return r.appearance ?? undefined;
-  }
+  return lastFormat(book, at, "appearance")?.appearance ?? undefined;
 }

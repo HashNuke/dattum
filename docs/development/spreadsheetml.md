@@ -111,6 +111,22 @@ These steps describe the synthetic pair. Other packages can include many additio
 
 ### Verify hidden sheets independently
 
+The [worksheet visibility walkthrough](../../apps/playground/visibility-scenario.ts)
+checks the main editor and workbook demo in Chromium. It loads the Strict and
+Transitional links fixtures and a separate LibreOffice file offline. The
+checks compare tab order, selection after Undo and Redo, current and original
+counts, cached values, hidden names in the chooser and exact downloaded bytes.
+They cover a 320-pixel phone and desktop. The starter workbook also exercises
+keyboard navigation in a landscape viewport.
+
+To reproduce the file case by hand, open the links fixture on Catalog.
+Show Rates. Catalog remains active. Close Import details if it is open,
+select the Rates tab and check C2 for 10. Undo moves to Orders.
+Redo puts Rates back before Orders. The original still includes the hidden
+Rates and veryHidden Internal worksheets. The Calc fixture has one hidden
+sheet and the saved value 6 in Rates C2. Showing the last hidden tab must
+leave the original warning and the edited-copy restriction intact.
+
 Use the [five controls](../../packages/xlsx/fixtures/README.md#hidden-worksheet-controls) and the [interactive walkthrough](../usage/workbooks.md#try-a-workbook-with-hidden-sheets). Set `DATTUM_OUTPUT` to an existing scratch directory and run `npm run test:contents`. The two `hidden-original-*.xlsx` files must match the corresponding `hidden-links-*.xlsx` inputs byte for byte. This verifies the original bytes only. Generating new files with hidden sheets needs a separate test.
 
 | Check                                     | Expected observation                                                                                                                                                           |

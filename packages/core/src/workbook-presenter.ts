@@ -1,9 +1,9 @@
+import { freeze } from "./immutable.js";
 import type { ActiveDrafts } from "./name-box.js";
 import type { WorksheetDestination } from "./destination.js";
-import { listen, type SheetDelta } from "./changes.js";
-import { sheetViews } from "./sheet-creation.js";
+import { listen } from "./changes.js";
+import { watchSheets } from "./sheet-creation.js";
 import { sameCell, coversArea } from "./geometry.js";
-import { tableAt } from "./tables.js";
 import { entryPermission, type WorkbookEntry } from "./authored.js";
 import type { Calculation } from "./calculation.js";
 import type { Formats } from "./styles.js";
@@ -80,11 +80,21 @@ export function createWorkbookPresenter(
 ) {
   const { entry } = options;
   const grant = entry && entryPermission(editor, entry);
-  const formulas = grant?.formulas;
-  if (formulas && options.calculate !== undefined)
-    throw Error("Formula entry owns its calculation");
+  const session = grant?.present(
+    entry!,
+    grant.formulas,
+    options,
+    (): { token?: object; text: string; formula: boolean } => ({
+      token: draft,
+      text: state.draft,
+      formula: state.formulaDraft,
+    }),
+    replaceDraft,
+  );
   const paste = entry ?? editor;
-  const calculation = formulas?.calculate() ?? options.calculate?.(editor);
+  const calculation: Calculation | undefined = session
+    ? session.calculation
+    : options.calculate?.(editor);
   let disposed = false;
   let showFormulas = false;
   let submitting: number | undefined;
@@ -131,22 +141,19 @@ export function createWorkbookPresenter(
   function snapshot() {
     let book = editor.getWorkbook(),
       sheet = visibleSheetById(book, sheetId);
-    // A facade wrapping both observable handles cannot be enrolled in
-    // the private sheet observer. Re-read after its cleanup, which can
-    // throw or publish a newer revision synchronously.
+    // Custom editors may replace the whole roster without a sheet delta.
+    // Cleanup can trigger another revision, so re-read the snapshot.
     if (!sheet) {
-      forget(sheetId)?.();
+      leave(sheetId)?.();
       book = editor.getWorkbook();
       sheet = visibleSheetById(book, sheetId)!;
     }
     const anchor = (at: Cell) => {
       const m = mergeAt(book, { ...at, sheetId });
-      return m ? Object.freeze({ row: m.row, column: m.column }) : at;
+      return m ? freeze({ row: m.row, column: m.column }) : at;
     };
     const previous = cursor();
-    const selection = anchor(
-      previous?.anchor ?? Object.freeze({ row: 0, column: 0 }),
-    );
+    const selection = anchor(previous?.anchor ?? freeze({ row: 0, column: 0 }));
     let extent = previous?.extent && anchor(previous.extent);
     let header = previous?.header;
     // A reference to either end of a merge can resolve to its one anchor.
@@ -183,12 +190,11 @@ export function createWorkbookPresenter(
         }
       : undefined;
     const editFormula =
-      !!formulas &&
       formula &&
       value.cached === undefined &&
-      !tableAt(book, sheetId, selection);
+      !!session?.canEditFormula(book, sheetId, selection);
     const readOnly = !!whole || (typeof value === "object" && !editFormula);
-    return Object.freeze({
+    return freeze({
       sheetId,
       format: formats.format,
       /** Read the live scalar for a trusted formula at this revision. Throws on stale reads or disposal. */
@@ -196,7 +202,7 @@ export function createWorkbookPresenter(
       /** This view has a trusted entry capability for direct cell commands. */
       canEditCells: !!grant,
       /** A trusted authored entry permits explicit formula drafts. */
-      canEditFormulas: !!formulas,
+      canEditFormulas: !!grant?.formulas,
       /** Show source in this view without changing clipboard data. */
       showFormulas,
       /** Whether the pending draft or selected editable value is formula source. */
@@ -225,7 +231,7 @@ export function createWorkbookPresenter(
         ? !readOnly
         : value === undefined || typeof value === "string",
       cacheStatus: cached
-        ? book.revision
+        ? (book.contentRevision ?? book.revision)
           ? "stale"
           : "unverified"
         : undefined,
@@ -267,13 +273,16 @@ export function createWorkbookPresenter(
     }
     return published;
   }
-  function forget(id: string) {
-    cursors.delete(id);
+  function leave(id: string, fallback?: string) {
+    // Removed sheets lose their view. Hidden sheets keep the complete cursor
+    // for a later explicit return, including extended and header selections.
+    if (!fallback) cursors.delete(id);
     if (sheetId === id) {
       visit++;
       // Only an appended sheet can be removed. The previous visible tab
       // is the last one left, even with hidden sheets at the physical end.
-      sheetId = editor.getWorkbook().sheets.filter(isVisible).at(-1)!.id;
+      sheetId =
+        fallback ?? editor.getWorkbook().sheets.filter(isVisible).at(-1)!.id;
       error =
         draft || proposal
           ? "This sheet was removed. Its pending edit was cancelled."
@@ -291,24 +300,16 @@ export function createWorkbookPresenter(
         };
     }
   }
-  function reconcile(delta: SheetDelta) {
-    const cleanup = delta.action === "remove" ? forget(delta.id) : undefined;
-    update();
-    return cleanup;
-  }
   const stop = editor.subscribe(() => refresh(false));
-  const views =
-    sheetViews.get(editor.getChangeRevision) ??
-    sheetViews.get(editor.subscribeChanges);
-  views?.add(reconcile);
   function history(direction: "undo" | "redo") {
     active();
     if (proposal) return;
+    const before = state,
+      saved = draft;
     draft = undefined;
     error = "";
     try {
-      const before = state,
-        request = ++intent;
+      const request = ++intent;
       if (!editor[direction]()) refresh();
       else if (
         !disposed &&
@@ -318,6 +319,7 @@ export function createWorkbookPresenter(
       )
         activate(state.book.sheets.at(-1)!.id);
     } catch (e) {
+      if (before === state) draft = saved;
       error = e instanceof Error ? e.message : "History blocked";
       refresh();
     }
@@ -348,7 +350,7 @@ export function createWorkbookPresenter(
     active();
     if (state.readOnly || proposal) return;
     const formula = intent === "formula";
-    if (formula && (!formulas || !text.startsWith("=")))
+    if (formula && (!grant?.formulas || !text.startsWith("=")))
       throw Error("Invalid formula intent");
     draft = { base: draft?.base ?? state.revision, text, formula };
     error = "";
@@ -382,8 +384,8 @@ export function createWorkbookPresenter(
       return false;
     }
     cursors.set(sheetId, {
-      anchor: Object.freeze({ ...end, [axis]: first }),
-      extent: Object.freeze(end),
+      anchor: freeze({ ...end, [axis]: first }),
+      extent: freeze(end),
       header: { axis, band, focus },
     });
     cancel();
@@ -403,7 +405,7 @@ export function createWorkbookPresenter(
     const { row, column } = position;
     active();
     if (before !== state) throw Error("Selection changed");
-    const value = Object.freeze({ row, column });
+    const value = freeze({ row, column });
     checkPosition(value);
     return value;
   }
@@ -412,17 +414,7 @@ export function createWorkbookPresenter(
     isDisposed: () => disposed,
     /** Make a separate text input adapter for each trusted editing surface.
      * Absent without formula permission. Drop the adapter on unmount. */
-    createFormulaInput:
-      formulas &&
-      (() =>
-        formulas.input(
-          () => ({
-            token: draft,
-            text: state.draft,
-            formula: state.formulaDraft,
-          }),
-          replaceDraft,
-        )),
+    createFormulaInput: session?.createFormulaInput,
     formatters: formats.api,
     /** Project a bounded worksheet following the moving end of the range. */
     project(
@@ -702,10 +694,8 @@ export function createWorkbookPresenter(
         error = "";
         submitting = state.revision;
         let revision: number;
-        const { base, text, formula } = pending;
-        if (formula)
-          revision = formulas!.entry.applyFormula(base, at, text.slice(1));
-        else if (entry) revision = entry.apply(base, at, text);
+        const { base, text } = pending;
+        if (session) revision = session.commit(at, pending);
         else {
           const sheet = visibleSheetById(state.book, sheetId)!;
           const value = parseCellEdit(readStoredCell(sheet, at), text);
@@ -743,7 +733,7 @@ export function createWorkbookPresenter(
       // releasing any resources so a rejected close leaves this view usable.
       writable(editor);
       stop();
-      views?.delete(reconcile);
+      unwatch?.();
       calculation?.dispose();
       formats.dispose();
       discard();
@@ -751,10 +741,19 @@ export function createWorkbookPresenter(
       listeners.clear();
     },
   };
-  if (grant)
-    grant.bind(presenter, {
-      entry: entry!,
-      calculation,
+  // Check the published mode even if history is about to discard a draft.
+  const unwatch = watchSheets?.(
+    presenter,
+    editor,
+    state.book,
+    leave,
+    update,
+    () =>
+      state.mode !== "navigate" || !!addressDrafts.get(guardSelection)?.size,
+  );
+  session?.bind(
+    presenter,
+    {
       closed: presenter.isDisposed,
       visit: () => visit,
       intent: () => intent,
@@ -766,16 +765,11 @@ export function createWorkbookPresenter(
         showFormulas = !showFormulas;
         refresh();
       },
-      protect(fn) {
-        submitting = state.revision;
-        try {
-          const result = fn();
-          return disposed ? undefined : result;
-        } finally {
-          submitting = undefined;
-        }
-      },
-    });
+    },
+    (busy) => {
+      submitting = busy ? state.revision : undefined;
+    },
+  );
   return presenter;
 }
 /** Browser-free workbook controller for the host's current session. */

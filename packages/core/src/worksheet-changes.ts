@@ -89,12 +89,27 @@ export function createWorksheetChanges(
         baseline: Workbook;
       }
     | undefined = { source, presenter, baseline: book };
-  const tracker = createDirtyTracker(source);
-  // Only added sheets can leave and return in the current history model.
-  // They are always visible. Keep just the hidden IDs for per-cell markers.
   const hidden = new Set(
     book.sheets.filter((s) => !isVisible(s)).map((s) => s.id),
   );
+  // Follow the same ordered feed as the dirty tracker. Reading the latest
+  // workbook here can skip a hide when an earlier subscriber already undid it.
+  // Apply the delta before the tracker publishes this revision's counts.
+  // Resolve the editor through context so retaining a closed review cannot
+  // retain its document. Disposal stops the tracker before clearing context.
+  const tracker = createDirtyTracker({
+    getChangeRevision: () => context!.source.getChangeRevision(),
+    subscribeChanges(listener) {
+      return context!.source.subscribeChanges((batch) => {
+        const delta = batch.sheet;
+        if (delta?.action === "visibility") {
+          if (delta.value === "hidden") hidden.add(delta.id);
+          else hidden.delete(delta.id);
+        }
+        listener(batch);
+      });
+    },
+  });
   const listeners = new Set<() => void>();
   let marked = false;
   let issued = new WeakSet<ChangedCell>();

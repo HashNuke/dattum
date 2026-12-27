@@ -41,6 +41,28 @@
   color: #1848ab;
   background: transparent;
 }
+.import-menu > button :is(svg, small) {
+  display: none;
+}
+/* Keep the active filename between the menu and the report on small screens. */
+@media (max-width: 440px) {
+  .import-menu > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    flex: none;
+    min-width: 44px;
+    padding-inline: 5px;
+    min-height: 44px;
+  }
+  .import-menu > button span {
+    display: none;
+  }
+  .import-menu > button :is(svg, small) {
+    display: inline;
+  }
+}
 .workspace-import section {
   flex: 1;
   min-height: 220px;

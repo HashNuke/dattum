@@ -42,6 +42,7 @@ import {
 } from "react";
 import { WorksheetGrid, SheetStrip } from "@dattum/react";
 import { sheetMenus, type WorksheetTool } from "./sheet-menus";
+import { useSheetVisibility } from "./visibility-controls";
 import {
   createWorkspace,
   type AuthoredDocument,
@@ -296,9 +297,19 @@ function AuthoredWorksheet({
     lifetime.current = { signal, feedback };
     return () => controller.abort();
   }, [doc]);
+  const { commands: visibility, choosing } = useSheetVisibility(
+    presenter,
+    doc.visibility,
+    {
+      hold: () => store.holdActivation(doc),
+      blocked: () =>
+        !host.current || guard.current || store.getSnapshot().active !== doc,
+      notify: (message) => lifetime.current?.feedback.notify(message),
+    },
+  );
   useLayoutEffect(() => {
-    if (!decision) setMenuDocuments(documents);
-  }, [documents, decision]);
+    if (!decision && !choosing) setMenuDocuments(documents);
+  }, [documents, decision, choosing]);
   useLayoutEffect(() => {
     const { signal, feedback } = lifetime.current!;
     setMenus(
@@ -321,9 +332,10 @@ function AuthoredWorksheet({
             kind,
             visit: (current?.visit ?? 0) + 1,
           })),
+        visibility,
       ),
     );
-  }, [store, doc, menuDocuments, toolbar, pick, addSheet]);
+  }, [store, doc, menuDocuments, toolbar, pick, addSheet, visibility]);
   const mounted = !!menus;
   // File navigation mounts a new surface after the previous menu closes.
   // Resume the shared draft or active coordinate instead of losing keyboard focus.
@@ -350,6 +362,7 @@ function AuthoredWorksheet({
   const strip = useMemo<SheetStripOptions>(
     () => ({
       add: blocked ? undefined : addSheet,
+      visibility: blocked ? undefined : visibility,
       hold: () => store.holdActivation(doc),
       onActivate: focusSelection,
       onError(error) {
@@ -360,7 +373,7 @@ function AuthoredWorksheet({
         });
       },
     }),
-    [blocked, addSheet, doc, store, focusSelection],
+    [blocked, addSheet, doc, store, focusSelection, visibility],
   );
   useLayoutEffect(() => {
     // Narrowing the viewport to make room for a tool can hide the selection.

@@ -1,3 +1,4 @@
+import { gridGesture } from "./gesture.js";
 import { arrowDelta } from "./keys.js";
 /** A view-owned size preference. Undefined restores the original header size. */
 export type ResizeTarget = {
@@ -16,10 +17,6 @@ export type ResizeTarget = {
  * Home or double-click resets. Escape cancels the preview without a write.
  */
 export function bindGridResize(grid: HTMLTableElement) {
-  const doc = grid.ownerDocument,
-    win = doc.defaultView!;
-  const events = new win.AbortController();
-  const signal = events.signal;
   const targets = new WeakMap<EventTarget, ResizeTarget>();
   let drag:
     | {
@@ -33,6 +30,20 @@ export function bindGridResize(grid: HTMLTableElement) {
         applied?: number;
       }
     | undefined;
+  const { doc, win, signal, dispose, attached } = gridGesture(
+    grid,
+    () => drag,
+    stop,
+    (event) => {
+      if (!grid.hasPointerCapture?.(event.pointerId))
+        grid.setPointerCapture?.(event.pointerId);
+      preview(event);
+    },
+    (event, active) => {
+      preview(event);
+      finish(active.size !== Math.round(active.target.size));
+    },
+  );
   const bounds = (target: ResizeTarget) =>
     target.axis === "row" ? [24, 480] : [60, 1000];
   function clamp(target: ResizeTarget, size: number) {
@@ -100,7 +111,7 @@ export function bindGridResize(grid: HTMLTableElement) {
       const current = drag;
       current.frame = win.requestAnimationFrame(() => {
         current.frame = undefined;
-        if (current !== drag) return;
+        if (current !== drag || !attached()) return;
         current.applied = current.size;
         target.preview?.(current.size);
       });
@@ -131,52 +142,6 @@ export function bindGridResize(grid: HTMLTableElement) {
     },
     { signal },
   );
-  doc.addEventListener(
-    "pointermove",
-    (e) => {
-      if (drag?.id !== e.pointerId) return;
-      if (!grid.hasPointerCapture?.(e.pointerId))
-        grid.setPointerCapture?.(e.pointerId);
-      preview(e);
-    },
-    { signal },
-  );
-  doc.addEventListener(
-    "pointerup",
-    (e) => {
-      if (drag?.id !== e.pointerId) return;
-      preview(e);
-      finish(drag.size !== Math.round(drag.target.size));
-    },
-    { signal },
-  );
-  // Cancellation can land outside the table before capture. Observe lost
-  // capture on the grid itself so a shadow host cannot retarget the event.
-  for (const name of ["pointercancel", "lostpointercapture"] as const) {
-    const target = name === "pointercancel" ? doc : grid;
-    target.addEventListener(
-      name,
-      (e) => {
-        if (name === "lostpointercapture" && e.target !== grid) return;
-        if (drag?.id === (e as PointerEvent).pointerId) stop();
-      },
-      { signal },
-    );
-  }
-  grid.addEventListener("dattumview", stop, { signal });
-  win.addEventListener("blur", stop, { signal });
-  doc.addEventListener(
-    "keydown",
-    (e) => {
-      if (e.key === "Escape" && drag) {
-        e.preventDefault();
-        e.stopPropagation();
-        stop();
-        return;
-      }
-    },
-    { signal, capture: true },
-  );
   grid.addEventListener(
     "keydown",
     (e) => {
@@ -203,10 +168,7 @@ export function bindGridResize(grid: HTMLTableElement) {
     /** Install or refresh the separator for a mounted header. */
     handle,
     /** Cancel any pending preview and remove event listeners before unmount. */
-    dispose() {
-      stop();
-      events.abort();
-    },
+    dispose,
   };
 }
 

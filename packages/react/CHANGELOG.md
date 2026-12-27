@@ -4,6 +4,7 @@
 
 ### Added
 
+- Pass `options.visibility` to `SheetStrip` to offer Hide and Show through the All sheets button. Share the commands with a menu on the same presenter.
 - Use `SheetStrip` with workbooks that have hidden sheets. The tabs and the searchable All sheets list show only visible worksheets and keep selection aligned when hidden sheets occur between tabs.
 
 ## 0.0.1 - 2026-12-27

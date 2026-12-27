@@ -166,11 +166,12 @@ function starter() {
 }
 
 function authored(id: number, name: string, book: Workbook) {
-  const { editor, entry, sheets } = createAuthoredWorkbook({
+  const { editor, entry, sheets, visibility } = createAuthoredWorkbook({
     source: "new",
     workbook: book,
     formulas: true,
     sheets: true,
+    visibility: true,
   });
   const presenter = createWorkbookPresenter(editor, {
     entry,
@@ -184,6 +185,7 @@ function authored(id: number, name: string, book: Workbook) {
     origin: "authored" as const,
     deadlines,
     sheets,
+    visibility,
     changes,
     editor,
     presenter,

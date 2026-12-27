@@ -1,8 +1,10 @@
+import { freeze, empty } from "./immutable.js";
 import { coversCell, validArea } from "./geometry.js";
 import { address } from "./index.js";
 import { intersects } from "./layout.js";
 import {
   sheetById,
+  validCount,
   isLiteral,
   readStoredCell,
   type Workbook,
@@ -21,7 +23,6 @@ export type TableDefinition = WorksheetWindow &
 export type WorkbookTable = TableDefinition &
   Readonly<{ fields: readonly string[]; ids: readonly string[] }>;
 export type Tables = readonly WorkbookTable[];
-export const emptyTables: Tables = Object.freeze([]);
 export function tableAt(
   book: Workbook,
   sheetId: string,
@@ -84,14 +85,14 @@ export function define(
     ...(product === undefined
       ? {}
       : {
-          product: Object.freeze({
+          product: freeze({
             field: product.field,
             left: product.left,
             right: product.right,
           }),
         }),
   };
-  const current = book.tables ?? emptyTables;
+  const current = book.tables ?? empty;
   if (
     typeof name !== "string" ||
     !/^[a-z_][a-z0-9_]{0,62}$/i.test(name) ||
@@ -102,7 +103,7 @@ export function define(
     throw Error("Invalid or duplicate table name");
   bounds(book, d);
   const source = sheet(book, sheetId);
-  const fields = Object.freeze(
+  const fields = freeze(
     Array.from({ length: columns }, (_, i) => {
       const field = readStoredCell(source, { row, column: column + i });
       if (
@@ -139,7 +140,7 @@ export function define(
       const value = readStoredCell(source, pos),
         formula = productFormula(d, fields, y);
       if (value === undefined && !restore)
-        writes.push({ ...pos, value: Object.freeze({ formula }) });
+        writes.push({ ...pos, value: freeze({ formula }) });
       else if (
         typeof value !== "object" ||
         !("formula" in value) ||
@@ -159,21 +160,19 @@ export function define(
       throw Error("Invalid record ID");
     const revision = Number(id.split(":")[1]);
     if (
-      !Number.isSafeInteger(revision) ||
-      revision < 0 ||
-      revision > book.revision ||
+      !validCount(revision, book.revision) ||
       id !== name + ":" + revision + ":" + at
     )
       throw Error("Invalid record ID");
     return id;
   });
-  const table = Object.freeze({ ...d, fields, ids: Object.freeze(ids) });
-  return { tables: Object.freeze([...current, table]), writes };
+  const table = freeze({ ...d, fields, ids: freeze(ids) });
+  return { tables: freeze([...current, table]), writes };
 }
 export function restoreTables(book: Workbook, tables: Tables) {
   if (!Array.isArray(tables) || tables.length > 32)
     throw Error("Invalid table list");
-  let result = emptyTables;
+  let result: Tables = empty;
   for (const t of tables)
     result = define({ ...book, tables: result }, t, t).tables;
   return result;
@@ -191,13 +190,10 @@ export function append(
     values.length !== t.columns - Number(!!t.product)
   )
     throw Error("Invalid record length");
-  const next = Object.freeze({
+  const next = freeze({
     ...t,
     rows: t.rows + 1,
-    ids: Object.freeze([
-      ...t.ids,
-      t.name + ":" + (book.revision + 1) + ":" + row,
-    ]),
+    ids: freeze([...t.ids, t.name + ":" + (book.revision + 1) + ":" + row]),
   });
   bounds({ ...book, tables: book.tables!.filter((x) => x !== t) }, next);
   const writes = Array.from({ length: t.columns }, (_, i) => {
@@ -207,7 +203,7 @@ export function append(
     if (t.product && i === t.columns - 1)
       return {
         ...at,
-        value: Object.freeze({ formula: productFormula(t, t.fields, row) }),
+        value: freeze({ formula: productFormula(t, t.fields, row) }),
       };
     const value = values[i];
     if (
@@ -221,6 +217,6 @@ export function append(
   });
   return {
     writes,
-    tables: Object.freeze(book.tables!.map((x) => (x === t ? next : x))),
+    tables: freeze(book.tables!.map((x) => (x === t ? next : x))),
   };
 }

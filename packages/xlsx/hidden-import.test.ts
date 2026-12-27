@@ -383,3 +383,27 @@ it("recognizes visible row and column defaults with XML whitespace", async () =>
   );
   expect(result.activeSheetId).toBe("13");
 });
+
+it.each(["hidden-strict", "hidden-transitional", "hidden-calc"])(
+  "remembers original counts from %s separately from editable visibility",
+  async (name) => {
+    const { workbook } = await decodeXlsx(fixture(name), true);
+    expect(workbook.sourceHiddenSheets).toStrictEqual({
+      hidden: 1,
+      veryHidden: name === "hidden-calc" ? 0 : 1,
+    });
+    expect(Object.isFrozen(workbook.sourceHiddenSheets)).toBe(true);
+    const allVisible = {
+      ...workbook,
+      sheets: workbook.sheets.map((sheet) => ({
+        ...sheet,
+        visibility: "visible" as const,
+      })),
+    };
+    const copy = createWorkbookEditor(
+      structuredClone(allVisible),
+    ).getWorkbook();
+    expect(copy.sourceHiddenSheets).toStrictEqual(workbook.sourceHiddenSheets);
+    expect(() => encodeXlsx(copy)).toThrow();
+  },
+);

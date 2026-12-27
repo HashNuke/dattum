@@ -191,6 +191,8 @@ display name with a different ID. Each presenter remembers its own selection.
 
 ### Keep hidden sheets in the workbook
 
+The worksheet visibility examples use matching builds from this checkout. The published 0.0.1 packages predate `visibleSheets` and the Hide and Show actions.
+
 Use `visibleSheets` to choose which tabs to offer. Keep the complete ordered workbook when storing or restoring a document.
 
 ```ts
@@ -211,6 +213,104 @@ The presenter starts on Orders. The DOM and React sheet strips and their pickers
 Omitting `visibility` and setting it to `"visible"` have the same effect. Core omits the default in snapshots. A workbook needs at least one visible sheet. Retain the exact hidden states in storage, including `veryHidden`, which excludes a sheet from ordinary unhide controls. Use compatible readers for every saved snapshot. Older readers could discard the state.
 
 Hidden worksheets are readable by the host. A visible formula can reveal a hidden sheet's name and values. Apply separate access controls before sharing a workbook. Version 1 collaboration and XLSX downloads of rewritten documents require every sheet to be visible.
+
+### Hide or show a worksheet
+
+For a workbook you create, opt into `visibility: true`. The option is independent of adding worksheets and trusted formula entry. With the three-sheet example above you can reveal Rates and hide Orders.
+
+```ts
+import { createAuthoredWorkbook, createWorkbookPresenter } from "@dattum/core";
+
+const { editor, visibility } = createAuthoredWorkbook({
+  source: "new",
+  workbook: book,
+  visibility: true,
+});
+const view = createWorkbookPresenter(editor);
+const state = visibility.getSnapshot();
+const rates = visibility.listHidden("rates")[0];
+if (state.canShow && rates) {
+  const receipt = visibility.show(state.revision, rates.id);
+  // Orders remains selected. Hide it to move this view to Rates.
+  visibility.hide(receipt.revision, "orders");
+}
+view.dispose();
+```
+
+Offer the results of `listHidden(query)` only when someone asks to see hidden sheets. The list excludes `veryHidden` worksheets. Show restores the tab at its original position. Hide moves each affected view to the previous visible tab or the first following one. A later visit restores each view’s selection. Undo and redo apply across views.
+
+Keep the revision from when the user chose the action. If another edit or a host rule prevents the change, leave the original selection alone and show the error. A `SheetVisibilityError` gives a recovery code. For `pending`, finish the draft, address or paste review in the affected view. For `last-visible`, show or add another sheet. For `stale` or `unavailable`, refresh the choices. Do not retry automatically.
+
+Keep the original actions with their editor. After a successful change, read the current revision again before any automatic navigation. Another subscriber may already have edited the workbook. Use the same editor for all its presenters. If an adapter caches the workbook, forward a stable editor method such as `getChangeRevision` or `subscribeChanges` unchanged so the views can coordinate pending edits.
+
+### Connect a View menu and sheet strip
+
+Give each presenter its own commands, even when two views share an editor.
+Pass the same pair to that view's menu and strip. This example expects the
+presenter your grid already uses and the actions returned by the editor's
+factory. A file session with only Show omits the Hide command automatically.
+
+```ts
+import {
+  sheetVisibilityCommands,
+  type SheetVisibilityActions,
+  type WorkbookPresenter,
+} from "@dattum/core";
+import {
+  bindSheetStrip,
+  bindWorksheetMenus,
+  chooseHiddenSheet,
+} from "@dattum/dom";
+import "@dattum/dom/sheets.css";
+import "@dattum/dom/style.css";
+
+export function attachSheetControls(
+  presenter: WorkbookPresenter,
+  actions: SheetVisibilityActions,
+  grid: HTMLTableElement,
+  menuHost: HTMLElement,
+  stripHost: HTMLElement,
+) {
+  const lifetime = new AbortController();
+  const visibility = sheetVisibilityCommands(actions, presenter, (search) =>
+    chooseHiddenSheet(grid.ownerDocument.body, search, lifetime.signal),
+  );
+  const { hide, show } = visibility;
+  const commands = hide ? [hide, show] : [show];
+  const releaseMenu = bindWorksheetMenus(menuHost, grid, presenter, {
+    bar: [{ label: "View", items: commands.map((action) => action.id) }],
+    commands,
+  });
+  const strip = bindSheetStrip(stripHost, presenter, { visibility });
+  return () => {
+    lifetime.abort();
+    strip.dispose();
+    releaseMenu();
+  };
+}
+```
+
+Call the returned function when unmounting, before disposing of the presenter.
+Keep an open dialog tied to its document. If an external review can block
+the action, pass a fourth argument to `sheetVisibilityCommands` that reads
+the current block state. Refresh the strip when the state changes.
+
+With React, use `const options = useMemo(() => ({ visibility }), [visibility])`
+and pass `options={options}` to `SheetStrip`. Create the commands once per
+presenter. See [the two-view example](../../apps/playground/src/hosts/sheets.js)
+for a working pairing with plain JavaScript and cleanup.
+
+For a custom chooser, call `search(text, offset)` inside the chooser callback.
+Start at zero, display each match's `label` and return the selected `id`.
+When `more` is true, add `matches.length` to the offset for the next page.
+Reset the offset when the query changes. Return `undefined` on cancellation.
+The search expires after a decision or a change to the view or document.
+
+### Restore a worksheet in a custom importer
+
+For XLSX files, use [the XLSX session factory](workbooks.md#show-an-ordinarily-hidden-worksheet). If you write a file reader, check that its file format, protection settings and your application policy permit revealing hidden sheets. After those checks, call `createRestorableWorkbook({ source: "unprotected-import", workbook })` from `@dattum/core`. This is a host assertion. Core has no access to the file or its restrictions. Use it only with an ordinarily hidden worksheet to restore.
+
+The new session has `editor` and `visibility`. Call `visibility.listHidden()` when the user requests the list, and pass the selected ID and original revision to `visibility.show`. The user can undo the change. The session provides no Hide, Add Sheet, `FormulaEntry` or automatic calculation. Hosts retain the ordinary editor API, including `editor.applyFormulas`. Keep the original data and download rules. Opening a separate restored snapshot never adds permissions to an existing editor.
 
 ## Moving from the basic grid
 

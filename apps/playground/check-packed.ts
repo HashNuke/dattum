@@ -224,6 +224,40 @@ function install(dir: string, major: number, tarballs: string[]) {
     export const list=(book:Workbook):readonly Worksheet[]=>visibleSheets(book);
     // @ts-expect-error The exact worksheet state is veryHidden.
     export const state:SheetVisibility="veryhidden";
+    import {createAuthoredWorkbook,createRestorableWorkbook,SheetVisibilityError,type SheetVisibilityActions} from "@dattum/core";
+    import {createRestorableXlsx,type XlsxImport} from "@dattum/xlsx";
+    export function actions(workbook:Workbook,input:XlsxImport){
+      const book=createAuthoredWorkbook({source:"new",workbook,sheets:true,formulas:true,visibility:true});
+      const added=book.sheets.add(book.editor.getChangeRevision());
+      const receipt=book.visibility.hide(added.revision,added.sheetId);
+      const grant:SheetVisibilityActions=book.visibility;
+      grant.show(receipt.revision,receipt.sheetId);
+      const standalone=createAuthoredWorkbook({source:"new",workbook,visibility:true});
+      standalone.visibility.hide(0,"report");
+      // @ts-expect-error Visibility alone does not grant trusted formula entry.
+      standalone.entry.applyFormula;
+      // @ts-expect-error A creation capability does not imply Hide.
+      createAuthoredWorkbook({source:"new",workbook,sheets:true}).visibility.hide(0,"report");
+      const file=createRestorableXlsx(input);
+      const imported=createRestorableWorkbook({source:"unprotected-import",workbook});
+      for (const session of [file,imported]){
+        const {revision}=session.visibility.getSnapshot();
+        const [target]=session.visibility.listHidden();
+        if(target)session.visibility.show(revision,target.id);
+      }
+      // Check the two surfaces separately. A union can conceal a permission.
+      // @ts-expect-error The built-in file session cannot hide sheets.
+      file.visibility.hide;
+      // @ts-expect-error A custom codec cannot hide sheets either.
+      imported.visibility.hide;
+      // @ts-expect-error The built-in file session has no entry grant.
+      file.entry;
+      // @ts-expect-error The custom session has no entry grant.
+      imported.entry;
+      // @ts-expect-error A workbook snapshot is not the import result.
+      createRestorableXlsx(workbook);
+      return (e:unknown)=>e instanceof SheetVisibilityError?e.code:undefined;
+    }
     export const include: ImportOptions={includeHiddenSheets:true};
     export const openHidden=(bytes:ArrayBuffer)=>importXlsx(bytes,include);
     // @ts-expect-error Opening a workbook with hidden data requires an explicit boolean.

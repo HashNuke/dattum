@@ -75,6 +75,7 @@ export function ChangesPane({
     state.conditions && "Conditional formatting",
     state.tables && "Tables",
     state.sheets && "Sheet added or removed",
+    state.visibility && "Sheet visibility",
   ].filter(Boolean);
   return (
     <WorksheetPane title="Review changes" close={close} focusControl>

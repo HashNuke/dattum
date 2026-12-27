@@ -122,6 +122,10 @@ export function mountWorksheet(
       : "";
     grid.ariaLabel = view.name;
     const sheetChanged = grid.dataset.sheetId !== state.sheetId;
+    // Cancel captured drags and restore any preview on the old sheet
+    // before reusing its headers and cells for the new selection.
+    if (sheetChanged)
+      grid.dispatchEvent(new doc.defaultView!.Event("dattumview"));
     grid.dataset.sheetId = state.sheetId;
     function header(
       th: HTMLTableCellElement,

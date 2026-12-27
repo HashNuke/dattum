@@ -120,6 +120,7 @@ export function reviewedMerge({
             ".",
           detail: history(summary) || undefined,
           undoRevision: revision,
+          undoLabel: "Undo merge",
         });
       });
     } finally {

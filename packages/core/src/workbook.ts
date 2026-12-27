@@ -1,3 +1,4 @@
+import { freeze } from "./immutable.js";
 import { restoreTables, type Tables } from "./tables.js";
 import { checkConditions, type Conditions } from "./conditions.js";
 import { patchLayout, type Layout } from "./layout.js";
@@ -37,7 +38,19 @@ export type Worksheet = Readonly<{
 }>;
 /** Revisioned document without session state. Sheet IDs are local to the workbook. */
 export type Workbook = Readonly<{
+  /** Increases on every committed edit, including worksheet visibility changes. */
   revision: number;
+  /** Document revision of the latest edit other than worksheet visibility.
+   * Defaults to revision and can be lower after a visibility-only edit.
+   * Zero means unverified. It never makes a stored value trusted.
+   * @example const lastEdit = book.contentRevision ?? book.revision;
+   */
+  contentRevision?: number | undefined;
+  /** Counts in the original imported file, even after showing hidden sheets.
+   * Keep these on save and restore. This disclosure does not grant permission
+   * to change visibility. Omit for new workbooks and all-visible imports. */
+  sourceHiddenSheets?:
+    Readonly<{ hidden: number; veryHidden: number }> | undefined;
   sheets: readonly Worksheet[];
   dateSystem: 1900 | 1904;
   formats?: Formats;
@@ -177,18 +190,22 @@ export function createWorkbook(
   const base: Workbook = {
     revision: 0,
     dateSystem,
-    sheets: Object.freeze(sheets),
+    sheets: freeze(sheets),
   };
   if (formats === undefined) return sealWorkbook(base);
   const checked = patchFormats(base, formats);
   return sealWorkbook(checked.length ? { ...base, formats: checked } : base);
 }
 
+// Revisions and bounded counts arrive from both callers and cloned snapshots.
+export function validCount(value: number, limit = Number.MAX_SAFE_INTEGER) {
+  return Number.isSafeInteger(value) && value >= 0 && value <= limit;
+}
+
 // Structured cloning strips freezes. Only share a document built in this realm.
 const owned = new WeakSet<Workbook>();
 export function sealWorkbook(book: Workbook) {
-  if (!Number.isSafeInteger(book.revision) || book.revision < 0)
-    throw Error("Invalid revision");
+  if (!validCount(book.revision)) throw Error("Invalid revision");
   // Enforce the roster invariant at the shared boundary for creation,
   // restoration, edits and history. Core always omits the visible default.
   let visible = false;
@@ -199,10 +216,12 @@ export function sealWorkbook(book: Workbook) {
   }
   if (!visible) throw Error("A workbook requires a visible worksheet");
   owned.add(book);
-  return Object.freeze(book);
+  return freeze(book);
 }
 export function ownWorkbook(book: Workbook) {
   if (owned.has(book)) return book;
+  const { revision, contentRevision = revision, sourceHiddenSheets } = book;
+  if (!validCount(contentRevision, revision)) throw Error("Invalid revision");
   const copy = createWorkbook(
     book.sheets.map((s) => ({
       id: s.id,
@@ -212,28 +231,38 @@ export function ownWorkbook(book: Workbook) {
     })),
     book.dateSystem,
   );
+  let original;
+  if (sourceHiddenSheets !== undefined) {
+    const { hidden, veryHidden } = sourceHiddenSheets;
+    const total = hidden + veryHidden;
+    if (
+      !validCount(hidden) ||
+      !validCount(veryHidden) ||
+      !total ||
+      total >= copy.sheets.length
+    )
+      throw Error("Invalid hidden worksheet counts");
+    original = freeze({ hidden, veryHidden });
+  }
   const layout =
     book.layout === undefined
       ? undefined
       : patchLayout(copy, book.layout, true);
   return sealWorkbook({
     ...copy,
-    ...(book.tables === undefined
-      ? {}
-      : {
-          tables: restoreTables(
-            { ...copy, layout, revision: book.revision },
-            book.tables,
-          ),
-        }),
-    revision: book.revision,
-    ...(book.conditions === undefined
-      ? {}
-      : { conditions: checkConditions(copy, book.conditions) }),
-    ...(book.layout === undefined ? {} : { layout }),
-    ...(book.formats === undefined
-      ? {}
-      : { formats: patchFormats(copy, book.formats) }),
+    ...(book.tables !== undefined && {
+      tables: restoreTables({ ...copy, layout, revision }, book.tables),
+    }),
+    revision,
+    ...(contentRevision !== revision && { contentRevision }),
+    ...(original && { sourceHiddenSheets: original }),
+    ...(book.conditions !== undefined && {
+      conditions: checkConditions(copy, book.conditions),
+    }),
+    ...(layout !== undefined && { layout }),
+    ...(book.formats !== undefined && {
+      formats: patchFormats(copy, book.formats),
+    }),
   });
 }
 
@@ -288,16 +317,16 @@ export function writeSheet(
         rows = Math.max(rows, Number(key) + 1);
         columns = Math.max(columns, Number(Object.keys(line).at(-1)) + 1);
       }
-      Object.freeze(line);
+      freeze(line);
     }
     if (!initial && !Object.isFrozen(group) && !Object.keys(group).length)
       delete blocks[index];
-    Object.freeze(group);
+    freeze(group);
   }
-  return Object.freeze({
+  return freeze({
     ...sheet,
     rows,
     columns,
-    blocks: Object.freeze(blocks),
+    blocks: freeze(blocks),
   });
 }

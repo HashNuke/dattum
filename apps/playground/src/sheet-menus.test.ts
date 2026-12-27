@@ -3,6 +3,7 @@ import {
   createFeedback,
   createWorksheetMenus,
   sheetCommand,
+  sheetVisibilityCommands,
   parseAddress,
 } from "@dattum/core";
 import { createWorksheetToolbar } from "@dattum/dom";
@@ -35,6 +36,11 @@ function fixture() {
     noop,
     noop,
     noop,
+    sheetVisibilityCommands(
+      doc.visibility,
+      p,
+      (search) => search().matches[0]?.id,
+    ),
   );
   const menus = createWorksheetMenus(p, {}, options);
   return {
@@ -200,3 +206,53 @@ it("treats a nonstandard severity or a getter on an exception as an error", asyn
     dispose();
   }
 });
+
+it("offers the same visibility commands in View and protects the last tab", async () => {
+  const { p, menus, dispose } = fixture();
+  try {
+    const index = menus.bar.findIndex((group) => group.label === "View");
+    const disabled = (id: string) =>
+      menus.items("bar", index).find((item) => item.id === id)?.disabled;
+    expect(disabled("hideSheet")).toBe(false);
+    expect(disabled("hiddenSheets")).toBe(true);
+    await menus.run("hideSheet", "bar");
+    expect(p.getSnapshot().sheetId).toBe("inventory");
+    expect(disabled("hideSheet")).toBe(true);
+    expect(disabled("hiddenSheets")).toBe(false);
+    await expect(menus.run("hideSheet", "bar")).rejects.toThrow();
+    await menus.run("hiddenSheets", "bar");
+    expect(p.getSnapshot().sheetId).toBe("inventory");
+    expect(disabled("hideSheet")).toBe(false);
+    expect(disabled("hiddenSheets")).toBe(true);
+    p.activate("sales");
+    expect(p.getSnapshot().sheetId).toBe("sales");
+  } finally {
+    dispose();
+  }
+});
+
+it.each(["sheet:download", "sheet:downloadStrict"])(
+  "warns before %s with a hidden sheet and recovers after Show",
+  async (id) => {
+    const { menus, notify, dispose } = fixture();
+    vi.mocked(save).mockClear();
+    vi.mocked(exportXlsx)
+      .mockClear()
+      .mockResolvedValueOnce(new ArrayBuffer(16));
+    try {
+      await menus.run("hideSheet", "bar");
+      await menus.run(id, "bar");
+      expect(notify).toHaveBeenCalledExactlyOnceWith({
+        severity: "warning",
+        summary: expect.stringMatching(/show.*hidden sheets.*undo/i),
+      });
+      expect(exportXlsx).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      await menus.run("hiddenSheets", "bar");
+      await menus.run(id, "bar");
+      expect(save).toHaveBeenCalledOnce();
+    } finally {
+      dispose();
+    }
+  },
+);

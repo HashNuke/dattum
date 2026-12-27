@@ -10,7 +10,8 @@ export async function checkSheets(browser: Browser, dir: string) {
       contents: `
 import { mountSheets } from "./hosts/sheets.js";
 import "@dattum/dom/sheets.css";
-window.release = mountSheets(document.querySelector("main"), document.querySelector("aside"));`,
+window.start = () => window.release = mountSheets(document.querySelector("main"), document.querySelector("aside"));
+window.start();`,
     },
     bundle: true,
     format: "iife",
@@ -47,8 +48,49 @@ window.release = mountSheets(document.querySelector("main"), document.querySelec
     await direct.getByRole("button", { name: "Add sheet" }).click();
     assert.equal(await selected(direct), "Sheet 2");
     assert.equal(await selected(component), "Sheet 1");
+    const all = (host: typeof direct) =>
+      host.getByRole("button", { name: "All sheets" }).click();
+    const hide = async (host: typeof direct) => {
+      await all(host);
+      await page
+        .getByRole("button", { name: "Hide sheet", exact: true })
+        .click();
+    };
+    const choose = async (host: typeof direct) => {
+      await all(host);
+      await page
+        .getByRole("button", { name: "Hidden sheets", exact: true })
+        .click();
+      await page.getByRole("dialog", { name: "Hidden sheets" }).waitFor();
+    };
+    const names = (host: typeof direct) =>
+      host.locator("button[aria-pressed]").allTextContents();
+    await hide(direct);
+    assert.deepEqual(await names(component), ["Sales", "Sheet 1"]);
+    assert.equal(await selected(direct), "Sheet 1");
+    assert.equal(await selected(component), "Sheet 1");
+    await choose(component);
+    await page.getByRole("combobox").fill("Sheet 2");
+    await page.keyboard.press("Enter");
+    await direct.getByRole("button", { name: "Sheet 2" }).waitFor();
+    assert.deepEqual(await names(component), ["Sales", "Sheet 1", "Sheet 2"]);
+    assert.equal(await selected(component), "Sheet 1");
+    await hide(component);
+    assert.equal(await selected(direct), "Sales");
+    assert.equal(await selected(component), "Sales");
+    await choose(direct);
+    await page.keyboard.press("Escape");
+    assert.deepEqual(await names(component), ["Sales", "Sheet 2"]);
     await component.getByRole("button", { name: "All sheets" }).click();
     await page.getByRole("dialog").waitFor();
+    await page.evaluate("window.release()");
+    assert.equal(await page.locator("nav,dialog").count(), 0);
+    // A native chooser can be attached outside of both hosts. Releasing
+    // the two surfaces must close that chooser as well as either strip.
+    await page.evaluate("window.start();void 0");
+    await direct.getByRole("button", { name: "Add sheet" }).click();
+    await hide(direct);
+    await choose(component);
     await page.evaluate("window.release()");
     assert.equal(await page.locator("nav,dialog").count(), 0);
     assert.deepEqual(errors, []);

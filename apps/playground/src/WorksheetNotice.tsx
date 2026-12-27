@@ -78,7 +78,7 @@ export function WorksheetNotice({
       {undoable(snapshot) && (
         <button
           type="button"
-          aria-label="Undo merge"
+          aria-label={message.undoLabel ?? "Undo last change"}
           onClick={() => {
             if (undoable(presenter.getSnapshot())) presenter.undo();
             dismiss(true);

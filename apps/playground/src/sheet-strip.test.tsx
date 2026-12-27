@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-import { bindSheetStrip } from "@dattum/dom";
+import { bindSheetStrip, chooseHiddenSheet } from "@dattum/dom";
 import { SheetStrip } from "@dattum/react";
 import {
   createAuthoredWorkbook,
   createWorkbook,
   createWorkbookPresenter,
   sheetCommand,
+  sheetVisibilityCommands,
+  createRestorableWorkbook,
 } from "@dattum/core";
 import { expect, it, vi, afterEach } from "vitest";
 import { createRoot } from "react-dom/client";
@@ -16,10 +18,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(hidden = false) {
-  const { editor, sheets, entry } = createAuthoredWorkbook({
+function setup(hidden = false, changeVisibility = false) {
+  const { editor, sheets, entry, visibility } = createAuthoredWorkbook({
     source: "new",
     sheets: true,
+    visibility: changeVisibility,
     workbook: createWorkbook(
       hidden
         ? [
@@ -65,7 +68,7 @@ function setup(hidden = false) {
       },
     },
   });
-  return { host, actions, editor, add, options, release, open, p };
+  return { host, actions, editor, add, options, release, open, p, visibility };
 }
 it.each(["dom", "react"])(
   "releases a modal, ignores stale clicks and retains the current draft with %s",
@@ -275,3 +278,196 @@ it.each(["dom", "react"])(
     }
   },
 );
+
+it.each(["dom", "react"])(
+  "shares visibility actions in All sheets while keeping %s strip order and focus",
+  async (mode) => {
+    const { host, actions, editor, options, p, visibility, open } = setup(
+      true,
+      true,
+    );
+    const commands = sheetVisibilityCommands(visibility!, p, (search) =>
+      chooseHiddenSheet(host, search),
+    );
+    const beforeSwitch = vi.fn();
+    const controls = { ...options, beforeSwitch, visibility: commands };
+    const mount = () => {
+      if (mode === "dom") return bindSheetStrip(host, p, controls).dispose;
+      const root = createRoot(host);
+      flushSync(() =>
+        root.render(<SheetStrip presenter={p} options={controls} />),
+      );
+      return () => root.unmount();
+    };
+    const dispose = mount();
+    const labels = () =>
+      [...actions()].map((b) => b.getAttribute("aria-label"));
+    const button = (dialog: HTMLDialogElement, text: string) =>
+      [...dialog.querySelectorAll("button")].find(
+        (b) => b.textContent === text,
+      )!;
+    try {
+      expect(labels()).toEqual([
+        "Add sheet",
+        "All sheets",
+        "Orders",
+        "Catalog",
+      ]);
+      const first = open();
+      expect(first.textContent).not.toMatch(/Rates|Internal/);
+      const hide = button(first, "Hide sheet");
+      expect(hide.disabled).toBe(false);
+      hide.click();
+      expect(beforeSwitch).toHaveBeenCalledWith("a");
+      expect(options.onActivate).toHaveBeenCalledWith("b");
+      expect(labels()).toEqual(["Add sheet", "All sheets", "Catalog"]);
+      const next = open();
+      expect(button(next, "Hide sheet").disabled).toBe(true);
+      expect(next.textContent).toMatch(/keep one worksheet visible/i);
+      button(next, "Hidden sheets").click();
+      const picker = host.querySelector("dialog")!;
+      expect(picker.getAttribute("aria-label")).toBe("Hidden sheets");
+      expect(picker.textContent).not.toMatch(/Internal/);
+      const choices = [
+        ...picker.querySelectorAll<HTMLElement>('[role="option"]'),
+      ];
+      expect(choices.map((n) => n.textContent)).toEqual(["Rates", "Orders"]);
+      choices[1].click();
+      await vi.waitFor(() =>
+        expect(labels()).toEqual([
+          "Add sheet",
+          "All sheets",
+          "Orders",
+          "Catalog",
+        ]),
+      );
+      expect(p.getSnapshot()).toMatchObject({ sheetId: "b", revision: 2 });
+      expect(options.onActivate).toHaveBeenCalledTimes(1);
+      expect(options.onError).not.toHaveBeenCalled();
+      hide.click();
+      expect(editor.getChangeRevision()).toBe(2);
+      expect(host.querySelector("dialog")).toBeNull();
+    } finally {
+      dispose();
+      p.dispose();
+    }
+  },
+);
+
+it("keeps the imported picker Show-only and refuses detached buttons after activation", () => {
+  const { host, p: base, open, editor: seed } = setup(true);
+  const { editor, visibility } = createRestorableWorkbook({
+    source: "unprotected-import",
+    workbook: seed.getWorkbook(),
+  });
+  const p = createWorkbookPresenter(editor);
+  const choose = vi.fn();
+  const controls = sheetVisibilityCommands(visibility, p, choose);
+  const strip = bindSheetStrip(host, p, { visibility: controls });
+  try {
+    const first = open();
+    expect(first.textContent).not.toContain("Hide sheet");
+    const show = [...first.querySelectorAll("button")].find(
+      (n) => n.textContent === "Hidden sheets",
+    )!;
+    expect(show.disabled).toBe(false);
+    p.activate("b");
+    show.click();
+    expect(choose).not.toHaveBeenCalled();
+    expect(p.getSnapshot().revision).toBe(0);
+  } finally {
+    strip.dispose();
+    p.dispose();
+    base.dispose();
+  }
+});
+
+it.each(["disconnect", "navigation", "reopen"] as const)(
+  "cancels the strip command on %s when releasing a hold",
+  (mode) => {
+    const { editor, p, options, open, host, release, visibility } = setup(
+      false,
+      true,
+    );
+    const commands = sheetVisibilityCommands(visibility!, p, () => undefined);
+    const strip = bindSheetStrip(host, p, { ...options, visibility: commands });
+    release.mockImplementationOnce(() => {
+      if (mode === "disconnect") throw Error("Disconnected");
+      if (mode === "navigation") p.activate("b");
+      if (mode === "reopen") open();
+    });
+    try {
+      const first = open();
+      const hide = [...first.querySelectorAll("button")].find(
+        (b) => b.textContent === "Hide sheet",
+      )!;
+      hide.click();
+      expect(editor.getChangeRevision()).toBe(0);
+      expect(options.onActivate).not.toHaveBeenCalled();
+      if (mode === "disconnect")
+        expect(options.onError).toHaveBeenCalledWith(
+          expect.objectContaining({ message: "Disconnected" }),
+        );
+      if (mode === "reopen")
+        expect(host.querySelector("dialog")?.open).toBe(true);
+    } finally {
+      strip.dispose();
+      p.dispose();
+    }
+  },
+);
+
+it("reevaluates both commands in an open picker without replacing the search field", () => {
+  const { host, p, open, options, visibility } = setup(true, true);
+  let blocked = true;
+  const commands = sheetVisibilityCommands(
+    visibility!,
+    p,
+    () => undefined,
+    () => blocked,
+  );
+  const strip = bindSheetStrip(host, p, { ...options, visibility: commands });
+  try {
+    const first = open();
+    const field = first.querySelector("input")!;
+    field.value = "Cat";
+    field.dispatchEvent(new Event("input"));
+    const controls = [
+      ...first.querySelectorAll<HTMLButtonElement>("footer button"),
+    ];
+    expect(controls.map((b) => b.disabled)).toEqual([true, true]);
+    blocked = false;
+    strip.refresh();
+    expect(controls.map((b) => b.disabled)).toEqual([false, false]);
+    blocked = true;
+    strip.refresh();
+    expect(controls.map((b) => b.disabled)).toEqual([true, true]);
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe("Cat");
+    expect(first.querySelector('[role="option"]')?.textContent).toBe("Catalog");
+  } finally {
+    strip.dispose();
+    p.dispose();
+  }
+});
+
+it("reserves the measured footer height for wrapped tab labels on a top-mounted strip", () => {
+  const { host, p, open, options, visibility } = setup(true, true);
+  visibility!.hide!(0, "b");
+  const strip = bindSheetStrip(host, p, {
+    ...options,
+    visibility: sheetVisibilityCommands(visibility!, p, () => undefined),
+  });
+  try {
+    const first = open();
+    const withoutFooter = parseFloat(first.style.maxHeight);
+    Object.defineProperty(first.querySelector("footer")!, "offsetHeight", {
+      value: 96,
+    });
+    window.dispatchEvent(new Event("resize"));
+    expect(parseFloat(first.style.maxHeight)).toBe(withoutFooter + 96);
+  } finally {
+    strip.dispose();
+    p.dispose();
+  }
+});

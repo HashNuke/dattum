@@ -131,6 +131,11 @@ it("preserves observed package identity and stable import failures across struct
       includeHiddenSheets: true,
     });
     expect(opened.activeSheetId).toBe("13");
+    expect(opened.workbook.sourceHiddenSheets).toEqual({
+      hidden: 1,
+      veryHidden: 1,
+    });
+    expect(Object.isFrozen(opened.workbook.sourceHiddenSheets)).toBe(true);
     expect(opened.workbook.sheets.map((s) => s.visibility)).toEqual([
       "hidden",
       undefined,

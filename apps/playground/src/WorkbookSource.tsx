@@ -4,7 +4,7 @@ import { sheetLabels, visibleSheets } from "@dattum/core";
 import { columnLabels } from "./column-labels";
 import { address, type Workbook } from "@dattum/core";
 import { InspectFile } from "./FileContents";
-import { hiddenCount, type ImportedSession } from "./local-xlsx";
+import { originalHiddenCount, type ImportedSession } from "./local-xlsx";
 import "./workbook-source.css";
 
 /** Show observed source metadata beside the original download. A dialect is
@@ -26,7 +26,7 @@ export function WorkbookSource({
     else parts.set(link.path, [link]);
   }
   const count = parts.size;
-  const hidden = hiddenCount(session.workbook);
+  const hidden = originalHiddenCount(session.workbook);
   const partSummary = count + (count === 1 ? " source part" : " source parts");
   return (
     <div className="workbook-source" role="group" aria-label="Source workbook">

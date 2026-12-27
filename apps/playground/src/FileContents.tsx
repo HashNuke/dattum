@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { createInspector, labels, type Inspector } from "./inspection";
-import { hiddenCount, type ImportedSession } from "./local-xlsx";
+import { originalHiddenCount, type ImportedSession } from "./local-xlsx";
 import type { inspectXlsx } from "@dattum/xlsx/inspect";
 import "./file-contents.css";
 
@@ -139,7 +139,7 @@ function FileContents({
           {report.hasSignature && (
             <p>Signature markers found. Save the original to keep them.</p>
           )}
-          {hiddenCount(session.workbook) > 0 ? (
+          {originalHiddenCount(session.workbook) > 0 ? (
             <p>
               Part names and connections are omitted because they can identify
               hidden worksheets.

@@ -49,8 +49,27 @@ Use a calculating spreadsheet to check that B1 displays 84. See
 [file exchange](workbooks.md) for the formula and formatting limits.
 
 Finish any edit or paste review and close open tools before adding a sheet.
-You can add sheets to Sales or a new workbook up to 128 total. Imported
-files let you browse their tabs and search by name. Their sheet list is fixed.
+You can add sheets to Sales or a new workbook up to 128 total, including
+hidden sheets. Imported workbooks do not offer **Add sheet**.
+
+## Hide a sheet and bring it back
+
+1. In a fresh Sales workbook select C2, then choose **View → Hide sheet**.
+   Inventory becomes active. **All sheets** now lists just Inventory.
+   One tab must remain visible. Add a sheet or show Sales to hide Inventory.
+2. Choose **View → Hidden sheets**. Type `sal` and press Enter. Sales
+   returns to its original position. Select its tab to return to C2.
+3. Use **Undo** to hide Sales again, then **Redo** to restore it. Changes
+   to visibility leave cell values and formulas in place.
+
+Both actions are also available at the bottom of **All sheets**. Press
+Escape to cancel a search. On long lists, use Page Down and Page Up
+to move through sets of 50 matches.
+
+Show every sheet before downloading a new workbook. In an
+[imported file](workbooks.md#try-a-workbook-with-hidden-sheets), you can
+show eligible hidden worksheets and undo that change. The original
+download always retains the file's saved visibility.
 
 ## Follow an exercise beside the grid
 

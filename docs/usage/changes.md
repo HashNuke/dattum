@@ -23,7 +23,9 @@ cell jump selects the current anchor. Formatting, stored layout, conditional
 rules and named tables appear as workbook flags. Adding an empty worksheet
 shows **Sheet added or removed** even with zero changed cells. Undoing
 creation hides that sheet's cell changes. Redo compares it against the
-same baseline. Temporary zoom, manual
+same baseline. **Sheet visibility** indicates a difference from the accepted
+state. Hide a sheet and show it again to clear that flag. Its cell edits
+remain in the review. Temporary zoom, manual
 resizing, filtering and sorting are view settings. The pane lists the
 first 100 changed cells per sheet. Long values are shortened.
 
@@ -68,7 +70,9 @@ The total and the accepted baseline include hidden worksheets. The
 `hiddenCells` count in `changes.getSnapshot()` reports how many changed
 cells are on those sheets. Sheet choices, per-sheet counts, comparison values,
 markers and jumps cover visible worksheets. A trusted host that needs every
-change can use `createDirtyTracker` directly.
+change can use `createDirtyTracker` directly. Read `snapshot.visibility`
+separately from `snapshot.sheets`, which tracks added and removed sheets.
+Accepting one cell leaves the visibility flag unchanged.
 
 Comparison values require raw JSON copy access. Formula text also requires
 trusted formula editing and explicit permission to copy source. Cached

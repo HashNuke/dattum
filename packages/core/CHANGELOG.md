@@ -4,7 +4,13 @@
 
 ### Added
 
-- Set `visibility` to `hidden` or `veryHidden` when creating a worksheet. Use `visibleSheets(workbook)` for navigation and keep the full workbook for snapshots and formulas. Presenters start on the first visible sheet. The address resolver, tabs and worksheet projections skip hidden targets. Leave at least one sheet visible. Version 1 collaboration rooms reject hidden worksheets on creation, join and recovery.
+- Use `FeedbackMessage.undoLabel` as the accessible name of a revision-bound Undo action. A reviewed merge supplies “Undo merge”. Use a neutral name when a host omits the label.
+- Share `sheetVisibilityCommands` between a View menu and an independent tab control. Search ordinary hidden sheets with up to 50 results per page and cancel a stale choice when the selection or workbook changes.
+- Use `createRestorableWorkbook` in a custom file reader after verifying that the user may show hidden sheets. The separate editor allows reversing Show through history.
+- Opt into `visibility: true` on a new workbook to hide and show ordinary sheets. Each view retains its own cursor. Pending inputs in any view prevent changes to visibility. Handle `SheetVisibilityError` for recovery.
+- Handle `sheet.action === "visibility"` separately from `"add"` and `"remove"` in change subscribers. Compare `previous` and `value` by stable ID. A dirty tracker reports `visibility` independently of `sheets` and counts every changed cell, including those on hidden tabs.
+- Use `book.contentRevision ?? book.revision` when inspecting saved formula results. Visibility-only edits keep their previous cache status. Continue passing `book.revision` to validate edits and reviews.
+- Set `visibility` to `hidden` or `veryHidden` when creating a worksheet. Use `visibleSheets(workbook)` for navigation and keep the full workbook for snapshots and formulas. Presenters start on the first visible sheet. The address resolver, tabs and worksheet projections skip hidden targets. Leave at least one sheet visible. Save and restore `sourceHiddenSheets` with file-backed snapshots. Version 1 rooms reject both hidden worksheets and snapshots marked as originally containing them, even if all tabs are now visible.
 - Trace formulas through hidden sheets to visible results. Use `hiddenMatches` to explain omitted destinations and check `more` even on an empty page. Replacement is unavailable if hidden matches are omitted or their impact is uncertain.
 - Review visible changes and conditional rules while keeping hidden worksheets in the totals. Use `hiddenCells` on a change snapshot or `hiddenRules` on a conditional review to explain the difference.
 

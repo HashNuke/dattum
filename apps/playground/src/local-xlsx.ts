@@ -28,6 +28,10 @@ export type ImportedSession = SheetSession &
   XlsxImport & {
     /** Distinguish two successful opens, including the same name and bytes. */
     readonly importId: number;
+    /** A separate grant issued only to the client that opened this exact file. */
+    visibility?: ReturnType<
+      typeof import("@dattum/xlsx").createRestorableXlsx
+    >["visibility"];
     original: ArrayBuffer;
     source: WorksheetChangeSource;
     write: Codec["exportXlsx"];
@@ -37,17 +41,21 @@ export type ImportedSession = SheetSession &
     getDraftRevision: () => number;
   };
 
-/** Use the full roster for file operations, even when the host only shows
- * visible tabs. A later visibility change cannot alter the original bytes. */
-export function hiddenCount(book: Workbook) {
-  return book.sheets.length - visibleSheets(book).length;
+/** Show counts from the original file even after the host has restored
+ * a snapshot with different visible tabs. Older loaders have only a roster. */
+export function originalHiddenCount(book: Workbook) {
+  const counts = book.sourceHiddenSheets;
+  return counts
+    ? counts.hidden + counts.veryHidden
+    : book.sheets.length - visibleSheets(book).length;
 }
 
-/** Recheck the live document independently of the import's warning list. */
+/** Check both snapshots independently of the warning array. An all-visible
+ * copy can still originate in a file with hidden data. */
 export function hiddenCopyRisk(session: ImportedSession, live: Workbook) {
   return (
-    hiddenCount(session.workbook) > 0 ||
-    (live !== session.workbook && hiddenCount(live) > 0)
+    originalHiddenCount(session.workbook) > 0 ||
+    (live !== session.workbook && originalHiddenCount(live) > 0)
   );
 }
 
@@ -157,13 +165,46 @@ export async function readLocalXlsx(
   );
   signal.throwIfAborted();
   opening();
+  const reader = codec.importXlsx;
   const result = await untilCancelled(signal, () =>
-    codec.importXlsx(original, { signal, includeHiddenSheets: true }),
+    reader.call(codec, original, { signal, includeHiddenSheets: true }),
   );
   signal.throwIfAborted();
-  const editor = createWorkbookEditor(result.workbook);
+  // Project only declared data. Spreading a third-party result could run
+  // an unrelated action getter or consume another import's one-use grant.
+  const {
+    workbook: imported,
+    activeSheetId: openingId,
+    openingIssue,
+    compatibility,
+    pivot,
+  } = result;
+  const details = {
+    dialect: result.dialect,
+    declaration: result.declaration,
+    edition: result.edition,
+    observedParts: result.observedParts,
+    warnings: result.warnings,
+    blocked: result.blocked,
+    decodeMs: result.decodeMs,
+    deliveryMs: result.deliveryMs,
+    ...(openingId !== undefined && { activeSheetId: openingId }),
+    ...(openingIssue !== undefined && { openingIssue }),
+    ...(compatibility !== undefined && { compatibility }),
+    ...(pivot !== undefined && { pivot }),
+  };
+  // Check the reader we actually called. A custom loader may return a copy
+  // or replay an unused import from another file. Only the native client can
+  // redeem its immutable response. Keep ordinary viewing available otherwise.
+  let restoration;
+  if (imported.sourceHiddenSheets?.hidden) {
+    const client = await untilCancelled(signal, () => import("@dattum/xlsx"));
+    signal.throwIfAborted();
+    if (reader === client.importXlsx)
+      restoration = client.createRestorableXlsx(result);
+  }
+  const editor = restoration?.editor ?? createWorkbookEditor(imported);
   const workbook = editor.getWorkbook();
-  const openingId = result.activeSheetId;
   if (
     openingId !== undefined &&
     !visibleSheets(workbook).some((s) => s.id === openingId)
@@ -183,7 +224,8 @@ export async function readLocalXlsx(
     if (presenter.getSnapshot().mode !== "navigate") drafts++;
   });
   return {
-    ...result,
+    ...details,
+    ...(restoration && { visibility: restoration.visibility }),
     importId: ++nextImportId,
     workbook,
     started,

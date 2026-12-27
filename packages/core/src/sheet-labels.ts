@@ -1,7 +1,7 @@
 import { visibleSheets } from "./workbook.js";
 import type { WorkbookPresenter } from "./workbook-presenter.js";
 
-function normalize(name: string) {
+export function normalizeSheetName(name: string) {
   return name.trim().replace(/\s+/gu, " ").toUpperCase();
 }
 
@@ -16,7 +16,7 @@ type SheetName = Readonly<{ id: string; name: string }>;
  * const reference = label(sheets[0], "B3");
  */
 export function sheetLabels(sheets: readonly SheetName[]) {
-  const names = sheets.map((s) => normalize(s.name));
+  const names = sheets.map((s) => normalizeSheetName(s.name));
   const positions =
     new Set(names).size === names.length
       ? undefined
@@ -46,9 +46,11 @@ export function worksheetTabs(
 ) {
   const sheets = visibleSheets(snapshot.book);
   const label = sheetLabels(sheets);
-  const search = normalize(query);
+  const search = normalizeSheetName(query);
   return sheets
-    .filter((sheet) => !search || normalize(sheet.name).includes(search))
+    .filter(
+      (sheet) => !search || normalizeSheetName(sheet.name).includes(search),
+    )
     .map((sheet) => ({
       id: sheet.id,
       label: label(sheet),

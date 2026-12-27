@@ -1,47 +1,35 @@
 import { actionButton } from "./button.js";
 import { arrowDelta, actionTarget } from "./keys.js";
-import { artwork } from "./artwork.js";
+import { strokeIcon } from "./artwork.js";
 import type { createWorksheetMenus } from "@dattum/core";
-import type { IconNode } from "lucide";
 // Home artwork adapted from Lucide 1.96 (ISC and MIT, see
 // THIRD_PARTY_NOTICES). Join strokes into one path per icon, share the
 // rounded box and round small details to the toolbar grid.
 // The packaged browser test compares these strokes to the original icons.
-const path = (d: string): IconNode => [["path", { d }]];
-const box = (
-  x: string,
-  y: string,
-  width: string,
-  height = width,
-  rx = "2",
-): IconNode[number] => ["rect", { x, y, width, height, rx }];
-const square = box("3", "3", "18");
-const icons: Record<string, IconNode> = {
-  autoSum: path("M18 7V5q0-1-1-1H6l5 8-5 8h11q1 0 1-1v-2"),
-  showFormulas: [square, ...path("M9 17c2 0 3-1 3-3v-4q0-3 3-3M9 11h6")],
-  paste: [
-    box("8", "2", "8", "4", "1"),
-    ...path("M8 4H6q-2 0-2 2v14q0 2 2 2h12q2 0 2-2V6q0-2-2-2h-2"),
-  ],
-  copy: [box("8", "8", "14"), ...path("M4 16q-2 0-2-2V4q0-2 2-2h10q2 0 2 2")],
-  copyCsv: [square, ...path("M3 9h18M9 3v18")],
-  bold: path(
-    "M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8",
-  ),
-  italic: path("M19 4h-9M14 20H5M15 4 9 20"),
-  underline: path("M6 4v6a6 6 0 0 0 12 0V4M4 20h16"),
-  border: [square, ...path("M3 12h18M12 3v18")],
-  fill: path(
-    "M11 7 6 2M19 12H2M20 17Q16 22 20 22Q24 22 20 17M8.5 4.5 11 2h1l8 8v1l-8 8q-2.5 2.5-5 0l-4-4q-2.5-2.5 0-5l3-3",
-  ),
-  fontColor: path("M4 20h16M6 16l6-12 6 12M8 12h8"),
-  left: path("M21 5H3M15 12H3M17 19H3"),
-  center: path("M21 5H3M17 12H7M19 19H5"),
-  right: path("M21 5H3M21 12H9M21 19H7"),
-  wrap: path("M16 16l-3 3 3 3M3 12h14.5a1 1 0 0 1 0 7H13M3 19h6M3 5h18"),
-  undo: path("M3 7v6h6M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"),
-  redo: path("M21 7v6h-6M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"),
-  clearStyle: path("M4 7V4h16v3M5 20h6M13 4 8 20M15 15l5 5M20 15l-5 5"),
+const square = "M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2Z";
+const icons: Record<string, string> = {
+  autoSum: "M18 7V5q0-1-1-1H6l5 8-5 8h11q1 0 1-1v-2",
+  showFormulas: square + "M9 17c2 0 3-1 3-3v-4q0-3 3-3M9 11h6",
+  paste:
+    "M9 2h6q1 0 1 1v2q0 1-1 1H9q-1 0-1-1V3q0-1 1-1Z" +
+    "M8 4H6q-2 0-2 2v14q0 2 2 2h12q2 0 2-2V6q0-2-2-2h-2",
+  copy:
+    "M10 8h10q2 0 2 2v10q0 2-2 2H10q-2 0-2-2V10q0-2 2-2Z" +
+    "M4 16q-2 0-2-2V4q0-2 2-2h10q2 0 2 2",
+  copyCsv: square + "M3 9h18M9 3v18",
+  bold: "M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8",
+  italic: "M19 4h-9M14 20H5M15 4 9 20",
+  underline: "M6 4v6a6 6 0 0 0 12 0V4M4 20h16",
+  border: square + "M3 12h18M12 3v18",
+  fill: "M11 7 6 2M19 12H2M20 17Q16 22 20 22Q24 22 20 17M8.5 4.5 11 2h1l8 8v1l-8 8q-2.5 2.5-5 0l-4-4q-2.5-2.5 0-5l3-3",
+  fontColor: "M4 20h16M6 16l6-12 6 12M8 12h8",
+  left: "M21 5H3M15 12H3M17 19H3",
+  center: "M21 5H3M17 12H7M19 19H5",
+  right: "M21 5H3M21 12H9M21 19H7",
+  wrap: "M16 16l-3 3 3 3M3 12h14.5a1 1 0 0 1 0 7H13M3 19h6M3 5h18",
+  undo: "M3 7v6h6M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13",
+  redo: "M21 7v6h-6M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7",
+  clearStyle: "M4 7V4h16v3M5 20h6M13 4 8 20M15 15l5 5M20 15l-5 5",
 };
 export function mountRibbon(
   host: HTMLElement,
@@ -92,7 +80,7 @@ export function mountRibbon(
           if (!signal.aborted) choose(i, b, dy < 0);
         };
       } else if (Object.hasOwn(icons, id)) {
-        b.append(artwork(doc, icons[id]));
+        b.append(strokeIcon(doc, icons[id]));
         if (
           [
             "autoSum",

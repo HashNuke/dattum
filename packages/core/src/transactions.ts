@@ -1,26 +1,21 @@
+import { freeze, empty } from "./immutable.js";
 import type { sheetObservers } from "./sheet-creation.js";
 import {
   append,
   define,
-  emptyTables,
   tableAt,
   type Tables,
   type TableDefinition,
 } from "./tables.js";
 import { intersects } from "./layout.js";
+import { checkConditions, type Conditions } from "./conditions.js";
 import {
-  checkConditions,
-  emptyConditions,
-  type Conditions,
-} from "./conditions.js";
-import {
-  emptyLayout,
   patchLayout,
   mergeAt,
   type Layout,
   type LayoutEdit,
 } from "./layout.js";
-import { emptyFormats, patchFormats, type Formats } from "./styles.js";
+import { patchFormats, type Formats } from "./styles.js";
 import {
   structuralWriteLimit,
   referenceActions,
@@ -50,6 +45,7 @@ import {
   isLiteral,
   sealWorkbook,
   sheetById,
+  validCount,
   readStoredCell,
   type StoredValue,
   type Workbook,
@@ -160,7 +156,7 @@ export type EntryActions = Transactions &
     references<T>(
       factory: (...args: Parameters<typeof referenceActions>) => T,
     ): T;
-    appendSheet(base: number, sheet: SheetDelta): number;
+    changeSheet(base: number, sheet: SheetDelta): number;
     replace(base: number, writes: readonly Replacement[]): number;
   };
 type WriteMode = "scalar" | "entry" | "formula" | "formula-entry" | "history";
@@ -197,7 +193,7 @@ export function workbookEditor(
   const metadata = new WeakMap<Batch, Metadata>();
   function difference<T>(previous: T, value?: T) {
     if (value && JSON.stringify(previous) !== JSON.stringify(value))
-      return Object.freeze({ previous, value });
+      return freeze({ previous, value });
   }
   let structureRevision = 0;
   const protections = new WeakMap<
@@ -365,7 +361,7 @@ export function workbookEditor(
 
       indices.push(operationIndex);
       changes.push(
-        Object.freeze({
+        freeze({
           sheetId,
           row,
           column,
@@ -384,9 +380,9 @@ export function workbookEditor(
       )
     )
       throw Error("Merge overlaps a table");
-    const formatting = difference(current.formats ?? emptyFormats, formats);
-    const geometry = difference(current.layout ?? emptyLayout, layout);
-    const conditions = difference(current.conditions ?? emptyConditions, next);
+    const formatting = difference(current.formats ?? empty, formats);
+    const geometry = difference(current.layout ?? empty, layout);
+    const conditions = difference(current.conditions ?? empty, next);
     if (formatting || geometry || conditions || tables || sheetDelta)
       metadata.set(changes, {
         ...(sheetDelta && { sheet: sheetDelta }),
@@ -394,8 +390,8 @@ export function workbookEditor(
         ...(geometry && { layout: geometry }),
         ...(conditions && { conditions }),
         ...(tables && {
-          tables: Object.freeze({
-            previous: current.tables ?? emptyTables,
+          tables: freeze({
+            previous: current.tables ?? empty,
             value: tables,
           }),
         }),
@@ -403,7 +399,7 @@ export function workbookEditor(
     const changed = changes.length || metadata.has(changes);
     if (changed && current.revision === Number.MAX_SAFE_INTEGER)
       throw new RangeError("Revision exhausted");
-    Object.freeze(changes);
+    freeze(changes);
     if (changed)
       for (const rule of rules) {
         const diagnostics = rule(
@@ -481,16 +477,26 @@ export function workbookEditor(
     const delta = extra?.sheet;
     if (delta) roster!.apply(sheets, delta);
     const revision = current.revision + 1;
-    current = sealWorkbook({
+    const next = {
       ...current,
       ...(extra?.formatting && { formats: extra.formatting.value }),
       ...(extra?.layout && { layout: extra.layout.value }),
       ...(extra?.conditions && { conditions: extra.conditions.value }),
       ...(extra?.tables && { tables: extra.tables.value }),
       revision,
-      sheets: Object.freeze(sheets),
-    });
-    if (delta || extra?.tables || protections.get(changes)?.structural)
+      sheets: freeze(sheets),
+    };
+    // A visibility-only edit invalidates approvals, but neither addresses nor
+    // stored results. Every other commit is its own last content revision.
+    if (delta?.action === "visibility")
+      next.contentRevision ??= current.revision;
+    else delete next.contentRevision;
+    current = sealWorkbook(next);
+    if (
+      delta
+        ? delta.action !== "visibility"
+        : extra?.tables || protections.get(changes)?.structural
+    )
       structureRevision++;
     if (kind !== "undo" && kind !== "redo") {
       future.length = 0;
@@ -589,7 +595,10 @@ export function workbookEditor(
         guard,
       );
     },
-    getWorkbook: () => current,
+    getWorkbook() {
+      roster?.reading(current);
+      return current;
+    },
     getStructureRevision: () => structureRevision,
     subscribe(listener) {
       return listen(listeners, listener, guard);
@@ -597,7 +606,7 @@ export function workbookEditor(
     canUndo: () => past.length > 0,
     canRedo: () => future.length > 0,
     history: () =>
-      Object.freeze({
+      freeze({
         undo: past.length,
         redo: future.length,
         cells: retained(),
@@ -622,12 +631,7 @@ export function workbookEditor(
       const batch = protectedRead(() => {
         const replacements: Replacement[] = [];
         const size = writes.length;
-        if (
-          !Array.isArray(writes) ||
-          !Number.isSafeInteger(size) ||
-          size < 0 ||
-          size > 100000
-        )
+        if (!Array.isArray(writes) || !validCount(size, 100000))
           throw RangeError("Invalid formula batch");
         for (let i = 0; i < size; i++) {
           const w = writes[i];
@@ -642,8 +646,7 @@ export function workbookEditor(
             row,
             column,
             sheetId,
-            value:
-              formula === undefined ? undefined : Object.freeze({ formula }),
+            value: formula === undefined ? undefined : freeze({ formula }),
           });
         }
         return validate(baseRevision, replacements, "formula");

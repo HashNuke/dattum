@@ -98,6 +98,7 @@ it("starts a five-minute decision only on success and never extends it on reuse"
   expect(notify.mock.calls[0][0]).toMatchObject({
     severity: "info",
     undoRevision: 1,
+    undoLabel: "Undo merge",
   });
   menu.dispose();
   const reopened = mount();
