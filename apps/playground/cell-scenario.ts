@@ -17,7 +17,7 @@ function controls(p: Page) {
   const action = (name: string) =>
     p.getByRole("toolbar").getByRole("button", { name, exact: true });
   const menu = (name: string) => p.getByRole("menuitem", { name, exact: true });
-  const label = p.locator(".dattam-value-bar strong");
+  const label = p.getByRole("textbox", { name: "Name box", exact: true });
   const select = async (a: string, b: string) => {
     await cell(a).click();
     await cell(b).click({ modifiers: ["Shift"] });
@@ -85,7 +85,7 @@ export async function exerciseBlankCells(p: Page, blank: string) {
   await enter("B2", "=A1*3");
   await select("D3", "B2");
   await action("Merge cells").click();
-  assert.equal(await label.innerText(), "B2:D3");
+  assert.equal(await label.inputValue(), "B2:D3");
   assert.equal(await cell("B2").innerText(), "6");
   assert.equal(await cell("B2").getAttribute("colspan"), "3");
   assert(!(await cell("C2").isVisible()));

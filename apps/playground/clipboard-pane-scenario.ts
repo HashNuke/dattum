@@ -169,7 +169,7 @@ export async function exerciseCopyPane(page: Page, touch: boolean) {
     .waitFor();
   await button("Close copy options").click();
   assert(await cell("C2").evaluate((el) => el === document.activeElement));
-  const destination = page.getByLabel("Go to cell", { exact: true });
+  const destination = page.getByLabel("Name box", { exact: true });
   await destination.fill("$xfd$1048576");
   await destination.press("Enter");
   await launch();

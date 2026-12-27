@@ -13,7 +13,7 @@ export async function exerciseSalesInsert(p: Page) {
   await cell("C3").click();
   await menu("Insert").click();
   await menu("Insert rows above").click();
-  assert.equal(await label.innerText(), "C3");
+  assert.equal(await label.inputValue(), "C3");
   assert.equal(await cell("C3").innerText(), "");
   assert.equal(await cell("E11").innerText(), "$90.00");
   await formula("E11", "SUM(E2:E10)");
@@ -45,7 +45,7 @@ export async function exerciseSalesInsert(p: Page) {
     "true",
   );
   await menu("Insert rows below").click();
-  assert.equal(await label.innerText(), "3:3");
+  assert.equal(await label.inputValue(), "3:3");
   assert.equal(await cell("B3").innerText(), "");
   await action("Undo").click();
   const handle = column("C").getByRole("separator");
@@ -59,7 +59,7 @@ export async function exerciseSalesInsert(p: Page) {
     "true",
   );
   await menu("Insert columns right").click();
-  assert.equal(await label.innerText(), "C:C");
+  assert.equal(await label.inputValue(), "C:C");
   assert.equal(await cell("D2").innerText(), "2");
   assert.equal(
     await cell("C2").evaluate((el) => el.getBoundingClientRect().width),
@@ -138,7 +138,7 @@ export async function exerciseBlankInsert(p: Page, blank: string) {
   await row(2).click({ modifiers: ["Shift"] });
   await row(3).click({ button: "right" });
   await menu("Insert rows above").click();
-  assert.equal(await label.innerText(), "2:3");
+  assert.equal(await label.inputValue(), "2:3");
   await formula("B1", "$A1+A$4+$A$5");
   await formula("B4", "SUM(A1:A5)");
   await cell("A1").click();
@@ -146,7 +146,7 @@ export async function exerciseBlankInsert(p: Page, blank: string) {
   await p.keyboard.press("Shift+ArrowRight");
   await column("A").click({ button: "right" });
   await menu("Insert columns left").click();
-  assert.equal(await label.innerText(), "A:B");
+  assert.equal(await label.inputValue(), "A:B");
   await formula("D1", "$C1+C$4+$C$5");
   await formula("D4", "SUM(C1:C5)");
   assert.equal(await cell("D4").innerText(), "9");

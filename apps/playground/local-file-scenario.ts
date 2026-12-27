@@ -352,13 +352,13 @@ async function additionalImports(page: Page, authored: string) {
   assert.equal(await cell("A1").innerText(), "Café");
   assert.equal(await cell("C2").innerText(), "12");
   await button("Spare").click();
-  const address = page.getByLabel("Go to cell", { exact: true });
+  const address = page.getByLabel("Name box", { exact: true });
   for (const at of ["Z50000", "XFD1048576"]) {
     await address.fill(at);
     await address.press("Enter");
     const td = page.locator("td[tabindex='0']");
     await td.waitFor();
-    assert.equal(await page.locator(".formula-bar strong").innerText(), at);
+    assert.equal(await address.inputValue(), at);
     assert((await page.locator("tbody td").count()) < 650);
     assert.equal(
       (await page.locator("thead th").first().boundingBox())!.width,

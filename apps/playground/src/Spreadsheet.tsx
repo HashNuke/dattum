@@ -22,6 +22,7 @@ import { TablePane } from "./TablePane";
 import {
   type SheetStripOptions,
   bindFormulaBar,
+  bindNameBox,
   bindFormulaHighlights,
   bindWorksheetView,
   createWorksheetToolbar,
@@ -51,19 +52,27 @@ import {
 
 // Install the optional controls after the native field and highlight layer.
 // The document and draft survive toggles and changes to the menu.
-const bindWorkspaceView: typeof bindWorksheetView = (root, presenter) => {
-  const release = bindWorksheetView(root, presenter);
-  const field = root.querySelector<HTMLTextAreaElement>(
-    ".dattam-value-bar textarea",
-  )!;
-  const bar = bindFormulaBar(field);
-  const stop = presenter.subscribe(bar.refresh);
-  return () => {
-    stop();
-    bar.dispose();
-    release();
+function workspaceView(hold: () => () => void): typeof bindWorksheetView {
+  return (root, presenter) => {
+    const release = bindWorksheetView(root, presenter);
+    const field = root.querySelector<HTMLTextAreaElement>(
+      ".dattam-value-bar textarea",
+    )!;
+    const bar = bindFormulaBar(field);
+    const nameBox = bindNameBox(
+      root.querySelector<HTMLElement>(".dattam-value-bar strong")!,
+      presenter,
+      { hold },
+    );
+    const stop = presenter.subscribe(bar.refresh);
+    return () => {
+      stop();
+      nameBox.dispose();
+      bar.dispose();
+      release();
+    };
   };
-};
+}
 
 /** The app owns the documents, so visiting another playground only unmounts the renderer. */
 export function useWorkspace(visible: boolean) {
@@ -191,6 +200,10 @@ function AuthoredWorksheet({
   documents: readonly WorkspaceDocument[];
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const bindView = useMemo(
+    () => workspaceView(() => store.holdActivation(doc)),
+    [store, doc],
+  );
   const lastField = useRef<HTMLTextAreaElement | null>(null);
   const guide = useRef<HTMLDialogElement>(null);
   const [jumping, setJumping] = useState(false);
@@ -392,7 +405,7 @@ function AuthoredWorksheet({
             presenter={presenter}
             menus={menus}
             highlight={bindFormulaHighlights}
-            view={bindWorkspaceView}
+            view={bindView}
             rows={80}
             columns={26}
           />

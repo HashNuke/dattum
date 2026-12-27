@@ -40,7 +40,7 @@ export async function checkImportDensity(page: Page, touch: boolean) {
   await page.getByRole("menu", { name: "Selection" }).waitFor();
   await page.keyboard.press("Escape");
   assert(await visible.evaluate((el) => el === document.activeElement));
-  await page.getByLabel("Go to cell", { exact: true }).fill("A1");
-  await page.getByLabel("Go to cell", { exact: true }).press("Enter");
+  await page.getByLabel("Name box", { exact: true }).fill("A1");
+  await page.getByLabel("Name box", { exact: true }).press("Enter");
   await page.locator("td[data-row='0'][data-column='0']").waitFor();
 }

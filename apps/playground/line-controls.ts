@@ -15,7 +15,7 @@ export function controls(p: Page) {
     p.getByRole("rowheader", { name: String(n), exact: true });
   const column = (name: string) =>
     p.getByRole("columnheader", { name, exact: true });
-  const label = p.locator(".dattam-value-bar strong");
+  const label = p.getByRole("textbox", { name: "Name box", exact: true });
   const menu = (name: string) => p.getByRole("menuitem", { name, exact: true });
   const action = (name: string) =>
     p.getByRole("toolbar").getByRole("button", { name, exact: true });

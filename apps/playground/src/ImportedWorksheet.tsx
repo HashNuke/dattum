@@ -128,6 +128,7 @@ export function ImportedWorksheet({
         <WorkbookView
           session={session}
           inspector={false}
+          addressOptions={strip}
           reveal={tool?.visit}
           jump={jump}
           controls={
