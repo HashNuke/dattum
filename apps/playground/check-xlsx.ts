@@ -97,6 +97,51 @@ try {
     await result.getByText("Source archives", { exact: true }).click();
     for (const text of ["bd25da11", "1d489dc4", "42294159", "9d0bcad9"])
       assert.ok((await result.innerText()).includes(text));
+    await result.getByText("Source archives", { exact: true }).click();
+    const clauses = page.getByText("Standard clauses", { exact: true });
+    await clauses.focus();
+    await page.keyboard.press("Enter");
+    const panel = page.getByRole("region", { name: "Source review" });
+    const volume = panel.getByLabel("Standard part");
+    const section = panel.getByRole("combobox", {
+      name: "Clause",
+      exact: true,
+    });
+    const item = panel.getByRole("combobox", {
+      name: "Review entry",
+      exact: true,
+    });
+    assert.equal(await volume.inputValue(), "3");
+    await section.selectOption("9.4");
+    await item.selectOption("MCE-050");
+    assert.match(await panel.innerText(), /Page 28.*B2c/);
+    assert.match(await panel.innerText(), /Deferred/);
+    assert.match(await panel.innerText(), /selected branch/);
+    await item.press("ArrowDown");
+    assert.equal(await item.inputValue(), "MCE-051");
+    await section.selectOption("A.2.7");
+    assert.equal(await item.count(), 0);
+    assert.match(await panel.innerText(), /Informative/);
+    await volume.selectOption("1");
+    assert.equal(await section.count(), 0);
+    assert.match(await panel.innerText(), /5,039 pages/);
+    assert.match(await panel.innerText(), /Clause review pending/);
+    await volume.selectOption("3");
+    await section.selectOption("8");
+    assert.match(await panel.innerText(), /68 declarations/);
+    assert.match(await panel.innerText(), /CT_Worksheet/);
+    await target.selectOption("strict");
+    assert.match(await panel.innerText(), /purl.oclc.org/);
+    const desktop = page.viewportSize()!;
+    await page.setViewportSize({ width: 375, height: 760 });
+    assert.ok(
+      await panel.evaluate(
+        (n) =>
+          n.scrollWidth <= n.clientWidth + 1 &&
+          n.getBoundingClientRect().right <= innerWidth + 1,
+      ),
+    );
+    await page.setViewportSize(desktop);
     await target.selectOption("iso");
     await missing().waitFor();
     assert.equal(await result.count(), 0);
