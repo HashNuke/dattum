@@ -158,33 +158,11 @@ export function createWorkbook(
       throw Error("Invalid or duplicate sheet");
     ids.add(id);
     names.add(key);
-    const blocks: Record<
-      number,
-      Record<number, Record<number, StoredValue>>
-    > = {};
-    let rows = 0,
-      columns = 0;
-    for (const cell of cells) {
-      checkPosition(cell);
-      const { row, column, value } = cell;
-      const block = (blocks[blockIndex(row)] ??= {});
-      const line = (block[row] ??= {});
-      if (Object.hasOwn(line, column)) throw Error("Duplicate cell");
-      line[column] = copyValue(value);
-      rows = Math.max(rows, row + 1);
-      columns = Math.max(columns, column + 1);
-    }
-    for (const block of Object.values(blocks)) {
-      for (const row of Object.values(block)) Object.freeze(row);
-      Object.freeze(block);
-    }
-    return Object.freeze({
-      id,
-      name,
-      rows,
-      columns,
-      blocks: Object.freeze(blocks),
-    });
+    return writeSheet(
+      { id, name, rows: 0, columns: 0, blocks: {} },
+      cells,
+      true,
+    );
   });
   const base: Workbook = {
     revision: 0,
@@ -232,5 +210,70 @@ export function ownWorkbook(book: Workbook) {
     ...(book.formats === undefined
       ? {}
       : { formats: patchFormats(copy, book.formats) }),
+  });
+}
+
+function mutable<T>(record?: Record<number, T>): Record<number, T> {
+  if (!record) return {};
+  return Object.isFrozen(record) ? { ...record } : record;
+}
+type Line = Record<number, StoredValue>;
+type Group = Record<number, Line>;
+// Initial imports validate every cell. Revisions share untouched frozen
+// blocks and copy each affected row once, even on a large paste.
+export function writeSheet(
+  sheet: Worksheet,
+  writes: Iterable<Cell & { value: StoredValue | undefined }>,
+  initial = false,
+): Worksheet {
+  const blocks: Record<number, Group> = { ...sheet.blocks };
+  let { rows, columns } = sheet;
+  let shrink = false;
+  for (const { row, column, value } of writes) {
+    if (initial) checkPosition({ row, column });
+    const key = blockIndex(row);
+    const group = (blocks[key] = mutable(blocks[key]));
+    const line = (group[row] = mutable(group[row]));
+    if (initial && Object.hasOwn(line, column)) throw Error("Duplicate cell");
+    // Only validated transactions can use undefined to clear a cell.
+    const stored = initial ? copyValue(value!) : value;
+    if (stored === undefined) {
+      delete line[column];
+      shrink ||= columns === column + 1 || rows === row + 1;
+    } else {
+      line[column] = stored;
+      rows = Math.max(rows, row + 1);
+      columns = Math.max(columns, column + 1);
+    }
+  }
+  if (shrink) {
+    rows = 0;
+    columns = 0;
+  }
+  for (const index in blocks) {
+    const group = blocks[index];
+    if (!initial && !shrink && Object.isFrozen(group)) continue;
+    for (const key in group) {
+      const line = group[key];
+      // Clean a cleared row once, even when undoing thousands of adjacent writes.
+      if (!initial && !Object.isFrozen(line) && !Object.keys(line).length) {
+        delete group[key];
+        continue;
+      }
+      if (shrink) {
+        rows = Math.max(rows, Number(key) + 1);
+        columns = Math.max(columns, Number(Object.keys(line).at(-1)) + 1);
+      }
+      Object.freeze(line);
+    }
+    if (!initial && !Object.isFrozen(group) && !Object.keys(group).length)
+      delete blocks[index];
+    Object.freeze(group);
+  }
+  return Object.freeze({
+    ...sheet,
+    rows,
+    columns,
+    blocks: Object.freeze(blocks),
   });
 }

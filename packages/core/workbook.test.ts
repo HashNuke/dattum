@@ -71,3 +71,28 @@ it("rejects holes and formula objects with an extra equals sign", () => {
     ]),
   ).toThrow();
 });
+
+it("captures each source coordinate once, validates it and freezes the exact stored row", () => {
+  let reads = 0;
+  const book = createWorkbook([
+    {
+      id: "a",
+      name: "Sales",
+      cells: [
+        {
+          get row() {
+            reads++;
+            return reads === 1 ? 257 : 260;
+          },
+          column: 1,
+          value: "Tea",
+        },
+      ],
+    },
+  ]);
+  expect(reads).toBe(1);
+  const sheet = book.sheets[0];
+  expect(readStoredCell(sheet, { row: 257, column: 1 })).toBe("Tea");
+  expect(sheet.rows).toBe(258);
+  expect(Object.isFrozen(sheet.blocks[1][257])).toBe(true);
+});

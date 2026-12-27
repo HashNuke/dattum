@@ -42,7 +42,7 @@ import {
   type Diagnostic,
 } from "./proposals.js";
 import {
-  blockIndex,
+  writeSheet,
   createWorkbook,
   ownWorkbook,
   sealWorkbook,
@@ -50,7 +50,6 @@ import {
   readStoredCell,
   type StoredValue,
   type Workbook,
-  type Worksheet,
 } from "./workbook.js";
 import type { Cell } from "./index.js";
 
@@ -149,62 +148,6 @@ export function parseCellEdit(
     return text.toLowerCase() === "true";
   }
   return text;
-}
-
-type Line = Record<number, StoredValue>;
-type Group = Record<number, Line>;
-function replace(sheet: Worksheet, writes: Replacement[]): Worksheet {
-  const blocks: Record<number, Group> = { ...sheet.blocks };
-  let { rows, columns } = sheet;
-  let shrink = false;
-  // Clone each touched block and row only once. Unchanged frozen records remain shared.
-  for (const { row, column, value } of writes) {
-    const key = blockIndex(row);
-    if (!blocks[key] || Object.isFrozen(blocks[key]))
-      blocks[key] = { ...blocks[key] };
-    const group = blocks[key];
-    if (!group[row] || Object.isFrozen(group[row]))
-      group[row] = { ...group[row] };
-    if (value === undefined) {
-      delete group[row][column];
-
-      shrink ||= columns === column + 1 || rows === row + 1;
-    } else {
-      group[row][column] = value;
-      rows = Math.max(rows, row + 1);
-      columns = Math.max(columns, column + 1);
-    }
-  }
-  if (shrink) {
-    rows = 0;
-    columns = 0;
-  }
-  for (const index in blocks) {
-    const group = blocks[index];
-    if (!shrink && Object.isFrozen(group)) continue;
-    for (const key in group) {
-      const line = group[key];
-      // Clean a cleared row once, even when undoing thousands of adjacent writes.
-      if (!Object.isFrozen(line) && !Object.keys(line).length) {
-        delete group[key];
-        continue;
-      }
-      if (shrink) {
-        rows = Math.max(rows, Number(key) + 1);
-        columns = Math.max(columns, Number(Object.keys(line).at(-1)) + 1);
-      }
-      Object.freeze(line);
-    }
-    if (!Object.isFrozen(group) && !Object.keys(group).length)
-      delete blocks[index];
-    Object.freeze(group);
-  }
-  return Object.freeze({
-    ...sheet,
-    rows,
-    columns,
-    blocks: Object.freeze(blocks),
-  });
 }
 
 // This internal writer is only captured by the authored-workbook constructor.
@@ -519,7 +462,7 @@ export function workbookEditor(
     }
     const sheets = current.sheets.map((sheet) => {
       const batch = grouped.get(sheet.id);
-      return batch ? replace(sheet, batch) : sheet;
+      return batch ? writeSheet(sheet, batch) : sheet;
     });
     // Only the private authored writer and its LIFO history can change
     // the roster. All edits to the new sheet must be undone before removal.
