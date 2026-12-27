@@ -4,6 +4,7 @@
 
 ### Added
 
+- Read `XlsxImport.sheetDimensions` to compare each original worksheet's saved range with explicit cell records. Find a cell beyond that range without trusting it to limit what gets loaded.
 - Call `reviewXlsxExport` before asking to share a new file. Check formulas in a cancellable worker and show the opening tab, mode, dialect and separate hidden counts without writing a file. Still handle export failures such as unsupported styles and archive size limits.
 - Include hidden and very hidden worksheets when saving an authored workbook. After confirmation pass `source: "new"` and `includeHiddenSheets: true` to `exportXlsx` in either mode. The opening tab must be visible. The first visible tab opens by default. Requests to rebuild a PivotTable still require an all-visible workbook.
 - Use `createRestorableXlsx(result)` once per original opt-in import to start an editor that can show ordinarily hidden tabs. Reopen the file to start another independent editing session.
