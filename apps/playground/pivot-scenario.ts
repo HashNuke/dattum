@@ -112,20 +112,37 @@ export async function exerciseSalesPivot(p: Page) {
   await data();
   await field("Pivot source").selectOption("Orders");
   await button("Create pivot table").click();
-  // This view is local. The named source must survive a workbook download.
-  const download = p.waitForEvent("download");
-  for (const name of ["File", "Download XLSX"])
-    await p.getByRole("menuitem", { name, exact: true }).click();
-  const file = await download;
-  const bytes = await readFile(await file.path());
-  const opened = await decodeXlsx(bytes);
-  assert.equal(opened.pivot, undefined);
-  assert.equal(opened.workbook.sheets.length, 2);
-  assert.equal(opened.workbook.tables?.[0]?.name, "Orders");
-  assert(!bytes.includes("xl/pivotTables/"));
-  assert(!bytes.includes("xl/pivotCache/"));
-  if (process.env.DATTAM_OUTPUT)
-    await file.saveAs(process.env.DATTAM_OUTPUT + "/local-report.xlsx");
+  // The local view has no native report. Keep its source in either file.
+  await pane
+    .getByText(
+      "XLSX downloads include the source, without this local report.",
+      { exact: true },
+    )
+    .waitFor();
+  for (const [command, dialect] of [
+    ["Download XLSX", "transitional"],
+    ["Download Strict XLSX", "strict"],
+  ] as const) {
+    const download = p.waitForEvent("download");
+    for (const name of ["File", command])
+      await p.getByRole("menuitem", { name, exact: true }).click();
+    const file = await download;
+    const bytes = await readFile(await file.path());
+    const opened = await decodeXlsx(bytes);
+    assert.equal(opened.dialect, dialect);
+    assert.equal(opened.pivot, undefined);
+    assert.equal(opened.workbook.sheets.length, 2);
+    assert.equal(opened.workbook.tables?.[0]?.name, "Orders");
+    assert(!bytes.includes("xl/pivotTables/"));
+    assert(!bytes.includes("xl/pivotCache/"));
+    if (process.env.DATTAM_OUTPUT)
+      await file.saveAs(
+        process.env.DATTAM_OUTPUT +
+          (dialect === "strict"
+            ? "/local-report-strict.xlsx"
+            : "/local-report.xlsx"),
+      );
+  }
   await button("Grand total · $90.00").click();
   await button("Go to row 9").click();
   assert.equal(await cell("A9").getAttribute("aria-selected"), "true");

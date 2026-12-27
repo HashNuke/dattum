@@ -254,6 +254,9 @@ function Report({
           Change source
         </button>
       </div>
+      <small>
+        XLSX downloads include the source, without this local report.
+      </small>
       <div className="pivot-actions">
         <h3 ref={heading} tabIndex={-1}>
           {viewing ? viewing.title : fields && !stale ? "Pivot fields" : title}
