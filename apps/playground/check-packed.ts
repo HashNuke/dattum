@@ -57,6 +57,7 @@ function pack() {
             "formula.css",
             "toolbar.css",
             "compact.css",
+            "sheets.css",
             "view.css",
             "THIRD_PARTY_NOTICES",
           ]
