@@ -42,35 +42,12 @@
   color: #495569;
   font-size: 12px;
 }
-.downloads .copy-dialect {
-  min-inline-size: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 16px;
-  padding: 0;
-  border: 0;
-  margin: 8px 0 0;
+.downloads .file-choice {
+  margin-bottom: 0;
   color: #1b2638;
   font:
     14px/1.5 system-ui,
     sans-serif;
-}
-.copy-dialect legend {
-  padding: 0;
-  font-weight: 600;
-}
-.copy-dialect label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  cursor: pointer;
-}
-.copy-dialect input {
-  accent-color: #285ed5;
-  margin: 0;
-  width: 16px;
-  height: 16px;
 }
 .copy-loss {
   color: #495569;

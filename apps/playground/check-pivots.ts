@@ -1,3 +1,4 @@
+import { exerciseTableFileMeasurements } from "./table-file-scenario.js";
 import { readFile } from "node:fs/promises";
 import { decodeXlsx } from "../../packages/xlsx/src/import.js";
 import { numberFormatAt } from "@dattam/core";
@@ -200,6 +201,7 @@ try {
       assert.equal(report.appended, rows === 100000 ? "limit" : 10);
       console.log(JSON.stringify(report));
     }
+    await exerciseTableFileMeasurements(p);
     const worksheet = p.getByRole("region", {
       name: "Worksheet pivot measurements",
     });
