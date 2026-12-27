@@ -9,6 +9,14 @@ import { readStoredCell } from "./workbook.js";
 
 type State = MenuContext["snapshot"];
 const limit = 10000;
+
+// Only mark a known input problem at its source. Validation, calculation and
+// commit failures must retain their original error and severity.
+function guidance(message: string) {
+  return Object.defineProperty(Error(message), "severity", {
+    value: "warning",
+  });
+}
 const unverified = "Cannot verify these formula inputs. Select a smaller list.";
 
 // Follow only upstream edges that contribute to the total. An unrelated
@@ -29,7 +37,7 @@ function checkInputs(
     if (visited.has(key)) continue;
     visited.add(key);
     const page = inspector.precedents(at, state.revision);
-    if (page.incomplete || page.truncated) throw Error(unverified);
+    if (page.incomplete || page.truncated) throw guidance(unverified);
     for (const { area } of page.matches) {
       const { sheetId, top, bottom, left, right } = area;
       if (
@@ -39,11 +47,11 @@ function checkInputs(
         target.column >= left &&
         target.column <= right
       )
-        throw Error(
+        throw guidance(
           "Circular reference. Choose an output outside the inputs’ dependencies.",
         );
       remaining -= (bottom - top + 1) * (right - left + 1);
-      if (remaining < 0) throw Error(unverified);
+      if (remaining < 0) throw guidance(unverified);
       const sheet = state.book.sheets.find((s) => s.id === sheetId)!;
       for (let row = top; row <= bottom; row++)
         for (let column = left; column <= right; column++) {
@@ -62,17 +70,17 @@ function plan(state: State, calculation: Calculation) {
   const size = rows * columns;
   const inputs: FormulaCell[] = [];
   const over = "Select at most 10,000 numbers for AutoSum.";
-  if (size > limit) throw Error(over);
+  if (size > limit) throw guidance(over);
   if (rows > 1 && columns > 1)
-    throw Error("Select a single row or column of numbers.");
+    throw guidance("Select a single row or column of numbers.");
   function numeric(at: Cell) {
     const value = readStoredCell(sheet, at);
     if (typeof value === "object") {
       if (!("formula" in value) || value.cached !== undefined)
-        throw Error("AutoSum cannot use an error or cached result.");
+        throw guidance("AutoSum cannot use an error or cached result.");
       const owner = { sheetId, ...at };
       if (typeof calculation.read(owner) !== "number")
-        throw Error("AutoSum needs numeric formula results.");
+        throw guidance("AutoSum needs numeric formula results.");
       inputs.push(owner);
       return true;
     }
@@ -81,15 +89,21 @@ function plan(state: State, calculation: Calculation) {
   let first: Cell = { row, column },
     last: Cell = { row: row + rows - 1, column: column + columns - 1 };
   const target = { sheetId, row, column };
-  const occupied = "Choose an empty output cell for AutoSum.";
+  function checkOutput() {
+    if (readStoredCell(sheet, target) !== undefined)
+      throw guidance(
+        address(target) +
+          " already contains data. Choose an empty output cell for AutoSum.",
+      );
+  }
   if (size === 1) {
-    if (readStoredCell(sheet, target) !== undefined) throw Error(occupied);
+    checkOutput();
     const above = row > 0 && numeric({ row: row - 1, column });
     const left = column > 0 && numeric({ row, column: column - 1 });
     if (above && left)
-      throw Error("Numbers on both sides. Select the row or column to add.");
+      throw guidance("Numbers on both sides. Select the row or column to add.");
     if (!above && !left)
-      throw Error(
+      throw guidance(
         "Select numbers or an empty cell below or to the right of them.",
       );
     const previous = (offset: number) => ({
@@ -100,14 +114,14 @@ function plan(state: State, calculation: Calculation) {
     for (let i = 2; i <= (above ? row : column); i++) {
       const next = previous(i);
       if (!numeric(next)) break;
-      if (i > limit) throw Error(over);
+      if (i > limit) throw guidance(over);
       first = next;
     }
   } else {
     if (rows > 1) target.row += rows;
     else target.column += columns;
     if (target.row >= 1048576 || target.column >= 16384)
-      throw Error("No room for a total at the edge of the worksheet.");
+      throw guidance("No room for a total at the edge of the worksheet.");
     for (let i = 0; i < size; i++) {
       if (
         !numeric({
@@ -115,9 +129,9 @@ function plan(state: State, calculation: Calculation) {
           column: column + (columns > 1 ? i : 0),
         })
       )
-        throw Error("Select a continuous list of numbers without gaps.");
+        throw guidance("Select a continuous list of numbers without gaps.");
     }
-    if (readStoredCell(sheet, target) !== undefined) throw Error(occupied);
+    checkOutput();
   }
   const area = {
     ...first,
@@ -129,9 +143,9 @@ function plan(state: State, calculation: Calculation) {
       (m) => m.kind === "merge" && m.sheetId === sheetId && intersects(m, area),
     )
   )
-    throw Error("AutoSum cannot include merged cells.");
+    throw guidance("AutoSum cannot include merged cells.");
   if (tableAt(book, sheetId, target))
-    throw Error("Choose an output outside the table.");
+    throw guidance("Choose an output outside the table.");
   checkInputs(state, calculation, inputs, target);
   return {
     target,
@@ -140,8 +154,10 @@ function plan(state: State, calculation: Calculation) {
 }
 
 /**
- * Compose AutoSum and Show Formulas in a menu or ribbon. Both require an
- * authored formula presenter. AutoSum writes one formula in a blank cell,
+ * Compose AutoSum and Show Formulas in a menu or ribbon. AutoSum rejects
+ * correctable selection problems with an Error carrying a read-only
+ * `severity: "warning"` property. Other errors propagate unchanged.
+ * Both require an authored formula presenter. AutoSum writes one formula in a blank cell,
  * reviewing up to 10,000 inputs and 10,000 upstream coordinates. Select a
  * numeric row or column to put the total immediately after it, or select a
  * blank cell with one unambiguous numeric run above or to the left.
