@@ -11,3 +11,4 @@
 ### Changed
 
 - Local checkout users should import from `@dattum/xlsx` and `@dattum/xlsx/inspect`. New pivot reports use the name `DattumPivot`.
+- Local pivot exports calculate source values without bundling the dependency inspector into the XLSX worker.

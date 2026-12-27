@@ -5,6 +5,7 @@ import {
   type FormulaRange,
   type FormulaSheet,
   type FormulaSnapshot,
+  type FormulaSource,
 } from "@dattum/formulas";
 import type { WorkbookEditor } from "./transactions.js";
 import {
@@ -67,9 +68,14 @@ function adapt(sheet: Worksheet): FormulaSheet {
  * calculation.dispose();
  */
 export function createCalculation(editor: WorkbookEditor): Calculation {
+  return createFormulaEngine(calculationSource(editor));
+}
+
+/** Project the editor's sparse blocks and ordered notifications into a read-only formula source. */
+export function calculationSource(editor: WorkbookEditor): FormulaSource {
   let previous: Workbook | undefined;
   let snapshot: FormulaSnapshot;
-  return createFormulaEngine({
+  return {
     getSnapshot() {
       const workbook = editor.getWorkbook();
       // Dependency cursors are bound to the exact snapshot identity. Avoid
@@ -104,5 +110,5 @@ export function createCalculation(editor: WorkbookEditor): Calculation {
         notify({ revision, changes: cells });
       });
     },
-  });
+  };
 }

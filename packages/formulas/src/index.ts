@@ -24,7 +24,11 @@ export {
   type FormulaSheet,
   type FormulaRange,
 } from "./sheet.js";
-export { createFormulaEngine, type Calculation } from "./calculation.js";
+export {
+  createFormulaEngine,
+  createFormulaReader,
+  type Calculation,
+} from "./calculation.js";
 export type {
   FormulaSource,
   FormulaChange,

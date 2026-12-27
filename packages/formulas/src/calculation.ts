@@ -39,6 +39,47 @@ function point(a: Area) {
  * engine.dispose();
  */
 export function createFormulaEngine(source: FormulaSource | FormulaSnapshot) {
+  const { owners, watch, snapshot, read, stats, rebuild, dispose } =
+    observe(source);
+  return {
+    /** Return the calculated value or error. Blank coordinates return undefined. */
+    read,
+    /** Report the revision, formula count and evaluation count for the last change. */
+    stats,
+    /** Rescan the current snapshot and replace incremental results. */
+    rebuild,
+    /** Stop listening, cancel watches and detach from the underlying sheets. */
+    dispose,
+    /** Open a revision-bound dependency inspector. Supply an access policy before exposing it to a restricted client. */
+    dependencies(access?: DependencyAccess) {
+      snapshot();
+      return dependencyTools(owners, snapshot, watch, access);
+    },
+  };
+}
+
+/**
+ * Read calculated values without the dependency query API. Hosts that only
+ * aggregate values, including XLSX table exports, can omit the inspector from
+ * their bundle. Reads and disposal follow createFormulaEngine.
+ * @example
+ * const reader = createFormulaReader(snapshot);
+ * try { return reader.read({sheetId:"sales",row:0,column:3}); }
+ * finally { reader.dispose(); }
+ */
+export function createFormulaReader(source: FormulaSource | FormulaSnapshot) {
+  const { read, dispose } = observe(source);
+  return {
+    /** Read a computed scalar, a spreadsheet error or undefined for a blank cell. */
+    read,
+    /** Detach this reader from the source. Safe to call more than once. */
+    dispose,
+  };
+}
+
+// Keep incremental evaluation shared. Only the full engine above references
+// dependencyTools, so a bundler can drop its paging and reverse search logic.
+function observe(source: FormulaSource | FormulaSnapshot) {
   let live = "getSnapshot" in source ? source : undefined;
   let book = "getSnapshot" in source ? source.getSnapshot() : source;
   let sheets: ReturnType<typeof sheetIndex>;
@@ -305,18 +346,11 @@ export function createFormulaEngine(source: FormulaSource | FormulaSnapshot) {
       throw new AggregateError(failures, "Dependency observer failed");
   });
   return {
-    /** Open a revision-bound dependency inspector. Supply an access policy before exposing it to a restricted client. */
-    dependencies(access?: DependencyAccess) {
+    owners,
+    watch,
+    snapshot() {
       ensure();
-      return dependencyTools(
-        owners,
-        () => {
-          ensure();
-          return book;
-        },
-        watch,
-        access,
-      );
+      return book;
     },
     /** Read the calculated value or an error. Empty source coordinates return undefined. */
     read({ sheetId, row, column }: FormulaCell): Scalar | undefined {

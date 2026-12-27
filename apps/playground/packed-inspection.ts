@@ -69,6 +69,14 @@ export async function checkInspection(browser: Browser, dir: string) {
       /Grid dimensions must be positive integers|initialData:|createSpreadsheet/,
       "Standalone string grid bundled in the workbook codec",
     );
+  // Pivot export needs calculated table cells. Keep the optional reverse
+  // dependency inspector out of the worker shared by import and export.
+  for (const entry of [normal, both])
+    assert.doesNotMatch(
+      entry.text,
+      /Invalid dependency query/,
+      "Dependency inspector bundled in workbook codec",
+    );
   // The reader and writer must share one worker program.
   assert(both.contents.length - normal.contents.length < 2048);
   const requests: string[] = [];
