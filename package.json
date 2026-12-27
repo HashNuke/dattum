@@ -20,6 +20,7 @@
     "bench": "npm run build -w @dattam/core >&2 && tsx apps/playground/bench.ts",
     "bench:browser": "npm run build >&2 && tsx apps/playground/bench-browser.ts",
     "inventory:xlsx": "tsx apps/playground/inventory/generate.ts",
+    "bench:compatibility": "tsx apps/playground/inventory/external/cli.ts",
     "test:xlsx": "npm run build && tsx apps/playground/check-xlsx.ts",
     "test:grid": "npm run build && tsx apps/playground/check-grid.ts",
     "test:contents": "npm run build && tsx apps/playground/check-contents.ts",

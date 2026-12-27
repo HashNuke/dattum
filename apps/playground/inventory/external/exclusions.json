@@ -1,0 +1,63 @@
+{
+  "fast-formula-parser": {
+    "spills": 0,
+    "skips": {
+      "volatile": 5
+    }
+  },
+  "gnumeric": {
+    "spills": 0,
+    "skips": {
+      "volatile": 2,
+      "environment": 3,
+      "excel-read-as-user-function": 4
+    }
+  },
+  "hyperformula": {
+    "spills": 14,
+    "skips": {
+      "excel-dropped-formula": 1,
+      "excel-lacks-function": 241,
+      "volatile": 10
+    }
+  },
+  "ironcalc": {
+    "spills": 306,
+    "skips": {
+      "volatile": 2,
+      "excel-lacks-function": 9
+    }
+  },
+  "ironcalc-unit": {
+    "spills": 201,
+    "skips": {
+      "excel-unstable": 5,
+      "excel-lacks-function": 2,
+      "volatile": 14,
+      "volatile-precedent": 1
+    }
+  },
+  "libreoffice": {
+    "spills": 403,
+    "skips": {
+      "excel-read-as-user-function": 59,
+      "excel-lacks-function": 523,
+      "excel-unstable": 2,
+      "environment": 4,
+      "volatile": 18
+    }
+  },
+  "poi": {
+    "spills": 38,
+    "skips": {
+      "excel-unstable": 4
+    }
+  },
+  "univer": {
+    "spills": 634,
+    "skips": {
+      "volatile": 51,
+      "excel-lacks-function": 282
+    }
+  }
+}
