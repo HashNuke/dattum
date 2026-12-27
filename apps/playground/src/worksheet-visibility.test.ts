@@ -1,3 +1,4 @@
+import { originalRangeReview } from "./worksheet-range-review";
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -172,5 +173,50 @@ it("never reads an extra visibility accessor while projecting a third-party docu
     ).toBe(true);
   } finally {
     session.presenter.dispose();
+  }
+});
+
+it("limits original range navigation to the visible sheet before Show and after Undo", async () => {
+  const { read, result } = await fromFile("hidden-strict");
+  const hidden = result.workbook.sheets[0];
+  result.sheetDimensions = Object.freeze(
+    result.sheetDimensions.map((report) =>
+      report.sheetId === hidden.id
+        ? {
+            ...report,
+            declaration: { status: "valid" as const, ref: "A1" },
+            outside: { address: "B2", kind: "content" as const },
+          }
+        : report,
+    ),
+  );
+  const session = await read(xlsx);
+  const { presenter: p, visibility } = session;
+  try {
+    expect(originalRangeReview(session)?.name).toBe("Catalog");
+    expect(originalRangeReview(session)?.target).toBeUndefined();
+    visibility!.show(0, hidden.id);
+    p.activate(hidden.id);
+    const shown = p.getSnapshot();
+    const before = session.workbook;
+    expect(
+      originalRangeReview(
+        {
+          ...session,
+          source: { ...session.source, getWorkbook: () => before },
+        },
+        shown,
+      ),
+    ).toBeUndefined();
+    const review = originalRangeReview(session);
+    expect(review).toMatchObject({ name: "Rates", target: "B2" });
+    expect(review?.goTo).toBeDefined();
+    p.undo();
+    expect(originalRangeReview(session, shown)).toBeUndefined();
+    expect(originalRangeReview(session)?.name).not.toBe("Rates");
+    expect(review?.goTo?.(session)).toBe(false);
+    expect(originalRangeReview(session)?.target).toBeUndefined();
+  } finally {
+    p.dispose();
   }
 });
