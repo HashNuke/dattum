@@ -94,7 +94,7 @@ export async function importXlsx(
 /** Pass importXlsx blocked reasons for data-only copies. Formatted export requires an explicit declaration of a newly authored source. */
 export type ExportOptions = XlsxOptions & {
   /** Target vocabulary. Defaults to Transitional. Strict currently excludes
-   * native tables and pivot reports and never falls back to Transitional. */
+   * native pivot reports and never falls back to Transitional. */
   dialect?: XlsxDialect;
   /** Supply all reasons returned by the importer. Any entry blocks the copy. */
   blocked: readonly string[];

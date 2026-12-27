@@ -9,7 +9,7 @@ import {
 } from "@dattam/core";
 import { strToU8 } from "fflate";
 import { attribute, pkgNS, scan, sheetNS, type Parts } from "./xml.js";
-import type { transitional } from "./vocabulary.js";
+import type { Vocabulary } from "./vocabulary.js";
 export const tableMime =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml";
 function product(name: string, left: string, right: string) {
@@ -28,7 +28,7 @@ export function tableParts(
   tables: readonly WorkbookTable[],
   sheetId: string,
   escape: (s: string) => string,
-  profile: typeof transitional,
+  profile: Vocabulary,
 ) {
   const links: string[] = [],
     refs: string[] = [],

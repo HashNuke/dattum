@@ -140,8 +140,8 @@ function worksheet(
   return strToU8(xml.join(""));
 }
 
-// A nested writer must explicitly widen its vocabulary before opting into Strict.
-function nativeProfile(profile: Vocabulary) {
+// Do not opt the cache and report writers into Strict alongside tables.
+function pivotProfile(profile: Vocabulary) {
   if (profile.dialect !== "transitional")
     throw Error("Unexpected native object dialect");
   return profile;
@@ -199,7 +199,7 @@ export function encodeXlsx(
   let cache = "";
   if (pivot) {
     if (mode !== "formatted") throw Error("Use formatted export for pivots");
-    const p = pivotParts(book, pivot, escape, nativeProfile(profile));
+    const p = pivotParts(book, pivot, escape, pivotProfile(profile));
     book = p.book;
     cache = p.cache;
     types += p.types;
@@ -211,7 +211,7 @@ export function encodeXlsx(
     const id = index + 1;
     const path = "worksheets/sheet" + id + ".xml";
     const native = table?.tables?.length
-      ? tableParts(table.tables, sheet.id, escape, nativeProfile(profile))
+      ? tableParts(table.tables, sheet.id, escape, profile)
       : undefined;
     if (native?.refs) {
       Object.assign(files, native.files);
