@@ -288,17 +288,22 @@ const unsupportedFormula =
 const preservePivot = "Pivot data cannot be saved safely.";
 /** Never resolve external resources. Pivot verification recalculates local arithmetic in a temporary workbook. */
 export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
-  return decodeParts(await unpack(bytes)).document;
+  return decodeParts(await unpack(bytes), readPivot).document;
 }
 
 /** Keep the resolved package graph alongside its projection for operations
  * that need to bind cells to the exact source entries. Only the ordinary
- * document crosses the import worker boundary. */
-export function decodeParts(parts: Parts) {
+ * document crosses the import worker boundary.
+ *
+ * Only ordinary import reconstructs pivot layouts. A reviewed copy checks
+ * the package graph and blocked features independently. It never needs the
+ * report generator or a calculation to decide that an edit is unsupported.
+ */
+export function decodeParts(parts: Parts, projectPivot?: typeof readPivot) {
   parts.compatibility = new Map();
   const pkg = openPackage(parts);
   const view = openingView();
-  const document = readWorkbook(parts, pkg, view);
+  const document = readWorkbook(parts, pkg, view, projectPivot);
   return { pkg, document, view };
 }
 
@@ -306,6 +311,7 @@ function readWorkbook(
   parts: Parts,
   pkg: ReturnType<typeof openPackage>,
   view: ReturnType<typeof openingView>,
+  projectPivot?: typeof readPivot,
 ) {
   const warnings = new Set<string>();
   const blocked = new Set<string>();
@@ -450,9 +456,9 @@ function readWorkbook(
     ? readTables(book, parts, targets, blocked, content, profile)
     : book;
   let pivot: ImportedPivot | undefined;
-  if (blocked.has(preservePivot)) {
+  if (projectPivot && blocked.has(preservePivot)) {
     try {
-      pivot = readPivot(
+      pivot = projectPivot(
         parts,
         workbook,
         [...used],
