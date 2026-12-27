@@ -1,3 +1,4 @@
+import { gridGesture } from "./gesture.js";
 /**
  * Bind primary mouse and pen drags to a grid. Read logical coordinates before
  * moving focus, since rendering a selection can recycle the entire table body.
@@ -10,10 +11,6 @@ export function bindRangeDrag<T>(
   select: (target: T, extend: boolean) => void,
   advance?: (rows: number, columns: number) => boolean,
 ) {
-  const doc = grid.ownerDocument,
-    win = doc.defaultView!;
-  const events = new win.AbortController();
-  const signal = events.signal;
   grid.ariaMultiSelectable = "true";
   let gesture:
     | {
@@ -27,6 +24,25 @@ export function bindRangeDrag<T>(
     | undefined;
   let frame = 0,
     suppress: number | undefined;
+  const { doc, win, signal, dispose, attached } = gridGesture(
+    grid,
+    () => gesture,
+    stop,
+    (e, active) => {
+      if (!(e.buttons & 1)) return stop();
+      if (!active.dragging) {
+        if (Math.hypot(e.clientX - active.x, e.clientY - active.y) < 4) return;
+        grid.setPointerCapture?.(e.pointerId);
+        active.dragging = true;
+        select(active.anchor, active.shift);
+      }
+      if (gesture !== active) return;
+      active.x = e.clientX;
+      active.y = e.clientY;
+      if (frame) win.cancelAnimationFrame(frame);
+      hit();
+    },
+  );
   function stop() {
     const current = gesture;
     gesture = undefined;
@@ -40,7 +56,7 @@ export function bindRangeDrag<T>(
   }
   function hit() {
     frame = 0;
-    if (!gesture?.dragging) return;
+    if (!gesture?.dragging || !attached()) return;
     const { x, y } = gesture;
     const viewport =
       grid.closest<HTMLElement>(".dattum-viewport") ?? grid.parentElement!;
@@ -125,51 +141,6 @@ export function bindRangeDrag<T>(
     },
     { signal, capture: true },
   );
-  doc.addEventListener(
-    "pointermove",
-    (e) => {
-      if (!gesture || gesture.id !== e.pointerId) return;
-      if (!(e.buttons & 1)) {
-        stop();
-        return;
-      }
-      if (!gesture.dragging) {
-        if (Math.hypot(e.clientX - gesture.x, e.clientY - gesture.y) < 4)
-          return;
-        grid.setPointerCapture?.(e.pointerId);
-        gesture.dragging = true;
-        select(gesture.anchor, gesture.shift);
-      }
-      if (!gesture) return;
-      gesture.x = e.clientX;
-      gesture.y = e.clientY;
-      if (frame) win.cancelAnimationFrame(frame);
-      hit();
-    },
-    { signal },
-  );
-  for (const name of [
-    "pointerup",
-    "pointercancel",
-    "lostpointercapture",
-  ] as const)
-    doc.addEventListener(
-      name,
-      (e) => {
-        if (name === "lostpointercapture" && e.target !== grid) return;
-        if (gesture?.id === e.pointerId) stop();
-      },
-      { signal },
-    );
-  grid.addEventListener("dattumview", stop, { signal });
-  win.addEventListener("blur", stop, { signal });
-  doc.addEventListener(
-    "keydown",
-    (e) => {
-      if (e.key === "Escape") stop();
-    },
-    { signal },
-  );
   grid.addEventListener(
     "click",
     (e) => {
@@ -184,8 +155,5 @@ export function bindRangeDrag<T>(
     },
     { signal, capture: true },
   );
-  return () => {
-    stop();
-    events.abort();
-  };
+  return dispose;
 }

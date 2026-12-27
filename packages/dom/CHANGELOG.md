@@ -6,6 +6,10 @@
 
 - Use `bindSheetStrip` with workbooks that have hidden sheets. The tabs and the searchable All sheets list show only visible worksheets and keep selection aligned when hidden sheets occur between tabs.
 
+### Fixed
+
+- Losing pointer capture on a detached worksheet stops the previous drag. Reattaching the grid no longer extends a stale selection. Switching sheets also cancels a pending resize.
+
 ## 0.0.1 - 2026-12-27
 
 ### Added
