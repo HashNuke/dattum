@@ -166,7 +166,7 @@ export function WorkbookPanel({
               name: "metadata-transitional.xlsx",
               label: "Open metadata sample",
               loaded:
-                "Change B1 from 5 to 8. Choose Check edited copy to keep the formatting, then review what the file will include.",
+                "Change A2 to Tea and B1 to 8. Choose Check edited copy to review both changes and keep the formatting.",
             },
             {
               url: zip64Url,

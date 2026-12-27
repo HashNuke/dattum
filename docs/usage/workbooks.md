@@ -42,6 +42,8 @@ Try the [Strict Orders sample](../../packages/xlsx/fixtures/metadata-strict.xlsx
 5. In Spreadsheet choose **Close** to return to the grid. The workbook demo keeps these controls beside the grid. Change A2 to `Café & Tea`. In Spreadsheet reopen **Review import**. Check the edited copy again. The summary now includes two cells. The download keeps the new label in A2 and the original format in E1.
 6. A1 uses Excel’s shared string table. In Spreadsheet close the dialog. Change A1 to Tea, return to the review and check again. That edit prevents the whole copy. In Spreadsheet close the dialog before undoing the last edit. Your previous two edits remain.
 
+Try leaving a space at the start of A2. The check explains why the label needs attention. Choose **Go to A2** to return to the cell, remove the space and check again. In a workbook with several sheets, the action includes the sheet number.
+
 The check accepts a limited set of Strict and Transitional files. Keep each existing cell's type. You can replace numbers, booleans and plain text that the file stores directly in the cell (inline text). For a label, enter 1 to 32,767 UTF-16 code units. Internal line breaks are supported. Avoid leading or trailing whitespace and other control characters, including carriage returns and tabs. A literal string remains text even if it starts with `=`. A formula entered through the editor is a different cell type.
 
 Adding a cell, clearing one, editing shared or rich text, changing formulas or changing the layout can prevent this download. Settings such as manual calculation, unsupported parts, alternate cell values, tables or signatures can also prevent it. You can still download the original and review a data-only copy when offered.
