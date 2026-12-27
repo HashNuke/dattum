@@ -77,11 +77,27 @@ function Sales({ model }: { model: Model }) {
           aria-label="Formula source"
           disabled={state.busy}
           name="source"
+          onChange={model.clearPreview}
           placeholder="=SUM(E2:E5)"
           defaultValue={state.source}
         />
         <button disabled={state.busy}>Save formula</button>
+        <button
+          type="button"
+          disabled={state.busy}
+          onClick={(event) => {
+            const form = event.currentTarget.form;
+            if (form) model.preview(String(new FormData(form).get("source")));
+          }}
+        >
+          Preview formula
+        </button>
       </form>
+      {state.preview && (
+        <p role="status" data-expression>
+          {state.preview}
+        </p>
+      )}
       {state.error && <p role="alert">{state.error}</p>}
       <div style={{ overflow: "auto" }}>
         <WorksheetGrid presenter={model.view} rows={6} columns={6} />

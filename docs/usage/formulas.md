@@ -7,6 +7,68 @@ the relative row and preserves the fixed axes. The new F3 source is
 `=$C3*D$2`. Enter a formula beginning with an equals sign in the formula
 input. Use the grid's value input for literal edits.
 
+## Preview a formula without saving it
+
+In **Calculate a sales total**, choose **Reset formulas**. With E2 selected,
+enter `=C2*D2+3` and click **Preview formula**. The preview shows 12 and
+lists C2 and D2. E2 still holds 9. Try `=1+` for an error, then correct the
+expression and choose **Save formula** to change the sheet.
+
+The preview runs on a detached copy of this small sales sheet. For a live
+workbook, `createCalculation(editor)` from `@dattum/core` reuses the workbook’s
+sparse storage and listens for committed changes. Existing imports of
+`parseFormula`, `highlightFormula` and `copyFormula` from core continue to work.
+
+## Calculate without the editor
+
+Install `@dattum/formulas` alone to use it from Node or a browser. Coordinates
+are zero-based. Only objects with a `formula` property contain expressions.
+Omit the leading equals sign in storage. Text like `"=1+2"` stays literal.
+
+```js
+import { createFormulaEngine, createFormulaSheet } from "@dattum/formulas";
+
+const sales = createFormulaSheet({
+  id: "s",
+  name: "Sales",
+  cells: [
+    { row: 0, column: 0, value: 4 },
+    { row: 1, column: 0, value: 5 },
+    { row: 0, column: 1, value: { formula: "SUM(A:A)" } },
+  ],
+});
+const engine = createFormulaEngine({ revision: 0, sheets: [sales] });
+try {
+  const total = engine.read({ sheetId: "s", row: 0, column: 1 });
+  const result = engine.dependencies().dependents({
+    sheetId: "s",
+    area: "A2",
+    revision: 0,
+    limit: 10,
+  });
+  console.log(total, result.matches[0].owner); // 9 and the coordinates of B1
+} finally {
+  engine.dispose();
+}
+```
+
+Use `createFormulaReader` with the same input when you only need `read`
+and `dispose`. Bundlers can then leave out the inspector. Both entry points
+compute from formula source and ignore imported cached results.
+
+### Bring a live data source
+
+A `FormulaSource` supplies `getSnapshot()` and `subscribe(notify)`. The engine
+expects synchronous, trusted access to the whole model. A policy passed to
+`dependencies()` governs inspection only. Keep the engine itself on the trusted
+side of any access boundary.
+
+- Return the same immutable snapshot until a commit. Publish the next snapshot with a higher safe integer revision before notifying. Preserve sheet IDs and use distinct names ignoring case. Undo also advances the revision.
+- Emit `{ revision, changes }` with every affected coordinate, including cleared cells. An empty array means no retained cells changed. Omit `changes` to force a scan. For structural edits, apply any source rewrites in the host before publishing the snapshot. Core handles rewrites for its own workbook transactions.
+- Each `FormulaSheet` must provide consistent `read`, `cells` and `range` results. Yield only populated positions, once each in row-major order. Range endpoints are inclusive. Supply a sparse iterator for large inputs. The in-memory factory consumes its input once and builds this index for you.
+- Use `externalDependencies: true` on snapshots when other features, such as conditional formatting, can read cells outside the index. Check each query’s `incomplete` flag before using it as an exhaustive list.
+- By default one subscription drives calculation and watches. A host that coalesces nested edits can register each watch in its own notification phase with `subscribeAfterCommit`. Both subscription methods return cleanup functions. Keep host reads free of callbacks into the engine. A failed read causes a fresh scan on the next access.
+
 ## Preserve text in a formula
 
 1. Open **Spreadsheet** with the starter sales data. Type `=+B2` in A12. The cell displays **Tea**. Double-click A12 or select it and read the formula bar to see the expression.
@@ -75,7 +137,7 @@ through D2. **Observe B5** changes the address read by A2 through
 INDIRECT. **Unresolved target** demonstrates incomplete coverage.
 
 ```js
-// Insert before results.dispose() in the first example.
+// Insert before results.dispose() in the “Attach a calculation observer” example.
 const inspector = results.dependencies();
 const request = {
   sheetId: "sales",
