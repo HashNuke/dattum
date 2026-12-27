@@ -104,10 +104,81 @@ async function readArchive(
   }
   const text = (at: number, n: number) =>
     decoder.decode(bytes.subarray(at, at + n));
-  // The comment may itself contain a ZIP marker. Accept only candidates
-  // whose declared comment ends exactly at the input boundary.
-  let end = -1,
-    candidate = -1;
+  // Only test for a locator when the ordinary size and offset do not
+  // already describe the whole directory. A ZIP32 comment can end with
+  // bytes that look like the locator signature (OPC Annex B, Tables B.1–2).
+  function directoryAt(eocd: number) {
+    let directory = u32(eocd + 16),
+      length = u32(eocd + 12),
+      count = u16(eocd + 10),
+      end = eocd;
+    const disk = u16(eocd + 4),
+      startDisk = u16(eocd + 6),
+      here = u16(eocd + 8);
+    if (
+      directory + length !== eocd &&
+      eocd >= 20 &&
+      u32(eocd - 20) === 0x07064b50
+    ) {
+      end = narrow(eocd - 12, true);
+      if (end + 56 > eocd - 20 || u32(end) !== 0x06064b50)
+        throw Error("Invalid ZIP64 locator");
+      const size = wide(end + 4);
+      if (u16(end + 14) !== 45 || size > 44n)
+        throw new InputIssue("unsupported", "Unsupported ZIP64 layout");
+      if (size !== 44n || end + 56 !== eocd - 20)
+        throw Error("Invalid ZIP64 length");
+      if (
+        u32(eocd - 16) ||
+        u32(eocd - 4) !== 1 ||
+        u32(end + 16) ||
+        u32(end + 20)
+      )
+        throw new InputIssue(
+          "unsupported",
+          "Split ZIP workbooks are unsupported",
+        );
+      const total = wide(end + 32),
+        bytes = narrow(end + 40, true),
+        offset = narrow(end + 48, true);
+      // Small archives may repeat real values in the ordinary end record.
+      // Independently verify every such value before trusting either header.
+      if (
+        (disk && disk !== 65535) ||
+        (startDisk && startDisk !== 65535) ||
+        wide(end + 24) !== total ||
+        (here !== 65535 && BigInt(here) !== total) ||
+        (count !== 65535 && BigInt(count) !== total) ||
+        (length !== 0xffffffff && length !== bytes) ||
+        (directory !== 0xffffffff && directory !== offset)
+      )
+        throw Error("ZIP end records disagree");
+      if (total > 4096n) throw new InputIssue("limit", "Too many ZIP entries");
+      count = Number(total);
+      directory = offset;
+      length = bytes;
+    } else {
+      if (length === 0xffffffff || directory === 0xffffffff)
+        throw new InputIssue("unsupported", "Unsupported ZIP64 layout");
+      if (disk || startDisk || here !== count)
+        throw new InputIssue(
+          "unsupported",
+          "Split ZIP workbooks are unsupported",
+        );
+      if (count > 4096) throw new InputIssue("limit", "Too many ZIP entries");
+    }
+    if (
+      !count ||
+      length < 46 ||
+      directory + length !== end ||
+      u32(directory) !== 0x02014b50
+    )
+      throw Error("Invalid ZIP directory");
+    return { directory, end, count };
+  }
+  // An archive comment can contain other apparent end records. Only a
+  // complete geometry is a candidate. Keep the first diagnostic if none fit.
+  let found: ReturnType<typeof directoryAt> | undefined, issue: unknown;
   for (
     let i = Math.max(0, bytes.length - 22 - 65535);
     i <= bytes.length - 22;
@@ -115,39 +186,19 @@ async function readArchive(
   ) {
     if (u32(i) !== 0x06054b50 || u16(i + 20) !== bytes.length - i - 22)
       continue;
-    // A provisional marker allows useful diagnostics for ZIP64 or
-    // malformed offsets when no complete ZIP32 directory was found.
-    if (candidate < 0) candidate = i;
-    const start = u32(i + 16);
-    if (
-      !u16(i + 10) ||
-      start + u32(i + 12) !== i ||
-      start + 46 > i ||
-      u32(start) !== 0x02014b50
-    )
+    let info;
+    try {
+      info = directoryAt(i);
+    } catch (e) {
+      issue ??= e;
       continue;
-    if (end !== -1)
+    }
+    if (found)
       throw new InputIssue("conflict", "Ambiguous end of ZIP directory");
-    end = i;
+    found = info;
   }
-  if (end < 0) end = candidate;
-  if (end < 0) throw Error("Expected an unencrypted XLSX archive");
-  const count = u16(end + 10);
-  const directory = u32(end + 16);
-  if (
-    count === 65535 ||
-    directory === 0xffffffff ||
-    u32(end + 12) === 0xffffffff ||
-    (directory + u32(end + 12) !== end &&
-      end >= 20 &&
-      u32(end - 20) === 0x07064b50)
-  )
-    throw new InputIssue("unsupported", "Unsupported ZIP64 layout");
-  if (u32(end + 4) || u16(end + 8) !== count)
-    throw new InputIssue("unsupported", "Split ZIP workbooks are unsupported");
-  if (count > 4096) throw new InputIssue("limit", "Too many ZIP entries");
-  if (!count || directory + u32(end + 12) !== end)
-    throw Error("Invalid ZIP directory");
+  if (!found) throw issue ?? Error("Expected an unencrypted XLSX archive");
+  const { directory, count, end } = found;
   const names = new Set<string>();
   const entries: {
     local: number;

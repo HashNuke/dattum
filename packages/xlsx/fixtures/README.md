@@ -93,3 +93,21 @@ Run `python3 packages/xlsx/fixtures/zip64/python_samples.py` with Python 3.14.4 
 - `zip64/python-stream.xlsx` starts with zeros in that extension. A descriptor after the worksheet data gives the CRC and both 64-bit sizes.
 
 Check the part names and each uncompressed byte against `dialect-strict.xlsx` independently of the Dattum writer. Compression and ZIP metadata can vary by producer version. Both files displayed Coffee, 5, 10 and 12.50% in A1, B1, C1 and E1 on opening in LibreOffice Calc 26.2.7.3. The Open XML SDK 3.5.1 reported zero errors on both examples with markup compatibility processing off and on.
+
+### Apache Commons Compress samples
+
+`zip64/ArchiveControls.java` repacks the seven Transitional Orders parts. The six controls use OpenJDK 21, Apache Commons Compress 1.27.1, Commons IO 2.16.1, Commons Lang 3.16.0 and Commons Codec 1.17.1. With those JARs on `CLASSPATH`, run this command from the repository root.
+
+```sh
+TZ=UTC java --class-path "$CLASSPATH" packages/xlsx/fixtures/zip64/ArchiveControls.java
+```
+
+| Mode                    | Seekable file                            | Stream                                                |
+| ----------------------- | ---------------------------------------- | ----------------------------------------------------- |
+| AsNeeded                | Ordinary sizes, reserved local extension | Ordinary sizes, 32-bit descriptor                     |
+| AlwaysWithCompatibility | Both sizes in extended fields            | Both sizes in extended fields, 64-bit descriptor      |
+| Always                  | Extended sizes and central offsets       | Extended sizes and central offsets, 64-bit descriptor |
+
+Both Always modes include a single-disk ZIP64 version 1 end record, its locator and an ordinary end record with matching fields. Always includes a redundant zero disk number in the central extension. The AsNeeded controls use ordinary ZIP32 end records. In each mode the uncompressed part contents must match `dialect-transitional.xlsx`. Compare entry values and the actual uncompressed bytes separately from compressed lengths.
+
+All six passed Open XML SDK 3.5.1 validation with markup compatibility processing off and on. Calc 26.2.7.3 showed 10 in C1 on open and after recalculation. These tests cover packaging. The independent ZIP producers reused the synthetic XML in the repository.
