@@ -1,6 +1,8 @@
+import { startExample } from "./example-mode.js";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";
+const { measure } = startExample("formulas");
 const server = await preview({
   root: "apps/playground",
   preview: { host: "127.0.0.1", port: 43129 },
@@ -78,15 +80,17 @@ try {
     await b("Retarget B5 to C5").click();
     await b("Commit changes").click();
     await see("=$C$5+C5");
-    for (const n of ["50000", "100000"]) {
-      await p.getByLabel("Formula rows").selectOption(n);
-      await p.getByLabel("Formula workload").selectOption("insert");
-      await b("Run calculation").click();
-      const report = p.locator(
-        '[data-scenario="formula.insert"][data-size="' + n + '"]',
-      );
-      await report.waitFor({ timeout: 30000 });
-      console.log(await report.innerText());
+    if (measure) {
+      for (const n of ["50000", "100000"]) {
+        await p.getByLabel("Formula rows").selectOption(n);
+        await p.getByLabel("Formula workload").selectOption("insert");
+        await b("Run calculation").click();
+        const report = p.locator(
+          '[data-scenario="formula.insert"][data-size="' + n + '"]',
+        );
+        await report.waitFor({ timeout: 30000 });
+        console.log(await report.innerText());
+      }
     }
     await b("Dependencies").click();
     await see("4 occurrences · 3 owners");
@@ -121,25 +125,27 @@ try {
     await p.getByText(/Enter a cell, range/).waitFor();
     await b("B5").click();
     await see("5 occurrences · 4 owners");
-    for (const n of ["50000", "100000"]) {
-      await p.getByLabel("Formula rows").selectOption(n);
-      await p.getByLabel("Formula workload").selectOption("lookup");
-      await p.getByText(/Index timing excludes/).waitFor();
-      await b("Run calculation").click();
-      const output = p.locator(
-        '[data-scenario="dependency.lookup"][data-size="' + n + '"]',
-      );
-      await output.waitFor({ timeout: 30000 });
-      console.log(await output.innerText());
-      await p.getByLabel("Formula workload").selectOption("trace");
-      await b("Run calculation").click();
-      const timings = p.locator(
-        '[data-scenario="formula.trace"][data-size="' + n + '"]',
-      );
-      await timings.waitFor({ timeout: 30000 });
-      const traceResult = await timings.innerText();
-      assert.match(traceResult, /10000 formulas.*B1 restored to 2/);
-      console.log(traceResult);
+    if (measure) {
+      for (const n of ["50000", "100000"]) {
+        await p.getByLabel("Formula rows").selectOption(n);
+        await p.getByLabel("Formula workload").selectOption("lookup");
+        await p.getByText(/Index timing excludes/).waitFor();
+        await b("Run calculation").click();
+        const output = p.locator(
+          '[data-scenario="dependency.lookup"][data-size="' + n + '"]',
+        );
+        await output.waitFor({ timeout: 30000 });
+        console.log(await output.innerText());
+        await p.getByLabel("Formula workload").selectOption("trace");
+        await b("Run calculation").click();
+        const timings = p.locator(
+          '[data-scenario="formula.trace"][data-size="' + n + '"]',
+        );
+        await timings.waitFor({ timeout: 30000 });
+        const traceResult = await timings.innerText();
+        assert.match(traceResult, /10000 formulas.*B1 restored to 2/);
+        console.log(traceResult);
+      }
     }
     await b("Calculation").click();
     await see("E2 · 9");
@@ -183,57 +189,63 @@ try {
     );
     await b("Reset formulas").click();
     await p.setViewportSize({ width: 1280, height: 800 });
-    await b("Run calculation").click();
-    await b("Cancel calculation").click();
-    await see("Cancelled");
-    for (const rows of ["50000", "100000"])
-      for (const mode of ["chain", "unary", "fanout", "independent"]) {
-        await p.getByLabel("Formula rows").selectOption(rows);
-        await p.getByLabel("Formula workload").selectOption(mode);
-        await b("Run calculation").click();
-        const report = p.locator(
-          '[data-scenario="formula.' + mode + '"][data-size="' + rows + '"]',
-        );
-        await report.waitFor({ timeout: 30000 });
-        if (mode === "unary")
-          assert.match(
-            await report.innerText(),
-            new RegExp(rows + " evaluated · result 02"),
+    if (measure) {
+      await b("Run calculation").click();
+      await b("Cancel calculation").click();
+      await see("Cancelled");
+      for (const rows of ["50000", "100000"])
+        for (const mode of ["chain", "unary", "fanout", "independent"]) {
+          await p.getByLabel("Formula rows").selectOption(rows);
+          await p.getByLabel("Formula workload").selectOption(mode);
+          await b("Run calculation").click();
+          const report = p.locator(
+            '[data-scenario="formula.' + mode + '"][data-size="' + rows + '"]',
           );
-        console.log(await report.innerText());
+          await report.waitFor({ timeout: 30000 });
+          if (mode === "unary")
+            assert.match(
+              await report.innerText(),
+              new RegExp(rows + " evaluated · result 02"),
+            );
+          console.log(await report.innerText());
+        }
+      for (const rows of [50000, 100000]) {
+        for (const operation of ["insert", "delete"]) {
+          const remove = operation === "delete";
+          const moved = remove ? rows - 2 : rows;
+          const scenario = "worksheet." + operation;
+          await p.getByLabel("Formula rows").selectOption(String(rows));
+          await p
+            .getByLabel("Formula workload")
+            .selectOption(operation + "Pair");
+          await b("Run calculation").click();
+          const panel = p.locator(
+            '[data-scenario="' + scenario + '"][data-size="' + rows + '"]',
+          );
+          await panel.waitFor({ timeout: 40000 });
+          assert.match(
+            await panel.innerText(),
+            new RegExp(moved + " moved cells"),
+          );
+          const download = p.waitForEvent("download");
+          await b("Download calculation").click();
+          const file = await download;
+          const fs = await import("node:fs/promises");
+          const data = JSON.parse(await fs.readFile(await file.path(), "utf8"));
+          assert.equal(data.scenario, scenario);
+          assert.equal(data.moved, moved);
+          assert.equal(data.formulas, 2);
+          assert.equal(data.restored, (rows * (rows + 1)) / 2);
+          if (remove) assert.equal(data.removed, 2);
+          assert.equal(data.total, data.restored - (remove ? 5 : 0));
+          assert.equal(data.recalculated, data.total + 7);
+          assert.equal(data.steps, 1);
+          assert.equal(data.environment.target, "browser");
+          console.log(JSON.stringify(data));
+        }
       }
-    for (const rows of [50000, 100000]) {
-      for (const operation of ["insert", "delete"]) {
-        const remove = operation === "delete";
-        const moved = remove ? rows - 2 : rows;
-        const scenario = "worksheet." + operation;
-        await p.getByLabel("Formula rows").selectOption(String(rows));
-        await p.getByLabel("Formula workload").selectOption(operation + "Pair");
-        await b("Run calculation").click();
-        const panel = p.locator(
-          '[data-scenario="' + scenario + '"][data-size="' + rows + '"]',
-        );
-        await panel.waitFor({ timeout: 40000 });
-        assert.match(
-          await panel.innerText(),
-          new RegExp(moved + " moved cells"),
-        );
-        const download = p.waitForEvent("download");
-        await b("Download calculation").click();
-        const file = await download;
-        const fs = await import("node:fs/promises");
-        const data = JSON.parse(await fs.readFile(await file.path(), "utf8"));
-        assert.equal(data.scenario, scenario);
-        assert.equal(data.moved, moved);
-        assert.equal(data.formulas, 2);
-        assert.equal(data.restored, (rows * (rows + 1)) / 2);
-        if (remove) assert.equal(data.removed, 2);
-        assert.equal(data.total, data.restored - (remove ? 5 : 0));
-        assert.equal(data.recalculated, data.total + 7);
-        assert.equal(data.steps, 1);
-        assert.equal(data.environment.target, "browser");
-        console.log(JSON.stringify(data));
-      }
+    } else {
+      assert.equal(await p.locator("[data-scenario][data-size]").count(), 0);
     }
     assert.deepEqual(errors, []);
   } finally {

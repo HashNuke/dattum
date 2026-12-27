@@ -19,6 +19,36 @@ Check status, input digest, result digest, scenario versions, seed, sample sizes
 
 In the playground choose **Benchmarks**, configure a mode and scenario, and select **Run benchmark**. Cancel between batches or download the JSON after completion. The panel runs core methods on the browser main thread. Large presets show the matching CLI command and skip browser execution. Use the production build when comparing output with the CLI.
 
+## Routine browser checks and milestone runs
+
+For a PR, build once with `npm run build` and run the relevant production walkthroughs with Chromium. These exercise editing, navigation, correctness and downloads. They skip large fixtures and timing loops. Use a Playwright Chromium installation or set `DATTUM_CHROMIUM` to an executable.
+
+```sh
+node --import tsx apps/playground/check-grid.ts
+node --import tsx apps/playground/check-formulas.ts
+```
+
+At milestone close, choose the relevant measurements in one command. With no names, `npm run bench:examples` runs all seven examples. The runner validates the list before building, builds once, then runs the examples in the requested order. A failure stops the run and identifies any remaining examples.
+
+```sh
+npm run bench:examples -- --help
+DATTUM_OUTPUT=../reports npm run bench:examples -- grid formulas pivots
+```
+
+| Example         | Extra checks with measurements enabled                                                                   |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| `grid`          | Load, resize and scroll through both large Stock sheets                                                  |
+| `agents`        | Cancel a scan, then group and edit Sales rows                                                            |
+| `formulas`      | Calculate chains and fan-out, inspect dependencies, trace and restore references, insert and delete rows |
+| `filters`       | Filter, copy, edit and restore rows                                                                      |
+| `formatting`    | Apply one or 32 styles, clear, merge, navigate sheets and addresses, and inspect changes                 |
+| `pivots`        | Refresh pivots, update tables and verify file exports and refusals                                       |
+| `collaboration` | Replay 500 accepted edits with duplicates and a conflicting edit                                         |
+
+Most examples use both 50,000 and 100,000 rows. File workloads have their own limits below. After a production build, `node --import tsx apps/playground/check-grid.ts --measure` runs just that example without rebuilding. Use `DATTUM_URL` only with the grid to target a running playground instead of the local preview. Compare results from the same build and environment.
+
+The group command saves a log of each walkthrough’s standard output in `DATTUM_OUTPUT` alongside any files that walkthrough saves. Use a fresh directory per run. The separate core, browser, file and formula compatibility commands below keep their own reports.
+
 ## Comparing presentation paths
 
 Install Chromium once with `npx playwright install chromium` or set `DATTUM_CHROMIUM` to an existing executable. The runner builds the production playground, starts a loopback preview, operates the same controls as a user, verifies the JSON download and closes both browser and server.
@@ -79,7 +109,9 @@ npm run --silent bench:preserve -- --rows 50000 --kind formulas --out /tmp/formu
 npm run --silent bench:preserve -- --rows 100000 --kind formulas --out /tmp/stress.json
 ```
 
-Each production run builds a Transitional workbook from the small Orders fixture with four populated cells per row across 52 columns. A contains shared text, B the row number, C a Boolean and AZ either a number or a local formula with a stored result. Two independent edits set B1 and the last populated B cell to −7. Each edit starts from the original. The check compares all seven uncompressed parts with independently generated expectations. A formula run must remove one saved result per row. The optional cancellation check interrupts an additional 50,000-row formula job before the requested run.
+With `--cancel-check`, the first attempt uses the requested row count and formulas. The 200-row check cancels as soon as the control appears. Larger runs cancel during first-row verification. After cancellation the walkthrough starts a fresh job with your chosen size and result type.
+
+Each production run builds a Transitional workbook from the small Orders fixture with four populated cells per row across 52 columns. A contains shared text, B the row number, C a Boolean and AZ either a number or a local formula with a stored result. Two independent edits set B1 and the last populated B cell to −7. Each edit starts from the original. The check compares all seven uncompressed parts with independently generated expectations. A formula run must remove one saved result per row.
 
 - `setupMs` and `openMs` cover sample generation and the initial import. `editMs` measures applying the value to the workbook.
 - `prepareMs` covers the public call, including a fresh worker, input transfer, reading, comparison, rewrite, compression, verification and reply. The inner stage timings omit some overhead. `checkMs` measures the separate byte comparison afterwards.
@@ -109,7 +141,11 @@ Choose one annotation flag per run. Use the same dialect on both revisions when 
 
 ## Large worksheet replays
 
-In Benchmarks → Large sheets, load a fresh 50,000-row sample. Go to AZ49999,
+In Benchmarks → Large sheets, choose **200 · manual only** and **Load sheet**
+to practice jumping to AZ199 and back to A1. This size disables timing and
+does not produce a report.
+
+For a comparable measurement, load a fresh 50,000-row sample. Go to AZ49999,
 edit the number, scroll both axes back to A1 and return to check your edit.
 Toggle Inspector to change the available width. Run benchmark replaces the
 manual sample. Cancel or press Escape between synchronous steps. Use
@@ -177,7 +213,7 @@ Under **Developer details**, use **Filter inventory → Measure a worksheet list
 - `xlsx.pivot` uses **Measure a worksheet pivot → Transitional XLSX** or **Strict XLSX**. Choose 10,000 rows to reach 50,000 data cells. Editing the final quantity makes the last Amount 12. The worker writes and reopens the report, verifies its 32 groups and 60,006 total and checks the incoming links for the table, report, definition and indexed records against the observed relationships. The workbook and report must reference the same definition.
 - `xlsx.pivot-limit` uses 50,000 or 100,000 rows in those file modes. They contain 250,000 and 500,000 source cells. A successful check reports setup and refusal times with no file size or write time. Keep these separate from completed exports. Choose **In memory** to run pivot analysis at either row count.
 
-After building, run `node --import tsx apps/playground/check-filters.ts` and `node --import tsx apps/playground/check-pivots.ts` with the same Chromium configuration as other browser checks.
+At milestone close, include `filters` and `pivots` in the [browser measurements](#routine-browser-checks-and-milestone-runs) for these scenarios.
 
 ### Compare name box navigation
 
