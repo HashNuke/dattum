@@ -27,7 +27,7 @@ import { checkCommands } from "./packed-commands.js";
 import { checkHighlights } from "./packed-highlights.js";
 import { exerciseHost } from "./embed-scenario.js";
 
-const root = mkdtempSync(join(tmpdir(), "dattam-pack-"));
+const root = mkdtempSync(join(tmpdir(), "dattum-pack-"));
 const names = ["core", "dom", "react", "xlsx"];
 function run(cwd: string, cmd: string, args: string[]) {
   return execFileSync(cmd, args, {
@@ -106,7 +106,7 @@ function install(dir: string, major: number, tarballs: string[]) {
     join(dir, "package.json"),
     JSON.stringify({ name: "consumer", type: "module", private: true }),
   );
-  // Keep Dattam dependencies local, including any transitive fallback.
+  // Keep Dattum dependencies local, including any transitive fallback.
   writeFileSync(join(dir, ".npmrc"), "@dattum:registry=http://127.0.0.1:1/\n");
   const v =
     major === 18
@@ -211,7 +211,7 @@ function install(dir: string, major: number, tarballs: string[]) {
   console.log(
     "Installed React",
     installed,
-    "with local Dattam tarballs. Checked NodeNext and Bundler.",
+    "with local Dattum tarballs. Checked NodeNext and Bundler.",
   );
 }
 async function browserFixture(
@@ -296,7 +296,7 @@ async function browserFixture(
   if (plain) {
     // Default copy needs displayed TSV and CSV only. Keep the optional
     // exporters and the formula-specific text history off this path.
-    for (const marker of ["<table>", "&quot;", "historyRedo", "dattam-syntax"])
+    for (const marker of ["<table>", "&quot;", "historyRedo", "dattum-syntax"])
       assert(
         !outputs.js.includes(marker),
         "Unexpected optional code " + marker,
@@ -349,7 +349,7 @@ async function browserFixture(
         const select = host.appendChild(document.createElement("select"));
         document.body.append(host);
         const outside = getComputedStyle(select).backgroundImage;
-        host.className = "dattam-controls";
+        host.className = "dattum-controls";
         const inside = getComputedStyle(select).backgroundImage;
         select.multiple = true;
         const multiple = getComputedStyle(select).backgroundImage;
@@ -400,7 +400,7 @@ async function browserFixture(
     await page.keyboard.press("Escape");
     await page.getByRole("rowheader", { name: "2", exact: true }).click();
     assert.equal(
-      await page.locator(".dattam-value-bar strong").innerText(),
+      await page.locator(".dattum-value-bar strong").innerText(),
       "2:2",
     );
     await first.click();
@@ -409,7 +409,7 @@ async function browserFixture(
       let blocked = false;
       const data = new DataTransfer();
       cell.closest("table")!.addEventListener(
-        "dattam-copy-error",
+        "dattum-copy-error",
         () => {
           blocked = true;
         },

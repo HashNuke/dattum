@@ -101,7 +101,7 @@ it.each(["dom", "react"] as const)(
       presenter.draft("Ice");
       expect(key(cell)).toBe(true);
       const field = host.querySelector<HTMLTextAreaElement>(
-        ".dattam-value-bar textarea",
+        ".dattum-value-bar textarea",
       )!;
       field.focus();
       expect(key(field)).toBe(true);

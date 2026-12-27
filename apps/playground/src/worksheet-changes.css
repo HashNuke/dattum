@@ -73,7 +73,7 @@ button.change-line span:first-child {
   color: inherit;
 }
 /* A corner flag stays clear of right-aligned numeric text. */
-.workspace-body .dattam td[data-dirty]::before {
+.workspace-body .dattum td[data-dirty]::before {
   top: 1px;
   right: 1px;
   border-radius: 0;

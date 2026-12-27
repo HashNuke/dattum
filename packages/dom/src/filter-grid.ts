@@ -30,10 +30,10 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
     grid = el("table"),
     side = el("form"),
     alert = el("div");
-  root.className = "dattam-filter";
-  area.className = "dattam-filter-area";
-  viewport.className = "dattam-viewport";
-  grid.className = "dattam";
+  root.className = "dattum-filter";
+  area.className = "dattum-filter-area";
+  viewport.className = "dattum-viewport";
+  grid.className = "dattum";
   grid.setAttribute("role", "grid");
   grid.setAttribute("aria-label", "Filtered records");
   alert.setAttribute("role", "alert");
@@ -352,7 +352,7 @@ export function mountFilterGrid(host: HTMLElement, p: FilterView) {
     select(cell, false);
     if (!side.hidden) close();
     const input = el("textarea");
-    input.className = "dattam-editor";
+    input.className = "dattum-editor";
     input.setAttribute("aria-label", "Edit cell");
     input.rows = 1;
     const value = p.getSnapshot().rows[cell.row].values[cell.column];

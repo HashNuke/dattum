@@ -137,7 +137,7 @@ try {
     await source.fill("=1+");
     await b("Reset formulas").click();
     assert.equal(await source.inputValue(), "=C2*D2");
-    await p.locator("table.dattam td").nth(8).click();
+    await p.locator("table.dattum td").nth(8).click();
     const field = p.getByLabel("Cell value");
     await field.fill("12");
     assert(await b("Save formula").isDisabled());

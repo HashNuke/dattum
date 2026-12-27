@@ -13,8 +13,8 @@
   visibility: hidden;
 }
 .worksheet-list,
-.worksheet-list > div:has(.dattam-filter),
-.worksheet-list .dattam-filter {
+.worksheet-list > div:has(.dattum-filter),
+.worksheet-list .dattum-filter {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -54,13 +54,13 @@
   color: #48566f;
   margin-left: auto;
 }
-.worksheet-list .dattam-filter > div:first-child {
+.worksheet-list .dattum-filter > div:first-child {
   margin: 0;
   padding: 8px 12px;
   gap: 8px;
   font-size: 13px;
 }
-.worksheet-list .dattam-filter strong[aria-label] {
+.worksheet-list .dattum-filter strong[aria-label] {
   color: #1848ab;
 }
 .worksheet-list [role="alert"]:not(:empty),
@@ -73,20 +73,20 @@
   border: 0;
   border-radius: 0;
 }
-.worksheet-list .dattam-filter .dattam-viewport {
+.worksheet-list .dattum-filter .dattum-viewport {
   height: auto;
 }
-.worksheet-list .dattam-filter [hidden] {
+.worksheet-list .dattum-filter [hidden] {
   display: none;
 }
-.worksheet-list .dattam-filter-area {
+.worksheet-list .dattum-filter-area {
   align-items: stretch;
   gap: 0;
   flex: 1;
   min-height: 0;
   border-top: 1px solid #d6deea;
 }
-.worksheet-list .dattam-filter-area form {
+.worksheet-list .dattum-filter-area form {
   width: 272px;
   border-left: 1px solid #d6deea;
   background: #f6f8fb;
@@ -115,7 +115,7 @@
   padding: 6px 8px;
   background: white;
 }
-.worksheet-list .dattam thead th {
+.worksheet-list .dattum thead th {
   padding: 0 6px;
 }
 .worksheet-list thead button {
@@ -137,7 +137,7 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.worksheet-list .dattam td[aria-readonly="true"]:not([aria-selected="true"]) {
+.worksheet-list .dattum td[aria-readonly="true"]:not([aria-selected="true"]) {
   background: #f8fafd;
   color: #435573;
 }
@@ -150,14 +150,14 @@
   .list-heading span {
     display: none;
   }
-  .worksheet-list .dattam-filter-area form {
+  .worksheet-list .dattum-filter-area form {
     width: 100%;
     border: 0;
     border-bottom: 1px solid #d6deea;
     max-height: 52%;
     padding: 6px 12px;
   }
-  .worksheet-list .dattam-filter-area .dattam-viewport {
+  .worksheet-list .dattum-filter-area .dattum-viewport {
     flex: 1;
   }
 }

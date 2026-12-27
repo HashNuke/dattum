@@ -27,7 +27,7 @@ import {
   readCell,
   SORT_COMMAND,
 } from "@dattum/core";
-import { Grid, DattamProvider, useEditor, useEditorState } from "@dattum/react";
+import { Grid, DattumProvider, useEditor, useEditorState } from "@dattum/react";
 import "@dattum/dom/style.css";
 import "@dattum/dom/formula.css";
 import "@dattum/dom/name-box.css";
@@ -141,7 +141,7 @@ function App() {
               d="M5 6h16v4H5zm0 6h4v8H5zm6 0h4v8h-4zm6 0h4v8h-4z"
             />
           </svg>
-          Dattam{" "}
+          Dattum{" "}
           {example && (
             <>
               <span>{example.title}</span>
@@ -208,7 +208,7 @@ function App() {
             <BenchmarkPanel />
           ) : (
             <>
-              <DattamProvider editor={editors[mode]}>
+              <DattumProvider editor={editors[mode]}>
                 <section
                   className={
                     mode === "spreadsheet" ? "sample-workbook" : undefined
@@ -228,7 +228,7 @@ function App() {
                     <Inspector />
                   </DeveloperDetails>
                 )}
-              </DattamProvider>
+              </DattumProvider>
               <footer>
                 <span>
                   <kbd>← ↑ ↓ →</kbd> Navigate

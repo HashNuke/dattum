@@ -56,11 +56,11 @@ function workspaceView(hold: () => () => void): typeof bindWorksheetView {
   return (root, presenter) => {
     const release = bindWorksheetView(root, presenter);
     const field = root.querySelector<HTMLTextAreaElement>(
-      ".dattam-value-bar textarea",
+      ".dattum-value-bar textarea",
     )!;
     const bar = bindFormulaBar(field);
     const nameBox = bindNameBox(
-      root.querySelector<HTMLElement>(".dattam-value-bar strong")!,
+      root.querySelector<HTMLElement>(".dattum-value-bar strong")!,
       presenter,
       { hold },
     );
@@ -331,7 +331,7 @@ function AuthoredWorksheet({
     if (!mounted) return;
     const editing = presenter.getSnapshot().mode === "edit";
     const field = host.current?.querySelector<HTMLElement>(
-      editing ? ".dattam-value-bar textarea" : 'td[tabindex="0"]',
+      editing ? ".dattum-value-bar textarea" : 'td[tabindex="0"]',
     );
     field?.focus();
     if (field instanceof HTMLTextAreaElement)
@@ -392,7 +392,7 @@ function AuthoredWorksheet({
   return (
     <div className="workspace-body">
       <div
-        className="workspace-sheet dattam-compact"
+        className="workspace-sheet dattum-compact"
         inert={!!list}
         ref={host}
         onFocusCapture={(event) => {

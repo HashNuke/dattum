@@ -590,7 +590,7 @@ export function WorkbookView({
         </form>
         {state.error && <p role="alert">{state.error}</p>}
         <div
-          className="dattam-viewport sheet-window"
+          className="dattum-viewport sheet-window"
           style={{ maxWidth: layout.maxWidth, maxHeight: layout.maxHeight }}
           ref={viewport}
           tabIndex={selectedMounted ? -1 : 0}
@@ -655,7 +655,7 @@ export function WorkbookView({
               aria-rowcount={size.rows + 1}
               aria-colcount={size.columns + 1}
 
-              className="dattam"
+              className="dattum"
               aria-label={view.name}
             >
               <thead>
@@ -682,7 +682,7 @@ export function WorkbookView({
                     key={row}
                     style={
                       {
-                        "--dattam-height": axes.heights.size(row) + "px",
+                        "--dattum-height": axes.heights.size(row) + "px",
                       } as React.CSSProperties
                     }
                   >

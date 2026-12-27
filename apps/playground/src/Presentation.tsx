@@ -5,7 +5,7 @@ import {
   type GridPresenter,
 } from "@dattum/core";
 import { mountGrid } from "@dattum/dom";
-import { DattamProvider, Grid } from "@dattum/react";
+import { DattumProvider, Grid } from "@dattum/react";
 
 /** Make subscription lifetime explicit even when React replays effects in StrictMode. */
 export function Presentation({ editor }: { editor: Editor }) {
@@ -21,7 +21,7 @@ export function Presentation({ editor }: { editor: Editor }) {
 function PlainGrid({ editor }: { editor: Editor }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => mountGrid(host.current!, editor), [editor]);
-  return <div ref={host} className="dattam-viewport" />;
+  return <div ref={host} className="dattum-viewport" />;
 }
 
 function Demo({ presenter }: { presenter: GridPresenter }) {
@@ -63,9 +63,9 @@ function Demo({ presenter }: { presenter: GridPresenter }) {
       <div className="peers">
         <div>
           <h2>React</h2>
-          <DattamProvider editor={presenter.editor}>
+          <DattumProvider editor={presenter.editor}>
             <Grid presenter={presenter} />
-          </DattamProvider>
+          </DattumProvider>
         </div>
         {peer && (
           <div>

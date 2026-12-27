@@ -26,19 +26,19 @@ export async function exerciseToolbar(browser: Browser, base: string) {
 
 async function toolbarActions(p: Page, touch: boolean) {
   const tool = (id: string) =>
-    p.locator('.dattam-tools [data-command="' + id + '"]');
+    p.locator('.dattum-tools [data-command="' + id + '"]');
   const cell = (x: number) =>
     p.locator('td[data-row="1"][data-column="' + x + '"]');
   const choose = (label: string) =>
     p.getByRole("menuitemradio", { name: label, exact: true });
-  const container = p.locator(".dattam-toolbar");
+  const container = p.locator(".dattum-toolbar");
   const bar = p.getByRole("toolbar");
   // The colored strip spans the command row and its pinned toggle. Inspect
   // both the scroll host and the shared background at desktop and touch widths.
   async function checkEdges() {
     assert.deepEqual(
       await container.evaluate((host) => {
-        const ribbon = host.querySelector(".dattam-ribbon")!;
+        const ribbon = host.querySelector(".dattum-ribbon")!;
         const shelf = host.getBoundingClientRect();
         const bounds = host.parentElement!.getBoundingClientRect();
         const style = getComputedStyle(host);
@@ -282,7 +282,7 @@ async function toolbarActions(p: Page, touch: boolean) {
   await checkPaint("applyTextColor", "textColor", blue, "Blue");
   assert.deepEqual(await color(1), [blue, mint]);
   // The expanded ribbon takes height away from the visible editing area.
-  const row = await p.locator(".dattam-viewport").evaluate((el) => {
+  const row = await p.locator(".dattum-viewport").evaluate((el) => {
     const bottom = el.getBoundingClientRect().top + el.clientHeight;
     return (
       Array.from(el.querySelectorAll("tbody tr")).filter(
@@ -305,7 +305,7 @@ async function toolbarActions(p: Page, touch: boolean) {
   );
   assert(
     await field.evaluate((e) => {
-      const viewport = e.closest(".dattam-viewport")!;
+      const viewport = e.closest(".dattum-viewport")!;
       return (
         document.activeElement === e &&
         e.getBoundingClientRect().bottom <=

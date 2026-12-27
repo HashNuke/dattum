@@ -80,7 +80,7 @@ try {
       );
       assert.equal(
         await p
-          .locator(".dattam-tabs")
+          .locator(".dattum-tabs")
           .evaluate((el) => Math.round(el.getBoundingClientRect().top)),
         0,
       );
@@ -435,7 +435,7 @@ try {
         );
       if (path !== "/" && path !== "/spreadsheet/")
         await p.getByRole("link", { name: "All playgrounds" }).waitFor();
-      assert.match(await p.title(), /Dattam/);
+      assert.match(await p.title(), /Dattum/);
     }
     assert.deepEqual(errors, []);
     console.log(

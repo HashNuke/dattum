@@ -6,7 +6,7 @@ import { encodeXlsx } from "./src/export.js";
 import { checkWriterDialect } from "./writer-contract.js";
 
 // Check field dictionaries, cache indexes and displayed cells without using
-// Dattam's reader or recomputing the expected report with the pivot engine.
+// Dattum's reader or recomputing the expected report with the pivot engine.
 for (const dialect of ["strict", "transitional"] as const) {
   it(`writes the native sales hierarchy with a fresh ${dialect} cache`, () => {
     const model = salesTable();
@@ -69,6 +69,7 @@ for (const dialect of ["strict", "transitional"] as const) {
       ["West", "Coffee", 2, 6, 12],
     ]);
     const report = part("pivotTables/pivotTable1");
+    expect(report.documentElement.getAttribute("name")).toBe("DattumPivot");
     expect(report.documentElement.getAttribute("cacheId")).toBe("1");
     expect(
       part("workbook").querySelector("pivotCache")!.getAttribute("cacheId"),

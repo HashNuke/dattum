@@ -123,7 +123,7 @@ function Pane({ model, i }: { model: SharedRoom; i: number }) {
           </span>
         )}
       </div>
-      <table ref={table} className="dattam">
+      <table ref={table} className="dattum">
         <thead>
           <tr>
             {["", "Region", "Product", "Units"].map((k) => (

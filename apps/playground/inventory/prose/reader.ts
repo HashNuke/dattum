@@ -109,6 +109,6 @@ export const examples: Readonly<Record<string, ReaderExample>> = {
   "MCE-054": paired,
   "MCE-055": {
     status: "policy",
-    note: "Dattam follows the overview in §9.1 and refuses an unmet requirement on an ordinary active element. See also §9.4.",
+    note: "Dattum follows the overview in §9.1 and refuses an unmet requirement on an ordinary active element. See also §9.4.",
   },
 };

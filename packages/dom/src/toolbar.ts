@@ -36,7 +36,7 @@ function bindPaints(root: HTMLElement, p: WorkbookPresenter) {
     const choice = primary.nextElementSibling;
     const icon = artwork(root.ownerDocument, fill ? PaintBucket : Baseline);
     primary.replaceChildren(icon);
-    primary.classList.add("dattam-paint");
+    primary.classList.add("dattum-paint");
     if (
       choice?.matches(
         fill
@@ -45,7 +45,7 @@ function bindPaints(root: HTMLElement, p: WorkbookPresenter) {
       )
     ) {
       const trigger = choice as HTMLButtonElement;
-      trigger.classList.add("dattam-palette");
+      trigger.classList.add("dattum-palette");
       primary.onkeydown = (e) => {
         if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
         trigger.focus();
@@ -189,9 +189,9 @@ export function createWorksheetToolbar({
     ) {
       const doc = tabs.ownerDocument;
       const container = doc.createElement("div");
-      container.className = "dattam-toolbar";
+      container.className = "dattum-toolbar";
       container.dataset.layout = layout;
-      const toggle = tabs.querySelector<HTMLButtonElement>(".dattam-home")!;
+      const toggle = tabs.querySelector<HTMLButtonElement>(".dattum-home")!;
       toggle.replaceChildren(artwork(doc, ChevronUp));
       toggle.title = "Show or hide toolbar";
       toggle.setAttribute("aria-label", toggle.title);
@@ -216,7 +216,7 @@ export function createWorksheetToolbar({
 // Scroll only enough to retain a previously visible cell. A user who has
 // scrolled away from the selection should keep their place.
 function keepSelectionVisible(grid: HTMLTableElement) {
-  const viewport = grid.closest<HTMLElement>(".dattam-viewport");
+  const viewport = grid.closest<HTMLElement>(".dattum-viewport");
   const Observer = grid.ownerDocument.defaultView?.ResizeObserver;
   if (!viewport || !Observer) return;
   let height = viewport.clientHeight;

@@ -93,7 +93,7 @@ function position(grid: HTMLTableElement, p: WorkbookPresenter) {
 export function bindWorksheetView(root: HTMLElement, p: WorkbookPresenter) {
   const grid = root.querySelector("table")!;
   const field = root.querySelector<HTMLTextAreaElement>(
-    ".dattam-value-bar textarea",
+    ".dattum-value-bar textarea",
   )!;
   const doc = grid.ownerDocument;
   const model = viewTools(p);
@@ -116,7 +116,7 @@ export function bindWorksheetView(root: HTMLElement, p: WorkbookPresenter) {
   function update() {
     // Cancel any gesture referring to the previous screen geometry and close
     // open menus whose check marks no longer describe the current view.
-    grid.dispatchEvent(new doc.defaultView!.Event("dattamview"));
+    grid.dispatchEvent(new doc.defaultView!.Event("dattumview"));
     adjust(() => {
       const { zoom, gridlines } = model.getSnapshot();
       grid.style.zoom = zoom === 100 ? "" : String(zoom / 100);

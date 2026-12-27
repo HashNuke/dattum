@@ -29,7 +29,7 @@ export async function checkFontEditor(cell: Locator, replace: boolean) {
 
 /** Dropdown arrows remain visible after changing choices and selection. */
 export async function checkChevrons(p: Page) {
-  const toggles = p.locator('.dattam-tools button[aria-haspopup="menu"]');
+  const toggles = p.locator('.dattum-tools button[aria-haspopup="menu"]');
   await toggles.first().waitFor();
   const states = await toggles.evaluateAll((nodes) =>
     nodes.map((b) => {

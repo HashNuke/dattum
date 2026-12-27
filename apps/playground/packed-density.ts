@@ -21,7 +21,7 @@ export async function checkDensity(browser: Browser, dir: string) {
  window.sheet=id=>p.activate(id);
  window.saveWidth=()=>editor.applyLayout(0,[{sheetId:"s",kind:"width",column:2,pixels:197}]);
  let box;
- window.showBox=()=>{box=bindNameBox(host.querySelector(".dattam-value-bar strong"),p)};
+ window.showBox=()=>{box=bindNameBox(host.querySelector(".dattum-value-bar strong"),p)};
  window.hideBox=()=>box.dispose();
  window.release=()=>{box?.dispose();stop();p.dispose()};
  `,
@@ -38,7 +38,7 @@ export async function checkDensity(browser: Browser, dir: string) {
   page.on("pageerror", (e) => errors.push(e));
   try {
     await page.setContent(
-      "<style>body{margin:0}.dattam-viewport{height:184px}</style><main></main>",
+      "<style>body{margin:0}.dattum-viewport{height:184px}</style><main></main>",
     );
     for (const out of result.outputFiles) {
       if (out.path.endsWith(".css"))
@@ -46,7 +46,7 @@ export async function checkDensity(browser: Browser, dir: string) {
       else await page.addScriptTag({ content: out.text });
     }
     const grid = page.getByRole("grid");
-    const viewport = page.locator(".dattam-viewport");
+    const viewport = page.locator(".dattum-viewport");
     const size = async () =>
       grid.evaluate((t) => {
         const grid = t as HTMLTableElement;
@@ -95,7 +95,7 @@ export async function checkDensity(browser: Browser, dir: string) {
     await handle("column B").press("Home");
     await page
       .locator("main")
-      .evaluate((m) => m.classList.add("dattam-compact"));
+      .evaluate((m) => m.classList.add("dattum-compact"));
     // A wide host cannot distribute its spare space into the sticky
     // corner. Otherwise the first resize actually shrinks the data column.
     await page.setViewportSize({ width: 2400, height: 800 });
@@ -152,7 +152,7 @@ export async function checkDensity(browser: Browser, dir: string) {
     assert(end.fits && end.aligned);
     assert.equal(end.gutter, 76);
     assert.equal(
-      await page.locator(".dattam-value-bar strong").innerText(),
+      await page.locator(".dattum-value-bar strong").innerText(),
       "XFD1048576",
     );
     await page.evaluate('window.sheet("n")');
@@ -239,7 +239,7 @@ export async function checkDensity(browser: Browser, dir: string) {
     assert.equal(await box.inputValue(), "XFD1048576");
     await page.evaluate("window.hideBox()");
     assert.equal(await box.count(), 0);
-    const original = page.locator(".dattam-value-bar strong");
+    const original = page.locator(".dattum-value-bar strong");
     assert(await original.isVisible());
     assert.equal(await original.innerText(), "XFD1048576");
     await page.evaluate("window.release()");

@@ -296,10 +296,10 @@ export function CopyPanel({
     </>
   );
   return docked ? (
-    <div className="copy-options dattam-controls">{body}</div>
+    <div className="copy-options dattum-controls">{body}</div>
   ) : (
     <details
-      className="copy-options dattam-controls"
+      className="copy-options dattum-controls"
       onToggle={(e) => {
         if (!e.currentTarget.open) clear();
       }}

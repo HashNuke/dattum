@@ -12,7 +12,7 @@ import type { RecordPresenter } from "@dattum/core";
 export function mountRecords(host: HTMLElement, p: RecordPresenter) {
   const doc = host.ownerDocument;
   const root = doc.createElement("div");
-  root.className = "dattam-records";
+  root.className = "dattum-records";
   const bar = doc.createElement("div"),
     label = doc.createElement("label");
   const title = doc.createElement("span");
@@ -40,9 +40,9 @@ export function mountRecords(host: HTMLElement, p: RecordPresenter) {
   const error = doc.createElement("div");
   error.setAttribute("role", "alert");
   const viewport = doc.createElement("div");
-  viewport.className = "dattam-viewport";
+  viewport.className = "dattum-viewport";
   const grid = doc.createElement("table");
-  grid.className = "dattam";
+  grid.className = "dattum";
   grid.setAttribute("role", "grid");
   grid.setAttribute("aria-label", "Records");
   function focus() {

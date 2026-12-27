@@ -652,7 +652,7 @@ export function createWorkbookPresenter(
         anchor: state.selection,
         extent: state.extent,
         text,
-        transactionId: "dattam:paste:" + ++nextPaste,
+        transactionId: "dattum:paste:" + ++nextPaste,
       };
       const result = entry
         ? entry.previewPaste(request)

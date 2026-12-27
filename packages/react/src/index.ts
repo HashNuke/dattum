@@ -22,7 +22,7 @@ import { mountGrid, bindSheetStrip, type SheetStripOptions } from "@dattum/dom";
 
 const Context = createContext<Editor | null>(null);
 /** Supply a host-owned editor to descendant controls and grids. */
-export function DattamProvider({
+export function DattumProvider({
   editor,
   children,
 }: {
@@ -33,14 +33,14 @@ export function DattamProvider({
 }
 /**
  * Read the nearest editor without subscribing to its changes.
- * @throws Error outside a DattamProvider.
+ * @throws Error outside a DattumProvider.
  */
 export function useEditor() {
   const editor = useContext(Context);
-  if (!editor) throw new Error("Missing DattamProvider");
+  if (!editor) throw new Error("Missing DattumProvider");
   return editor;
 }
-/** Subscribe to the current editor snapshot, including selection. Requires a DattamProvider. */
+/** Subscribe to the current editor snapshot, including selection. Requires a DattumProvider. */
 export function useEditorState() {
   const editor = useEditor();
   return useSyncExternalStore(
@@ -49,7 +49,7 @@ export function useEditorState() {
     editor.getState,
   );
 }
-/** Mount the shared DOM view inside a DattamProvider. React releases the view on unmount. */
+/** Mount the shared DOM view inside a DattumProvider. React releases the view on unmount. */
 export function Grid({ presenter }: { presenter?: GridPresenter } = {}) {
   const editor = useEditor();
   const host = useRef<HTMLDivElement>(null);
@@ -57,7 +57,7 @@ export function Grid({ presenter }: { presenter?: GridPresenter } = {}) {
     () => mountGrid(host.current!, editor, presenter),
     [editor, presenter],
   );
-  return createElement("div", { ref: host, className: "dattam-viewport" });
+  return createElement("div", { ref: host, className: "dattum-viewport" });
 }
 /** Ready-to-use sheet. The initial configuration is read on mount. Import `@dattum/dom/style.css` once. */
 export function Spreadsheet({
@@ -66,7 +66,7 @@ export function Spreadsheet({
   initialConfig?: SpreadsheetConfig;
 }) {
   const [editor] = useState(() => createSpreadsheet(initialConfig));
-  return createElement(DattamProvider, {
+  return createElement(DattumProvider, {
     editor,
     children: createElement(Grid),
   });
@@ -83,7 +83,7 @@ export function DataGrid({
 }
 function StringPreset({ initialConfig }: { initialConfig: DataGridConfig }) {
   const [editor] = useState(() => createDataGrid(initialConfig));
-  return createElement(DattamProvider, {
+  return createElement(DattumProvider, {
     editor,
     children: createElement(Grid),
   });
@@ -302,5 +302,5 @@ export function SheetStrip({
     };
   }, [presenter, options]);
   useLayoutEffect(() => binding.current?.refresh());
-  return createElement("div", { ref: host, className: "dattam-sheet-strip" });
+  return createElement("div", { ref: host, className: "dattum-sheet-strip" });
 }

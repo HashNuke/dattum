@@ -533,9 +533,9 @@ it.each(["menu bar", "context menu"])(
         workbook: createWorkbook([{ name: "Sheet", id: "s" }]),
       }),
     );
-    host.className = "dattam-sheet";
+    host.className = "dattum-sheet";
     const viewport = host.appendChild(document.createElement("div"));
-    viewport.className = "dattam-viewport";
+    viewport.className = "dattum-viewport";
     viewport.tabIndex = 0;
     const grid = viewport.appendChild(document.createElement("table"));
     const cell = grid.insertRow().insertCell();

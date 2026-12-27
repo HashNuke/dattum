@@ -29,7 +29,7 @@ export function bindDirtyMarkers(
     }
   }
   function paint() {
-    for (const td of host.querySelectorAll<HTMLElement>(".dattam td")) {
+    for (const td of host.querySelectorAll<HTMLElement>(".dattum td")) {
       const { id, field, row, column } = td.dataset;
       const dirty =
         id && field

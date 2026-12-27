@@ -55,7 +55,7 @@ export function mountRibbon(
 ) {
   const doc = host.ownerDocument,
     root = doc.createElement("div");
-  root.className = "dattam-ribbon";
+  root.className = "dattum-ribbon";
   root.role = "toolbar";
   root.ariaLabel = "Home";
   if (!model.ribbon.length) return;
@@ -63,7 +63,7 @@ export function mountRibbon(
   const buttons: HTMLButtonElement[] = [];
   const groups = model.ribbon.map((group, i) => {
     const el = doc.createElement("div");
-    el.className = "dattam-tools";
+    el.className = "dattum-tools";
     el.role = "group";
     el.ariaLabel = group.label;
     const row = doc.createElement("div"),

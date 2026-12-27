@@ -15,7 +15,7 @@ function layer(field: Field, inline: boolean) {
   const ink = doc.createElement("span");
   ink.hidden = true;
   ink.setAttribute("aria-hidden", "true");
-  ink.className = "dattam-syntax";
+  ink.className = "dattum-syntax";
   const old = ["spellcheck", "autocapitalize", "autocorrect"].map(
     (name) => [name, field.getAttribute(name)] as const,
   );
@@ -36,7 +36,7 @@ function layer(field: Field, inline: boolean) {
       if (rgb && rgb.length >= 3) {
         const [r, g, b] = rgb.map((v) => (v / 255) ** 2.2);
         const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        ink.classList.toggle("dattam-ink-light", y < 0.18);
+        ink.classList.toggle("dattum-ink-light", y < 0.18);
         // A middle-tone custom fill can make both palettes hard to read.
         css.backgroundColor = y >= 0.18 && y < 0.6 ? "white" : fill;
       }
@@ -47,7 +47,7 @@ function layer(field: Field, inline: boolean) {
   resize.observe(field);
   field.addEventListener("scroll", follow);
   function compose(e: CompositionEvent) {
-    ink.classList.toggle("dattam-composing", e.type === "compositionstart");
+    ink.classList.toggle("dattum-composing", e.type === "compositionstart");
     follow();
   }
   field.addEventListener("compositionstart", compose);
@@ -98,9 +98,9 @@ function layer(field: Field, inline: boolean) {
  */
 export function bindFormulaHighlights(root: HTMLElement, p: WorkbookPresenter) {
   if (!p.getSnapshot().canEditFormulas) return () => {};
-  const field = root.querySelector<Field>(".dattam-value-bar textarea")!;
+  const field = root.querySelector<Field>(".dattum-value-bar textarea")!;
   const wrap = root.ownerDocument.createElement("div");
-  wrap.className = "dattam-formula-input";
+  wrap.className = "dattum-formula-input";
   field.before(wrap);
   wrap.append(field);
   let bar: ReturnType<typeof layer> | undefined, cell: typeof bar;
@@ -118,7 +118,7 @@ export function bindFormulaHighlights(root: HTMLElement, p: WorkbookPresenter) {
       { draft, formulaDraft: state.formulaDraft },
       sheet.name,
     );
-    const inline = root.querySelector<Field>("textarea.dattam-editor");
+    const inline = root.querySelector<Field>("textarea.dattum-editor");
     if (!parts.length || draft !== field.value) {
       bar?.remove();
       bar = undefined;

@@ -73,7 +73,7 @@ export async function exerciseSalesInsert(p: Page) {
 /** A heading can be partially visible. Reveal the inserted line on that axis only. */
 async function insertAtEdge(p: Page, axis: "column" | "row") {
   const horizontal = axis === "column";
-  const viewport = p.locator(".dattam-viewport");
+  const viewport = p.locator(".dattum-viewport");
   const { x, y, index, prior } = await viewport.evaluate((host, across) => {
     host.scrollLeft = across ? 0 : 500;
     host.scrollTop = across ? 380 : 0;
@@ -108,7 +108,7 @@ async function insertAtEdge(p: Page, axis: "column" | "row") {
   const header = viewport.locator("th[data-" + axis + '="' + index + '"]');
   assert.equal(await header.getAttribute("aria-selected"), "true");
   const { inView, scroll } = await header.evaluate((el, across) => {
-    const host = el.closest(".dattam-viewport")!;
+    const host = el.closest(".dattum-viewport")!;
     const r = el.getBoundingClientRect(),
       box = host.getBoundingClientRect();
     return {

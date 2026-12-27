@@ -43,11 +43,11 @@ export async function checkHighlights(browser: Browser, dir: string) {
     });
     const colors = () =>
       page
-        .locator('.dattam-value-bar [data-kind="reference"]')
+        .locator('.dattum-value-bar [data-kind="reference"]')
         .evaluateAll((els) => els.map((e) => e.getAttribute("data-color")));
     assert.deepEqual(await colors(), ["0", "0"]);
     await page.locator("td").first().dblclick();
-    const inline = page.locator("td .dattam-syntax");
+    const inline = page.locator("td .dattum-syntax");
     assert(
       await inline.evaluate((el) => {
         const ink = getComputedStyle(el),
@@ -75,7 +75,7 @@ export async function checkHighlights(browser: Browser, dir: string) {
       );
     });
     await page.addStyleTag({
-      content: ".dattam-sheet textarea {white-space:pre;overflow-wrap:normal}",
+      content: ".dattum-sheet textarea {white-space:pre;overflow-wrap:normal}",
     });
     const editor = page.locator("td textarea");
     await editor.focus();
@@ -113,7 +113,7 @@ export async function checkHighlights(browser: Browser, dir: string) {
       "local references follow the active sheet even for identical formula text",
     );
     await page.locator('td[data-row="1"][data-column="0"]').dblclick();
-    assert.deepEqual(await page.locator(".dattam-syntax").allTextContents(), [
+    assert.deepEqual(await page.locator(".dattum-syntax").allTextContents(), [
       "=1+\n2",
       "=1+\n2",
     ]);

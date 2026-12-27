@@ -38,7 +38,7 @@ it.each(["dom", "react"])(
       : mountWorksheet(host, props);
     if (root) flushSync(() => root.render(<WorksheetGrid {...props} />));
     try {
-      const sheet = host.querySelector<HTMLElement>(".dattam-sheet")!;
+      const sheet = host.querySelector<HTMLElement>(".dattum-sheet")!;
       const grid = host.querySelector("table")!;
       const bar = host.querySelector("textarea")!;
       bar.focus();
@@ -55,12 +55,12 @@ it.each(["dom", "react"])(
       presenter.cancel();
       view.setFormulaBar(true);
       expect(sheet.dataset.hiddenBar).toBeUndefined();
-      host.querySelector<HTMLButtonElement>(".dattam-menubar button")!.click();
-      expect(document.querySelector(".dattam-popup")).toBeTruthy();
+      host.querySelector<HTMLButtonElement>(".dattum-menubar button")!.click();
+      expect(document.querySelector(".dattum-popup")).toBeTruthy();
       view.setGridlines(false);
-      expect(document.querySelector(".dattam-popup")).toBeNull();
+      expect(document.querySelector(".dattum-popup")).toBeNull();
       expect(document.activeElement).toBe(
-        host.querySelector(".dattam-menubar button"),
+        host.querySelector(".dattum-menubar button"),
       );
       const active = grid.querySelector<HTMLElement>('td[tabindex="0"]')!;
       active.focus();
@@ -71,7 +71,7 @@ it.each(["dom", "react"])(
           bubbles: true,
         }),
       );
-      expect(document.querySelector(".dattam-popup")).toBeTruthy();
+      expect(document.querySelector(".dattum-popup")).toBeTruthy();
       view.setZoom(75);
       expect(document.activeElement).toBe(active);
       view.setZoom(100);

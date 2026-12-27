@@ -7,7 +7,7 @@ import {
   DataGrid,
   Spreadsheet,
   Grid,
-  DattamProvider,
+  DattumProvider,
   useEditorState,
 } from "@dattum/react";
 import {
@@ -56,10 +56,10 @@ test("React selection and committed data share one editor with the DOM grid", ()
   }
   flushSync(() =>
     root.render(
-      <DattamProvider editor={editor}>
+      <DattumProvider editor={editor}>
         <Grid />
         <Inspector />
-      </DattamProvider>,
+      </DattumProvider>,
     ),
   );
   const cells = host.querySelectorAll("td");

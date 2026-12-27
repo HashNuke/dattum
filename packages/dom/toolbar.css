@@ -1,8 +1,8 @@
 /* One command tree. The menu and the collapse control stay reachable
    independently of the horizontally scrollable row of worksheet tools. */
-.dattam-toolbar {
-  --dattam-tool-size: 30px;
-  --dattam-tool-bg: #f0f4f9;
+.dattum-toolbar {
+  --dattum-tool-size: 30px;
+  --dattum-tool-bg: #f0f4f9;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "menu menu" "tools toggle";
@@ -11,39 +11,39 @@
   color: #3c4043;
   background: #fff;
 }
-.dattam-toolbar:has(.dattam-ribbon[hidden]) {
+.dattum-toolbar:has(.dattum-ribbon[hidden]) {
   grid-template-areas: "menu toggle";
 }
-.dattam-toolbar .dattam-tabs {
+.dattum-toolbar .dattum-tabs {
   grid-area: menu;
   padding: 0;
   background: transparent;
   border: 0;
 }
-.dattam-toolbar .dattam-menubar {
+.dattum-toolbar .dattum-menubar {
   padding: 2px 0;
   scrollbar-width: thin;
 }
-.dattam-toolbar .dattam-menubar button {
+.dattum-toolbar .dattum-menubar button {
   padding: 4px 9px;
   color: #20242a;
   font-weight: 400;
 }
-.dattam-toolbar .dattam-home {
+.dattum-toolbar .dattum-home {
   grid-area: toggle;
   background: transparent;
   border: 0;
   display: grid;
   place-items: center;
-  width: var(--dattam-tool-size);
-  height: var(--dattam-tool-size);
+  width: var(--dattum-tool-size);
+  height: var(--dattum-tool-size);
   padding: 0;
   margin-inline: 6px 10px;
   border-radius: 50%;
   color: inherit;
   cursor: pointer;
 }
-.dattam-toolbar .dattam-home svg {
+.dattum-toolbar .dattum-home svg {
   display: block;
   width: 20px;
   height: 20px;
@@ -51,89 +51,89 @@
   stroke-width: 2;
   fill: none;
 }
-.dattam-toolbar .dattam-home[aria-expanded="false"] svg {
+.dattum-toolbar .dattum-home[aria-expanded="false"] svg {
   transform: rotate(180deg);
 }
-.dattam-toolbar .dattam-ribbon:not([hidden]) {
+.dattum-toolbar .dattum-ribbon:not([hidden]) {
   grid-area: tools;
   min-width: 0;
   overscroll-behavior-inline: contain;
   border: 0;
   scrollbar-width: thin;
 }
-.dattam-toolbar[data-layout="compact"]:has(
-    .dattam-ribbon:not([hidden])
+.dattum-toolbar[data-layout="compact"]:has(
+    .dattum-ribbon:not([hidden])
   )::before {
   content: "";
   grid-area: tools / tools / toggle / toggle;
   align-self: stretch;
-  background: var(--dattam-tool-bg);
+  background: var(--dattum-tool-bg);
   z-index: -1;
 }
-.dattam-toolbar[data-layout="compact"] .dattam-ribbon:not([hidden]) {
+.dattum-toolbar[data-layout="compact"] .dattum-ribbon:not([hidden]) {
   background: transparent;
   color: inherit;
   padding: 5px 10px;
-  min-height: var(--dattam-tool-size);
+  min-height: var(--dattum-tool-size);
   box-sizing: content-box;
   align-items: center;
 }
-.dattam-toolbar[data-layout="compact"] .dattam-tools {
+.dattum-toolbar[data-layout="compact"] .dattum-tools {
   display: flex;
   align-items: center;
   padding-inline: 5px;
   height: 20px;
   border-color: #bcc4cc;
 }
-.dattam-toolbar[data-layout="compact"] .dattam-tools > span {
+.dattum-toolbar[data-layout="compact"] .dattum-tools > span {
   display: none;
 }
-.dattam-toolbar[data-layout="compact"] .dattam-tools > div {
+.dattum-toolbar[data-layout="compact"] .dattum-tools > div {
   display: flex;
   align-items: center;
   gap: 2px;
 }
-.dattam-toolbar[data-layout="compact"] .dattam-tools button {
-  min-width: var(--dattam-tool-size);
-  height: var(--dattam-tool-size);
+.dattum-toolbar[data-layout="compact"] .dattum-tools button {
+  min-width: var(--dattum-tool-size);
+  height: var(--dattum-tool-size);
   gap: 1px;
   padding: 0 5px;
   flex: none;
   font-weight: 500;
   border-color: transparent;
 }
-.dattam-toolbar[data-layout="compact"] button:has(> svg):not(.dattam-home) {
+.dattum-toolbar[data-layout="compact"] button:has(> svg):not(.dattum-home) {
   font-size: 0;
   gap: 0;
   padding: 0;
   justify-content: center;
 }
-.dattam-toolbar[data-layout="compact"] .dattam-tools button svg {
+.dattum-toolbar[data-layout="compact"] .dattum-tools button svg {
   width: 18px;
   height: 18px;
   stroke: currentColor;
   stroke-width: 2;
   fill: none;
 }
-.dattam-toolbar[data-layout="compact"] .dattam-tools [data-command="bold"] svg {
+.dattum-toolbar[data-layout="compact"] .dattum-tools [data-command="bold"] svg {
   stroke-width: 3;
 }
-.dattam-toolbar[data-layout="compact"] .dattam-tools button[aria-haspopup] {
+.dattum-toolbar[data-layout="compact"] .dattum-tools button[aria-haspopup] {
   padding-inline: 6px 1px;
 }
-.dattam-toolbar[data-layout="compact"]
-  .dattam-tools
+.dattum-toolbar[data-layout="compact"]
+  .dattum-tools
   [data-command="numberFormat"] {
   min-width: 0;
   font-size: 0;
   gap: 2px;
 }
-.dattam-toolbar[data-layout="compact"] [data-command="numberFormat"]::before {
+.dattum-toolbar[data-layout="compact"] [data-command="numberFormat"]::before {
   content: "123";
   font-size: 13px;
 }
-.dattam-toolbar[data-layout="compact"]
-  .dattam-tools
+.dattum-toolbar[data-layout="compact"]
+  .dattum-tools
   :is(
     [data-command="currency"],
     [data-command="percent"],
@@ -141,42 +141,42 @@
   ) {
   font-size: 16px;
 }
-.dattam-toolbar[data-layout="compact"]
-  .dattam-tools
+.dattum-toolbar[data-layout="compact"]
+  .dattum-tools
   [data-command="fontFamily"] {
   min-width: 106px;
 }
-.dattam-toolbar[data-layout="compact"] .dattam-tools [data-command="fontSize"] {
+.dattum-toolbar[data-layout="compact"] .dattum-tools [data-command="fontSize"] {
   min-width: 62px;
   margin-inline-end: 6px;
 }
-.dattam-toolbar .dattam-tools .dattam-paint {
+.dattum-toolbar .dattum-tools .dattum-paint {
   position: relative;
-  width: var(--dattam-tool-size);
-  min-width: var(--dattam-tool-size);
-  height: var(--dattam-tool-size);
+  width: var(--dattum-tool-size);
+  min-width: var(--dattum-tool-size);
+  height: var(--dattum-tool-size);
   padding: 0;
 }
-.dattam-toolbar .dattam-tools .dattam-paint:has(+ .dattam-palette) {
+.dattum-toolbar .dattum-tools .dattum-paint:has(+ .dattum-palette) {
   border-start-end-radius: 0;
   border-end-end-radius: 0;
 }
-.dattam-toolbar .dattam-tools button.dattam-paint svg {
+.dattum-toolbar .dattum-tools button.dattum-paint svg {
   width: 19px;
   height: 19px;
   margin-bottom: 5px;
 }
-.dattam-toolbar .dattam-tools button[data-command="applyTextColor"] svg {
+.dattum-toolbar .dattum-tools button[data-command="applyTextColor"] svg {
   width: 23px;
   height: 23px;
   margin-bottom: 2px;
   stroke-width: 2.2;
 }
 /* Baseline's stock underline is replaced by the remembered text color. */
-.dattam-toolbar [data-command="applyTextColor"] svg path:first-child {
+.dattum-toolbar [data-command="applyTextColor"] svg path:first-child {
   display: none;
 }
-.dattam-toolbar .dattam-paint::after {
+.dattum-toolbar .dattum-paint::after {
   content: "";
   background: var(--swatch);
   forced-color-adjust: none;
@@ -186,13 +186,13 @@
   height: 4px;
   box-shadow: inset 0 0 0 1px #0001;
 }
-.dattam-toolbar[data-layout]
-  .dattam-tools
-  button.dattam-palette[aria-haspopup] {
+.dattum-toolbar[data-layout]
+  .dattum-tools
+  button.dattum-palette[aria-haspopup] {
   margin-inline-start: -2px;
-  min-width: var(--dattam-tool-size);
-  width: var(--dattam-tool-size);
-  height: var(--dattam-tool-size);
+  min-width: var(--dattum-tool-size);
+  width: var(--dattum-tool-size);
+  height: var(--dattum-tool-size);
   padding: 0;
   border-color: transparent;
   border-start-start-radius: 0;
@@ -203,75 +203,75 @@
 }
 /* Let arbitrary host labels size themselves. Only the complete font
    preset has two rows with a fixed number of controls. */
-.dattam-toolbar[data-layout="ribbon"] .dattam-tools > div:has(.dattam-paint) {
+.dattum-toolbar[data-layout="ribbon"] .dattum-tools > div:has(.dattum-paint) {
   display: flex;
   align-items: center;
 }
-.dattam-toolbar[data-layout="ribbon"]
-  .dattam-tools
-  > div:has(.dattam-paint)
+.dattum-toolbar[data-layout="ribbon"]
+  .dattum-tools
+  > div:has(.dattum-paint)
   button {
-  min-width: var(--dattam-tool-size);
+  min-width: var(--dattum-tool-size);
   flex: none;
 }
-.dattam-toolbar[data-layout="ribbon"]
-  .dattam-tools
+.dattum-toolbar[data-layout="ribbon"]
+  .dattum-tools
   > div:has(
     [data-command="fontFamily"]:first-child
       + [data-command="fontSize"]
       + [data-command="bold"]
       + [data-command="italic"]
       + [data-command="underline"]
-      + .dattam-paint
-      + .dattam-palette
-      + .dattam-paint
-      + .dattam-palette
+      + .dattum-paint
+      + .dattum-palette
+      + .dattum-paint
+      + .dattum-palette
       + [data-command="border"]:last-child
   ) {
   display: grid;
-  grid-template-rows: repeat(2, var(--dattam-tool-size));
-  grid-template-columns: repeat(8, var(--dattam-tool-size));
+  grid-template-rows: repeat(2, var(--dattum-tool-size));
+  grid-template-columns: repeat(8, var(--dattum-tool-size));
 }
 /* The preset pairs Clear contents and Clear styles below Merge and Unmerge.
    Keep the default double-width reset in compact custom groups without them. */
-.dattam-toolbar[data-layout="ribbon"]
-  .dattam-tools
+.dattum-toolbar[data-layout="ribbon"]
+  .dattum-tools
   [data-command="clearContents"]
   + [data-command="clearStyle"] {
   grid-column: auto;
 }
-.dattam-toolbar .dattam-tools button[aria-expanded="true"],
-.dattam-toolbar[data-layout]
+.dattum-toolbar .dattum-tools button[aria-expanded="true"],
+.dattum-toolbar[data-layout]
   button:is(:hover, :focus-visible):not([aria-disabled="true"]) {
   background: #dfe6ef;
 }
-.dattam-toolbar[data-layout] .dattam-tools button[aria-pressed="true"] {
+.dattum-toolbar[data-layout] .dattum-tools button[aria-pressed="true"] {
   background: #c5dafa;
   color: #143975;
 }
 @media (pointer: coarse), (max-width: 600px) {
-  .dattam-toolbar {
-    --dattam-tool-size: 38px;
+  .dattum-toolbar {
+    --dattum-tool-size: 38px;
   }
-  .dattam-toolbar .dattam-menubar button {
+  .dattum-toolbar .dattum-menubar button {
     padding: 8px 10px;
   }
-  .dattam-toolbar[data-layout="ribbon"] .dattam-tools > div {
-    grid-template-rows: repeat(2, var(--dattam-tool-size));
+  .dattum-toolbar[data-layout="ribbon"] .dattum-tools > div {
+    grid-template-rows: repeat(2, var(--dattum-tool-size));
   }
-  .dattam-toolbar[data-layout="ribbon"] .dattam-tools button {
-    min-width: var(--dattam-tool-size);
+  .dattum-toolbar[data-layout="ribbon"] .dattum-tools button {
+    min-width: var(--dattum-tool-size);
   }
 }
 @media (forced-colors: active) {
-  .dattam-toolbar .dattam-tools button[aria-pressed] {
+  .dattum-toolbar .dattum-tools button[aria-pressed] {
     border-color: ButtonText;
   }
-  .dattam-toolbar[data-layout] .dattam-tools button[aria-pressed="true"] {
+  .dattum-toolbar[data-layout] .dattum-tools button[aria-pressed="true"] {
     outline: 2px solid Highlight;
     outline-offset: -3px;
   }
-  .dattam-toolbar .dattam-paint::after {
+  .dattum-toolbar .dattum-paint::after {
     outline: 1px solid CanvasText;
   }
 }

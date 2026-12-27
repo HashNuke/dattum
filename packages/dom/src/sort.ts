@@ -9,7 +9,7 @@ export function sortHeader(
   if (!button) {
     button = th.ownerDocument.createElement("button");
     button.type = "button";
-    button.className = "dattam-sort";
+    button.className = "dattum-sort";
     button.dataset.sort = field;
     th.prepend(button);
   }

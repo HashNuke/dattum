@@ -202,7 +202,7 @@ export async function exerciseWorkbooks(browser: Browser, base: string) {
       await begin();
       assert(
         await cell("Z80").evaluate((el) => {
-          const area = el.closest(".dattam-viewport")!.getBoundingClientRect();
+          const area = el.closest(".dattum-viewport")!.getBoundingClientRect();
           const rect = el.getBoundingClientRect();
           return rect.bottom <= area.bottom + 1 && rect.right <= area.right + 1;
         }),

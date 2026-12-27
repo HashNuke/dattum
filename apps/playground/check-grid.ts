@@ -22,7 +22,7 @@ try {
         await p.getByRole("link", { name: "All playgrounds" }).click();
       await p.getByRole("link", { name, exact: true }).click();
     }
-    const table = p.locator("table.dattam").first();
+    const table = p.locator("table.dattum").first();
     const td = (i: number, j: number) =>
       table.locator("tbody tr").nth(i).locator("td").nth(j);
     const point = async (el: Locator): Promise<[number, number]> => {
@@ -73,7 +73,7 @@ try {
     }
     await td(0, 1).click();
     const stock = p
-      .locator(".dattam-records")
+      .locator(".dattum-records")
       .getByRole("textbox", { name: "Stock", exact: true });
     await stock.fill("pending");
     await drag(td(0, 0), td(1, 3));
@@ -88,7 +88,7 @@ try {
       await formatRate.evaluate((e) => getComputedStyle(e).paddingInlineEnd),
       "32px",
     );
-    const records = p.locator(".dattam-records");
+    const records = p.locator(".dattum-records");
     const raw = records.getByRole("textbox", { name: "Rate", exact: true });
     await rate.click();
     assert.equal(await raw.inputValue(), "0.125");

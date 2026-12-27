@@ -302,7 +302,7 @@ export function Comparison() {
           </button>
         )}
         {report && (
-          <button onClick={() => downloadJson(report, "dattam-presentation")}>
+          <button onClick={() => downloadJson(report, "dattum-presentation")}>
             Download JSON
           </button>
         )}

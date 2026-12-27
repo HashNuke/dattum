@@ -133,9 +133,9 @@ function Source({ model, reset }: { model: SalesTable; reset: () => void }) {
       </div>
       <p role="status">{error}</p>
       <div className="sales-area">
-        <div className="dattam-viewport">
+        <div className="dattum-viewport">
           <table
-            className="dattam"
+            className="dattum"
             style={{ minWidth: 870 }}
             aria-label="Sales source"
           >

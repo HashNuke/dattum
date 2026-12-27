@@ -117,7 +117,7 @@ export function ImportedWorksheet({
   const issues = session.blocked.length + session.warnings.length;
   return (
     <div className="workspace-body">
-      <div ref={host} className="workspace-import dattam-sheet">
+      <div ref={host} className="workspace-import dattum-sheet">
         <div className="import-menu">
           <div ref={menus} />
           <strong title={doc.name}>{doc.name}</strong>

@@ -51,10 +51,10 @@ export function bindSheetStrip(
   const nav = doc.createElement("nav"),
     track = doc.createElement("div"),
     alert = doc.createElement("div");
-  nav.className = "dattam-sheets";
+  nav.className = "dattum-sheets";
   nav.setAttribute("aria-label", "Worksheets");
   alert.setAttribute("role", "alert");
-  alert.className = "dattam-sheets-error";
+  alert.className = "dattum-sheets-error";
   alert.hidden = true;
   function button(label: string) {
     const b = doc.createElement("button");

@@ -47,7 +47,7 @@ it.each(["dom", "react"])(
     const root = mode === "react" ? createRoot(host) : undefined;
     const off = root ? () => root.unmount() : mountWorksheet(host, props);
     if (root) flushSync(() => root.render(<WorksheetGrid {...props} />));
-    const surface = host.querySelector<HTMLElement>(".dattam-toolbar")!;
+    const surface = host.querySelector<HTMLElement>(".dattum-toolbar")!;
     const tool = (id: string) =>
       host.querySelector<HTMLButtonElement>('[data-command="' + id + '"]')!;
     const option = (label: string) =>
@@ -110,7 +110,7 @@ it.each(["dom", "react"])(
       option("A4").click();
       await wait();
       expect(choose).toHaveBeenCalledOnce();
-      const toggle = surface.querySelector<HTMLButtonElement>(".dattam-home")!;
+      const toggle = surface.querySelector<HTMLButtonElement>(".dattum-home")!;
       expect(toggle.textContent).not.toContain("Home");
       toggle.click();
       host.querySelector<HTMLButtonElement>('[role="menubar"] button')!.click();
@@ -155,7 +155,7 @@ it("retains a grouped initial layout and a labeled independent custom palette", 
   });
   try {
     expect(
-      host.querySelector<HTMLDivElement>(".dattam-toolbar")!.dataset.layout,
+      host.querySelector<HTMLDivElement>(".dattum-toolbar")!.dataset.layout,
     ).toBe("ribbon");
     const palette = host.querySelector<HTMLButtonElement>(
       '[data-command="textColor"]',

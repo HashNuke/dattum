@@ -143,7 +143,7 @@ it("cancels the active resize if its pointer leaves the grid before capture", ()
     expect(handle.hasAttribute("data-dragging")).toBe(true);
     send(document, "pointercancel", 7);
     expect(handle.hasAttribute("data-dragging")).toBe(false);
-    expect(document.querySelector(".dattam-size-preview")).toBeNull();
+    expect(document.querySelector(".dattum-size-preview")).toBeNull();
     send(document, "pointerup", 7, 140);
     expect(saved).toBeUndefined();
     send(handle, "pointerdown", 8);

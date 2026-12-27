@@ -73,7 +73,7 @@ export async function checkWorkbookHosts(
     page.setDefaultTimeout(4500);
     try {
       await page.setContent(
-        '<main class="dattam-compact"></main><output></output>',
+        '<main class="dattum-compact"></main><output></output>',
       );
       let bytes = 0;
       for (const file of fixture.outputFiles) {

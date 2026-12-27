@@ -122,7 +122,7 @@ try {
     assert.equal(await item.inputValue(), "MCE-051");
     for (const [clause, key, label, note, linked] of [
       ["9.4", "MCE-052", "Limited reader examples", "original download", true],
-      ["9.1", "MCE-055", "Dattam policy", "ordinary active element", true],
+      ["9.1", "MCE-055", "Dattum policy", "ordinary active element", true],
       ["4", "MCE-011", "Review only", "specification’s examples", false],
       ["2", "MCE-002", "Deferred", "W3C editions", false],
       ["7.6", "MCE-026", "Limited reader examples", "§7.6", true],
@@ -303,7 +303,7 @@ try {
       await page.locator(".formula-bar strong").innerText(),
       "XFC1048576",
     );
-    await page.locator(".dattam-viewport").evaluate((n) => {
+    await page.locator(".dattum-viewport").evaluate((n) => {
       n.scrollTop = 0;
       n.scrollLeft = 0;
     });

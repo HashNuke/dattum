@@ -38,7 +38,7 @@ export async function checkView(browser: Browser, dir: string) {
   page.on("pageerror", (e) => errors.push(e));
   try {
     await page.setContent(
-      '<style>body{margin:0}.dattam-viewport{height:310px}</style><main class="dattam-compact"></main>',
+      '<style>body{margin:0}.dattum-viewport{height:310px}</style><main class="dattum-compact"></main>',
     );
     for (const file of result.outputFiles.filter((f) =>
       f.path.endsWith(".css"),
@@ -53,7 +53,7 @@ export async function checkView(browser: Browser, dir: string) {
       inline = page.getByRole("textbox", { name: "Edit cell" });
     const cell = (row: number, col: number) =>
       page.locator('td[data-row="' + row + '"][data-column="' + col + '"]');
-    const viewport = page.locator(".dattam-viewport");
+    const viewport = page.locator(".dattum-viewport");
     const shadow = () =>
       cell(0, 0).evaluate((e) => getComputedStyle(e).boxShadow);
     const border = await shadow();
@@ -98,7 +98,7 @@ export async function checkView(browser: Browser, dir: string) {
       ]),
       [true, 1, 3],
     );
-    const ink = page.locator("td .dattam-syntax");
+    const ink = page.locator("td .dattum-syntax");
     assert.deepEqual(await ink.boundingBox(), await inline.boundingBox());
     await page.evaluate("window.remount()");
     assert.equal(await field.inputValue(), "=A1+1");
@@ -231,10 +231,10 @@ export async function checkView(browser: Browser, dir: string) {
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 48, y);
-    await page.locator(".dattam-size-preview").waitFor();
+    await page.locator(".dattum-size-preview").waitFor();
     await zoom(75);
     await page.mouse.up();
-    assert(!(await page.locator(".dattam-size-preview").count()));
+    assert(!(await page.locator(".dattum-size-preview").count()));
     assert.equal(await width(), start);
     await page.evaluate("window.stopView()");
     assert.equal(await page.locator("main > *").count(), 0);

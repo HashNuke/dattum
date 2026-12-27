@@ -20,8 +20,8 @@ export function sheetPicker(
     list = doc.createElement("div"),
     empty = doc.createElement("div"),
     close = doc.createElement("button");
-  const uid = "dattam-picker-" + ++serial;
-  dialog.className = "dattam-picker";
+  const uid = "dattum-picker-" + ++serial;
+  dialog.className = "dattum-picker";
   dialog.setAttribute("aria-label", "All sheets");
   input.type = "search";
   input.autocomplete = "off";

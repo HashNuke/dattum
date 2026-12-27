@@ -1,19 +1,19 @@
 /* Import after style.css. Authored borders have their own inset shadow. */
-.dattam-sheet[data-no-gridlines] .dattam td {
+.dattum-sheet[data-no-gridlines] .dattum td {
   --line: transparent;
 }
 
 /* A host draft or a remounted editor may have no in-cell textarea.
    Temporarily show the bar until that draft has been resolved. */
-.dattam-sheet[data-hidden-bar="navigate"] > .dattam-value-bar,
-.dattam-sheet[data-hidden-bar="edit"]:has(.dattam-editor) > .dattam-value-bar,
-.dattam-sheet[data-hidden-bar="review"]
-  > .dattam-value-bar
+.dattum-sheet[data-hidden-bar="navigate"] > .dattum-value-bar,
+.dattum-sheet[data-hidden-bar="edit"]:has(.dattum-editor) > .dattum-value-bar,
+.dattum-sheet[data-hidden-bar="review"]
+  > .dattum-value-bar
   > :is(
     :not(button),
     button:disabled,
-    .dattam-bar-toggle,
-    .dattam-history-action
+    .dattum-bar-toggle,
+    .dattum-history-action
   ) {
   display: none;
 }

@@ -118,7 +118,7 @@ function Example({
             presenter={presenter}
             focus={() =>
               host.current
-                ?.querySelector<HTMLTextAreaElement>(".dattam-sheet textarea")
+                ?.querySelector<HTMLTextAreaElement>(".dattum-sheet textarea")
                 ?.select()
             }
           />

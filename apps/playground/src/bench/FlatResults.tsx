@@ -5,8 +5,8 @@ import { flatView, dispositions, ruleLabels, type Side } from "./flat-view";
 const number = (n: number) => n.toLocaleString("en-US");
 const comparisons = {
   excel: "Excel vs source",
-  converted: "Dattam vs source",
-  convertedExcel: "Dattam vs Excel",
+  converted: "Dattum vs source",
+  convertedExcel: "Dattum vs Excel",
 };
 const headings = {
   equal: "Equals",
@@ -17,7 +17,7 @@ const headings = {
 const pairs = {
   both: "Both pass",
   excel: "Only Excel",
-  converted: "Only Dattam",
+  converted: "Only Dattum",
   neither: "Both fail",
   unknown: "Unverified",
 };
@@ -76,7 +76,7 @@ export function FlatResults({ summary }: { summary: FlatSummary }) {
             onChange={(event) => change(event.currentTarget.value as Side)}
           >
             <option value="excelRule">Excel’s saved result</option>
-            <option value="convertedRule">Dattam on Excel copy</option>
+            <option value="convertedRule">Dattum on Excel copy</option>
           </select>
         </div>
       </div>
@@ -177,7 +177,7 @@ export function FlatResults({ summary }: { summary: FlatSummary }) {
           {number(summary.interrupted)} were interrupted.
         </p>
         <Counts items={details} />
-        <h3>Unverified for {side === "excelRule" ? "Excel" : "Dattam"}</h3>
+        <h3>Unverified for {side === "excelRule" ? "Excel" : "Dattum"}</h3>
         <Counts items={view.reasons} />
         <p className="formula-note">
           The comparison accepts pairs of numbers and, for equality, nonempty

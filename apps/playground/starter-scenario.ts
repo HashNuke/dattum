@@ -136,7 +136,7 @@ export async function exerciseStarter(p: Page) {
   const visible = async (at: string) => {
     assert(
       await cell(at).evaluate((td) => {
-        const area = td.closest(".dattam-viewport")!;
+        const area = td.closest(".dattum-viewport")!;
         const box = area.getBoundingClientRect();
         const corner = area.querySelector("thead th")!.getBoundingClientRect();
         const c = td.getBoundingClientRect();

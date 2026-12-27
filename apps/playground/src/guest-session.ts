@@ -23,7 +23,7 @@ type Saved = {
 };
 /** Example transport for one trusted same-origin guest. The opening page owns ordering. */
 export function guestSession(session: string) {
-  const key = "dattam-demo:" + session;
+  const key = "dattum-demo:" + session;
   let replica: ReturnType<typeof createReplica> | undefined;
   let draft: Saved["draft"];
   let ended = false,
@@ -98,7 +98,7 @@ export function guestSession(session: string) {
       update();
     }, 2500);
     window.opener.postMessage(
-      { kind: "dattam-sales", session, edit: replica?.pending() },
+      { kind: "dattum-sales", session, edit: replica?.pending() },
       location.origin,
     );
   }

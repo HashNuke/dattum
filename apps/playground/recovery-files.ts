@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
-/** Three interrupted saves derived from the same checked-in Dattam download.
+/** Three interrupted saves derived from the same checked-in Dattum download.
  * Keep the original ZIP as a positive control. Never change a file on disk. */
 export function recoveryFiles() {
   const original = readFileSync(

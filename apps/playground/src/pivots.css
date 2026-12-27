@@ -3,7 +3,7 @@
   gap: 12px;
   align-items: flex-start;
 }
-.sales-area .dattam-viewport {
+.sales-area .dattum-viewport {
   flex: 1;
   height: auto;
   max-height: 380px;
@@ -140,7 +140,7 @@ button.filter-field[aria-pressed="true"] {
   .sales-area {
     flex-direction: column-reverse;
   }
-  .sales-area .dattam-viewport,
+  .sales-area .dattum-viewport,
   .sales-filters {
     width: 100%;
     flex: auto;

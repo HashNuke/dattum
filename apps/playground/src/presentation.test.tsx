@@ -11,7 +11,7 @@ import {
   type Editor,
 } from "@dattum/core";
 import { mountGrid } from "@dattum/dom";
-import { Grid, DattamProvider } from "@dattum/react";
+import { Grid, DattumProvider } from "@dattum/react";
 
 function setup() {
   const editor = createDataGrid({
@@ -54,9 +54,9 @@ it.each(["plain", "react"])(
       flushSync(() =>
         root.render(
           <StrictMode>
-            <DattamProvider editor={editor}>
+            <DattumProvider editor={editor}>
               <Grid presenter={view} />
-            </DattamProvider>
+            </DattumProvider>
           </StrictMode>,
         ),
       );
@@ -139,9 +139,9 @@ it("detaches internal subscriptions under StrictMode on replace and unmount", ()
     flushSync(() =>
       root.render(
         <StrictMode>
-          <DattamProvider editor={editor}>
+          <DattumProvider editor={editor}>
             <Grid />
-          </DattamProvider>
+          </DattumProvider>
         </StrictMode>,
       ),
     );

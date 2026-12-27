@@ -90,7 +90,7 @@ h2 {
   display: flex;
   align-items: center;
 }
-.dattam-viewport {
+.dattum-viewport {
   height: clamp(410px, calc(100dvh - 295px), 740px);
 }
 aside {
@@ -152,7 +152,7 @@ kbd {
     border-top: 1px solid #dbe0e9;
     border-left: 0;
   }
-  .dattam-viewport {
+  .dattum-viewport {
     height: 45dvh;
   }
   main {
@@ -197,7 +197,7 @@ nav {
   flex: 1 1 420px;
   min-width: 0;
 }
-.peers .dattam-viewport {
+.peers .dattum-viewport {
   height: clamp(195px, 36vh, 410px);
 }
 .presentation h2 {
@@ -312,7 +312,7 @@ aside p {
   margin: 16px 20px;
 }
 .ranges button:disabled,
-.dattam-sheet button:disabled {
+.dattum-sheet button:disabled {
   opacity: 0.55;
   cursor: default;
 }
@@ -338,7 +338,7 @@ aside p {
   font-weight: 400;
   font-family: monospace;
 }
-.presentation .dattam-records .dattam-viewport {
+.presentation .dattum-records .dattum-viewport {
   height: auto;
   max-height: 42dvh;
 }
@@ -409,7 +409,7 @@ aside p {
 .dirty-panel p {
   overflow-wrap: anywhere;
 }
-.dattam td[data-dirty]::before {
+.dattum td[data-dirty]::before {
   content: "";
   position: absolute;
   top: 4px;
@@ -457,13 +457,13 @@ aside p {
   color: var(--peer);
   font-weight: 600;
 }
-.panes table.dattam td[data-peers] {
+.panes table.dattum td[data-peers] {
   background-image: linear-gradient(var(--peer), var(--peer));
   background-size: 100% 3px;
   background-repeat: no-repeat;
   background-position: bottom;
 }
-.panes table.dattam td[data-peers*=","] {
+.panes table.dattum td[data-peers*=","] {
   background-image: linear-gradient(to right, #6741ac 50%, var(--peer) 50%);
 }
 nav {
@@ -514,7 +514,7 @@ nav {
 .dependency-grid button:hover {
   background: #e9f0ff;
 }
-.shared-sales .dattam td :is(input, button) {
+.shared-sales .dattum td :is(input, button) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -528,12 +528,12 @@ nav {
   color: inherit;
   font: inherit;
 }
-.shared-sales .dattam td input {
+.shared-sales .dattum td input {
   background: white;
   outline: 2px solid #285ed5;
   outline-offset: -2px;
 }
-.shared-sales .dattam td button:focus-visible {
+.shared-sales .dattum td button:focus-visible {
   outline: 2px solid #285ed5;
   outline-offset: -2px;
 }

@@ -82,7 +82,7 @@ export async function exerciseSalesList(p: Page) {
   await first(5).dblclick();
   assert.equal(await first(5).locator("textarea").count(), 0);
   assert.match(
-    await p.locator('.dattam-filter [role="alert"]').innerText(),
+    await p.locator('.dattum-filter [role="alert"]').innerText(),
     /Formula/,
   );
   await button("Sort Units").press("Enter");
@@ -99,7 +99,7 @@ export async function exerciseSalesList(p: Page) {
   await raw.fill("bad");
   await raw.press("Enter");
   assert.match(
-    await p.locator('.dattam-filter [role="alert"]').innerText(),
+    await p.locator('.dattum-filter [role="alert"]').innerText(),
     /number/,
   );
   await button("Cancel edit").click();
@@ -160,7 +160,7 @@ export async function exerciseSalesList(p: Page) {
   await table.locator("td").first().dblclick();
   await raw.fill("");
   await raw.press("Enter");
-  await p.locator('.dattam-filter [role="alert"]').waitFor();
+  await p.locator('.dattum-filter [role="alert"]').waitFor();
   assert(
     await button("Back to sheet").evaluate((e) => e === document.activeElement),
     "retirement must move focus to Back",
@@ -204,7 +204,7 @@ export async function exerciseBlankList(p: Page) {
   await button("Open list").click();
   await button("Undo").click();
   assert.match(
-    await p.locator('.dattam-filter [role="alert"]').innerText(),
+    await p.locator('.dattum-filter [role="alert"]').innerText(),
     /header/i,
   );
   assert(

@@ -1,9 +1,9 @@
 /* Import alongside the worksheet styles. Only the tab track can scroll. */
-.dattam-sheet-strip {
+.dattum-sheet-strip {
   min-width: 0;
   flex: 1;
 }
-.dattam-sheets {
+.dattum-sheets {
   display: flex;
   align-items: stretch;
   min-width: 0;
@@ -14,8 +14,8 @@
     500 13px/1.35 system-ui,
     sans-serif;
 }
-.dattam-sheets button,
-.dattam-picker button {
+.dattum-sheets button,
+.dattum-picker button {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -32,7 +32,7 @@
   font: inherit;
   color: inherit;
 }
-.dattam-sheets > div {
+.dattum-sheets > div {
   display: flex;
   flex: 1;
   overflow-x: auto;
@@ -40,7 +40,7 @@
   scrollbar-width: thin;
   border-left: 1px solid #dfe4ec;
 }
-.dattam-sheets > div button {
+.dattum-sheets > div button {
   display: block;
   padding: 0 14px;
   white-space: pre;
@@ -48,28 +48,28 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.dattam-sheets button:not(:disabled):hover,
-.dattam-picker button:hover,
-.dattam-picker [role="option"]:hover {
+.dattum-sheets button:not(:disabled):hover,
+.dattum-picker button:hover,
+.dattum-picker [role="option"]:hover {
   background: #e7edf5;
 }
-.dattam-sheets button[aria-pressed="true"] {
+.dattum-sheets button[aria-pressed="true"] {
   background: #e5eeff;
   color: #164caa;
   font-weight: 600;
   box-shadow: inset 0 -2px #285ed5;
 }
-.dattam-sheets button:disabled {
+.dattum-sheets button:disabled {
   cursor: default;
   opacity: 0.58;
 }
-.dattam-sheets button:focus-visible,
-.dattam-picker button:focus-visible {
+.dattum-sheets button:focus-visible,
+.dattum-picker button:focus-visible {
   outline: 2px solid #285ed5;
   outline-offset: -3px;
 }
-.dattam-sheets .lucide,
-.dattam-picker .lucide {
+.dattum-sheets .lucide,
+.dattum-picker .lucide {
   width: 18px;
   height: 18px;
   stroke: currentColor;
@@ -79,11 +79,11 @@
   stroke-linejoin: round;
   flex: none;
 }
-.dattam-sheets-error {
+.dattum-sheets-error {
   color: #9c2924;
   overflow-wrap: anywhere;
 }
-.dattam-picker {
+.dattum-picker {
   position: fixed;
   inset: auto;
   box-sizing: border-box;
@@ -102,14 +102,14 @@
     14px/1.4 system-ui,
     sans-serif;
 }
-.dattam-picker[open] {
+.dattum-picker[open] {
   display: flex;
   flex-direction: column;
 }
-.dattam-picker::backdrop {
+.dattum-picker::backdrop {
   background: transparent;
 }
-.dattam-picker > div:first-child {
+.dattum-picker > div:first-child {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -117,10 +117,10 @@
   border-bottom: 1px solid #d6deea;
   color: #536279;
 }
-.dattam-picker > div:first-child:focus-within {
+.dattum-picker > div:first-child:focus-within {
   border-color: #285ed5;
 }
-.dattam-picker input {
+.dattum-picker input {
   flex: 1;
   min-width: 0;
   padding: 4px 0;
@@ -130,48 +130,48 @@
   outline: none;
   background: white;
 }
-.dattam-picker input::-webkit-search-cancel-button {
+.dattum-picker input::-webkit-search-cancel-button {
   display: none;
 }
-.dattam-picker [role="listbox"] {
+.dattum-picker [role="listbox"] {
   max-height: 17rem;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.dattam-picker [role="status"],
-.dattam-picker [role="option"] {
+.dattum-picker [role="status"],
+.dattum-picker [role="option"] {
   padding: 9px 14px 9px 40px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.dattam-picker [role="option"] {
+.dattum-picker [role="option"] {
   position: relative;
   cursor: pointer;
 }
-.dattam-picker [role="option"][aria-selected="true"] {
+.dattum-picker [role="option"][aria-selected="true"] {
   font-weight: 600;
   color: #1848ab;
 }
-.dattam-picker [role="option"] svg {
+.dattum-picker [role="option"] svg {
   position: absolute;
   left: 12px;
   top: 10px;
 }
-.dattam-picker [role="option"][data-highlighted] {
+.dattum-picker [role="option"][data-highlighted] {
   background: #e5eeff;
   outline: 1px solid transparent;
   outline-offset: -2px;
 }
-.dattam-picker [role="status"] {
+.dattum-picker [role="status"] {
   color: #526179;
 }
 @media (pointer: coarse) {
-  .dattam-sheets button,
-  .dattam-picker button {
+  .dattum-sheets button,
+  .dattum-picker button {
     min-height: 42px;
     min-width: 42px;
   }
-  .dattam-picker input {
+  .dattum-picker input {
     font-size: 16px;
   }
 }

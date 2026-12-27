@@ -38,7 +38,7 @@ const messages = {
     "This workbook contains conflicting file information. Try a newly saved copy.",
   protected: "Choose an unprotected XLSX copy.",
   unsupported:
-    "Dattam does not support a feature in this workbook. Try a simplified XLSX copy.",
+    "Dattum does not support a feature in this workbook. Try a simplified XLSX copy.",
   limit:
     "This workbook exceeds the local import limits. Try a smaller workbook.",
   timeout:

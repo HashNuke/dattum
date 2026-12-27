@@ -214,10 +214,10 @@ export function FormulaChecks() {
       </div>
       <p>
         {report?.mode === "sources"
-          ? "Compare what Dattam opens directly with what it opens after Excel resaves the same workbook. Formula accuracy is measured separately."
+          ? "Compare what Dattum opens directly with what it opens after Excel resaves the same workbook. Formula accuracy is measured separately."
           : report?.mode === "replay"
-            ? "Compare Dattam’s calculated values with Excel for Windows. Exact matches require the same value and type."
-            : "Excel for Windows recalculated these files for the GRID benchmark. This inventory counts test inputs. Open a run to see Dattam’s results."}
+            ? "Compare Dattum’s calculated values with Excel for Windows. Exact matches require the same value and type."
+            : "Excel for Windows recalculated these files for the GRID benchmark. This inventory counts test inputs. Open a run to see Dattum’s results."}
       </p>
       {error && <p role="alert">{error}</p>}
       {report && (

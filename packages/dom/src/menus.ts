@@ -40,12 +40,12 @@ export function bindWorksheetMenus(
   );
   const bar = doc.createElement("div"),
     status = doc.createElement("div");
-  bar.className = "dattam-menubar";
+  bar.className = "dattum-menubar";
   bar.role = "menubar";
   bar.ariaLabel = "Worksheet";
   status.role = "status";
   const tabs = doc.createElement("div");
-  tabs.className = "dattam-tabs";
+  tabs.className = "dattum-tabs";
   if (model.bar.length) tabs.append(bar);
   if (model.bar.length || model.ribbon.length) host.append(tabs);
   host.append(status);
@@ -107,7 +107,7 @@ export function bindWorksheetMenus(
   );
   if (ribbon) {
     const toggle = actionButton(doc, "Home");
-    toggle.className = "dattam-home";
+    toggle.className = "dattum-home";
     toggle.ariaExpanded = "true";
     toggle.title = "Show or hide the Home ribbon";
     toggle.onclick = () => {
@@ -119,7 +119,7 @@ export function bindWorksheetMenus(
   }
   const detach =
     ribbon && options.toolbar?.attach(tabs, ribbon.root, p, close, grid);
-  const surface = grid.closest<HTMLElement>(".dattam-sheet") ?? grid;
+  const surface = grid.closest<HTMLElement>(".dattum-sheet") ?? grid;
   // Both editors mirror the same draft, but each has its own caret.
   let editingField =
     surface.querySelector<HTMLTextAreaElement>("textarea:focus");
@@ -131,7 +131,7 @@ export function bindWorksheetMenus(
         ? editingField
         : (grid.querySelector("textarea") ?? surface.querySelector("textarea"))
       : (grid.querySelector<HTMLElement>('td[tabindex="0"]') ??
-        grid.closest<HTMLElement>(".dattam-viewport"));
+        grid.closest<HTMLElement>(".dattum-viewport"));
   let updates = 0;
   let popup: HTMLElement | undefined, expanded: HTMLButtonElement | undefined;
   function close() {
@@ -183,7 +183,7 @@ export function bindWorksheetMenus(
         disabled: false,
       })) ?? items;
     const menu = doc.createElement("div");
-    menu.className = "dattam-popup";
+    menu.className = "dattum-popup";
     menu.role = "menu";
     menu.ariaLabel =
       control?.label ?? (i < 0 ? "Selection" : model.bar[i].label);
@@ -352,7 +352,7 @@ export function bindWorksheetMenus(
   }
   doc.addEventListener("pointerdown", outside, { signal, capture: true });
   doc.addEventListener("focusin", outside, { signal });
-  grid.addEventListener("dattamview", close, { signal });
+  grid.addEventListener("dattumview", close, { signal });
   win.addEventListener("blur", close, { signal });
   win.addEventListener("resize", close, { signal });
   const off = p.subscribe(() => {

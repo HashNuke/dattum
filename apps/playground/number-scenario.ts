@@ -21,7 +21,7 @@ export async function exerciseNumbers(p: Page) {
   const header = (name: string) =>
     p.locator("thead th").filter({ hasText: new RegExp("^" + name + "$") });
   const label = p.getByRole("textbox", { name: "Name box", exact: true });
-  const scroll = p.locator(".dattam-viewport");
+  const scroll = p.locator(".dattum-viewport");
   await scroll.evaluate((el) => (el.scrollTop = 1800));
   await header("F").click();
   assert((await scroll.evaluate((el) => el.scrollTop)) > 1200);
@@ -154,7 +154,7 @@ export async function exerciseNumbers(p: Page) {
     await header("Y").evaluate(
       (th) =>
         th.getBoundingClientRect().right <=
-        th.closest(".dattam-viewport")!.getBoundingClientRect().right + 1,
+        th.closest(".dattum-viewport")!.getBoundingClientRect().right + 1,
     ),
     "Moving edge of a column selection should stay visible",
   );

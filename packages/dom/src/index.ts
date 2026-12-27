@@ -40,7 +40,7 @@ export function mountGrid(
   const doc = host.ownerDocument;
   const grid = doc.createElement("table");
   const { headers, rows, label } = view.getSnapshot();
-  grid.className = "dattam";
+  grid.className = "dattum";
   grid.setAttribute("role", "grid");
   grid.setAttribute("aria-label", label);
   const head = grid.createTHead().insertRow();
