@@ -1,3 +1,4 @@
+import { sameCell } from "./geometry.js";
 import { writable } from "./formatters.js";
 import { changeFeed, type ChangeSource, type ValueChange } from "./changes.js";
 export type {
@@ -316,7 +317,7 @@ function createEditor(
   };
   editor.registerCommand(SELECT_CELL_COMMAND, ({ row, column }) => {
     if (!contains({ row, column })) return false;
-    if (state.selection.row !== row || state.selection.column !== column)
+    if (!sameCell(state.selection, { row, column }))
       publish({ selection: Object.freeze({ row, column }) });
     return true;
   });

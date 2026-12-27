@@ -2,7 +2,7 @@ import type { ActiveDrafts } from "./name-box.js";
 import type { WorksheetDestination } from "./destination.js";
 import type { SheetDelta } from "./changes.js";
 import { sheetViews } from "./sheet-creation.js";
-import { coversArea } from "./geometry.js";
+import { sameCell, coversArea } from "./geometry.js";
 import { tableAt } from "./tables.js";
 import { entryPermission, type WorkbookEntry } from "./authored.js";
 import type { Calculation } from "./calculation.js";
@@ -22,13 +22,13 @@ import { projectWorksheet, type WorksheetWindow } from "./worksheet.js";
 export const addressDrafts = new WeakMap<object, ActiveDrafts>();
 let nextPaste = 0;
 
-function same(a: Cell, b: Cell) {
-  return a.row === b.row && a.column === b.column;
-}
-function bottomRight(range: WorksheetWindow) {
+function bottomRight(
+  cell: Cell,
+  range: Pick<WorksheetWindow, "rows" | "columns">,
+) {
   return {
-    row: range.row + range.rows - 1,
-    column: range.column + range.columns - 1,
+    row: cell.row + range.rows - 1,
+    column: cell.column + range.columns - 1,
   };
 }
 
@@ -45,12 +45,12 @@ export function selectionAddress(
   }>,
 ) {
   const range = state.formatRange;
-  const end = bottomRight(range);
+  const end = bottomRight(range, range);
   return state.wholeRows
     ? range.row + 1 + ":" + (end.row + 1)
     : state.wholeColumns
       ? columnName(range.column) + ":" + columnName(end.column)
-      : same(range, end)
+      : sameCell(range, end)
         ? address(range)
         : address(range) + ":" + address(end);
 }
@@ -144,7 +144,7 @@ export function createWorkbookPresenter(
     let header = previous?.header;
     // A reference to either end of a merge can resolve to its one anchor.
     // Header spans still need their logical extent even on one visible cell.
-    if (!header && extent && same(selection, extent)) extent = undefined;
+    if (!header && extent && sameCell(selection, extent)) extent = undefined;
     let band = header?.band ?? selectionBand(selection, extent);
     let range = rectangle(band.anchor, band.extent);
     let formatRange = expandRange(book, sheetId, range);
@@ -427,16 +427,29 @@ export function createWorkbookPresenter(
       // may synchronously move the presenter while we read the cells.
       const frame = state;
       const { sheetId, extent, formatRange: range, book, mode } = frame;
+      // Fit the complete range on each axis when possible. For an
+      // oversized range or header, follow only the moving endpoint.
+      function offset(
+        origin: number,
+        start: number,
+        span: number,
+        focus: number,
+        count: number,
+      ) {
+        if (span > count) {
+          span = 1;
+          start = focus;
+        }
+        return Math.max(0, Math.min(origin, start), start + span - count);
+      }
       const window = {
-        row: Math.max(
-          0,
-          Math.min(origin.row, extent.row),
-          extent.row - rows + 1,
-        ),
-        column: Math.max(
-          0,
-          Math.min(origin.column, extent.column),
-          extent.column - columns + 1,
+        row: offset(origin.row, range.row, range.rows, extent.row, rows),
+        column: offset(
+          origin.column,
+          range.column,
+          range.columns,
+          extent.column,
+          columns,
         ),
         rows,
         columns,
@@ -453,7 +466,7 @@ export function createWorkbookPresenter(
       const visualBand =
         range === frame.range
           ? frame.band
-          : selectionBand(range, bottomRight(range));
+          : selectionBand(range, bottomRight(range, range));
       return {
         ...sheet,
         widths: sheet.headers.map((_, i) =>
@@ -477,16 +490,13 @@ export function createWorkbookPresenter(
             const selected = edges !== undefined;
             return {
               ...c,
-              active: same(c, extent),
+              active: sameCell(c, extent),
               selected,
               edges:
                 c.span && selected
                   ? edges.replace(/[br]/g, "") +
                     (visualBand
-                      .edges({
-                        row: c.row + c.span.rows - 1,
-                        column: c.column + c.span.columns - 1,
-                      })
+                      .edges(bottomRight(c, c.span))
                       ?.replace(/[tl]/g, "") ?? "")
                   : edges,
             };
@@ -616,7 +626,8 @@ export function createWorkbookPresenter(
       active();
       const at = point(position);
       intent++;
-      if (state.selection === state.extent && same(at, state.selection)) return;
+      if (state.selection === state.extent && sameCell(at, state.selection))
+        return;
       cursors.set(sheetId, { anchor: at });
       cancel();
     },

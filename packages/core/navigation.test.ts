@@ -253,3 +253,40 @@ it("projects one consistent sheet when a calculation navigates during a read", (
   });
   p.dispose();
 });
+
+it.each([
+  ["B2:D4", "Z1000"],
+  ["D4:B2", "Z1000"],
+  ["L91:N93", "A1"],
+  ["N93:L91", "A1"],
+])(
+  "mounts both ends of a range that fits while jumping to %s from %s",
+  (text, from) => {
+    const { p, range } = fixture();
+    const destination = range(text);
+    p.navigate(p.getSnapshot(), destination);
+    const view = p.project(5, 5, parseAddress(from));
+    expect(
+      view.rows.flatMap((row) => row.cells).filter((cell) => cell.selected),
+    ).toHaveLength(9);
+    const active = view.rows
+      .flatMap((row) => row.cells)
+      .find((cell) => cell.active);
+    expect(active).toMatchObject(destination.extent);
+    p.dispose();
+  },
+);
+
+it.each(["A1:Z1000", "Z1000:A1", "XFD1048576:A1", "A1:XFD1048576"])(
+  "keeps the moving end of an oversized range mounted for %s",
+  (text) => {
+    const { p, range } = fixture();
+    const destination = range(text);
+    p.navigate(p.getSnapshot(), destination);
+    const view = p.project(5, 5, parseAddress("G8"));
+    expect(
+      view.rows.flatMap((row) => row.cells).find((cell) => cell.active),
+    ).toMatchObject(destination.extent);
+    p.dispose();
+  },
+);
