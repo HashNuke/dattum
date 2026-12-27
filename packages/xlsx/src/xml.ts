@@ -37,6 +37,9 @@ export function scan(
   const check =
     vocabulary && markupCheck(vocabulary, (prefix) => parser.resolve(prefix));
   const stack: string[] = [];
+  // Keep only the last path per depth. Sibling cells and rows reuse it.
+  // The parent and local name must both match, including ignored namespaces.
+  const paths: { parent: string; name: string; path: string }[] = [];
   let text = "";
   parser.on("doctype", () => {
     throw new InputIssue("unsupported", "DOCTYPE is unsupported");
@@ -54,9 +57,19 @@ export function scan(
     check?.(tag, attrs, stack);
     if (!stack.length && (tag.uri !== namespace || tag.local !== root))
       throw Error("Unexpected XML root in " + file);
-    stack.push(tag.uri === namespace ? tag.local : "?");
+    const depth = stack.length;
+    const name = tag.uri === namespace ? tag.local : "?";
+    const parent = depth ? paths[depth - 1].path : "";
+    let entry = paths[depth];
+    if (!entry) entry = paths[depth] = { parent: "", name: "", path: "" };
+    if (entry.name !== name || entry.parent !== parent) {
+      entry.name = name;
+      entry.parent = parent;
+      entry.path = depth ? parent + "/" + name : name;
+    }
+    stack.push(name);
     text = "";
-    open(stack.join("/"), tag);
+    open(entry.path, tag);
   });
   const append = (value: string) => {
     text += value;
@@ -66,7 +79,7 @@ export function scan(
   parser.on("text", append);
   parser.on("cdata", append);
   parser.on("closetag", () => {
-    close?.(stack.join("/"), text);
+    close?.(paths[stack.length - 1].path, text);
     stack.pop();
     text = "";
   });
