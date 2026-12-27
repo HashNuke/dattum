@@ -14,7 +14,7 @@ import {
   ignorable,
   whitespace,
 } from "./preserve-attributes.js";
-import { changeXml, requireProfile } from "./preserve-xml.js";
+import { changeXml, requireProfile, type EditBudget } from "./preserve-xml.js";
 import type { Vocabulary } from "./vocabulary.js";
 
 const sheet = "worksheet",
@@ -39,7 +39,7 @@ function plainNumber(text: string) {
  * be selected for an edit. Remove every numeric formula cache, even when
  * all changed literals belong to a different sheet. */
 export function preserveSheet(
-  indexes: { styles: number; strings: number },
+  indexes: { styles: number; strings: number; budget?: EditBudget },
   bytes: Uint8Array,
   profile: Vocabulary,
   source: Worksheet,
@@ -59,6 +59,7 @@ export function preserveSheet(
     formulas = 0,
     caches = 0;
   const output = changeXml(bytes, {
+    budget: indexes.budget,
     open({ tag, path }) {
       check(tag.uri === profile.sheetNS);
       const attrs = tag.attributes;

@@ -3,6 +3,7 @@ import { zipSync } from "fflate";
 import { inputLimit, unpack } from "./archive.js";
 import { decodeParts } from "./import.js";
 import { InputIssue } from "./input-issue.js";
+import { expandedBookLimit } from "./limit.js";
 import { preserveBook } from "./preserve-book.js";
 import { preservedChanges, type ValueChanges } from "./preserve-changes.js";
 import { styleCount, stringCount } from "./preserve-indexes.js";
@@ -18,7 +19,14 @@ function rewrite(
 ) {
   const graph = preservationGraph(parts, opened);
   const { styles, strings, book, sheets, profile } = graph;
+  // Charge untouched parts first, then each sheet and workbook in output
+  // order. A later sheet cannot reclaim bytes of an already retained part.
+  const editable = new Set([book, ...sheets.map((sheet) => sheet.path)]);
+  const budget = { remaining: expandedBookLimit };
+  for (const [path, bytes] of parts)
+    if (!editable.has(path)) budget.remaining -= bytes.length;
   const indexes = {
+    budget,
     styles: styles ? styleCount(parts.get(styles)!, profile) : 0,
     strings: strings ? stringCount(parts.get(strings)!, profile) : 0,
   };
@@ -49,7 +57,7 @@ function rewrite(
     recalculation ||= sheet.formulas > 0;
     documentIds ||= sheet.identifiers;
   }
-  const main = preserveBook(parts.get(book)!, profile, recalculation);
+  const main = preserveBook(parts.get(book)!, profile, recalculation, budget);
   requireProfile(
     main.sheets.length === sheets.length &&
       sheets.every(({ id }, index) => id === main.sheets[index]),
@@ -61,7 +69,7 @@ function rewrite(
   let total = 0;
   for (const [path, bytes] of expected) {
     total += bytes.length;
-    if (total > 128 * 1024 * 1024)
+    if (total > expandedBookLimit)
       throw new InputIssue("limit", "Edited workbook exceeds expansion limits");
     files[path] = bytes;
   }

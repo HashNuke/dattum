@@ -1,8 +1,7 @@
 import { rejectCompound } from "./compound.js";
 import { InputIssue } from "./input-issue.js";
 import { asciiLower } from "./part-name.js";
-const mib = 1024 * 1024;
-import { inputLimit } from "./limit.js";
+import { expandedBookLimit, expandedPartLimit, inputLimit } from "./limit.js";
 export { inputLimit } from "./limit.js";
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const crcTable = Uint32Array.from({ length: 256 }, (_, n) => {
@@ -280,8 +279,8 @@ async function readArchive(bytes: Uint8Array<ArrayBuffer>) {
       throw new InputIssue("conflict", "Unsafe or duplicate ZIP path");
     total += size;
     if (
-      size > 96 * mib ||
-      total > 128 * mib ||
+      size > expandedPartLimit ||
+      total > expandedBookLimit ||
       size > Math.max(1024, length * 500)
     )
       throw new InputIssue("limit", "Workbook exceeds expansion limits");

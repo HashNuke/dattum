@@ -1,5 +1,6 @@
 import { SaxesParser, type SaxesTagNS } from "saxes";
 import { InputIssue } from "./input-issue.js";
+import { expandedPartLimit } from "./limit.js";
 import type { XlsxPreservationReason as Refusal } from "./preserve.js";
 export type { Refusal };
 
@@ -31,7 +32,10 @@ export type Edit = {
   /** Submit ordered, non-overlapping replacements against the original text. */
   replace(from: number, to: number, value: string): void;
 };
+/** Reserve the fixed parts once. Each rewritten part consumes its final size. */
+export type EditBudget = { remaining: number; partLimit?: number };
 type Visitor = {
+  budget?: EditBudget;
   open?(
     node: OpenElement,
     edit: Edit,
@@ -44,7 +48,16 @@ const encoder = new TextEncoder();
 
 /** saxes positions are UTF-16 indices. Convert offsets monotonically, retaining
  * the BOM and original CRLF bytes. A cut must be on a code point boundary. */
-function splices(bytes: Uint8Array, source: string) {
+function splices(bytes: Uint8Array, source: string, budget?: EditBudget) {
+  const capacity = Math.min(
+    expandedPartLimit,
+    budget?.partLimit ?? Infinity,
+    budget?.remaining ?? Infinity,
+  );
+  function checkSize(n: number) {
+    if (n > capacity)
+      throw new InputIssue("limit", "Edited workbook exceeds expansion limits");
+  }
   const ranges: { from: number; to: number; value: Uint8Array }[] = [];
   let index = 0,
     offset = 0,
@@ -68,15 +81,20 @@ function splices(bytes: Uint8Array, source: string) {
   }
   function replace(start: number, end: number, text: string) {
     const from = advance(start),
-      to = advance(end),
-      value = encoder.encode(text);
+      to = advance(end);
+    // The untouched suffix can still shrink. Only the prefix through this
+    // edit is irrevocable. Bound it before retaining another encoded value.
+    const prefix = from + size - bytes.length;
+    checkSize(prefix + text.length);
+    const value = encoder.encode(text);
+    checkSize(prefix + value.length);
     size += value.length - (to - from);
     ranges.push({ from, to, value });
   }
   function finish() {
+    checkSize(size);
+    if (budget) budget.remaining -= size;
     if (!ranges.length) return bytes;
-    if (size > 96 * 1024 * 1024)
-      throw new InputIssue("limit", "Edited part exceeds 96 MiB");
     const result = new Uint8Array(size);
     let read = 0,
       write = 0;
@@ -102,7 +120,7 @@ export function changeXml(bytes: Uint8Array, visitor: Visitor) {
   } catch {
     throw new PreservationIssue("xml");
   }
-  const { edit, finish } = splices(bytes, source);
+  const { edit, finish } = splices(bytes, source, visitor.budget);
   const stack: OpenElement[] = [];
   const parser = new SaxesParser({ xmlns: true });
   const refuse = () => {

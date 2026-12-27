@@ -1,5 +1,8 @@
 /** Maximum compressed input in bytes, available for file picker checks before allocation. */
 export const inputLimit = 32 * 1024 * 1024;
+/** Upper bounds on expanded bytes when reading or preparing edited parts. */
+export const expandedPartLimit = 96 * 1024 * 1024;
+export const expandedBookLimit = 128 * 1024 * 1024;
 
 /** Maximum source data cells in a native XLSX PivotTable, excluding headers.
  * For a five-column table this permits 10,000 data rows. Worksheet analysis
