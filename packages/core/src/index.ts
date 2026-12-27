@@ -582,6 +582,8 @@ export {
   type WorkbookEntry,
   type FormulaEntry,
 } from "./authored.js";
+export type { SheetVisibilityActions } from "./sheet-visibility.js";
+export { SheetVisibilityError } from "./visibility-policy.js";
 export type { SheetCreation } from "./sheet-creation.js";
 export { sheetCommand } from "./sheet-command.js";
 export { numberTools } from "./number-tools.js";

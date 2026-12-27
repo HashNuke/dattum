@@ -3,6 +3,10 @@ import {
   sheetObservers,
   type SheetCreation,
 } from "./sheet-creation.js";
+import {
+  visibilityActions,
+  type SheetVisibilityActions,
+} from "./sheet-visibility.js";
 import { prepareEntrySession } from "./formula-session.js";
 import { createCalculation, type Calculation } from "./calculation.js";
 import { parseFormula } from "@dattum/formulas";
@@ -73,18 +77,54 @@ export interface FormulaEntry extends WorkbookEntry {
     source: string,
   ): number;
 }
-type NewBook = { source: "new"; workbook: Workbook; sheets?: boolean };
+type NewBook = {
+  source: "new";
+  workbook: Workbook;
+  sheets?: boolean;
+  visibility?: boolean;
+};
 type Authored<E extends WorkbookEntry> = Readonly<{
   editor: WorkbookEditor;
   entry: E;
   sheets?: SheetCreation;
+  visibility?: SheetVisibilityActions;
 }>;
 type WithSheets = Readonly<{ sheets: SheetCreation }>;
+type WithVisibility = Readonly<{
+  visibility: Required<SheetVisibilityActions>;
+}>;
+/** Enable independent sheet creation, visibility and trusted formula entry in the same workbook. */
+export function createAuthoredWorkbook(
+  options: NewBook & { sheets: true; visibility: true; formulas: true },
+): Authored<FormulaEntry> & WithSheets & WithVisibility;
+/** Enable both roster capabilities. Direct formula edits remain a separate opt-in. */
+export function createAuthoredWorkbook(
+  options: NewBook & { sheets: true; visibility: true; formulas?: boolean },
+): Authored<WorkbookEntry> & WithSheets & WithVisibility;
+/** Enable sheet visibility and trusted formulas without requiring the Add Sheet capability. */
+export function createAuthoredWorkbook(
+  options: NewBook & { visibility: true; formulas: true },
+): Authored<FormulaEntry> & WithVisibility;
+/**
+ * Opt into Hide and Show for a new workbook. Omitting visibility keeps these actions
+ * unavailable. Supply the returned capability only to views that may change the roster.
+ * Hidden worksheets are retained in the data and may still be read by the host.
+ * @throws Error if the workbook carries hidden worksheet counts from an import.
+ * @example
+ * ```ts
+ * const {editor, visibility} = createAuthoredWorkbook({ source: "new", workbook, visibility: true });
+ * const state = visibility.getSnapshot();
+ * if (state.canHide) visibility.hide(state.revision, activeSheetId);
+ * ```
+ */
+export function createAuthoredWorkbook(
+  options: NewBook & { visibility: true; formulas?: boolean },
+): Authored<WorkbookEntry> & WithVisibility;
 /** Create a trusted workbook with independent sheet creation and formula entry capabilities. */
 export function createAuthoredWorkbook(
   options: NewBook & { sheets: true; formulas: true },
 ): Authored<FormulaEntry> & WithSheets;
-/** Enable a separate sheet-creation capability. Omit sheets to leave the roster fixed.
+/** Enable a separate sheet-creation capability. Omit sheets to disable sheet creation.
  * @example
  * ```ts
  * const {editor,sheets}=createAuthoredWorkbook({source:"new",workbook,sheets:true});
@@ -132,14 +172,17 @@ export function createAuthoredWorkbook({
   workbook,
   formulas = false,
   sheets = false,
+  visibility = false,
 }: NewBook & { formulas?: boolean }): Authored<WorkbookEntry> {
+  if (typeof visibility !== "boolean")
+    throw Error("Expected a Boolean visibility option");
   if (typeof sheets !== "boolean")
     throw Error("Expected a Boolean sheets option");
   if (typeof formulas !== "boolean")
     throw Error("Expected a Boolean formulas option");
   if (source !== "new")
     throw Error("Typed entry requires an authored workbook");
-  const observers = sheets ? sheetObservers() : undefined;
+  const observers = sheets || visibility ? sheetObservers() : undefined;
   let access!: EntryActions;
   const editor = workbookEditor(
     workbook,
@@ -169,9 +212,25 @@ export function createAuthoredWorkbook({
     },
     observers,
   );
-  const grant = observers
-    ? { sheets: sheetCreation(editor, access.appendSheet, observers) }
-    : {};
+  // Check the owned snapshot after input getters and cloning. Even a source
+  // with every sheet restored retains its original import restrictions.
+  if (visibility && editor.getWorkbook().sourceHiddenSheets)
+    throw Error(
+      "Imported workbooks cannot receive authored visibility actions.",
+    );
+  const grant = {
+    ...(sheets && {
+      sheets: sheetCreation(editor, access.appendSheet, observers!),
+    }),
+    ...(visibility && {
+      visibility: visibilityActions(
+        editor,
+        access.appendSheet,
+        observers!,
+        "author",
+      ),
+    }),
+  };
   const entry: WorkbookEntry = {
     editor,
     serialize: entryText,

@@ -4,6 +4,7 @@
 
 ### Added
 
+- Opt into `visibility: true` on a new workbook to hide and show ordinary sheets. Each view retains its own cursor. Pending inputs in any view prevent changes to visibility. Handle `SheetVisibilityError` for recovery.
 - Handle `sheet.action === "visibility"` separately from `"add"` and `"remove"` in change subscribers. Compare `previous` and `value` by stable ID. A dirty tracker reports `visibility` independently of `sheets` and counts every changed cell, including those on hidden tabs.
 - Use `book.contentRevision ?? book.revision` when inspecting saved formula results. Visibility-only edits keep their previous cache status. Continue passing `book.revision` to validate edits and reviews.
 - Set `visibility` to `hidden` or `veryHidden` when creating a worksheet. Use `visibleSheets(workbook)` for navigation and keep the full workbook for snapshots and formulas. Presenters start on the first visible sheet. The address resolver, tabs and worksheet projections skip hidden targets. Leave at least one sheet visible. Save and restore `sourceHiddenSheets` with file-backed snapshots. Version 1 rooms reject both hidden worksheets and snapshots marked as originally containing them, even if all tabs are now visible.

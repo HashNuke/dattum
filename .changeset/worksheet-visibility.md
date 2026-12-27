@@ -9,3 +9,5 @@ Keep a separate content revision when worksheet visibility changes. Use the docu
 Stop selection and resizing gestures when a grid loses capture during a worksheet change.
 
 Keep original hidden worksheet counts through XLSX imports and snapshot restoration. Current writers and version 1 rooms refuse these snapshots even after all sheets become visible.
+
+Opt into Hide and Show on newly authored workbooks. Use the original revision and worksheet ID for the choice. Review changes to visibility separately from edits on hidden worksheets.

@@ -191,6 +191,8 @@ display name with a different ID. Each presenter remembers its own selection.
 
 ### Keep hidden sheets in the workbook
 
+The worksheet visibility examples use matching builds from this checkout. The published 0.0.1 packages predate `visibleSheets` and the Hide and Show actions.
+
 Use `visibleSheets` to choose which tabs to offer. Keep the complete ordered workbook when storing or restoring a document.
 
 ```ts
@@ -211,6 +213,35 @@ The presenter starts on Orders. The DOM and React sheet strips and their pickers
 Omitting `visibility` and setting it to `"visible"` have the same effect. Core omits the default in snapshots. A workbook needs at least one visible sheet. Retain the exact hidden states in storage, including `veryHidden`, which excludes a sheet from ordinary unhide controls. Use compatible readers for every saved snapshot. Older readers could discard the state.
 
 Hidden worksheets are readable by the host. A visible formula can reveal a hidden sheet's name and values. Apply separate access controls before sharing a workbook. Version 1 collaboration and XLSX downloads of rewritten documents require every sheet to be visible.
+
+### Hide or show a worksheet
+
+For a workbook you create, opt into `visibility: true`. The option is independent of adding worksheets and trusted formula entry. With the three-sheet example above you can reveal Rates and hide Orders.
+
+```ts
+import { createAuthoredWorkbook, createWorkbookPresenter } from "@dattum/core";
+
+const { editor, visibility } = createAuthoredWorkbook({
+  source: "new",
+  workbook: book,
+  visibility: true,
+});
+const view = createWorkbookPresenter(editor);
+const state = visibility.getSnapshot();
+const rates = visibility.listHidden("rates")[0];
+if (state.canShow && rates) {
+  const receipt = visibility.show(state.revision, rates.id);
+  // Orders remains selected. Hide it to move this view to Rates.
+  visibility.hide(receipt.revision, "orders");
+}
+view.dispose();
+```
+
+Offer the results of `listHidden(query)` only when someone asks to see hidden sheets. The list excludes `veryHidden` worksheets. Show restores the tab at its original position. Hide moves each affected view to the previous visible tab or the first following one. A later visit restores each view’s selection. Undo and redo apply across views.
+
+Keep the revision from when the user chose the action. If another edit or a host rule prevents the change, leave the original selection alone and show the error. A `SheetVisibilityError` gives a recovery code. For `pending`, finish the draft, address or paste review in the affected view. For `last-visible`, show or add another sheet. For `stale` or `unavailable`, refresh the choices. Do not retry automatically.
+
+Keep the original actions with their editor. After a successful change, read the current revision again before any automatic navigation. Another subscriber may already have edited the workbook. Use the same editor for all its presenters. If an adapter caches the workbook, forward a stable editor method such as `getChangeRevision` or `subscribeChanges` unchanged so the views can coordinate pending edits.
 
 ## Moving from the basic grid
 

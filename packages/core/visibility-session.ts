@@ -1,6 +1,10 @@
 import { workbookEditor, type EntryActions } from "./src/transactions.js";
 import { sheetCreation, sheetObservers } from "./src/sheet-creation.js";
-import { createWorkbook, type Workbook } from "./src/index.js";
+import {
+  createAuthoredWorkbook,
+  createWorkbook,
+  type Workbook,
+} from "./src/index.js";
 import { visibilityActions } from "./src/sheet-visibility.js";
 
 export function visibilitySession(
@@ -13,6 +17,13 @@ export function visibilitySession(
   ]),
   mode: "author" | "restore" = "author",
 ) {
+  if (mode === "author")
+    return createAuthoredWorkbook({
+      source: "new",
+      workbook,
+      visibility: true,
+      sheets: true,
+    });
   const roster = sheetObservers();
   let commit!: EntryActions["appendSheet"];
   const editor = workbookEditor(
