@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { Browser, Locator } from "playwright";
 import { controls } from "./line-controls.js";
 import { fileAction } from "./starter-scenario.js";
+import { deferFileRead } from "./local-file-scenario.js";
 
 function fullyVisible(item: Locator) {
   return item.evaluate((node) => {
@@ -106,6 +107,58 @@ export async function exerciseVisibility(browser: Browser, base: string) {
     await active("Sheet 1");
     await button("Undo hide sheet").tap();
     await button("Sheet 2").waitFor();
+    await page.setViewportSize({ width: 1240, height: 800 });
+    await fileAction(page, "Switch to Sales workbook");
+    await button("Sales").click();
+    await controls(page).enter("C2", "4");
+    await item("View").click();
+    await item("Hide sheet").click();
+    await active("Inventory");
+    const pane = page.getByRole("complementary", { name: "Review changes" });
+    await item("Edit").click();
+    await item("Review changes").click();
+    await pane.getByText("Sheet visibility", { exact: true }).waitFor();
+    assert.match(
+      await pane.innerText(),
+      /1 changed cell on a hidden worksheet/,
+    );
+    assert.doesNotMatch(await pane.ariaSnapshot(), /Sales|Go to C2/);
+    await item("View").click();
+    assert(await item("Hidden sheets").isDisabled());
+    await page.keyboard.press("Escape");
+    await pane.getByRole("button", { name: /Close/ }).click();
+
+    // Completing a file read must not replace the menu controller while
+    // the user is still comparing hidden sheets in this document.
+    await deferFileRead(page);
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      fileAction(page, "Open XLSX"),
+    ]);
+    await chooser.setFiles("packages/xlsx/fixtures/hidden-calc.xlsx");
+    await button("Cancel import").waitFor();
+    await item("View").click();
+    await item("Hidden sheets").click();
+    await search.fill("Sales");
+    await page.evaluate(() => document.dispatchEvent(new Event("resume-read")));
+    await page.getByText("hidden-calc.xlsx is ready.").waitFor();
+    assert(await search.evaluate((node) => node === document.activeElement));
+    assert.equal(await search.inputValue(), "Sales");
+    await search.press("Enter");
+    await button("Sales").click();
+    assert.equal(await cell("C2").innerText(), "4");
+    await item("Edit").click();
+    await item("Review changes").click();
+    await pane.getByRole("button", { name: "Go to C2", exact: true }).waitFor();
+    assert.doesNotMatch(
+      await pane.innerText(),
+      /Sheet visibility|hidden worksheet/,
+    );
+    await pane.getByRole("button", { name: /Close/ }).click();
+    await button("Switch workbook").click();
+    await active("Catalog");
+    assert.equal(await button("Sales").count(), 0);
+    assert.equal(await button("Rates").count(), 0);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
@@ -286,14 +339,57 @@ export async function exerciseFileVisibility(browser: Browser, base: string) {
         await activate(button("Undo"));
         await active("Orders");
         if (main) {
+          await activate(item("Edit"));
+          await activate(item("Review changes"));
+          const reviewPane = page.getByRole("complementary", {
+            name: "Review changes",
+          });
+          await reviewPane.getByText("No changes", { exact: true }).waitFor();
+          assert.doesNotMatch(
+            await reviewPane.ariaSnapshot(),
+            /Rates|Internal/,
+          );
+          await activate(reviewPane.getByRole("button", { name: /Close/ }));
+          if (!phone) {
+            await deferFileRead(page);
+            const [chooser] = await Promise.all([
+              page.waitForEvent("filechooser"),
+              fileAction(page, "Open XLSX"),
+            ]);
+            await chooser.setFiles("packages/xlsx/fixtures/hidden-calc.xlsx");
+            await button("Cancel import").waitFor();
+          }
           await activate(item("View"));
           assert.equal(await item("Hide sheet").count(), 0);
           await activate(item("Hidden sheets"));
           await search.waitFor();
+          if (!phone) {
+            await page.evaluate(() =>
+              document.dispatchEvent(new Event("resume-read")),
+            );
+            await page.getByText("hidden-calc.xlsx is ready.").waitFor();
+            assert(
+              await search.evaluate((node) => node === document.activeElement),
+            );
+          }
           await search.press("Enter");
           await button("Rates").waitFor();
+          assert.equal(await cell("C2").innerText(), phone ? "10" : "12");
+          await activate(item("Edit"));
+          await activate(item("Review changes"));
+          await reviewPane
+            .getByText("Sheet visibility", { exact: true })
+            .waitFor();
+          assert.doesNotMatch(await reviewPane.ariaSnapshot(), /Internal/);
+          await activate(reviewPane.getByRole("button", { name: /Close/ }));
           await activate(button("Undo show sheet"));
           assert.equal(await button("Rates").count(), 0);
+          if (!phone) {
+            await button("Switch workbook").click();
+            await active("Catalog");
+            assert.equal(await cell("C2").innerText(), "22");
+            assert.equal(await button("Rates").count(), 0);
+          }
         }
         assert.deepEqual(files, ["original.xlsx"]);
         assert.deepEqual(errors, []);
