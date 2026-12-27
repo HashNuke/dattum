@@ -18,8 +18,8 @@ it("measures a skipped attribute on each row against the same worksheet", async 
   const ordinary = await decodeXlsx(largeFixture(100));
   expect(ordinary.compatibility).toBeUndefined();
   expect(ordinary.blocked).toEqual([]);
-  const bytes = largeFixture(100, true);
-  expect(bytes).toEqual(largeFixture(100, true));
+  const bytes = largeFixture(100, "unknown");
+  expect(bytes).toEqual(largeFixture(100, "unknown"));
   const annotated = await decodeXlsx(bytes);
   expect(annotated.workbook).toEqual(ordinary.workbook);
   expect(annotated.compatibility).toMatchObject({
@@ -27,4 +27,18 @@ it("measures a skipped attribute on each row against the same worksheet", async 
     parts: [{ root: "worksheet", ignoredAttributes: 100, blocksCopy: true }],
   });
   expect(annotated.blocked.join()).toMatch(/compatibility markup/i);
+});
+
+it("measures an Office descent on every row and still permits a confirmed copy", async () => {
+  const base = await decodeXlsx(largeFixture(100));
+  const bytes = largeFixture(100, "office");
+  expect(bytes).toEqual(largeFixture(100, "office"));
+  const annotated = await decodeXlsx(bytes);
+  expect(annotated.workbook).toEqual(base.workbook);
+  expect(annotated.compatibility).toMatchObject({
+    partCount: 1,
+    parts: [{ root: "worksheet", ignoredAttributes: 100, blocksCopy: false }],
+  });
+  expect(annotated.blocked).toEqual([]);
+  expect(annotated.warnings.join()).toMatch(/Office metadata/);
 });

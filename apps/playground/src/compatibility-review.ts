@@ -35,8 +35,12 @@ function describe(part: XlsxCompatibilityPart) {
   add(fallbacks, "Used 1 fallback", "Used " + fallbacks + " fallbacks");
   add(
     noSelection,
-    "1 group had no usable version",
-    noSelection + " groups had no usable version",
+    part.blocksCopy
+      ? "1 group had no usable version"
+      : "Skipped 1 optional group",
+    part.blocksCopy
+      ? noSelection + " groups had no usable version"
+      : "Skipped " + noSelection + " optional groups",
   );
   add(
     skippedBranches,

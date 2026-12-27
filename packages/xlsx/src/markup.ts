@@ -1,3 +1,4 @@
+import { officeAttribute, type OfficeOmissions } from "./office-metadata.js";
 import { NC_NAME_RE } from "xmlchars/xmlns/1.0/ed3.js";
 import type { SaxesAttributeNS, SaxesTagNS } from "saxes";
 import { extensionOwners } from "./extension-owners.js";
@@ -68,6 +69,7 @@ export function markupCheck(
   namespace: string,
   profile: Vocabulary | undefined,
   changes: Effects,
+  office: OfficeOmissions,
   resolve: (prefix: string) => string | undefined,
 ) {
   const other = profile && (profile === strict ? transitional : strict);
@@ -243,6 +245,8 @@ export function markupCheck(
         } else {
           delete tag.attributes[a.name];
           changes.ignoredAttributes++;
+          if (profile && officeAttribute(parent, tag.local, a))
+            office.attributes++;
         }
       }
     if (unknown) unsupported();

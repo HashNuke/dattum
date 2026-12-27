@@ -43,6 +43,14 @@ export async function checkInspection(browser: Browser, dir: string) {
     external:report.connections(report.parts.find(p=>p.role==="worksheet").index,"outgoing")[0]?.target
   })
  };`);
+  // Named parser wrappers identify the slower build without
+  // minifyIdentifiers in our paired cold-worker benchmark.
+  for (const entry of [normal, both, inspector]) {
+    assert(
+      !entry.text.includes("node_modules/saxes/"),
+      "Use compact CommonJS wrappers in offline workers",
+    );
+  }
   assert(!normal.text.includes("sourceSha256"));
   assert(inspector.text.includes("sourceSha256"));
   assert(!inspector.text.includes("observedParts"));

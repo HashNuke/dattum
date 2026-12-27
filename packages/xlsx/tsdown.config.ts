@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 import { defineConfig } from "tsdown";
+import { compactWorker } from "./worker-build.ts";
 
 // Bundle each worker into its own entry. Reopening or cancelling a job must
 // work offline, and a normal reader never needs the graph or hashing code.
@@ -10,14 +11,18 @@ async function worker(entry: string) {
     format: "iife",
     platform: "browser",
     target: "es2022",
-    minify: true,
+    // Without identifier minification, fresh Chromium workers decoded
+    // more slowly. This also selects compact CommonJS wrappers.
+    // Leave syntax and whitespace compression to compactWorker.
+    minifyIdentifiers: true,
+    legalComments: "inline",
     write: false,
   });
-  return JSON.stringify(result.outputFiles[0].text);
+  return JSON.stringify(compactWorker(entry, result.outputFiles[0].text));
 }
 export default defineConfig(async () => ({
   entry: ["src/index.ts", "src/inspect.ts"],
-  format: "esm",
+  format: "esm" as const,
   dts: true,
   define: {
     __DATTAM_WORKER__: await worker("src/worker.ts"),

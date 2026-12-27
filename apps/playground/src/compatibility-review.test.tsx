@@ -79,3 +79,30 @@ it("distinguishes workbook settings from blocked edits and surfaces a truncated 
   expect(text).toContain("Read the contents of 4 optional sections");
   expect(text).toContain("This part prevents an edited download.");
 });
+
+it("distinguishes an optional Office group from unreadable cell alternatives", () => {
+  function one(blocksCopy: boolean) {
+    return renderToStaticMarkup(
+      <CompatibilityReview
+        report={{
+          partCount: 1,
+          truncated: false,
+          parts: [
+            {
+              ...metadata,
+              noSelection: 1,
+              skippedBranches: 1,
+              ignoredElements: 1,
+              ignoredAttributes: 1,
+              blocksCopy,
+            },
+          ],
+        }}
+      />,
+    );
+  }
+  expect(one(false)).toContain("Skipped 1 optional group");
+  expect(one(false)).not.toMatch(/no usable version|different cell values/);
+  expect(one(true)).toContain("1 group had no usable version");
+  expect(one(true)).toContain("Another app may show different cell values");
+});

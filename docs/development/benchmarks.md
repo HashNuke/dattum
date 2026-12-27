@@ -62,6 +62,15 @@ npm run bench:xlsx -- --rows 100000 --row-hints --out ../hints-100k.json
 
 Compare `decodeMs` and `firstGridMs` for repeated runs of the same size and workload across revisions. The `xlsx.compatibility` case verifies the skipped attribute count under **Source workbook → Compatibility details**, the distant edit, scrolling, import cancellation at large sizes and a byte-for-byte download of the original. The extra attributes block an edited copy, so this workload omits export timing and rejects `--dialect`. For a small interactive example, choose **Open compatibility sample** in the **Open an XLSX file** demo (`/demos/workbooks/`) and expand the same details.
 
+The `xlsx.office-layout` case uses the same cells with an Office descent metric on each row. This metric contributes to row layout. Dattam skips it, reports that loss and allows a confirmed data-only copy. The check verifies the original bytes, exports the selected dialect and reopens the distant edit. Use **Open metadata sample** for the small interactive example.
+
+```sh
+npm run bench:xlsx -- --rows 50000 --office-row-heights --out ../office-50k.json
+npm run bench:xlsx -- --rows 100000 --office-row-heights --out ../office-100k.json
+```
+
+Choose one annotation flag per run. Use the same dialect on both revisions when comparing export time. If an earlier release blocked the download, compare only the shared stages through the edit and scroll.
+
 ## Large worksheet replays
 
 In Benchmarks → Large sheets, load a fresh 50,000-row sample. Go to AZ49999,
