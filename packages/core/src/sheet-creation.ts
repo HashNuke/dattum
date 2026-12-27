@@ -1,3 +1,4 @@
+import { checkVisibility } from "./visibility-policy.js";
 import type { EntryActions, WorkbookEditor } from "./transactions.js";
 
 import { createWorkbook, type Worksheet } from "./workbook.js";
@@ -27,6 +28,7 @@ export function sheetObservers() {
           sheets.pop();
           break;
         case "visibility": {
+          checkVisibility(sheets, delta);
           // A sheet's physical position, stored blocks and formula owners stay put.
           const next = { ...sheets[delta.index] };
           if (delta.value === "visible") delete next.visibility;
