@@ -25,6 +25,8 @@
     "bench.ts",
     "bench-compare.ts",
     "bench-browser.ts",
+    "bench-examples.ts",
+    "example-runner.test.ts",
     "check-xlsx.ts",
     "check-recovery.ts",
     "check-compatibility.ts",

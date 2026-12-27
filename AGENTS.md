@@ -52,7 +52,10 @@ requirement in `~/notes/dattum/milestones/index.md`.
 
 Run one benchmark pass at the end of each numbered milestone. Use focused
 correctness tests at checkpoints and on individual PRs. Record the matched
-workloads, environment and results with the milestone.
+workloads, environment and results with the milestone. Keep the default
+browser walkthroughs small. Use `npm run bench:examples -- <names>` to
+include the relevant large examples in that pass. See the [benchmark
+guide](docs/development/benchmarks.md#routine-browser-checks-and-milestone-runs).
 
 Aim for responsive editing, navigation, and scrolling with around 50k rows.
 Use 100k rows as a stress test where some slowdown is reasonable. Compare
