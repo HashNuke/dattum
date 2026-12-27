@@ -1,3 +1,4 @@
+import { exerciseFormulaBar } from "./formula-bar-scenario.js";
 import { exerciseWorkbooks } from "./journey-scenario.js";
 import { exerciseDeveloperRoutes } from "./developer-scenario.js";
 import { exerciseConditionalFormatting } from "./conditional-scenario.js";
@@ -36,6 +37,7 @@ try {
     await exerciseWorkbooks(browser, base);
     await exerciseTouchRows(browser, base);
     await exerciseToolbar(browser, base);
+    await exerciseFormulaBar(browser, base);
     await exerciseViews(browser, base);
     await p.goto(base);
     const links = p.locator("main a");

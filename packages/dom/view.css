@@ -9,6 +9,11 @@
 .dattam-sheet[data-hidden-bar="edit"]:has(.dattam-editor) > .dattam-value-bar,
 .dattam-sheet[data-hidden-bar="review"]
   > .dattam-value-bar
-  > :is(:not(button), button:disabled, .dattam-history-action) {
+  > :is(
+    :not(button),
+    button:disabled,
+    .dattam-bar-toggle,
+    .dattam-history-action
+  ) {
   display: none;
 }

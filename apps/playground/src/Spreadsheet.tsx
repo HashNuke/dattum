@@ -13,6 +13,7 @@ import {
 import { PivotPane } from "./PivotPane";
 import { TablePane } from "./TablePane";
 import {
+  bindFormulaBar,
   bindFormulaHighlights,
   bindWorksheetView,
   createWorksheetToolbar,
@@ -38,6 +39,22 @@ import {
   type Workspace,
   type WorkspaceDocument,
 } from "./workspace";
+
+// Install the optional controls after the native field and highlight layer.
+// The document and draft survive toggles and changes to the menu.
+const bindWorkspaceView: typeof bindWorksheetView = (root, presenter) => {
+  const release = bindWorksheetView(root, presenter);
+  const field = root.querySelector<HTMLTextAreaElement>(
+    ".dattam-value-bar textarea",
+  )!;
+  const bar = bindFormulaBar(field);
+  const stop = presenter.subscribe(bar.refresh);
+  return () => {
+    stop();
+    bar.dispose();
+    release();
+  };
+};
 
 /** The app owns the documents, so visiting another playground only unmounts the renderer. */
 export function useWorkspace(visible: boolean) {
@@ -291,7 +308,7 @@ function AuthoredWorksheet({
             presenter={presenter}
             menus={menus}
             highlight={bindFormulaHighlights}
-            view={bindWorksheetView}
+            view={bindWorkspaceView}
             rows={80}
             columns={26}
           />

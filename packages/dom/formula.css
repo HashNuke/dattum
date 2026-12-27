@@ -95,3 +95,57 @@
     color: var(--ref-5);
   }
 }
+/* A compact field scrolls horizontally. Native newlines and the editing
+   buffer stay in the same textarea across both sizes. */
+textarea[data-dattam-expanded] {
+  box-sizing: border-box;
+  resize: none;
+  line-height: 20px;
+  scrollbar-width: thin;
+}
+textarea[data-dattam-expanded="false"] {
+  height: 30px;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow: hidden;
+}
+textarea[data-dattam-expanded="true"] {
+  height: 92px;
+  max-height: 35dvh;
+  white-space: pre-wrap;
+  overflow: auto;
+}
+button.dattam-bar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 30px;
+  min-height: 30px;
+  gap: 4px;
+  padding: 0 6px;
+  color: #42536b;
+  border: none;
+  background: transparent;
+  font:
+    500 12px/1.2 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+button.dattam-bar-toggle span:empty {
+  display: none;
+}
+button.dattam-bar-toggle:hover,
+button.dattam-bar-toggle:focus-visible {
+  background: #e9eef6;
+}
+.dattam-bar-toggle svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+}
+.dattam-bar-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}

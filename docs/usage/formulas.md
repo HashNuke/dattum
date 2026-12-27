@@ -391,6 +391,44 @@ Use the active sheet name to match qualified and local references.
 An empty array means render the original text as-is. This includes
 literal input and drafts over 8,192 source units or 2,048 tokens.
 
+## Expand the formula bar
+
+In the [spreadsheet playground](/spreadsheet/), select G2. Use the chevron
+at the right edge to expand the formula bar. Tab from the field to the
+button and press Space or Enter to change its size with the keyboard.
+Double-click a cell or press F2 to keep editing in the grid.
+
+In a text cell, press Ctrl+Enter or Cmd+Enter to insert a line break.
+The collapsed field scrolls horizontally and shows a count when the
+value has multiple lines. Expand it to wrap long lines and see more of
+the draft. Enter applies the edit. Escape cancels it. Changing the height
+does neither. A read-only formula can also be expanded for inspection.
+
+Use `bindFormulaBar` to opt in on a mounted worksheet. Import the base
+stylesheet and `@dattam/dom/formula.css` as shown above. Install the
+binding after any syntax highlighting so the line indicator sits outside
+the highlighted field.
+
+```ts
+import { bindFormulaBar } from "@dattam/dom";
+
+const field = host.querySelector<HTMLTextAreaElement>(
+  ".dattam-value-bar textarea",
+)!;
+const bar = bindFormulaBar(field);
+const unsubscribe = presenter.subscribe(bar.refresh);
+
+// Run during cleanup, before unmounting the worksheet.
+unsubscribe();
+bar.dispose();
+```
+
+The binding keeps the original textarea, selection and native input events.
+It listens for input and leaves command handling to the host. Call
+`bar.refresh()` after changing the value programmatically. If your view
+renders asynchronously, call it after the new value reaches the field.
+Dispose the binding once per mount to restore the previous attributes.
+
 ## Add a total or inspect formulas
 
 In the starter Sales sheet, select empty C10. Choose **AutoSum** on
