@@ -22,10 +22,30 @@ function field<T extends object, K extends keyof T>(
   );
 }
 
+/** Both fields are required for new files that include hidden content. */
+export type ExportAccess = {
+  source?: "new" | undefined;
+  includeHiddenSheets?: boolean | undefined;
+};
+
 /** Capture a value independent of the sheets before structured cloning.
  * Recompute it in the worker and after any sheet replacement. Worksheet
  * IDs are local to the workbook and need not equal part numbers. */
-export function exportRoster(book: Workbook, id?: string) {
+export function exportRoster(
+  book: Workbook,
+  id?: string,
+  access: ExportAccess = {},
+) {
+  const choice = field(access, "includeHiddenSheets");
+  const include = choice === undefined ? false : choice;
+  if (
+    typeof include !== "boolean" ||
+    (include && field(access, "source") !== "new")
+  )
+    throw new XlsxError(
+      "invalid",
+      "Choose an explicit source for hidden worksheet export.",
+    );
   const sourceHiddenSheets = field(book, "sourceHiddenSheets");
   if (sourceHiddenSheets !== undefined)
     throw new XlsxError(
@@ -50,12 +70,16 @@ export function exportRoster(book: Workbook, id?: string) {
       name = field(sheet, "name"),
       visibility = field(sheet, "visibility");
     if (typeof name !== "string" || typeof id !== "string") invalid();
-    if (visibility !== undefined && visibility !== "visible")
+    if (!include && visibility !== undefined && visibility !== "visible")
       throw new XlsxError(
         "unsupported",
         "Cannot save hidden worksheets in a new file.",
       );
-    return { id, name, visibility: visibility ?? "visible" };
+    return {
+      id,
+      name,
+      visibility: visibility === undefined ? "visible" : visibility,
+    };
   });
   // Reuse core identity and name validation without copying any cell data.
   try {
@@ -63,23 +87,30 @@ export function exportRoster(book: Workbook, id?: string) {
   } catch {
     invalid();
   }
+  // XLSX counts physical positions, including any leading hidden tabs.
+  // Leave the entire view absent for an ordinary default export.
+  const hidden = entries.some((sheet) => sheet.visibility !== "visible");
+  const first = hidden
+    ? entries.findIndex((sheet) => sheet.visibility === "visible")
+    : undefined;
   const active =
-    id === undefined
-      ? undefined
-      : entries.findIndex((sheet) => sheet.id === id);
-  if (active === -1) invalid();
+    id === undefined ? first : entries.findIndex((sheet) => sheet.id === id);
+  if (active !== undefined && entries[active]?.visibility !== "visible")
+    invalid();
   // JSON keeps the manifest by value even if a host reuses mutable arrays.
   // A null marker denotes the only admissible source, with no hidden original.
   const manifest = JSON.stringify({
     revision,
+    include,
+    id,
     active,
     sourceHiddenSheets: null,
     sheets: entries,
   });
-  return { active, manifest };
+  return { active, first, manifest };
 }
 
-export function checkRoster(actual: string, expected: string) {
+export function checkRoster(actual: string, expected: unknown) {
   if (actual !== expected)
     throw new XlsxError(
       "invalid",

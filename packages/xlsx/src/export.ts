@@ -1,4 +1,9 @@
-import { exportRoster, checkRoster } from "./export-roster.js";
+import { XlsxError } from "./job.js";
+import {
+  exportRoster,
+  checkRoster,
+  type ExportAccess,
+} from "./export-roster.js";
 import { pivotParts } from "./pivot-parts.js";
 import type { PivotExport } from "./pivot-types.js";
 import { tableParts } from "./table-parts.js";
@@ -137,12 +142,21 @@ export function encodeXlsx(
   requestedPivot?: PivotExport,
   dialect?: Vocabulary["dialect"],
   activeSheetId?: string,
-  request?: { manifest: string },
+  request?: ExportAccess & { manifest?: string },
 ) {
   // Pivot generation may replace a sheet. Validate the incoming roster
   // as well as the final one used to write the window below.
-  const { active, manifest } = exportRoster(book, activeSheetId);
-  if (request) checkRoster(manifest, request.manifest);
+  const { active, first, manifest } = exportRoster(
+    book,
+    activeSheetId,
+    request,
+  );
+  if (request && "manifest" in request) checkRoster(manifest, request.manifest);
+  if (first !== undefined && requestedPivot !== undefined)
+    throw new XlsxError(
+      "unsupported",
+      "PivotTable export requires every worksheet to be visible.",
+    );
   const pivot = exportPivot(book, mode, requestedPivot);
   const profile =
     exportDialect(dialect, book, mode) === "strict" ? strict : transitional;
@@ -194,10 +208,15 @@ export function encodeXlsx(
   }
   // Select exactly one sheet in a fresh file. The workbook position is
   // zero based even though worksheet part names and sheetIds start at one.
-  if (pivot) checkRoster(exportRoster(book, activeSheetId).manifest, manifest);
+  if (pivot)
+    checkRoster(exportRoster(book, activeSheetId, request).manifest, manifest);
   if (active !== undefined)
     workbook +=
-      '<bookViews><workbookView activeTab="' + active + '"/></bookViews>';
+      "<bookViews><workbookView " +
+      (first === undefined ? "" : 'firstSheet="' + first + '" ') +
+      'activeTab="' +
+      active +
+      '"/></bookViews>';
   workbook += "<sheets>";
   for (const [index, sheet] of book.sheets.entries()) {
     const id = index + 1;
@@ -246,6 +265,9 @@ export function encodeXlsx(
     workbook +=
       '<sheet name="' +
       encodeText(sheet.name) +
+      (sheet.visibility && sheet.visibility !== "visible"
+        ? '" state="' + sheet.visibility
+        : "") +
       '" sheetId="' +
       id +
       '" r:id="r' +
