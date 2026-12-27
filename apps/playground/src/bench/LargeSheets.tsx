@@ -10,7 +10,7 @@ import { summary } from "./runner";
 import { replayView } from "./view-run";
 
 export function LargeSheets() {
-  const [rows, setRows] = useState<ViewReport["rows"]>(50000);
+  const [rows, setRows] = useState<200 | ViewReport["rows"]>(50000);
   const [inspector, show] = useState(true);
   const [preset, setPreset] = useState<ViewReport["preset"]>("smoke");
   const [session, setSession] = useState<SheetSession>();
@@ -57,7 +57,8 @@ export function LargeSheets() {
         scroll: new Map<string, [number, number]>(),
       };
       flushSync(() => setSession(next));
-      if (!run) {
+      // The small manual sample is outside the comparable report schema.
+      if (!run || rows === 200) {
         update("Ready. Go to AZ" + (rows - 1) + " to edit the sample.");
         return;
       }
@@ -128,12 +129,15 @@ export function LargeSheets() {
               <select
                 value={rows}
                 onChange={(e) => {
-                  setRows(e.target.value === "50000" ? 50000 : 100000);
+                  const next = Number(e.target.value);
+                  if (next !== 200 && next !== 50000 && next !== 100000) return;
+                  setRows(next);
                   setSession(undefined);
                   setReport(undefined);
                   update("");
                 }}
               >
+                <option value="200">200 · manual only</option>
                 <option value="50000">50,000</option>
                 <option value="100000">100,000</option>
               </select>
@@ -153,6 +157,7 @@ export function LargeSheets() {
             <label>
               Preset
               <select
+                disabled={rows === 200}
                 value={preset}
                 onChange={(e) => {
                   setPreset(
@@ -167,7 +172,11 @@ export function LargeSheets() {
               </select>
             </label>
             <button onClick={() => load(false)}>Load sheet</button>
-            <button className="run" onClick={() => load(true)}>
+            <button
+              className="run"
+              disabled={rows === 200}
+              onClick={() => load(true)}
+            >
               Run benchmark
             </button>
           </fieldset>

@@ -29,6 +29,7 @@
     "check-recovery.ts",
     "check-compatibility.ts",
     "check-grid.ts",
+    "example-mode.test.ts",
     "check-agents.ts",
     "check-formulas.ts",
     "check-formatting.ts",

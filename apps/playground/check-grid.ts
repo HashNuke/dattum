@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { chromium, type Locator } from "playwright";
 import { preview } from "vite";
+import { startExample } from "./example-mode.js";
 
+const { measure, url } = startExample("grid");
 const server = await preview({
   root: "apps/playground",
   preview: { host: "127.0.0.1", port: 43127 },
@@ -15,7 +17,7 @@ try {
     p.setDefaultTimeout(5000);
     const errors: Error[] = [];
     p.on("pageerror", (error) => errors.push(error));
-    await p.goto(process.env.DATTUM_URL ?? server.resolvedUrls!.local[0]);
+    await p.goto(url ?? server.resolvedUrls!.local[0]);
     const b = (name: string) => p.getByRole("button", { name, exact: true });
     async function openDemo(name: string) {
       if (new URL(p.url()).pathname !== "/")
@@ -297,8 +299,9 @@ try {
     assert.equal(await table.locator("th[aria-sort]").count(), 0);
     await openDemo("Benchmarks");
     await b("Large sheets").click();
-    for (const rows of ["50000", "100000"]) {
+    for (const rows of measure ? ["50000", "100000"] : ["200"]) {
       await p.getByRole("combobox", { name: "Rows" }).selectOption(rows);
+      assert.equal(await b("Run benchmark").isDisabled(), !measure);
       await b("Load sheet").click();
       const viewport = p.locator(".sheet-window");
       await viewport.scrollIntoViewIfNeeded();
@@ -369,6 +372,7 @@ try {
       await drag(visible.first(), visible.last());
       assert.equal(await field.inputValue(), "unsaved");
       await field.press("Escape");
+      assert.equal(await b("Download JSON").count(), 0);
     }
     await openDemo("Presence");
     const left = p.locator('[data-pane="Jo"]');
