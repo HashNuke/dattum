@@ -460,17 +460,21 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       index++;
       const item = parts.compatibility.get(file);
       if (!item) continue;
-      const { alternatives, ...change } = item;
+      const { alternatives, office, ...change } = item;
       if (file === main.path && change.extensions)
         warnings.add("Workbook extensions are omitted from data-only copies.");
-      const blocksCopy =
-        file !== main.path ||
-        !!(
-          change.ignoredElements ||
-          change.ignoredAttributes ||
-          change.promoted ||
-          alternatives
+      if (office.attributes)
+        warnings.add(
+          "Data-only copies omit Office metadata such as layout and revision IDs.",
         );
+      // Count all omissions, including mixed or undisclosed parts. Never
+      // let one recognized property mask an unknown effect on the same part.
+      const blocksCopy =
+        (file !== main.path && change.extensions > 0) ||
+        change.ignoredElements > 0 ||
+        change.ignoredAttributes !== office.attributes ||
+        change.promoted > 0 ||
+        alternatives > 0;
       if (blocksCopy)
         blocked.add(
           "Compatibility markup may affect data. Keep the original file.",

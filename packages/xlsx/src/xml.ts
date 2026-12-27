@@ -1,3 +1,4 @@
+import { officeOmissions, type OfficeOmissions } from "./office-metadata.js";
 import { NC_NAME_RE } from "xmlchars/xmlns/1.0/ed3.js";
 import { InputIssue } from "./input-issue.js";
 import { SaxesParser, type SaxesTagNS } from "saxes";
@@ -17,7 +18,10 @@ export const typesNS =
   "http://schemas.openxmlformats.org/package/2006/content-types";
 export type Parts = Map<string, Uint8Array> & {
   /** Populated for imports only. Part names and count are bounded by the ZIP reader. */
-  compatibility?: Map<string, Effects & { root: string }>;
+  compatibility?: Map<
+    string,
+    Effects & { root: string; office: OfficeOmissions }
+  >;
 };
 export function attribute(tag: SaxesTagNS, key: string) {
   const value = tag.attributes[key]?.value;
@@ -50,11 +54,12 @@ export function scan(
         ? transitional
         : undefined;
   const changes = effects();
+  const office = officeOmissions();
   // Part 2 §6.5.3 gives Relationships only its own namespace. The media
   // types stream (§7.2.3.2.2) disallows compatibility processing entirely.
   const project =
     vocabulary || namespace === pkgNS
-      ? markupCheck(namespace, vocabulary, changes, (prefix) =>
+      ? markupCheck(namespace, vocabulary, changes, office, (prefix) =>
           parser.resolve(prefix),
         )
       : undefined;
@@ -179,7 +184,7 @@ export function scan(
     !parts.compatibility.has(file) &&
     Object.values(changes).some(Boolean)
   )
-    parts.compatibility.set(file, { root, ...changes });
+    parts.compatibility.set(file, { root, office, ...changes });
 }
 
 /** Check the original manifest or the effective Relationships attributes.
