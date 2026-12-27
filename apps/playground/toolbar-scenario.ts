@@ -33,6 +33,26 @@ async function toolbarActions(p: Page, touch: boolean) {
     p.getByRole("menuitemradio", { name: label, exact: true });
   const container = p.locator(".dattam-toolbar");
   const bar = p.getByRole("toolbar");
+  // The colored strip spans the command row and its pinned toggle. Inspect
+  // both the scroll host and the shared background at desktop and touch widths.
+  async function checkEdges() {
+    assert.deepEqual(
+      await container.evaluate((host) => {
+        const ribbon = host.querySelector(".dattam-ribbon")!;
+        const shelf = host.getBoundingClientRect();
+        const bounds = host.parentElement!.getBoundingClientRect();
+        const style = getComputedStyle(host);
+        return {
+          start: ribbon.getBoundingClientRect().left - bounds.left,
+          end: bounds.right - shelf.right + parseFloat(style.paddingRight),
+          background: getComputedStyle(host, "::before").borderRadius,
+          ribbon: getComputedStyle(ribbon).borderRadius,
+        };
+      }),
+      { start: 0, end: 0, background: "0px", ribbon: "0px" },
+      "The toolbar should run squarely to both edges of the sheet",
+    );
+  }
   const menu = (name: string) => p.getByRole("menuitem", { name, exact: true });
   const view = (name: string) =>
     p.getByRole("menuitemcheckbox", { name, exact: true });
@@ -55,10 +75,37 @@ async function toolbarActions(p: Page, touch: boolean) {
     "The starter uses the switchable toolbar",
   );
   assert.equal(await state(), "compact");
+  await checkEdges();
   assert.equal(
     await p.getByRole("button", { name: "Home", exact: true }).count(),
     0,
   );
+  async function visibleEnds(width: number) {
+    const original = p.viewportSize()!;
+    // Leave the last button partly visible. Native focus can otherwise
+    // consider its visible sliver sufficient even with most of it clipped.
+    if (!touch) await p.setViewportSize({ ...original, width });
+    await bar.locator("button").first().focus();
+    for (const key of ["Home", "End", "Home"] as const) {
+      await p.keyboard.press(key);
+      const buttons = bar.locator("button");
+      const target = key === "End" ? buttons.last() : buttons.first();
+      assert(
+        await target.evaluate((e) => {
+          const bounds = e.closest('[role="toolbar"]')!.getBoundingClientRect();
+          const r = e.getBoundingClientRect();
+          return (
+            document.activeElement === e &&
+            r.left >= bounds.left - 1 &&
+            r.right <= bounds.right + 1
+          );
+        }),
+        key + " must reveal the entire focused button inside the toolbar",
+      );
+    }
+    await p.keyboard.press("Escape");
+    if (!touch) await p.setViewportSize(original);
+  }
   const commands = await ids();
   assert.deepEqual(commands.slice(0, 2), ["undo", "redo"]);
   assert.equal(commands.length, new Set(commands).size);
@@ -175,6 +222,7 @@ async function toolbarActions(p: Page, touch: boolean) {
   );
   await view("Grouped ribbon").press("Enter");
   assert.equal(await state(), "ribbon");
+  await checkEdges();
   assert.deepEqual(await ids(), commands);
   const buttons = await tool("clearStyle").evaluate((button) =>
     Array.from(button.parentElement!.querySelectorAll("button"), (b) => ({
@@ -224,19 +272,11 @@ async function toolbarActions(p: Page, touch: boolean) {
   await fileAction(p, "New blank workbook");
   assert.equal(await state(), "ribbon");
   await checkPaint("applyFill", "fillColor", "rgb(255, 242, 168)", "Yellow");
+  await visibleEnds(1150);
   await press(menu("View"));
   await press(view("Compact toolbar"));
   assert.equal(await state(), "compact");
-  await bar.locator("button").first().press("End");
-  assert(
-    await bar
-      .locator("button")
-      .last()
-      .evaluate((e) => {
-        const r = e.getBoundingClientRect();
-        return e === document.activeElement && r.right <= innerWidth;
-      }),
-  );
+  await visibleEnds(1154);
   await fileAction(p, "Switch to Sales workbook");
   assert.equal(await state(), "compact");
   await checkPaint("applyTextColor", "textColor", blue, "Blue");

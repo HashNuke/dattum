@@ -1,5 +1,5 @@
 import { actionButton } from "./button.js";
-import { arrowDelta } from "./keys.js";
+import { arrowDelta, actionTarget } from "./keys.js";
 import { artwork } from "./artwork.js";
 import type { createWorksheetMenus } from "@dattam/core";
 import {
@@ -92,11 +92,11 @@ export function mountRibbon(
         return;
       }
       const b = actionButton(doc);
-      buttons.push(b);
+      const index = buttons.push(b) - 1;
       b.dataset.command = id;
       b.title = label;
       b.ariaLabel = label;
-      b.tabIndex = buttons.length === 1 ? 0 : -1;
+      b.tabIndex = index === 0 ? 0 : -1;
       if (choices) {
         b.ariaHasPopup = "menu";
         b.ariaExpanded = "false";
@@ -118,7 +118,7 @@ export function mountRibbon(
       };
       b.onfocus = () => {
         buttons[cursor].tabIndex = -1;
-        cursor = buttons.indexOf(b);
+        cursor = index;
         b.tabIndex = 0;
       };
       row.append(b);
@@ -164,13 +164,14 @@ export function mountRibbon(
       return;
     }
     const dx = arrowDelta(e.key)?.[1];
-    if (e.key === "Home") cursor = 0;
-    else if (e.key === "End") cursor = buttons.length - 1;
-    else if (dx) cursor = (cursor + dx + buttons.length) % buttons.length;
-    else return;
+    // onfocus updates the single tab stop for keyboard and pointer alike.
+    const next = actionTarget(buttons, cursor, e.key, dx);
+    if (!next) return;
     e.preventDefault();
-    buttons.forEach((b, j) => (b.tabIndex = j === cursor ? 0 : -1));
-    buttons[cursor].focus();
+    next.focus();
+    // Browsers can count a clipped sliver of the command as visible.
+    // Reveal the whole button while keeping the nearby sheet in place.
+    next.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   };
   grid.addEventListener(
     "keydown",

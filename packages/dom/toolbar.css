@@ -8,7 +8,6 @@
   grid-template-areas: "menu menu" "tools toggle";
   align-items: center;
   isolation: isolate;
-  padding-inline: 10px;
   color: #3c4043;
   background: #fff;
 }
@@ -69,7 +68,6 @@
   grid-area: tools / tools / toggle / toggle;
   align-self: stretch;
   background: var(--dattam-tool-bg);
-  border-radius: 24px;
   z-index: -1;
 }
 .dattam-toolbar[data-layout="compact"] .dattam-ribbon:not([hidden]) {
@@ -79,7 +77,6 @@
   min-height: var(--dattam-tool-size);
   box-sizing: content-box;
   align-items: center;
-  border-radius: 22px 0 0 22px;
 }
 .dattam-toolbar[data-layout="compact"] .dattam-tools {
   display: flex;
@@ -255,7 +252,6 @@
 @media (pointer: coarse), (max-width: 600px) {
   .dattam-toolbar {
     --dattam-tool-size: 38px;
-    padding-inline: 4px;
   }
   .dattam-toolbar .dattam-menubar button {
     padding: 8px 10px;
