@@ -5,6 +5,32 @@ opens at `/spreadsheet/`. On a fresh Sales sheet change C2 from 2 to 4
 and press Enter. E2 becomes $18.00 and E10 becomes $99.00. Double-click
 E2 to see `=C2*D2` in the cell. Press Escape to leave the formula intact.
 
+## Jump with the name box
+
+Select the address field beside the formula bar. Enter an address and
+press Enter. Try these on a fresh Sales workbook.
+
+| Entry          | Result                                                                                          |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| `C2` or `$C$2` | Select the Units value 2.                                                                       |
+| `Inventory!C2` | Switch to Inventory and select the Reserved value 4.                                            |
+| `Sales!D6:B3`  | Return to Sales and select B3 through D6. The box displays `B3:D6` and the keyboard follows B3. |
+| `'Sheet 1'!A1` | Go to A1 on Sheet 1 if that sheet exists. Try this after adding a sheet.                        |
+| `XFD1048576`   | Jump to the last address without filling intervening cells.                                     |
+
+The box accepts a single address or one rectangle. Letter case and dollar
+markers are optional. Quote sheet names containing spaces and double an
+apostrophe inside the quotes, as in `'Sam''s Q1'!B5`. Entire rows and
+columns are selected with their headers. Pressing Enter on an unchanged
+header label preserves the selection.
+
+A bad address leaves the selection and scroll position intact. Correct it,
+press Escape or move focus away to cancel. Finish a cell edit or paste review
+before navigating. An incoming workbook waits while the box has focus.
+
+The current box is for navigation. Typing `Inventory` alone reports an
+unknown name. It cannot yet assign that name to C2 or define a named range.
+
 ## Add and find sheets
 
 1. Select C3 on Sales. Click **+** at the bottom left or choose **Insert → Sheet**.
@@ -103,7 +129,7 @@ the browser. Load the optional file tools once before working offline.
 ## Imported workbooks
 
 An [imported XLSX](workbooks.md) has its own File and Edit menus, worksheet
-tabs, history, address field, copy options, change review and resize
+tabs, history, [name box](#jump-with-the-name-box), copy options, change review and resize
 handles. Edit scalar values in place. Formula and error cells are
 protected. The import displays saved formula results when present and
 does not recalculate them after edits.

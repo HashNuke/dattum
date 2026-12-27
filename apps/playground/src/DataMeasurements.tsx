@@ -1,3 +1,4 @@
+import type { addressWorkload } from "./bench/worksheet-addresses";
 import type { sheetWorkload } from "./bench/worksheet-sheets";
 import type { mergeWorkload } from "./bench/worksheet-merge";
 import type { pivotFileWorkload } from "./bench/pivot-files";
@@ -14,6 +15,7 @@ import type { tableWorkload } from "./bench/named-tables";
 type Report = Awaited<
   ReturnType<
     | typeof reviewWorkload
+    | typeof addressWorkload
     | typeof sheetWorkload
     | typeof mergeWorkload
     | typeof clearWorkload
@@ -31,7 +33,15 @@ type Report = Awaited<
 export function DataMeasurements({
   kind,
 }: {
-  kind: "list" | "table" | "pivot" | "clear" | "sheets" | "merge" | "changes";
+  kind:
+    | "list"
+    | "table"
+    | "pivot"
+    | "clear"
+    | "sheets"
+    | "addresses"
+    | "merge"
+    | "changes";
 }) {
   const worker = useRef<Worker | null>(null);
   const [report, setReport] = useState<Report>();
@@ -84,13 +94,23 @@ export function DataMeasurements({
   return (
     <div aria-label={"Worksheet " + kind + " measurements"} role="region">
       <h2>
-        {kind === "changes"
-          ? "Measure change tracking"
-          : kind === "sheets"
-            ? "Measure sheet creation and navigation"
-            : "Measure a worksheet " + kind}
+        {kind === "addresses"
+          ? "Measure name box navigation"
+          : kind === "changes"
+            ? "Measure change tracking"
+            : kind === "sheets"
+              ? "Measure sheet creation and navigation"
+              : "Measure a worksheet " + kind}
       </h2>
-      {kind === "changes" ? (
+      {kind === "addresses" ? (
+        <p>
+          Compare 200 jumps through the name box with the same destinations
+          already resolved. Each run includes 100 sheet switches, 50 reversed
+          ranges and visits to XFD1048576. Six paired runs alternate order in a
+          worker. The medians exclude setup, warmup, result checks and
+          rendering.
+        </p>
+      ) : kind === "changes" ? (
         <p>
           Change every row and apply 20 formats with and without tracking in a
           worker. Read 100 changes at a time, jump to a second sheet, then check
@@ -222,6 +242,19 @@ function summary(report: Report) {
         report.found +
         " · undo and redo verified"
       );
+    case "worksheet.addresses":
+      return (
+        report.jumps +
+        " jumps per run · " +
+        report.rounds +
+        " pairs · " +
+        report.last +
+        " reached · " +
+        report.selected +
+        " selected · " +
+        report.changes +
+        " edits"
+      );
     case "worksheet.sheets":
       return (
         report.switches +
@@ -337,6 +370,12 @@ function timings(report: Report): [string, number][] {
         ["20 reads", report.readMs],
         ["Jump", report.jumpMs],
         ["New baseline", report.acceptMs],
+      ];
+    case "worksheet.addresses":
+      return [
+        ["Setup", report.setupMs],
+        ["Resolved destinations", report.directMs],
+        ["Name box", report.boxMs],
       ];
     case "worksheet.sheets":
       return [

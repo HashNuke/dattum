@@ -142,7 +142,7 @@ async function sales(p: Page, touch: boolean) {
   await p.getByRole("grid", { name: "Sales", exact: true }).waitFor();
   assert.equal(await cell("C2").innerText(), "2");
   assert.notEqual(await color("C2"), green);
-  const target = p.getByLabel("Go to cell", { exact: true });
+  const target = p.getByLabel("Name box", { exact: true });
   await target.fill("I2");
   await target.press("Enter");
   assert.equal(await cell("I2").innerText(), "4");

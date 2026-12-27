@@ -11,7 +11,9 @@ import {
   bindCellEditing,
   bindGridCopy,
   bindFormulaBar,
+  bindNameBox,
   type FormulaBarBinding,
+  type NameBoxOptions,
 } from "@dattam/dom";
 import { dimensions, useResizeHandles } from "./sizing";
 import { bindRangeDrag, handleLineBreak } from "@dattam/dom";
@@ -172,12 +174,15 @@ export function WorkbookView({
   session,
   inspector = true,
   controls,
+  addressOptions,
   reveal,
   jump,
 }: {
   session: Session | SheetSession;
   inspector?: boolean;
   controls?: ReactNode;
+  /** Share viewport and workbook activation hooks with the sheet strip. */
+  addressOptions?: Pick<NameBoxOptions, "beforeSwitch" | "hold">;
   /** Reveal a selection without moving keyboard focus out of a newly opened pane. */
   reveal?: number;
   /** Focus an externally selected cell after the virtual window catches up. */
@@ -292,6 +297,30 @@ export function WorkbookView({
         ?.focus({ preventScroll: true });
   });
   const requested = useRef<"jump" | "move" | "reveal" | null>(null);
+  const addressLabel = useRef<HTMLElement>(null);
+  const addressLanding = useRef<typeof state | null>(null);
+  useLayoutEffect(() => {
+    if (!compact) return;
+    const binding = bindNameBox(addressLabel.current!, presenter, {
+      ...addressOptions,
+      onCancel() {
+        const node = viewport.current;
+        const cell = node?.querySelector<HTMLElement>('td[tabindex="0"]');
+        (cell ?? node)?.focus({ preventScroll: true });
+      },
+      onNavigate(landing) {
+        // The destination may be outside the current virtual window. Wait
+        // for its cells to mount before handing focus back to the grid.
+        addressLanding.current = landing;
+        requested.current = "jump";
+        setFrame((current) => ({ ...current }));
+      },
+    });
+    return () => {
+      addressLanding.current = null;
+      binding.dispose();
+    };
+  }, [compact, presenter, addressOptions]);
   useLayoutEffect(
     () =>
       bindCellEditing(
@@ -357,6 +386,11 @@ export function WorkbookView({
   }, [jump]);
   useLayoutEffect(() => {
     if (!requested.current) return;
+    if (addressLanding.current && addressLanding.current !== state) {
+      addressLanding.current = null;
+      requested.current = null;
+      return;
+    }
     const focus = requested.current !== "reveal";
     const node = viewport.current!;
     if (
@@ -385,6 +419,7 @@ export function WorkbookView({
       }
     }
     requested.current = null;
+    addressLanding.current = null;
     if (target) {
       if (focus) target.focus({ preventScroll: true });
       const r = target.getBoundingClientRect(),
@@ -425,33 +460,35 @@ export function WorkbookView({
       <div className="work">
         <div className="bar">
           {controls ?? <h1>{session.name}</h1>}
-          <form
-            className="jump"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const input = event.currentTarget.elements.namedItem(
-                "address",
-              ) as HTMLInputElement;
-              if (state.mode !== "navigate") return;
-              let dest: Cell;
-              try {
-                dest = parseDestination(input.value);
-              } catch (error) {
-                setJumpError((error as Error).message);
-                return;
-              }
-              setJumpError("");
-              moveTo(dest, true);
-            }}
-          >
-            <input
-              disabled={state.mode !== "navigate"}
-              aria-label="Go to cell"
-              name="address"
-              placeholder="A1"
-            />
-            <button disabled={state.mode !== "navigate"}>Go</button>
-          </form>
+          {!compact && (
+            <form
+              className="jump"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const input = event.currentTarget.elements.namedItem(
+                  "address",
+                ) as HTMLInputElement;
+                if (state.mode !== "navigate") return;
+                let dest: Cell;
+                try {
+                  dest = parseDestination(input.value);
+                } catch (error) {
+                  setJumpError((error as Error).message);
+                  return;
+                }
+                setJumpError("");
+                moveTo(dest, true);
+              }}
+            >
+              <input
+                disabled={state.mode !== "navigate"}
+                aria-label="Go to cell"
+                name="address"
+                placeholder="A1"
+              />
+              <button disabled={state.mode !== "navigate"}>Go</button>
+            </form>
+          )}
           <button
             disabled={state.mode !== "navigate" || !state.canUndo}
             onClick={() => historyAction(presenter.undo)}
@@ -487,7 +524,7 @@ export function WorkbookView({
             presenter.commit();
           }}
         >
-          <strong>{view.inspector.address}</strong>
+          <strong ref={addressLabel}>{view.inspector.address}</strong>
           <textarea
             rows={1}
             aria-label="Cell value"

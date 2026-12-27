@@ -176,7 +176,7 @@ export function createWorksheetMenus(
         await clipboard.write(text);
       } catch {
         throw Error(
-          "Clipboard unavailable. Use the keyboard copy shortcut for plain text.",
+          "Clipboard unavailable. Press Ctrl+C or ⌘C for plain text.",
         );
       }
     };

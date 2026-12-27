@@ -60,6 +60,7 @@ function pack() {
             "toolbar.css",
             "compact.css",
             "sheets.css",
+            "name-box.css",
             "view.css",
             "THIRD_PARTY_NOTICES",
           ]

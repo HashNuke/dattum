@@ -161,7 +161,7 @@ async function imports(p: Page) {
   );
   assert(!(await pane.innerText()).includes("B2*2"));
   await pane.press("Escape");
-  const jump = p.getByLabel("Go to cell", { exact: true });
+  const jump = p.getByLabel("Name box", { exact: true });
   await jump.fill("Z50000");
   await jump.press("Enter");
   await cell("Z50000").waitFor();

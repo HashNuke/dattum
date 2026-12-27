@@ -1,3 +1,4 @@
+import { sameCell } from "./geometry.js";
 import { writable } from "./formatters.js";
 import { changeFeed, type ChangeSource, type ValueChange } from "./changes.js";
 export type {
@@ -316,7 +317,7 @@ function createEditor(
   };
   editor.registerCommand(SELECT_CELL_COMMAND, ({ row, column }) => {
     if (!contains({ row, column })) return false;
-    if (state.selection.row !== row || state.selection.column !== column)
+    if (!sameCell(state.selection, { row, column }))
       publish({ selection: Object.freeze({ row, column }) });
     return true;
   });
@@ -455,6 +456,7 @@ export {
 } from "./worksheet.js";
 export {
   createWorkbookPresenter,
+  selectionAddress,
   type WorkbookPresenter,
   type WorkbookPresenterOptions,
 } from "./workbook-presenter.js";
@@ -685,3 +687,10 @@ export {
 export { reviewMerge, type MergeSummary, type MergeReview } from "./merge.js";
 export { reviewedMerge, type MergeOptions } from "./merge-action.js";
 export { sheetLabels, worksheetTabs } from "./sheet-labels.js";
+
+export {
+  parseCellDestination,
+  resolveDestination,
+  type WorksheetDestination,
+} from "./destination.js";
+export { createNameBox, type NameBoxState } from "./name-box.js";

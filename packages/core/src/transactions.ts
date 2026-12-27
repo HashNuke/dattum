@@ -37,6 +37,7 @@ import { commands } from "./commands.js";
 import type { Editor } from "./index.js";
 import {
   localTransactions,
+  fail,
   Rejection,
   type Transactions,
   type Diagnostic,
@@ -260,7 +261,7 @@ export function workbookEditor(
         throw RangeError("At most " + maxWrites + " writes");
       const operationIndex = seen.size;
       function reject(code: string, field: string, message: string): never {
-        throw new Rejection({ code, field, message, operationIndex });
+        return fail(code, field, message, operationIndex);
       }
       const { sheetId, row, column, value } = write;
       const sheet = sheetById(current, sheetId);
@@ -321,33 +322,23 @@ export function workbookEditor(
       if (mode === "formula" || mode === "formula-entry") {
         // Only the authored entry writer supplies a checked formula or parsed
         // scalar here. Table fields and imported caches remain protected.
-        if (mode === "formula-entry") {
-          if (typeLocked)
-            return reject("table", "value", "Protected table field");
+        const entry = mode === "formula-entry";
+        if (entry && typeLocked)
+          return reject("table", "value", "Protected table field");
+        if (typeof previous === "object") {
           if (
-            typeof previous === "object" &&
-            "cached" in previous &&
-            previous.cached !== undefined
+            !("formula" in previous) ||
+            (entry && previous.cached !== undefined)
           )
             return reject("readOnly", "value", "Read-only cell");
-        }
-        if (typeof previous === "object" && !("formula" in previous))
-          return reject("readOnly", "value", "Read-only cell");
-        if (
-          mode === "formula" &&
-          value === undefined &&
-          previous !== undefined &&
-          typeof previous !== "object"
-        )
+          if (
+            typeof value === "object" &&
+            "formula" in value &&
+            value.formula === previous.formula
+          )
+            continue;
+        } else if (!entry && value === undefined && previous !== undefined)
           return reject("type", "value", "Expected a formula");
-        if (
-          typeof previous === "object" &&
-          "formula" in previous &&
-          typeof value === "object" &&
-          "formula" in value &&
-          value.formula === previous.formula
-        )
-          continue;
       }
       if (mode === "scalar" || mode === "entry") {
         if (typeof previous === "object")

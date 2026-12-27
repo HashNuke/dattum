@@ -9,7 +9,8 @@ export async function checkDensity(browser: Browser, dir: string) {
       resolveDir: dir,
       contents: `
  import {createWorkbookEditor,createWorkbook,createWorkbookPresenter} from "@dattam/core";
- import {mountWorksheet} from "@dattam/dom";
+ import {mountWorksheet,bindNameBox} from "@dattam/dom";
+ import "@dattam/dom/name-box.css";
  import "@dattam/dom/style.css";
  import "@dattam/dom/compact.css";
  const editor=createWorkbookEditor(createWorkbook([{name:"Data",id:"s"},{name:"Notes",id:"n"}]));
@@ -19,7 +20,10 @@ export async function checkDensity(browser: Browser, dir: string) {
  window.jump=(n,column=1)=>p.select({row:n-1,column});
  window.sheet=id=>p.activate(id);
  window.saveWidth=()=>editor.applyLayout(0,[{sheetId:"s",kind:"width",column:2,pixels:197}]);
- window.release=()=>{stop();p.dispose()};
+ let box;
+ window.showBox=()=>{box=bindNameBox(host.querySelector(".dattam-value-bar strong"),p)};
+ window.hideBox=()=>box.dispose();
+ window.release=()=>{box?.dispose();stop();p.dispose()};
  `,
     },
     bundle: true,
@@ -219,6 +223,25 @@ export async function checkDensity(browser: Browser, dir: string) {
     await page.emulateMedia({ forcedColors: "active" });
     await page.evaluate("window.jump(100000)");
     assert((await size()).fits);
+    await page.evaluate("window.showBox()");
+    const box = page.getByRole("textbox", { name: "Name box", exact: true });
+    assert.equal(await box.inputValue(), "B100000");
+    assert.equal(await box.evaluate((e) => getComputedStyle(e).height), "30px");
+    await box.fill("Notes!B2:D4");
+    await box.press("Enter");
+    assert.equal(await box.inputValue(), "B2:D4");
+    assert.equal(await page.locator("td[aria-selected=true]").count(), 9);
+    assert(
+      await page.locator('td[data-row="3"][data-column="3"]:focus').count(),
+    );
+    await box.fill("Data!$XFD$1048576");
+    await box.press("Enter");
+    assert.equal(await box.inputValue(), "XFD1048576");
+    await page.evaluate("window.hideBox()");
+    assert.equal(await box.count(), 0);
+    const original = page.locator(".dattam-value-bar strong");
+    assert(await original.isVisible());
+    assert.equal(await original.innerText(), "XFD1048576");
     await page.evaluate("window.release()");
     assert.deepEqual(errors, []);
   } finally {

@@ -21,7 +21,7 @@ async function exerciseJumps(page: Page) {
     await input.fill(invalid);
     await input.press("Enter");
     await dialog.getByRole("alert").waitFor();
-    assert.equal(await label.innerText(), "C2");
+    assert.equal(await label.inputValue(), "C2");
   }
   await input.press("Escape");
   await dialog.waitFor({ state: "detached" });
@@ -37,7 +37,7 @@ async function exerciseJumps(page: Page) {
       await input.fill(text);
       await input.press("Enter");
       await dialog.waitFor({ state: "detached" });
-      assert.equal(await label.innerText(), at);
+      assert.equal(await label.inputValue(), at);
       const td = page.locator('td[tabindex="0"]');
       assert(await td.evaluate((el) => el === document.activeElement));
       const visible = await td.evaluate((el) => {
@@ -59,12 +59,12 @@ async function exerciseJumps(page: Page) {
       if (at === "Z50000") {
         await page.keyboard.type("19");
         await page.keyboard.press("Enter");
-        assert.equal(await label.innerText(), "Z50001");
+        assert.equal(await label.inputValue(), "Z50001");
       }
     }
   }
   await fileAction(page, "Switch to Sales workbook");
-  assert.equal(await label.innerText(), "A1");
+  assert.equal(await label.inputValue(), "A1");
 }
 /** Navigate the full coordinate space using the existing bounded projection. */
 export async function exerciseClipboardAndJump(browser: Browser, base: string) {

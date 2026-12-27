@@ -1,3 +1,4 @@
+import { exerciseNameBox, exerciseAddressImport } from "./name-scenario.js";
 import { exerciseAutoSumWarnings } from "./sum-scenario.js";
 import { exerciseMerges } from "./merge-scenario.js";
 import { exerciseSheets } from "./sheet-scenario.js";
@@ -44,6 +45,8 @@ try {
     await exerciseMerges(browser, base);
     await exerciseAutoSumWarnings(browser, base);
     await exerciseSheets(browser, base);
+    await exerciseNameBox(browser, base);
+    await exerciseAddressImport(browser, base);
     await exerciseViews(browser, base);
     await p.goto(base);
     const links = p.locator("main a");
