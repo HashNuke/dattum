@@ -28,7 +28,11 @@ function example(profile = "strict") {
     expect(next).not.toBe(xml);
     files[part] = strToU8(next);
   }
-  return { files, change, read: () => decodeXlsx(zipSync(files)) };
+  return {
+    files,
+    change,
+    read: () => decodeXlsx(zipSync(files, { mtime: new Date(2000, 0, 1) })),
+  };
 }
 it.each(["strict", "transitional"])(
   "opens %s and describes exactly the ordinary parts it read",

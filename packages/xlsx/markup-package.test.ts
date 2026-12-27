@@ -26,7 +26,11 @@ function control(dialect = "strict") {
     expect(changed).not.toBe(xml);
     parts[part] = strToU8(changed);
   }
-  return { bytes, alter, save: () => zipSync(parts) };
+  return {
+    bytes,
+    alter,
+    save: () => zipSync(parts, { mtime: new Date(2000, 0, 1) }),
+  };
 }
 
 it.each(["strict", "transitional"])(

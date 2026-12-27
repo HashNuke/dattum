@@ -27,7 +27,7 @@ function alter(bytes: Uint8Array, changes: string[][]) {
     expect(xml).toContain(from);
     files[name] = strToU8(xml.replace(from, to));
   }
-  return zipSync(files);
+  return zipSync(files, { mtime: new Date(2000, 0, 1) });
 }
 
 it("reads the synthetic Strict report with an independent cache and arbitrary sheet IDs", async () => {
@@ -145,7 +145,7 @@ it("requires the report and workbook to own the same cache definition", async ()
   const parts = unzipSync(sample);
   const duplicate = "xl/pivotCache/second.xml";
   parts[duplicate] = parts[cache];
-  const updated = alter(zipSync(parts), [
+  const updated = alter(zipSync(parts, { mtime: new Date(2000, 0, 1) }), [
     [
       "[Content_Types].xml",
       "</Types>",
@@ -211,7 +211,9 @@ it.each([cache, records, report])(
     ]) {
       const files = unzipSync(sample);
       files[part] = damaged;
-      await expect(decodeXlsx(zipSync(files))).rejects.toMatchObject({
+      await expect(
+        decodeXlsx(zipSync(files, { mtime: new Date(2000, 0, 1) })),
+      ).rejects.toMatchObject({
         code: "corrupt",
       });
     }

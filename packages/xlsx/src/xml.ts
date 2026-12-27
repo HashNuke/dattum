@@ -17,7 +17,7 @@ export const typesNS =
   "http://schemas.openxmlformats.org/package/2006/content-types";
 export type Parts = Map<string, Uint8Array> & {
   /** Populated for imports only. Part names and count are bounded by the ZIP reader. */
-  compatibility?: Map<string, Effects>;
+  compatibility?: Map<string, Effects & { root: string }>;
 };
 export function attribute(tag: SaxesTagNS, key: string) {
   const value = tag.attributes[key]?.value;
@@ -179,7 +179,7 @@ export function scan(
     !parts.compatibility.has(file) &&
     Object.values(changes).some(Boolean)
   )
-    parts.compatibility.set(file, changes);
+    parts.compatibility.set(file, { root, ...changes });
 }
 
 /** Check the original manifest or the effective Relationships attributes.

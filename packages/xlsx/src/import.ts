@@ -1,4 +1,7 @@
-import type { XlsxObservedPart as PartLink } from "./part-types.js";
+import type {
+  XlsxCompatibilityPart,
+  XlsxObservedPart as PartLink,
+} from "./part-types.js";
 import { readPivot } from "./pivot-read.js";
 import type { ImportedPivot } from "./pivot-types.js";
 import { declaredCount, readTables, tableMime } from "./table-parts.js";
@@ -418,21 +421,40 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
       );
     }
   }
-  for (const [file, change] of parts.compatibility) {
-    // A data-only copy can explicitly omit workbook-level extensions
-    // (e.g. Calc settings). Changes in other parts may affect cell data.
-    if (file === main.path && change.extensions)
-      warnings.add("Workbook extensions are omitted from data-only copies.");
-    if (
-      file !== main.path ||
-      change.ignoredElements ||
-      change.ignoredAttributes ||
-      change.promoted ||
-      change.alternatives
-    )
-      blocked.add(
-        "Compatibility markup may affect data. Keep the original file.",
-      );
+  const partCount = parts.compatibility.size;
+  const details: XlsxCompatibilityPart[] = [];
+  if (partCount) {
+    // Use the physical archive order shared by the separate inspector.
+    // Worksheet callbacks may have finished before their parent workbook.
+    let index = -1;
+    for (const file of parts.keys()) {
+      index++;
+      const item = parts.compatibility.get(file);
+      if (!item) continue;
+      const { alternatives, ...change } = item;
+      if (file === main.path && change.extensions)
+        warnings.add("Workbook extensions are omitted from data-only copies.");
+      const blocksCopy =
+        file !== main.path ||
+        !!(
+          change.ignoredElements ||
+          change.ignoredAttributes ||
+          change.promoted ||
+          alternatives
+        );
+      if (blocksCopy)
+        blocked.add(
+          "Compatibility markup may affect data. Keep the original file.",
+        );
+      // Bound the details only. Part 129 can still block a copy.
+      if (details.length < 128)
+        details.push({
+          index,
+          ...change,
+          noSelection: alternatives - change.choices - change.fallbacks,
+          blocksCopy,
+        });
+    }
   }
   return {
     workbook,
@@ -441,6 +463,15 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
     declaration,
     edition: "unknown" as const,
     observedParts,
+    ...(partCount
+      ? {
+          compatibility: {
+            partCount,
+            parts: details,
+            truncated: partCount > details.length,
+          },
+        }
+      : {}),
     warnings: [...warnings],
     blocked: [...blocked],
   };
