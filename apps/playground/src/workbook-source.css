@@ -109,7 +109,18 @@
 }
 @media (pointer: coarse) {
   .downloads > button,
+  .opening-tab button,
   .edited-copy button {
     min-block-size: 44px;
   }
+}
+.workbook-source .opening-tab {
+  margin-block: 4px;
+}
+.opening-tab button {
+  display: block;
+  max-inline-size: 100%;
+  margin-block-start: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

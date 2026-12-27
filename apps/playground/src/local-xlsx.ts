@@ -56,7 +56,7 @@ const messages = {
 >;
 
 class LocalIssue extends Error {
-  constructor(readonly code: "size" | "read" | "load") {
+  constructor(readonly code: "size" | "read" | "load" | "open") {
     super(messages[code]);
   }
 }
@@ -142,10 +142,19 @@ export async function readLocalXlsx(
     codec.importXlsx(original, { signal }),
   );
   signal.throwIfAborted();
+  const openingId = result.activeSheetId;
+  if (
+    openingId !== undefined &&
+    !result.workbook.sheets.some((s) => s.id === openingId)
+  )
+    throw new LocalIssue("open");
   const editor = createWorkbookEditor(result.workbook);
   // Imported cells have typed scalar editing only. Do not grant direct
   // formula entry, automatic calculation or a newly authored export.
   const presenter = createWorkbookPresenter(editor);
+  // Resolve the opening view before publication. No observer should see a
+  // transient first tab or replay this selection on a later activation.
+  if (openingId !== undefined) presenter.activate(openingId);
   // Register before publishing the session. A later listener can cancel a
   // draft synchronously, before other subscribers see its initial snapshot.
   // Presenter disposal clears this session's observation with the others.

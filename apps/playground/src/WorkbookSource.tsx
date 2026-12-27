@@ -1,4 +1,5 @@
 import { CompatibilityReview } from "./CompatibilityReview";
+import { useSyncExternalStore } from "react";
 import { sheetLabels } from "@dattum/core";
 import { columnLabels } from "./column-labels";
 import { address, type Workbook } from "@dattum/core";
@@ -8,7 +9,13 @@ import "./workbook-source.css";
 
 /** Show observed source metadata beside the original download. A dialect is
  * visible in the XML. The edition and verification status are independent. */
-export function WorkbookSource({ session }: { session: ImportedSession }) {
+export function WorkbookSource({
+  session,
+  onLocate,
+}: {
+  session: ImportedSession;
+  onLocate?: () => void;
+}) {
   const { dialect, declaration, observedParts } = session;
   // A pivot cache has two owners. Count its path once and show both
   // relationships without treating either file-local ID as a global key.
@@ -28,6 +35,9 @@ export function WorkbookSource({ session }: { session: ImportedSession }) {
           : "Declared by workbook"}{" "}
         · Edition unknown
       </div>
+      {session.activeSheetId !== undefined && (
+        <OpeningTab session={session} onLocate={onLocate} />
+      )}
       {session.compatibility && (
         <CompatibilityReview report={session.compatibility} />
       )}
@@ -64,6 +74,48 @@ export function WorkbookSource({ session }: { session: ImportedSession }) {
       )}
       {session.inspect && (
         <InspectFile session={session} inspect={session.inspect} />
+      )}
+    </div>
+  );
+}
+
+/** Describe the immutable source tab even when the user has moved on. */
+function OpeningTab({
+  session,
+  onLocate,
+}: {
+  session: ImportedSession;
+  onLocate?: () => void;
+}) {
+  const { activeSheetId, workbook, presenter } = session;
+  const state = useSyncExternalStore(
+    presenter.subscribe,
+    presenter.getSnapshot,
+    presenter.getSnapshot,
+  );
+  const target = workbook.sheets.find((s) => s.id === activeSheetId);
+  if (!target) return null;
+  const label = sheetLabels(workbook.sheets)(target);
+  return (
+    <div className="opening-tab">
+      Original opens on <bdi>{label}</bdi>
+      {target.id !== state.sheetId && (
+        <button
+          type="button"
+          disabled={state.mode !== "navigate"}
+          onClick={() => {
+            if (
+              presenter.isDisposed() ||
+              presenter.getSnapshot() !== state ||
+              state.mode !== "navigate"
+            )
+              return;
+            presenter.activate(target.id);
+            onLocate?.();
+          }}
+        >
+          Go to <bdi>{label}</bdi>
+        </button>
       )}
     </div>
   );

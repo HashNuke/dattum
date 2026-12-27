@@ -925,7 +925,11 @@ export function Downloads({
   }
   return (
     <div className="downloads" data-export-ms={exportMs}>
-      <WorkbookSource key={session.name} session={session} />
+      <WorkbookSource
+        key={session.name}
+        session={session}
+        onLocate={onLocate}
+      />
       <button onClick={() => save(session.original, "original.xlsx")}>
         Download original
       </button>
