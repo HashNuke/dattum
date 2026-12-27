@@ -8,6 +8,9 @@ type Dimensions = {
   rowHeight: number;
   columnWidth: number;
   minGutter: number;
+  /** Largest scrollable area visited in this session on this sheet. */
+  rows: number;
+  columns: number;
 };
 const sessions = new WeakMap<object, Map<string, Dimensions>>();
 export function dimensions(owner: object, sheet: string, compact = false) {
@@ -26,6 +29,8 @@ export function dimensions(owner: object, sheet: string, compact = false) {
     rowHeight,
     columnWidth,
     minGutter: compact ? (touch ? 44 : 36) : 84,
+    rows: compact ? 80 : 100,
+    columns: 26,
     heights: createAxis(rowHeight, 1048576),
     widths: createAxis(columnWidth, 16384),
   };

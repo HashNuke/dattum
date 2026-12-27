@@ -249,8 +249,21 @@ export function WorkbookView({
     sheet.rows,
     state.selection.row + 1,
     selection.row + 1,
-    compact ? 80 : 100,
+    axes.rows,
   );
+  const columns = Math.max(
+    sheet.columns,
+    state.selection.column + 1,
+    selection.column + 1,
+    axes.columns,
+  );
+  // Shrinking the canvas on the first click can clamp both offsets and put
+  // a different cell under the second click. Remember only committed views,
+  // alongside per-sheet scroll and resizing. No empty cells are allocated.
+  useLayoutEffect(() => {
+    axes.rows = rows;
+    axes.columns = columns;
+  }, [axes, rows, columns]);
   const gutter = Math.max(axes.minGutter, 20 + 8 * String(rows).length);
   const size = {
     gutter,
@@ -258,12 +271,7 @@ export function WorkbookView({
     heights: compact || axes.heights.overrideCount ? axes.heights : undefined,
     widths: compact || axes.widths.overrideCount ? axes.widths : undefined,
     rows,
-    columns: Math.max(
-      sheet.columns,
-      state.selection.column + 1,
-      selection.column + 1,
-      26,
-    ),
+    columns,
     width: frame.width,
     height: frame.height,
   };
