@@ -482,19 +482,26 @@ export function workbookEditor(
     const delta = extra?.sheet;
     if (delta) roster!.apply(sheets, delta);
     const revision = current.revision + 1;
-    current = sealWorkbook({
+    const next = {
       ...current,
-      ...(current.contentRevision !== undefined && {
-        contentRevision: current.contentRevision + 1,
-      }),
       ...(extra?.formatting && { formats: extra.formatting.value }),
       ...(extra?.layout && { layout: extra.layout.value }),
       ...(extra?.conditions && { conditions: extra.conditions.value }),
       ...(extra?.tables && { tables: extra.tables.value }),
       revision,
       sheets: Object.freeze(sheets),
-    });
-    if (delta || extra?.tables || protections.get(changes)?.structural)
+    };
+    // A visibility-only edit invalidates approvals, but neither addresses nor
+    // stored results. Every other commit is its own last content revision.
+    if (delta?.action === "visibility")
+      next.contentRevision ??= current.revision;
+    else delete next.contentRevision;
+    current = sealWorkbook(next);
+    if (
+      delta
+        ? delta.action !== "visibility"
+        : extra?.tables || protections.get(changes)?.structural
+    )
       structureRevision++;
     if (kind !== "undo" && kind !== "redo") {
       future.length = 0;

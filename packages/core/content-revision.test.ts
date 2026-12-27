@@ -44,23 +44,17 @@ it("restores a visibility-only revision without invalidating an unverified resul
       expect(editor.getChangeRevision()).toBe(2);
       expect(() => editor.apply(0, [])).toThrow(/stale/i);
       editor.apply(2, [{ sheetId: "orders", row: 0, column: 1, value: 8 }]);
-      expect(editor.getWorkbook()).toMatchObject({
-        revision: 3,
-        contentRevision: 1,
-      });
+      expect(editor.getWorkbook().revision).toBe(3);
+      expect(editor.getWorkbook()).not.toHaveProperty("contentRevision");
       expect(view.getSnapshot().cacheStatus).toBe("stale");
       expect(projected(editor.getWorkbook())).toBe("Stale");
       expect(editor.undo()).toBe(true);
-      expect(editor.getWorkbook()).toMatchObject({
-        revision: 4,
-        contentRevision: 2,
-      });
+      expect(editor.getWorkbook().revision).toBe(4);
+      expect(editor.getWorkbook()).not.toHaveProperty("contentRevision");
       expect(view.getSnapshot().cacheStatus).toBe("stale");
       expect(editor.redo()).toBe(true);
-      expect(editor.getWorkbook()).toMatchObject({
-        revision: 5,
-        contentRevision: 3,
-      });
+      expect(editor.getWorkbook().revision).toBe(5);
+      expect(editor.getWorkbook()).not.toHaveProperty("contentRevision");
     } finally {
       view.dispose();
     }

@@ -1,3 +1,4 @@
+import { workbookEditor } from "./src/transactions.js";
 import { expect, it } from "vitest";
 import {
   createDirtyTracker,
@@ -117,4 +118,47 @@ it("compares pending saves with their own visibility and roster baselines", () =
     visibility: false,
   });
   tracker.dispose();
+});
+
+it("records the last content edit's document revision without changing address geometry", () => {
+  let hide!: () => number;
+  const editor = workbookEditor(
+    createWorkbook(sheets),
+    (_references, _proposals, prepare, publish) => {
+      hide = () =>
+        publish(
+          prepare(
+            0,
+            [],
+            "history",
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            Object.freeze(change("b", true)),
+          ),
+          "apply",
+        );
+    },
+    sheetObservers(),
+  );
+  const version = () => {
+    const { revision, contentRevision = revision } = editor.getWorkbook();
+    return [revision, contentRevision, editor.getStructureRevision()];
+  };
+  expect(version()).toEqual([0, 0, 0]);
+  expect(hide()).toBe(1);
+  expect(version()).toEqual([1, 0, 0]);
+  editor.apply(1, [{ sheetId: "a", row: 0, column: 0, value: 12 }]);
+  expect(version()).toEqual([2, 2, 0]);
+  expect(editor.getWorkbook()).not.toHaveProperty("contentRevision");
+  expect(editor.undo()).toBe(true);
+  expect(version()).toEqual([3, 3, 0]);
+  expect(editor.undo()).toBe(true);
+  expect(version()).toEqual([4, 3, 0]);
+  expect(editor.getWorkbook().sheets[1].visibility).toBeUndefined();
+  expect(editor.redo()).toBe(true);
+  expect(version()).toEqual([5, 3, 0]);
+  expect(editor.redo()).toBe(true);
+  expect(version()).toEqual([6, 6, 0]);
 });

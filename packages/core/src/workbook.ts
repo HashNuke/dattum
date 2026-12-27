@@ -39,10 +39,10 @@ export type Worksheet = Readonly<{
 export type Workbook = Readonly<{
   /** Increases on every committed edit, including worksheet visibility changes. */
   revision: number;
-  /** Revision used to decide whether saved formula results may be stale.
+  /** Document revision of the latest edit other than worksheet visibility.
    * Defaults to revision and can be lower after a visibility-only edit.
    * Zero means unverified. It never makes a stored value trusted.
-   * @example const changes = book.contentRevision ?? book.revision;
+   * @example const lastEdit = book.contentRevision ?? book.revision;
    */
   contentRevision?: number | undefined;
   sheets: readonly Worksheet[];
