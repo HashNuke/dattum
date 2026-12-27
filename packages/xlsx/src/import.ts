@@ -1,7 +1,7 @@
 import type { XlsxObservedPart as PartLink } from "./part-types.js";
 import { readPivot } from "./pivot-read.js";
 import type { ImportedPivot } from "./pivot-types.js";
-import { readTables, tableMime } from "./table-parts.js";
+import { declaredCount, readTables, tableMime } from "./table-parts.js";
 import { numericStyles } from "./numeric-styles.js";
 import {
   createWorkbook,
@@ -108,7 +108,7 @@ function worksheet(
 ) {
   const cells: StoredCell[] = [];
   const columns = new Set<number>();
-  let tableCount: number | undefined;
+  let tableCount: number | null | undefined;
   let previous = -1,
     row = -1,
     hasData = false;
@@ -126,7 +126,7 @@ function worksheet(
         warnings.add("Worksheet hyperlinks are omitted.");
       if (path === "worksheet/tableParts") {
         if (tableCount !== undefined) throw Error("Duplicate table parts");
-        tableCount = Number(tag.attributes.count?.value ?? -1);
+        tableCount = declaredCount(tag.attributes.count?.value);
       }
       if (path === "worksheet/tableParts/tablePart") {
         const id = Object.values(tag.attributes).find(
@@ -254,7 +254,7 @@ function worksheet(
   );
   if (
     tableCount !== undefined &&
-    tableCount !== -1 &&
+    tableCount !== null &&
     tableCount !== refs.length
   )
     throw Error("Invalid table count");
@@ -387,16 +387,15 @@ export async function decodeXlsx(bytes: Uint8Array<ArrayBuffer>) {
         const target = pkg.links.get(file)?.get(id);
         if (!target || target.type !== relNS + "/table")
           throw Error("Invalid table relationship");
+        observedParts.push(target);
         return target.path;
       });
-      if (profile === strict)
-        warnings.add("Only worksheet values are shown for Strict tables.");
-      else targets.set(attribute(tag, "sheetId"), tables);
+      targets.set(attribute(tag, "sheetId"), tables);
     }
   });
   const book = createWorkbook(sources, dateSystem, styles.ranges);
   const workbook = targets.size
-    ? readTables(book, parts, targets, blocked, content)
+    ? readTables(book, parts, targets, blocked, content, profile)
     : book;
   let pivot: ImportedPivot | undefined;
   if (blocked.has(preservePivot)) {

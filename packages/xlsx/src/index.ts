@@ -29,7 +29,7 @@ export type XlsxImport = Readonly<{
   declaration: XlsxDialect | "undeclared";
   /** A markup namespace alone cannot identify the standards edition. */
   edition: "unknown";
-  /** Workbook, worksheets, styles and strings reached through package relationships. */
+  /** Workbook, worksheets, styles, strings and table parts reached through package relationships. */
   observedParts: readonly XlsxObservedPart[];
   workbook: Workbook;
   /** Verified local sum report, if available. */

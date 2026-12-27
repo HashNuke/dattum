@@ -8,7 +8,7 @@ import {
   type WorkbookTable,
 } from "@dattam/core";
 import { strToU8 } from "fflate";
-import { attribute, pkgNS, scan, sheetNS, type Parts } from "./xml.js";
+import { attribute, pkgNS, scan, type Parts } from "./xml.js";
 import type { Vocabulary } from "./vocabulary.js";
 export const tableMime =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml";
@@ -115,12 +115,21 @@ export function tableParts(
       "</Relationships>",
   };
 }
+// undefined in the caller means no collection yet. An omitted count on
+// an existing collection is null. A malformed number must never equal a
+// measured length, including zero. Number() alone accepts hex and exponents.
+export function declaredCount(value: string | undefined) {
+  if (value === undefined) return null;
+  const match = /^[ \t\n\r]*(\+?\d+|-0+)[ \t\n\r]*$/.exec(value);
+  return match ? Number(match[1]) : NaN;
+}
 export function readTables(
   book: Workbook,
   parts: Parts,
   targets: Map<string, string[]>,
   blocked: Set<string>,
   content: Set<string>,
+  { sheetNS }: Vocabulary,
 ) {
   const editor = createSpreadsheet({ workbook: book });
   const seen = new Set<string>(),
@@ -143,7 +152,7 @@ export function readTables(
         unsupported = false,
         filterSeen = false,
         formula: string | undefined,
-        count = 0;
+        count: number | null | undefined;
       const fields: string[] = [];
       const columnIds = new Set<string>();
       scan(
@@ -177,9 +186,10 @@ export function readTables(
             if (filterSeen || tag.attributes.ref?.value !== ref)
               unsupported = true;
             filterSeen = true;
-          } else if (node === "table/tableColumns")
-            count = Number(attribute(tag, "count"));
-          else if (node === "table/tableColumns/tableColumn") {
+          } else if (node === "table/tableColumns") {
+            if (count !== undefined) unsupported = true;
+            count = declaredCount(tag.attributes.count?.value);
+          } else if (node === "table/tableColumns/tableColumn") {
             if (fields.length >= 256)
               throw new InputIssue("limit", "Too many table columns");
             if (formula !== undefined) unsupported = true;
@@ -214,7 +224,7 @@ export function readTables(
           columns = end.column - start.column + 1;
         const sheet = book.sheets.find((s) => s.id === sheetId)!;
         if (
-          count !== columns ||
+          (count !== null && count !== columns) ||
           fields.length !== columns ||
           fields.some(
             (f, i) =>
