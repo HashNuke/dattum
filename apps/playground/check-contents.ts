@@ -3,6 +3,7 @@ import { exerciseZip64 } from "./zip64-scenario.js";
 import { exerciseShared } from "./shared-scenario.js";
 import { exerciseOpening } from "./opening-scenario.js";
 import { exerciseHidden } from "./hidden-scenario.js";
+import { exerciseVisibility } from "./visibility-scenario.js";
 import { exercisePreservation } from "./preserve-scenario.js";
 import { exerciseOffice } from "./office-scenario.js";
 import { exerciseCompatibility } from "./compatibility-scenario.js";
@@ -51,6 +52,7 @@ try {
     await exerciseShared(browser, base);
     await exerciseOpening(browser, base);
     await exerciseHidden(browser, base);
+    await exerciseVisibility(browser, base);
     await exercisePreservationBenchmark(browser, base, 200, "formulas", true);
     await exerciseClipboardAndJump(browser, base);
     await exerciseChanges(browser, base);

@@ -9,8 +9,8 @@ body {
 header,
 nav,
 .bar,
-footer,
-footer span {
+footer:where(:not(dialog *)),
+footer:where(:not(dialog *)) span {
   display: flex;
   align-items: center;
 }
@@ -128,14 +128,14 @@ pre {
   border-radius: 6px;
   white-space: pre-wrap;
 }
-footer {
+footer:where(:not(dialog *)) {
   gap: 12px 24px;
   flex-wrap: wrap;
   font-size: 13px;
   color: #535f71;
   margin-top: 18px;
 }
-footer span {
+footer:where(:not(dialog *)) span {
   gap: 8px;
 }
 kbd {

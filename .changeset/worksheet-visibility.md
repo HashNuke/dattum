@@ -20,3 +20,5 @@ Use `sheetVisibilityCommands` with `chooseHiddenSheet` for an accessible, search
 Use the optional visibility commands inside All sheets with either the plain DOM binding or React SheetStrip.
 
 Give each feedback Undo action its own accessible label, including merge and worksheet visibility edits.
+
+Keep the last command in view when opening a long menu with the keyboard.

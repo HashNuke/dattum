@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- Opening a long menu with Arrow Up keeps the focused final command on screen, even on a short landscape display.
 - Losing pointer capture on a detached worksheet stops the previous drag. Reattaching the grid no longer extends a stale selection. Switching sheets also cancels a pending resize.
 
 ## 0.0.1 - 2026-12-27

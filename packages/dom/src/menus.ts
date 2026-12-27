@@ -248,7 +248,7 @@ export function bindWorksheetMenus(
       ) + "px";
     const initial = actions[last ? actions.length - 1 : selected];
     initial.focus({ preventScroll: true });
-    if (control)
+    if (control || last)
       menu.scrollTop = Math.max(0, initial.offsetTop - menu.clientHeight / 2);
   }
   const buttons = model.bar.map(({ label }, i) => {

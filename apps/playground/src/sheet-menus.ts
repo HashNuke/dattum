@@ -17,9 +17,11 @@ import {
   fontTools,
   formulaTools,
   numberTools,
+  visibleSheets,
   viewTools,
   worksheetMenus,
   type MenuCommand,
+  type SheetVisibilityCommands,
   type TraceDirection,
 } from "@dattum/core";
 import { confirmDeletion } from "./DeletionEffects";
@@ -48,7 +50,9 @@ export function sheetMenus(
   showSteps: () => void,
   goTo: () => void,
   tool: (kind: WorksheetTool) => void,
+  visibility?: SheetVisibilityCommands,
 ): WorksheetMenuOptions {
+  const tabs = visibility?.hide ? [visibility.hide, visibility.show] : [];
   const cells = cellTools({
       merge: reviewedMerge({ feedback, deadlines: doc.deadlines }),
     }),
@@ -111,6 +115,17 @@ export function sheetMenus(
           });
           return false;
         }
+        if (
+          visibleSheets(snapshot.book).length !== snapshot.book.sheets.length
+        ) {
+          if (current())
+            feedback.notify({
+              severity: "warning",
+              summary:
+                "Show all hidden sheets or undo Hide before downloading a copy.",
+            });
+          return;
+        }
         const { exportXlsx } = await import("./workbook-codec.js");
         if (!current()) return;
         const bytes = await exportXlsx(snapshot.book, {
@@ -164,7 +179,12 @@ export function sheetMenus(
       },
       {
         ...toolbar.group,
-        items: [...toolbar.group.items, null, ...view.group.items],
+        items: [
+          ...toolbar.group.items,
+          null,
+          ...view.group.items,
+          ...(tabs.length ? [null, ...tabs.map((command) => command.id)] : []),
+        ],
       },
       { ...inserts.group, items: [...inserts.group.items, null, addSheet.id] },
       {
@@ -242,6 +262,7 @@ export function sheetMenus(
       ...deletions.commands.map(report),
       ...toolbar.commands,
       ...view.commands,
+      ...tabs.map(report),
       {
         id: "data:createTable",
         label: "Create table",
