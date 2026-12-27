@@ -178,3 +178,22 @@ it("attaches up to 32 tables with stable row IDs and shared worksheet blocks", (
   expect(book.tables).toHaveLength(32);
   expect(restoreWorkbook(structuredClone(book))).toStrictEqual(book);
 });
+
+it("requires saved IDs when restoring a binding, even at revision zero", () => {
+  const bound = withImportedTable(draft([2, 4.5, saved]), definition);
+  const table = bound.tables![0];
+  for (const ids of [
+    undefined,
+    null,
+    0,
+    [],
+    ["SalesData:1:1"],
+    ["SalesData:0:2"],
+  ]) {
+    const broken = { ...table, ids } as typeof table;
+    expect(() => restoreWorkbook({ ...bound, tables: [broken] })).toThrow(
+      /record ID/,
+    );
+  }
+  expect(restoreWorkbook(structuredClone(bound))).toStrictEqual(bound);
+});

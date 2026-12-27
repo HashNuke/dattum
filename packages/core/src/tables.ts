@@ -71,10 +71,12 @@ export function productFormula(
     address({ row, column: t.column + fields.indexOf(name) });
   return at(t.product!.left) + "*" + at(t.product!.right);
 }
+// Pass revision zero for imports and omit the binding for live edits. Restoring
+// an existing binding requires all original IDs and validates each one.
 export function define(
   book: Workbook,
   input: TableDefinition,
-  mode: "edit" | "import" | { restore: WorkbookTable } = "edit",
+  binding?: WorkbookTable | 0,
 ) {
   const { name, sheetId, row, column, rows, columns, product } = input;
   const d = {
@@ -143,7 +145,7 @@ export function define(
         formula = productFormula(d, fields, y);
       // Only a live edit may propose writes. Import and restoration must
       // find the exact product in the existing worksheet.
-      if (value === undefined && mode === "edit")
+      if (value === undefined && binding === undefined)
         writes.push({ ...pos, value: freeze({ formula }) });
       else if (
         typeof value !== "object" ||
@@ -153,16 +155,13 @@ export function define(
         throw Error("Calculated column would overwrite data");
     }
   }
-  const original = typeof mode === "object" ? mode.restore.ids : undefined;
-  if (
-    typeof mode === "object" &&
-    (!Array.isArray(original) || original.length !== rows - 1)
-  )
+  const original = binding && binding.ids;
+  if (binding && (!Array.isArray(original) || original.length !== rows - 1))
     throw Error("Invalid record IDs");
   const ids = Array.from({ length: rows - 1 }, (_, i) => {
     const at = row + 1 + i;
     if (!original) {
-      const created = mode === "import" ? 0 : book.revision + 1;
+      const created = binding === 0 ? 0 : book.revision + 1;
       return name + ":" + created + ":" + at;
     }
     const id = original[i];
@@ -201,7 +200,7 @@ export function withImportedTable(
 ): Workbook {
   const book = ownWorkbook(snapshot);
   if (book.revision !== 0) throw Error("Imported tables require revision zero");
-  const { tables } = define(book, definition, "import");
+  const { tables } = define(book, definition, 0);
   return sealWorkbook({ ...book, tables });
 }
 
@@ -210,7 +209,7 @@ export function restoreTables(book: Workbook, tables: Tables) {
     throw Error("Invalid table list");
   let result: Tables = empty;
   for (const t of tables)
-    result = define({ ...book, tables: result }, t, { restore: t }).tables;
+    result = define({ ...book, tables: result }, t, t).tables;
   return result;
 }
 export function append(
