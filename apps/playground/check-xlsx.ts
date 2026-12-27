@@ -115,10 +115,25 @@ try {
     await section.selectOption("9.4");
     await item.selectOption("MCE-050");
     assert.match(await panel.innerText(), /Page 28.*B2c/);
-    assert.match(await panel.innerText(), /Deferred/);
+    assert.match(await panel.innerText(), /Paired reader examples/);
+    assert.match(await panel.innerText(), /reader.test.ts -t MCE-050/);
     assert.match(await panel.innerText(), /selected branch/);
     await item.press("ArrowDown");
     assert.equal(await item.inputValue(), "MCE-051");
+    for (const [clause, key, label, note, linked] of [
+      ["9.4", "MCE-052", "Limited reader examples", "original download", true],
+      ["9.1", "MCE-055", "Dattam policy", "ordinary active element", true],
+      ["4", "MCE-011", "Review only", "specification’s examples", false],
+      ["2", "MCE-002", "Deferred", "W3C editions", false],
+      ["7.6", "MCE-026", "Limited reader examples", "§7.6", true],
+    ] as const) {
+      await section.selectOption(clause);
+      await item.selectOption(key);
+      const text = await panel.innerText();
+      assert(text.includes(label) && text.includes(note), key);
+      assert.equal(text.includes("reader.test.ts -t " + key), linked);
+      assert.doesNotMatch(text, /\b(passed|conformant|verified)\b/i);
+    }
     await section.selectOption("A.2.7");
     assert.equal(await item.count(), 0);
     assert.match(await panel.innerText(), /Informative/);

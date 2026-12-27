@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { reviewFor, sections, volumeFor } from "./prose-evidence";
+import { readerCounts, reviewFor, sections, volumeFor } from "./prose-evidence";
 import inventory from "./schema-summary.json";
 
 /** This offline browser displays the evidence catalog only. No user XML,
@@ -36,6 +36,11 @@ export function SourceReview({ strict }: { strict: boolean }) {
             </p>
             {section ? (
               <>
+                <p>
+                  {readerCounts.linked} of {readerCounts.total} review entries
+                  link to reader examples. These check selected inputs in both
+                  dialects.
+                </p>
                 <label>
                   Clause
                   <select
@@ -77,10 +82,24 @@ export function SourceReview({ strict }: { strict: boolean }) {
                     <p>
                       Page {entry.from[0]}
                       {entry.from[0] !== entry.to[0] ? "–" + entry.to[0] : ""} ·
-                      Deferred to {entry.stage}
+                      {entry.stage} · {entry.role}
                     </p>
+                    {entry.example ? (
+                      <>
+                        <strong>{entry.example.label}</strong>
+                        {entry.example.note && <p>{entry.example.note}</p>}
+                        {entry.example.command && (
+                          <>
+                            <p>Run the reader tests for {entry.key}</p>
+                            <code>{entry.example.command}</code>
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      <p>No examples linked to this edition.</p>
+                    )}
                     <dl>
-                      <dt>Planned check</dt>
+                      <dt>Review scenario</dt>
                       <dd>{entry.positive}</dd>
                       <dt>Counterexample</dt>
                       <dd>{entry.negative}</dd>

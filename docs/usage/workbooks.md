@@ -208,7 +208,7 @@ The list shows eight examples. It does not count supported spreadsheet features.
 
 [Open a workbook in the focused example](#inspect-the-file-in-the-focused-example). Expand **Developer details → Fixture verification**. Choose either ECMA-376 target and expand **Standard clauses**. These controls work offline after the example is ready.
 
-1. Keep **3 · Markup compatibility** selected. Choose **9.4** and **MCE-050**. Compare the proposed checks for a selected and an unselected branch. “Deferred” means the behavior still needs proof.
+1. Keep **3 · Markup compatibility** selected. Choose **9.4** and **MCE-050**. Under **Paired reader examples**, compare a requirement on an active branch with one on a discarded branch. The command runs those examples in a local checkout. It does not validate the open file.
 2. Choose **8**. Change the validation target between Strict and Transitional to see the worksheet extension declaration in each vocabulary.
 3. Choose **A.2.7** to see how an informative illustration differs from a requirement. **PDF identity** shows the exact source and its checksum.
 
