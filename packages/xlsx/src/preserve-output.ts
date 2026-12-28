@@ -8,7 +8,12 @@ import { preserveBook } from "./preserve-book.js";
 import { preservedChanges, type ValueChanges } from "./preserve-changes.js";
 import { styleCount } from "./preserve-indexes.js";
 import { stringTable } from "./preserve-strings.js";
-import { changesSharedText, sharedUsage } from "./shared-usage.js";
+import { type SavedDimension, verifyDimensions } from "./preserve-dimension.js";
+import {
+  changesSharedText,
+  sharedUsage,
+  observeSheets,
+} from "./shared-usage.js";
 import { preservationGraph } from "./preserve-package.js";
 import { preserveSheet } from "./preserve-sheet.js";
 import { PreservationIssue, requireProfile } from "./preserve-xml.js";
@@ -59,6 +64,7 @@ function rewrite(
     positions: table?.positions,
   };
   const expected = new Map(parts);
+  const dimensions: SavedDimension[] = [];
   let removedCaches = 0,
     reindexedCells = 0,
     changedCells = 0,
@@ -82,6 +88,7 @@ function rewrite(
       source,
       edits,
     );
+    dimensions.push(sheet.dimension);
     replace(path, sheet.bytes);
     hasView ||= sheet.hasView;
     changedCells += edits?.size ?? 0;
@@ -115,12 +122,13 @@ function rewrite(
   return {
     expected,
     bytes,
+    styles: stylesCount,
+    dimensions,
     shared:
       table?.positions && usage
         ? {
             ordinals: usage.ordinals,
             positions: table.positions,
-            styles: stylesCount,
             counted: table.counted,
           }
         : undefined,
@@ -152,12 +160,11 @@ function rewrite(
 /** Compare every uncompressed entry independent of the workbook importer.
  * Re-reading alone cannot notice dropped metadata or altered XML spelling. */
 async function verify(
-  bytes: Uint8Array<ArrayBuffer>,
-  expected: Parts,
+  candidate: ReturnType<typeof rewrite>,
   current: Workbook,
-  shared: ReturnType<typeof rewrite>["shared"],
   source: ReturnType<typeof decodeParts>,
 ) {
+  const { bytes, expected, shared, styles, dimensions } = candidate;
   const check = await unpack(bytes);
   requireProfile(check.size === expected.size, "verification");
   for (const [path, source] of expected) {
@@ -168,22 +175,43 @@ async function verify(
   }
   const reopened = decodeParts(check);
   const { document } = reopened;
-  if (shared) {
-    // Logical equality alone cannot detect an orphan or a change between
-    // inline and shared storage. Check the physical uses after unpacking.
+  let retained = 0;
+  if (
+    shared ||
+    dimensions.some(Boolean) ||
+    document.sheetDimensions?.some((d) => d.declaration.status !== "absent")
+  ) {
     const graph = preservationGraph(check, reopened);
-    const used = sharedUsage(check, document.workbook, graph, shared.styles);
-    requireProfile(
-      graph.strings &&
-        used.references === shared.ordinals.length &&
-        used.ordinals.every((ordinal, i) => ordinal === shared.ordinals[i]) &&
-        used.source.size === shared.positions.size,
-      "verification",
+    const used = shared
+      ? sharedUsage(check, document.workbook, graph, styles)
+      : undefined;
+    // The source and reopened scans both pair every c with a stored cell.
+    // The two preservedChanges comparisons bind those coordinates to the
+    // same editor snapshot. No second list of cell addresses is needed.
+    retained = verifyDimensions(
+      dimensions,
+      used?.dimensions ??
+        observeSheets(check, document.workbook, graph, styles),
     );
-    for (const [index, value] of used.source)
-      requireProfile(shared.positions.get(value) === index, "verification");
-    const checked = stringTable(check.get(graph.strings)!, graph.profile, used);
-    requireProfile(checked.counted === shared.counted, "verification");
+    if (shared && used) {
+      // Logical equality alone cannot detect an orphan or a change between
+      // inline and shared storage. Check the physical uses after unpacking.
+      requireProfile(
+        graph.strings &&
+          used.references === shared.ordinals.length &&
+          used.ordinals.every((ordinal, i) => ordinal === shared.ordinals[i]) &&
+          used.source.size === shared.positions.size,
+        "verification",
+      );
+      for (const [index, value] of used.source)
+        requireProfile(shared.positions.get(value) === index, "verification");
+      const checked = stringTable(
+        check.get(graph.strings)!,
+        graph.profile,
+        used,
+      );
+      requireProfile(checked.counted === shared.counted, "verification");
+    }
   }
   requireProfile(
     !document.blocked.length &&
@@ -200,6 +228,7 @@ async function verify(
       if (typeof value === "object" && "formula" in value)
         requireProfile(value.cached === undefined, "verification");
     }
+  return retained;
 }
 
 /** Reopen the original on every call. Nothing the caller reports about
@@ -234,14 +263,9 @@ export async function preservedXlsx(
   try {
     const candidate = rewrite(parts, opened, changes);
     const rewritten = performance.now();
+    let retainedSheetDimensions: number;
     try {
-      await verify(
-        candidate.bytes,
-        candidate.expected,
-        current,
-        candidate.shared,
-        opened,
-      );
+      retainedSheetDimensions = await verify(candidate, current, opened);
     } catch (error) {
       if (error instanceof InputIssue && error.code === "limit") throw error;
       throw new PreservationIssue("verification");
@@ -249,6 +273,7 @@ export async function preservedXlsx(
     return {
       status: "ready",
       ...candidate.summary,
+      ...(retainedSheetDimensions > 0 && { retainedSheetDimensions }),
       bytes: candidate.bytes.buffer,
       decodeMs: decoded - start,
       compareMs: compared - decoded,

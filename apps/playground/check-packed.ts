@@ -318,7 +318,13 @@ function install(dir: string, major: number, tarballs: string[]) {
     import {preparePreservedXlsx,type XlsxPreservationReason,type XlsxPreservationResult} from "@dattum/xlsx/preserve";
     export async function preserve(bytes:ArrayBuffer, book:Workbook):Promise<ArrayBuffer | XlsxPreservationReason | undefined>{
       const result:XlsxPreservationResult = await preparePreservedXlsx(bytes,book);
-      if(result.status==="ready") return result.bytes;
+      if(result.status==="ready"){
+        const retained:number | undefined=result.retainedSheetDimensions;
+        if(retained!==undefined && retained<1) throw Error("No saved ranges verified");
+        return result.bytes;
+      }
+      // @ts-expect-error Only verified, ready copies can report retained ranges.
+      result.retainedSheetDimensions;
       // @ts-expect-error Neither a refusal nor an unchanged outcome exposes bytes.
       result.bytes;
       if(result.status==="refused") return result.reason;

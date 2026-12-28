@@ -98,8 +98,22 @@ it("takes both snapshots synchronously, transfers only the candidate and never t
     "ready",
   );
   expect(next).toEqual(source());
-  expect(delivered).toEqual([1, 0, 0, 0, 1]);
-  expect(dispose).toHaveBeenCalledTimes(5);
+  for (const copy of [result, unchanged, refused])
+    expect(copy).not.toHaveProperty("retainedSheetDimensions");
+  const measured = new Uint8Array(
+    readFileSync(
+      new URL("./fixtures/exact-ranges-strict.xlsx", import.meta.url),
+    ),
+  );
+  const editor = createWorkbookEditor((await decodeXlsx(measured)).workbook);
+  editor.apply(0, [{ sheetId: "74", row: 0, column: 1, value: 8 }]);
+  const saved = await preparePreservedXlsx(
+    measured.buffer,
+    editor.getWorkbook(),
+  );
+  expect(saved).toMatchObject({ status: "ready", retainedSheetDimensions: 2 });
+  expect(delivered).toEqual([1, 0, 0, 0, 1, 1]);
+  expect(dispose).toHaveBeenCalledTimes(6);
 });
 
 it("uses the same worker bounds for editing and discards cancelled and timed-out jobs", async () => {

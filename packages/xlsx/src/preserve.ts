@@ -51,6 +51,10 @@ export type XlsxPreservedCopy = Readonly<{
   dialect: XlsxDialect;
   /** Number of changed numbers, booleans and plain text cells. */
   changedCells: number;
+  /** Positive number of saved worksheet ranges whose original tags, positions
+   * and cell bounds were verified in this copy. Omitted if no range was saved
+   * or a worker predates the count. No declarations are added or corrected. */
+  retainedSheetDimensions?: number;
   /** Present for shared text edits. Logical changes can require index repairs
    * on sheets with no edited values. Older workers may omit this summary. */
   sharedStrings?: Readonly<{
@@ -122,6 +126,10 @@ export type XlsxPreservationResult = (
  * revision or draft changes. Confirm retained metadata with the user.
  * Formula text stays in the file. The worker clears supported cached results
  * and requests recalculation on open. It does not evaluate formulas.
+ * A saved worksheet range must match all physical cell records exactly. A
+ * stale range or a declaration on an empty sheet can block the whole copy,
+ * even when a different worksheet was edited. An unchanged result skips
+ * this check and makes no preservation claim.
  * The original opening tab is retained even after navigating elsewhere.
  * A single window may specify in-range activeTab and firstSheet positions.
  * Matching worksheet views may reference window zero and set tabSelected.
